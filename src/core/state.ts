@@ -21,6 +21,7 @@ export interface CoreStateData {
   persona: Record<string, unknown>;
   /** World 可见性默认开启并跨重启保留；隐藏不改变挂载或运行状态。 */
   worldVisibility: Record<string, boolean>;
+  loadedTools: Record<string, string[]>;
 }
 
 const DEFAULTS: CoreStateData = {
@@ -29,10 +30,11 @@ const DEFAULTS: CoreStateData = {
   llmStall: { since: 0, at: [] },
   persona: {},
   worldVisibility: {},
+  loadedTools: {},
 };
 
 function freshDefaults(): CoreStateData {
-  return { ...DEFAULTS, llmStall: { since: 0, at: [] }, persona: {}, worldVisibility: {} };
+  return { ...DEFAULTS, llmStall: { since: 0, at: [] }, persona: {}, worldVisibility: {}, loadedTools: {} };
 }
 
 function readStall(raw: unknown): { since: number; at: number[] } {
@@ -74,6 +76,14 @@ export class CoreState {
           raw.worldVisibility && typeof raw.worldVisibility === 'object' && !Array.isArray(raw.worldVisibility)
             ? Object.fromEntries(
                 Object.entries(raw.worldVisibility as Record<string, unknown>).map(([k, v]) => [k, v !== false]),
+              )
+            : {},
+        loadedTools:
+          raw.loadedTools && typeof raw.loadedTools === 'object' && !Array.isArray(raw.loadedTools)
+            ? Object.fromEntries(
+                Object.entries(raw.loadedTools)
+                  .filter(([, names]) => Array.isArray(names))
+                  .map(([id, names]) => [id, [...new Set(names.filter(name => typeof name === 'string'))]]),
               )
             : {},
       };
