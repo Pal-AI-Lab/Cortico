@@ -57,6 +57,8 @@ export interface ResponsesInputOptions {
  * A function call's `name` is whatever string the model wrote, and one character the endpoint does not
  * accept fails the whole request; each such character goes out as `_`. The call still pairs with its
  * output through `call_id`.
+ * Assistant messages with empty or whitespace-only text are omitted on replay, since strict
+ * endpoints reject blank assistant messages; refusals carry text and remain.
  */
 export function responsesInput(
   request: Request,
@@ -94,6 +96,7 @@ export function responsesInput(
       systems.push(typeof item.content === 'string' ? item.content : item.content.map(part => 'text' in part ? part.text : '').join(''));
       return;
     }
+    if (item.type === 'message' && item.role === 'assistant' && !itemText(item).trim()) return;
     if (plaintext && opts.sendSyntheticReasoning !== false && item.type === 'function_call' && !entry.context.origin && input.at(-1)?.type !== 'reasoning')
       input.push({
         type: 'reasoning', id: `rs_${item.call_id}`, summary: [],

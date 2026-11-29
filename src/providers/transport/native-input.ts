@@ -64,7 +64,11 @@ function nativeParts(entry: ContextRecord): Array<Record<string, unknown>> | und
   });
 }
 
-/** Chat Completions has one assistant envelope for adjacent reasoning, text and function calls. */
+/**
+ * Chat Completions has one assistant envelope for adjacent reasoning, text and function calls.
+ * Assistant turns with no text, reasoning text or tool calls are omitted; turns with tool calls or
+ * reasoning keep `content: ''`.
+ */
 export function nativeChatInput(request: Request, options: GenerateOptions): NativeChatMessage[] {
   const messages: NativeChatMessage[] = [];
   if (request.instructions) messages.push({ role: 'system', content: request.instructions });
@@ -83,8 +87,11 @@ export function nativeChatInput(request: Request, options: GenerateOptions): Nat
     group = nextGroup;
     const item = entry.item;
     if (item.type === 'reasoning') {
-      const target = ensureAssistant(entry);
-      target.reasoning_content = (target.reasoning_content ?? '') + itemText(item);
+      const text = itemText(item);
+      if (text.trim()) {
+        const target = ensureAssistant(entry);
+        target.reasoning_content = (target.reasoning_content ?? '') + text;
+      }
     } else if (item.type === 'function_call') {
       const target = ensureAssistant(entry);
       (target.tool_calls ??= []).push({ id: item.call_id, type: 'function', function: { name: item.name, arguments: item.arguments } });
@@ -93,7 +100,8 @@ export function nativeChatInput(request: Request, options: GenerateOptions): Nat
       messages.push({ role: 'tool', content: itemText(item), parts: nativeParts(entry), tool_call_id: item.call_id, blobs: entry.context.blobs });
     } else if (item.type === 'message') {
       if (item.role === 'assistant') {
-        ensureAssistant(entry).content += itemText({ ...item, type: 'message' });
+        const text = itemText({ ...item, type: 'message' });
+        if (text.trim()) ensureAssistant(entry).content += text;
       } else {
         assistant = null;
         messages.push({ role: item.role === 'developer' ? 'system' : item.role, content: itemText({ ...item, type: 'message' }), parts: nativeParts(entry), blobs: entry.context.blobs });

@@ -1,7 +1,7 @@
 /**
  * Responses 无状态重放的思维链形态。加密形态的规则由 tests/core/session-head.test.ts 覆盖;
  * 这里是明文形态:推理项以 reasoning_text 出线,当前轮不受 keepThinking 约束,本地合成的调用前补一项;
- * 另有别的端点记下的项出线时 id 的去留，以及调用名里端点不收的字符。
+ * 另有别的端点记下的项出线时 id 的去留、调用名里端点不收的字符，以及空正文 assistant 消息的过滤。
  */
 import { describe, expect, it } from 'vitest';
 import { REASONING_REPLAYS, SYNTHETIC_REASONING_TEXT, responsesInput } from '../../../src/providers/transport/responses-input.ts';
@@ -149,5 +149,34 @@ describe('responsesInput 历史调用的名字', () => {
     expect(input[2]).toMatchObject({ type: 'function_call_output', call_id: 'call_a', output: '[unknown tool]' });
     expect(input[3]).toMatchObject({ name: 'pet.say-2', call_id: 'call_b' });
     expect(context[1].item).toMatchObject({ name: 'app::pet_say' });
+  });
+});
+
+describe('responsesInput 空正文的 assistant 消息', () => {
+  it('跳过空文本与纯空白的 assistant 消息;保留正文、refusal、工具调用与非 assistant 消息，记录不改', () => {
+    const context: ContextRecord[] = [
+      message('user', ''),
+      message('assistant', '', { origin }),
+      message('assistant', '  \n\t ', { origin }),
+      record({ type: 'message', id: 'msg_empty_parts', role: 'assistant', status: 'completed', content: [] }, { origin }),
+      record({ type: 'message', id: 'msg_empty_str', role: 'assistant', status: 'completed', content: '' }, { origin }),
+      functionCall('call_1', 'look', '{}', { origin }),
+      functionResult('call_1', 'ok'),
+      record({
+        type: 'message', id: 'msg_refusal', role: 'assistant', status: 'completed',
+        content: [{ type: 'refusal', refusal: 'cannot comply' }],
+      }, { origin }),
+      message('assistant', 'done', { origin }),
+    ];
+    const snapshot = JSON.stringify(context);
+    const input = replay(context, true, 'encrypted');
+    expect(input.map((item) => item.type === 'message' ? `${item.role}:${item.id}` : `${item.type}:${item.call_id}`)).toEqual([
+      `user:${context[0].item.id}`,
+      'function_call:call_1',
+      'function_call_output:call_1',
+      'assistant:msg_refusal',
+      `assistant:${context[8].item.id}`,
+    ]);
+    expect(JSON.stringify(context)).toBe(snapshot);
   });
 });

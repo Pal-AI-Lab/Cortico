@@ -86,9 +86,9 @@ Core 侧:`activeProviderEntry()` / `activeSpec()` 每次现读;`contextWindowOf(
 `instructions`;思维链按 `reasoningReplay` 以签名块或 `reasoning_text` 回传,明文形态下没有记录来源
 的调用前补一项合成推理,`sendSyntheticReasoning` 为 false 时不补;来源实例、模块或兼容域与本次请求不同的 message /
 function_call / function_call_output 出线时去掉可选的 `id`,`call_id` 不动,没有来源的项照带 `id`;function_call 的 `name` 里
-`[a-zA-Z0-9_.-]` 以外的字符换成 `_`);`chat.ts` + `native-input.ts` / `history.ts` 转换 Chat Completions 请求(历史
+`[a-zA-Z0-9_.-]` 以外的字符换成 `_`;正文(含 refusal)为空或纯空白的 assistant 消息不出线);`chat.ts` + `native-input.ts` / `history.ts` 转换 Chat Completions 请求(历史
 思维链回不回传由模块定:`renderMessagesWithMedia` 的 `keepReasoning` 决定出不出线,`dropPastThinking`
-把合成开头之外的每条抹空);两种出线共用 `native-input.ts` 的 `requestContext`,历史里 `arguments` 不是合法 JSON 的
+把合成开头之外的每条抹空;既无正文也无工具调用与推理文本的空 assistant 轮次不出线，带工具调用或推理文本的轮次保留 `content: ''`);两种出线共用 `native-input.ts` 的 `requestContext`,历史里 `arguments` 不是合法 JSON 的
 function_call 出线时换成只带 `_cortico_replay` 字段的对象(`REPLAY_ARGS_FOLDED` / `REPLAY_ARGS_INVALID`),session 记录不改;
 `response-assembly.ts` 把两种流归一成 Open Responses 的 Item 流,
 `finish_reason` 的 `length` / `content_filter` 落成 `incomplete_details.reason`;

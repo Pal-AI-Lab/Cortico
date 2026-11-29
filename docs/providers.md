@@ -85,7 +85,7 @@ WebUI 保存的 `secret` 遵循环境变量名格式 `[A-Za-z_][A-Za-z0-9_]*`。
 session 记录不改，调用和回执仍按 `call_id` 配对。function_call 的 `arguments` 不是合法 JSON 时(交接时折叠的入参、
 响应停在调用中途留下的半截),出线时换成只带 `_cortico_replay` 字段的对象(值为 `arguments_folded` 或
 `invalid_historical_arguments`),Chat Completions 出线也一样;端点按对象读历史参数时，一条解析不了就拒收整条请求。
-session 记录不改，调用执行没有仍由回执说明。模块的 `detect`
+session 记录不改，调用执行没有仍由回执说明。正文(含 refusal)为空或纯空白的 assistant 消息在 Responses 重放时跳过，Chat Completions 重放跳过既无正文也无工具调用与推理文本的空 assistant 轮次，带工具调用或推理文本的轮次保留 `content: ''`；session 记录保持原样。模块的 `detect`
 探测发两条诊断请求(合成调用不带 / 带明文推理),按上游接受哪种写回 `reasoningReplay`。
 `options.endpointPath`、
 `options.extraHeaders`、`options.extraBody` 分别改路径、加头、并进请求体(`extraBody` 最后

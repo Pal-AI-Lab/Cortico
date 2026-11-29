@@ -1,9 +1,9 @@
 /**
- * 原生出线的历史调用参数:不是合法 JSON 的 arguments 在 Responses 与 Chat Completions 出线时换成
- * 合法 JSON 的记号，回执和 session 记录不变，合法的参数逐字不变。
+ * 原生出线的上下文投影:不是合法 JSON 的 arguments 在 Responses 与 Chat Completions 出线时换成
+ * 合法 JSON 的记号，回执和 session 记录不变，合法的参数逐字不变;Chat 重放跳过完全空的 assistant 轮次。
  */
 import { expect, it } from 'vitest';
-import { functionCall, functionResult, inputItem } from '../../../src/protocol/open-responses/context.ts';
+import { functionCall, functionResult, inputItem, message, record } from '../../../src/protocol/open-responses/context.ts';
 import {
   FOLD_ARGS_PLACEHOLDER, NOT_EXECUTED_INCOMPLETE, NOT_EXECUTED_STREAM_ABORTED, REPLAY_ARGS_FOLDED, REPLAY_ARGS_INVALID,
 } from '../../../src/core/markers.ts';
@@ -35,4 +35,34 @@ it('tells folded arguments apart from other invalid ones and adds no output', ()
 it('returns the same context when every argument is valid JSON', () => {
   const context = [functionCall('good', 'read', '{  }'), functionResult('good', NOT_EXECUTED_STREAM_ABORTED)];
   expect(requestContext({ model: 'test' }, { context })).toBe(context);
+});
+
+it('omits empty assistant turns while preserving tool_calls with empty string content, reasoning_content and refusals', () => {
+  const context = [
+    message('user', 'hi'),
+    message('assistant', '', { responseId: 'r_empty' }),
+    message('assistant', ' \n\t ', { responseId: 'r_blank' }),
+    record({ type: 'reasoning', id: 'rs_empty', summary: [], content: [], encrypted_content: 'sig' }, { responseId: 'r_sig_only' }),
+    message('assistant', '', { responseId: 'r_tool' }),
+    functionCall('c1', 'look', '{}', { responseId: 'r_tool' }),
+    functionResult('c1', 'seen'),
+    record({ type: 'reasoning', id: 'rs_1', summary: [], content: [{ type: 'reasoning_text', text: 'thinking' }] }, { responseId: 'r_reason' }),
+    message('assistant', '', { responseId: 'r_reason' }),
+    record({
+      type: 'message', id: 'msg_refusal', role: 'assistant', status: 'completed',
+      content: [{ type: 'refusal', refusal: 'cannot comply' }],
+    }, { responseId: 'r_refusal' }),
+    message('assistant', 'done', { responseId: 'r_done' }),
+  ];
+  const snapshot = JSON.stringify(context);
+  const messages = nativeChatInput({ model: 'test', input: [] }, { context });
+  expect(messages).toEqual([
+    { role: 'user', content: 'hi', parts: undefined, blobs: undefined },
+    { role: 'assistant', content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'look', arguments: '{}' } }] },
+    { role: 'tool', content: 'seen', parts: undefined, tool_call_id: 'c1', blobs: undefined },
+    { role: 'assistant', content: '', reasoning_content: 'thinking' },
+    { role: 'assistant', content: 'cannot comply' },
+    { role: 'assistant', content: 'done' },
+  ]);
+  expect(JSON.stringify(context)).toBe(snapshot);
 });
