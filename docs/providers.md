@@ -133,11 +133,11 @@ router 自动加载。
 `incomplete_details.reason`,被截断的工具调用由 Core 标成未执行。输出字符数超过
 `max_output_tokens × 12` 时终止请求并报告输出字符数超限。
 
-带附件的请求被上游以 413 拒收，或以 400 拒收且模块的 `contextOverflow` 不认时，去掉这次请求带上的附件重发一次。重发被接受:
-这些附件之后不再发给这个端点(按句柄记在内存里，实例重建或进程重启后清空),每条失去附件的记录在正文后补一行说明。重发也被拒：错误带上两次尝试交给 Core,
-去掉附件后仍是 413 的按输入超限交接(见 [sessions.md](sessions.md))。每个端点都有这层回落(`AttachmentFallback`):内建模块的 client 自己套，
+带附件的请求在尚未产生任何输出前失败时——上游回 413、回 400 且模块的 `contextOverflow` 不认、传输重试耗尽后仍为零响应 `ECONNRESET`，或命中扩展传入的 `shouldRetryWithoutAttachments`——去掉这次请求带上的附件重发一次。重发成功:
+这些附件之后不再发给这个端点(按句柄记在内存里，实例重建或进程重启后清空),每条失去附件的记录在正文后补一行说明。重发也失败：错误带上两次尝试交给 Core，不记录这些附件，
+去掉附件后仍是 413 的按输入超限交接(见 [sessions.md](sessions.md))。已吐出流式事件或已有部分响应时不再重发。每个端点都有这层回落(`AttachmentFallback`):内建模块的 client 自己套，
 扩展 provider 由 `ProviderRegistry.bind` 套，这一层按模块的 `accepts` 判断这次请求带上了哪些附件，模块没有 `accepts` 时只算图片。
-扩展的 client 自己套了的，在 `create()` 返回的实例上写 `handlesRefusedAttachments: true`,`bind` 就不再套;只给一部分记录带附件的 client 要自己套，用 `attached` 交回带了附件的记录。
+扩展的 client 自己套了的，在 `create()` 返回的实例上写 `handlesRefusedAttachments: true`,`bind` 就不再套;只给一部分记录带附件或需要补充服务商专属错误判定的 client 要自己套，分别用 `attached` 和 `shouldRetryWithoutAttachments` 传入。
 
 ## 计价
 

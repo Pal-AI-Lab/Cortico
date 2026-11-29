@@ -2,21 +2,22 @@
  * Requests the model service refuses for their images, through both built-in modules against a
  * local fake service that refuses a request by its body.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GenerationError } from '../../../src/core/generation.ts';
+import { GenerationError, type GenerateOptions, type Generation } from '../../../src/core/generation.ts';
 import { nullLogger } from '../../../src/core/util.ts';
 import { blobLine } from '../../../src/core/blobs.ts';
 import type { BlobRef, LLMProviderEntry } from '../../../src/core/types.ts';
-import type { ProviderModule } from '../../../src/providers/base.ts';
-import type { Request } from '../../../src/protocol/open-responses/index.ts';
+import { BaseProvider, type ProviderModule } from '../../../src/providers/base.ts';
+import type { Request, StreamEvent } from '../../../src/protocol/open-responses/index.ts';
 import { message } from '../../../src/protocol/open-responses/context.ts';
 import { isContextOverflow } from '../../../src/providers/transport/errors.ts';
-import { attachmentLeftOut } from '../../../src/providers/transport/attachment-fallback.ts';
+import { AttachmentFallback, attachmentLeftOut, type AttachmentFallbackOptions } from '../../../src/providers/transport/attachment-fallback.ts';
 import COMPAT from '../../../src/providers/openai-responses-compat/index.ts';
+import { ResponsesProvider } from '../../../src/providers/openai-responses-compat/native.ts';
 import LLAMACPP from '../../../src/providers/llamacpp/index.ts';
 
 const IMAGE = Buffer.from('an image the service will not take');
@@ -33,7 +34,12 @@ const REPLIES: Record<string, object> = {
 };
 
 let server: Server | null = null;
-afterEach(() => { server?.close(); server = null; });
+afterEach(() => {
+  server?.close();
+  server = null;
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 /** A fake service that answers `status` with `error` to the requests `refuse` picks. */
 async function service(refuse: (body: string) => boolean, status = 400, error = JSON.stringify({ error: { message: 'unsupported image' } })) {
@@ -111,5 +117,205 @@ describe('a request the model service refuses for its images', () => {
     const { url, bodies } = await service(() => true);
     await expect(ask(client(COMPAT, url, { multimodal: false }))).rejects.toMatchObject({ status: 400 });
     expect(bodies).toHaveLength(1);
+  });
+
+  const media = { enabled: () => true, read: (handle: string) => (handle === picture.handle ? IMAGE : null) };
+  const okResponse = () => new Response(JSON.stringify(REPLIES['/responses']), { status: 200, headers: { 'content-type': 'application/json' } });
+  const fallbackClient = (
+    url: string,
+    extra: Partial<Pick<AttachmentFallbackOptions, 'shouldRetryWithoutAttachments'>> = {},
+  ) => new AttachmentFallback(new ResponsesProvider({ baseUrl: url, media, log: nullLogger() }), {
+    media, contextOverflow: isContextOverflow, log: nullLogger(), ...extra,
+  });
+  const networkError = (code: string, detail: string) =>
+    new TypeError('fetch failed', { cause: Object.assign(new Error(detail), { code }) });
+
+  it('retries without attachments when shouldRetryWithoutAttachments matches and remembers those handles', async () => {
+    vi.useFakeTimers();
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      const body = String(init?.body ?? '');
+      bodies.push(body);
+      return carriesImage(body) ? new Response('rejected', { status: 550 }) : okResponse();
+    });
+    const target = fallbackClient('https://fixture.test', { shouldRetryWithoutAttachments: (error) => error.status === 550 });
+    const firstPromise = ask(target);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const first = await firstPromise;
+    expect(first.attempts.map((a) => a.status)).toEqual([550, 550, 550, 550, 200]);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true, false]);
+    expect(bodies[4]).toContain(attachmentLeftOut(picture.handle));
+
+    await ask(target);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true, false, false]);
+    expect(bodies[5]).toBe(bodies[4]);
+  });
+
+  it('keeps both attempts and remembers nothing when a shouldRetryWithoutAttachments retry also fails', async () => {
+    vi.useFakeTimers();
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ''));
+      return new Response('rejected', { status: 550 });
+    });
+    const target = fallbackClient('https://fixture.test', { shouldRetryWithoutAttachments: (error) => error.status === 550 });
+    const firstFailure = ask(target).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const error = await firstFailure;
+    expect(error).toBeInstanceOf(GenerationError);
+    expect((error as GenerationError).status).toBe(550);
+    expect((error as GenerationError).attempts.map((a) => a.status)).toEqual([550, 550, 550, 550, 550, 550, 550, 550]);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true, false, false, false, false]);
+
+    const secondFailure = ask(target).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await secondFailure;
+    expect(bodies.slice(8).map(carriesImage)).toEqual([true, true, true, true, false, false, false, false]);
+  });
+
+  it('keeps default 413 and token-overflow 400 behavior when shouldRetryWithoutAttachments is supplied', async () => {
+    const { url, bodies } = await service(carriesImage, 413, OPENRESTY_413);
+    const first = await ask(fallbackClient(url, { shouldRetryWithoutAttachments: () => false }));
+    expect(first.attempts.map((a) => a.status)).toEqual([413, 200]);
+    expect(bodies.map(carriesImage)).toEqual([true, false]);
+
+    server?.close();
+    const overflow = await service(carriesImage, 400, JSON.stringify({ error: { code: 'context_length_exceeded', message: 'too long' } }));
+    await expect(ask(fallbackClient(overflow.url, { shouldRetryWithoutAttachments: () => false }))).rejects.toMatchObject({ status: 400 });
+    expect(overflow.bodies).toHaveLength(1);
+  });
+
+  it('retries without attachments after transport retries exhaust on zero-response ECONNRESET and remembers those handles', async () => {
+    vi.useFakeTimers();
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      const body = String(init?.body ?? '');
+      bodies.push(body);
+      if (carriesImage(body)) throw networkError('ECONNRESET', 'read ECONNRESET');
+      return okResponse();
+    });
+    const target = fallbackClient('https://fixture.test');
+    const firstPromise = ask(target);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const first = await firstPromise;
+    expect(first.attempts.map((a) => a.status)).toEqual([null, null, null, null, 200]);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true, false]);
+    expect(bodies[4]).toContain(attachmentLeftOut(picture.handle));
+
+    await ask(target);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true, false, false]);
+  });
+
+  it('keeps both attempts and remembers nothing when retry after zero-response ECONNRESET also fails', async () => {
+    vi.useFakeTimers();
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ''));
+      throw networkError('ECONNRESET', 'read ECONNRESET');
+    });
+    const target = fallbackClient('https://fixture.test');
+    const firstFailure = ask(target).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const error = await firstFailure;
+    expect(error).toBeInstanceOf(GenerationError);
+    expect((error as GenerationError).status).toBe(0);
+    expect((error as GenerationError).attempts.map((a) => a.status)).toEqual([null, null, null, null, null, null, null, null]);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true, false, false, false, false]);
+
+    const secondFailure = ask(target).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await secondFailure;
+    expect(bodies.slice(8).map(carriesImage)).toEqual([true, true, true, true, false, false, false, false]);
+  });
+
+  it('does not retry without attachments on other status 0 network errors', async () => {
+    for (const [code, detail] of [['ECONNREFUSED', 'connect ECONNREFUSED 127.0.0.1:443'], ['ENOTFOUND', 'getaddrinfo ENOTFOUND fixture.test']] as const) {
+      vi.useFakeTimers();
+      const bodies: string[] = [];
+      vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+        bodies.push(String(init?.body ?? ''));
+        throw networkError(code, detail);
+      });
+      const failure = ask(fallbackClient('https://fixture.test')).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(15_000);
+      const error = await failure;
+      expect(error, code).toBeInstanceOf(GenerationError);
+      expect((error as GenerationError).status, code).toBe(0);
+      expect(bodies.map(carriesImage), code).toEqual([true, true, true, true]);
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not retry without attachments on ECONNRESET after the server already returned HTTP 200', async () => {
+    vi.useFakeTimers();
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ''));
+      const stream = new ReadableStream<Uint8Array>({
+        pull() { throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }); },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    });
+    const target = fallbackClient('https://fixture.test');
+    const failure = target.respond({ model: 'm', input: [] } as unknown as Request, { context, onEvent: () => {} }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const error = await failure;
+    expect(error).toBeInstanceOf(GenerationError);
+    expect((error as GenerationError).attempts.map((a) => a.status)).toEqual([200, 200, 200, 200]);
+    expect(bodies.map(carriesImage)).toEqual([true, true, true, true]);
+  });
+
+  it('does not retry without attachments after streaming events have been emitted', async () => {
+    const emitted: StreamEvent[] = [];
+    const seen: boolean[] = [];
+    class EmitsThenFails extends BaseProvider {
+      async respond(_request: Request, options: GenerateOptions = {}): Promise<Generation> {
+        seen.push((options.context ?? []).some((entry) => Boolean(entry.context.blobs?.length)));
+        options.onEvent?.({
+          type: 'response.output_text.delta', sequence_number: 0, item_id: 'm1', output_index: 0, content_index: 0, delta: 'partial', logprobs: [],
+        } as unknown as StreamEvent);
+        throw new GenerationError('fetch failed (ECONNRESET: read ECONNRESET)', [], null,
+          { instance: 'x', module: 'stub', model: 'm', compatibilityDomain: 'd' }, 0, '',
+          { cause: networkError('ECONNRESET', 'read ECONNRESET') });
+      }
+    }
+    const target = new AttachmentFallback(new EmitsThenFails(), {
+      media, contextOverflow: isContextOverflow, shouldRetryWithoutAttachments: () => true, log: nullLogger(),
+    });
+    await expect(target.respond({ model: 'm', input: [] } as unknown as Request, {
+      context, onEvent: (event) => emitted.push(event),
+    })).rejects.toBeInstanceOf(GenerationError);
+    expect(emitted).toHaveLength(1);
+    expect(seen).toEqual([true]);
+  });
+
+  it('does not retry without attachments when a real Responses stream fails with ECONNRESET after emitting text', async () => {
+    const bodies: string[] = [];
+    const emitted: StreamEvent[] = [];
+    const sse = [
+      `data: ${JSON.stringify({ type: 'response.created', sequence_number: 0, response: { id: 'r1', object: 'response', model: 'm', status: 'in_progress', created_at: 1, output: [] } })}\n\n`,
+      `data: ${JSON.stringify({ type: 'response.output_item.added', sequence_number: 1, output_index: 0, item: { type: 'message', id: 'm1', role: 'assistant', status: 'in_progress', content: [] } })}\n\n`,
+      `data: ${JSON.stringify({ type: 'response.content_part.added', sequence_number: 2, output_index: 0, item_id: 'm1', content_index: 0, part: { type: 'output_text', text: '', annotations: [] } })}\n\n`,
+      `data: ${JSON.stringify({ type: 'response.output_text.delta', sequence_number: 3, output_index: 0, item_id: 'm1', content_index: 0, delta: 'partial', logprobs: [] })}\n\n`,
+    ].join('');
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ''));
+      let sent = false;
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (!sent) { sent = true; controller.enqueue(new TextEncoder().encode(sse)); return; }
+          throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    });
+    const target = fallbackClient('https://fixture.test', { shouldRetryWithoutAttachments: () => true });
+    const error = await target.respond({ model: 'm', input: [] } as unknown as Request, {
+      context, onEvent: (event) => emitted.push(event),
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GenerationError);
+    expect((error as GenerationError).partial).not.toBeNull();
+    expect(emitted.some((e) => e.type === 'response.output_text.delta')).toBe(true);
+    expect(bodies.map(carriesImage)).toEqual([true]);
   });
 });
