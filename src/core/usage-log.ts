@@ -41,8 +41,8 @@ export class UsageLog {
   /** Incremented by clear(); a scan that began before it does not set diskCount. */
   private cleared = 0;
   /**
-   * The records readRange last returned, kept current by append; `loaded` settles when the disk scan
-   * that fills it ends. An append at or past untilMs releases it.
+   * The records readRange last returned plus every append since, whatever its ts; `loaded` settles
+   * when the disk scan that fills it ends. An append at or past untilMs releases it.
    */
   private recent: { sinceMs: number; untilMs: number; records: UsageRecord[]; ids: Set<string | undefined>; loaded: Promise<void> } | null = null;
   constructor(private readonly file: string, private readonly report: (message: string) => void = console.error) {}
@@ -132,10 +132,13 @@ export class UsageLog {
   }
 
   /**
-   * Records on disk and still pending whose ts is at or after sinceMs or unreadable. The first call
-   * scans the ledger once; later calls with the same or a later sinceMs answer from memory, and a
-   * later sinceMs releases the records before it. A record's ts is when its model call started and
-   * it is appended when the call ends, so the file is not in ts order and the scan reads all of it.
+   * Every record on disk or still pending whose ts is at or after sinceMs or unreadable. Records
+   * past untilMs are included, and so is a record appended after the scan with a ts before sinceMs;
+   * the caller filters again. The first call scans the ledger once. Later calls with the same or a
+   * later sinceMs answer from memory, and a later sinceMs releases the records before it. A call
+   * with an earlier sinceMs, or after an append at or past the last call's untilMs, scans again.
+   * A record's ts is when its model call started and it is appended when the call ends, so the
+   * file is not in ts order and the scan reads all of it.
    */
   async readRange({ sinceMs, untilMs }: { sinceMs: number; untilMs: number }): Promise<UsageRecord[]> {
     const since = (record: UsageRecord): boolean => !(Date.parse(record.ts) < sinceMs);
