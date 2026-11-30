@@ -169,7 +169,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   const summary = ui.h('div', 'live-summary');
   const connection = createConnectionButton(ui, (name) => ctx.router.navigate(name ? ['providers', name] : ['providers']));
   // 今日花费:`/api/usage` 部署时区的今天;没有 usage 能力、totals 为 null 或取不到时不显示。
-  // 服务端每次都整本读账本，所以只在挂载时和 main 记下一次调用后重取，过了零点要等下一次调用才换到新的一天。
+  // 只在挂载时和 main 记下一次调用后重取，过了零点要等下一次调用才换到新的一天。
   const cost = ui.button('', { onClick: () => ctx.router.navigate(['usage']) });
   cost.className = 'live-cost';
   cost.hidden = true;

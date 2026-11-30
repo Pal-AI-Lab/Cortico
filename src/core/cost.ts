@@ -356,20 +356,24 @@ function utcMidnight(day: string | null): number {
 }
 
 /**
- * aggregateUsage(records, opts) 会用到的记录：时刻落在请求的日期范围内(含 dailyTokens 往前的窗口),
- * 或 ts 读不出时刻。按时刻比较，两端按 UTC 偏移的极值放宽，多留的记录由 aggregateUsage 按墙钟再筛;
- * 范围一端不限时这一端不筛。opts 要和交给 aggregateUsage 的是同一份(含 now)。
+ * aggregateUsage(records, opts) 会用到的记录所在的时刻范围 [sinceMs, untilMs):请求的日期范围(含 dailyTokens
+ * 往前的窗口)两端按 UTC 偏移的极值放宽，多出的记录由 aggregateUsage 按墙钟再筛;范围一端不限时这一端为 NaN。
+ * opts 要和交给 aggregateUsage 的是同一份(含 now)。
  */
-export function usageRecordFilter(opts: UsageAggregateOptions): (record: UsageRecord) => boolean {
+export function usageRecordRange(opts: UsageAggregateOptions): { sinceMs: number; untilMs: number } {
   const { today, from, to } = requestedDays(opts);
   const end = to ?? today;
   const back = opts.dailyTokenDays !== undefined && opts.dailyTokenDays >= 1 && end !== null ? daysBefore(end, opts.dailyTokenDays - 1) : null;
   const start = from !== null && back !== null && back < from ? back : from;
-  const lo = utcMidnight(start) - WALL_AHEAD_MS;
-  const hi = utcMidnight(to) + DAY_MS + WALL_BEHIND_MS;
+  return { sinceMs: utcMidnight(start) - WALL_AHEAD_MS, untilMs: utcMidnight(to) + DAY_MS + WALL_BEHIND_MS };
+}
+
+/** 时刻落在 usageRecordRange(opts) 内或 ts 读不出时刻的记录。 */
+export function usageRecordFilter(opts: UsageAggregateOptions): (record: UsageRecord) => boolean {
+  const { sinceMs, untilMs } = usageRecordRange(opts);
   return record => {
     const ms = Date.parse(record.ts);
-    return !(ms < lo) && !(ms >= hi);
+    return !(ms < sinceMs) && !(ms >= untilMs);
   };
 }
 
