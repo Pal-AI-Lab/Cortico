@@ -242,15 +242,18 @@ export function compositeColors(
     fam.get(fk)!.push(comp);
   }
   for (const members of fam.values()) {
-    const base = partBaseColor(members[0]![0]!, seats, color);
+    const lead = members[0]![0]!;
+    const base = partBaseColor(lead, seats, color);
     const hsl = hexToHsl(base);
+    // 「其他」与未归属的基色是中性色，饱和度不设下限，分级后仍是灰。
+    const minS = lead.dim === 'type' || seated(lead) ? 18 : 0;
     const n = members.length;
     members.forEach((comp, i) => {
       let col = base;
       if (n > 1) {
         // 明度在 24–82 之间铺开：再深就黑成一片，再浅就白得看不见分界。
         const l = clampNumber(hsl.l - 12 + (i / (n - 1)) * 30, 24, 82);
-        col = hslCss({ h: hsl.h, s: clampNumber(hsl.s, 18, 72), l });
+        col = hslCss({ h: hsl.h, s: clampNumber(hsl.s, minS, 72), l });
       }
       colorOf[compId(comp)] = col;
     });

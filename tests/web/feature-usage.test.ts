@@ -680,6 +680,21 @@ describe('标签与配色', () => {
     expect(Object.values(colors)).toEqual(['#336699', '#111111', '#222222']);
   });
 
+  it('compositeColors：「其他」与未归属再按模型拆时，各级的饱和度不高于中性基色', async () => {
+    const c = (await import(CHART)) as Any;
+    const p = (await import(PALETTE)) as Any;
+    const token = (t: string) => ({ 'ink-dim': '#7b7974', 'line-strong': '#5f5e5a' } as Record<string, string>)[t] ?? '#336699';
+    const models = [{ dim: 'model', key: 'm1' }, { dim: 'model', key: 'm2' }];
+    const fold = { dim: 'world', key: c.FOLD_KEY, keys: ['a', 'b'] };
+    const rest = { dim: 'world', key: c.UNATTRIBUTED_KEY };
+    const colors = c.compositeColors([fold, rest].flatMap((world) => models.map((model) => [world, model])), ['world', 'model'], token);
+    const saturation = (comp: unknown[]) => Number(/^hsl\(\d+,(\d+)%/.exec(colors[c.compId(comp)])![1]);
+    for (const model of models) {
+      expect(saturation([fold, model])).toBeLessThanOrEqual(Math.round(p.hexToHsl('#7b7974').s));
+      expect(saturation([rest, model])).toBeLessThanOrEqual(Math.round(p.hexToHsl('#5f5e5a').s));
+    }
+  });
+
   it('themeColor：读 --token；不是合法 hex 就退 --ink-dim；再不行给一个确定的兜底色', async () => {
     const { themeColor } = (await import(LABELS)) as Any;
     const doc = new FakeDoc();
