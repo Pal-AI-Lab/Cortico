@@ -123,7 +123,7 @@ export function renderEventLines(events: EventEnvelope[]): string {
   return events.map((e) => e.text).join('\n');
 }
 
-/** 折叠窗口:同一 (area, event|msg 模板) 的 warn/error 在窗口内只落第一条,窗口末补一条计数。 */
+/** 折叠窗口:同一 (area, event|msg 模板, 错误文本模板) 的 warn/error 在窗口内只落第一条,窗口末补一条计数。 */
 const FOLD_MS = 30_000;
 /** 同一 key 的错误上下文快照写入间隔 */
 const INCIDENT_GAP_MS = 60_000;
@@ -182,8 +182,15 @@ function parseAreaLevels(spec: string): Array<{ prefix: string; level: LogLevel 
   return out.sort((a, b) => b.prefix.length - a.prefix.length);
 }
 
-function foldKey(input: { area: string; event?: string; msg: string }): string {
-  return `${input.area}|${input.event ?? input.msg.replace(/\d+(\.\d+)?/g, '#').slice(0, 80)}`;
+function foldTemplate(text: string): string {
+  return text.replace(/\d+(\.\d+)?/g, '#').slice(0, 80);
+}
+
+/** 错误文本取 record.err 的 message,或 data 里字符串类型的 err / error 字段。 */
+function foldKey(input: Pick<LogRecord, 'area' | 'event' | 'msg' | 'err' | 'data'>): string {
+  const bag = input.data as { err?: unknown; error?: unknown } | null | undefined;
+  const error = input.err?.message ?? (typeof bag?.err === 'string' ? bag.err : typeof bag?.error === 'string' ? bag.error : '');
+  return `${input.area}|${input.event ?? foldTemplate(input.msg)}|${foldTemplate(error)}`;
 }
 
 function slug(text: string): string {
