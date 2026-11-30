@@ -27,6 +27,23 @@ with a coding agent. Pull requests that fail this requirement are closed.
 - Persona content (constitutions, notes, memories, people files) is not accepted and is not
   covered by the license.
 
+## What is declined
+
+- Features for the bundled Worlds. They are reference implementations of the World contract; a
+  feature one deployment wants is kept in a fork or published as an extension. Their bugs are
+  fixed.
+- Shell features for the WebUI: managing several instances, accounts, a remote console. A
+  product that needs them builds its own frontend on the HTTP API (AGENTS.md section 3).
+- Workarounds for one machine's environment. When other programs fail the same way there (a
+  proxy, security software, a driver), the reply names the cause and what the user can do, and
+  the code stays as it is.
+- Mechanisms that decide for the model: code that gives up, switches strategy or drops events on
+  the agent's behalf. A World or a tool reports what happened, and the model decides.
+- Compatibility for one model service in shared code. Where a service deviates from its
+  protocol, its provider handles it, behind an option that is off unless that provider turns it
+  on. The shared conversion and transport code changes only for input the protocol's reference
+  service also rejects.
+
 ## Limits and guards
 
 A cap, a queue bound, a timeout or a retry is accepted only with evidence that the failure it
@@ -35,6 +52,12 @@ derivation from the path it protects, naming what produces the load and what dra
 the path cannot reach is dead code asserting a risk the code does not have; one that discards
 real work when it fires says which work and why that is the better outcome. Looking safer is not
 a reason.
+
+The same holds for a fallback or a defensive branch. A fix covers the failure that was reported.
+Lines that guard a neighbouring case nobody has observed go in their own pull request with their
+own evidence, or are left out. A reset connection or a timeout says a request did not complete
+and nothing about why; code does not treat one as the service refusing what the request
+carried.
 
 ## Before opening an issue
 
@@ -75,6 +98,30 @@ pnpm typecheck:web
   vocabulary, config keys, Memory layout) ships with a migration: dry-run by default, backup
   before writing, atomic replace, existing cursors stay valid. Users are never asked to clear
   their data.
+- A pull request that removes or hides something a user can see says so in its description.
+- A test runs the real component (AGENTS.md section 5). One that hand-builds a stand-in for the
+  environment, such as a fake window or a fake animation clock, and asserts against the
+  stand-in is not accepted.
+
+## Replying and merging
+
+For anyone who answers issues, reviews or merges.
+
+- What is built, and how much of a request, is the maintainer's decision. Until it is made, a
+  reply states what was verified and what is needed from the reporter. It announces no plan and
+  rules no part of the request out.
+- A cause named in a reply is checked against the evidence in the thread: the attached
+  diagnostics, the run directory lines, the code. Reports are often written with a model, so
+  the function names, line numbers and causes they give are verified before being repeated.
+- A failure attributed to an upstream service is reproduced against that service directly
+  before code changes for it.
+- A fix that has shipped is named by its version. One that has not is "the next release".
+- One person merges into `main` at a time. Before merging someone else's pull request, read
+  its current commits and comments again; if someone has pushed, commented or asked a question
+  that is still open, it waits.
+- Check the base branch before merging. In a stack, retarget the pull requests above to `main`
+  first and delete branches only after the whole stack is in.
+- PR Gate reports as inline review comments. A passing check does not mean there are none.
 
 ## Conduct
 
