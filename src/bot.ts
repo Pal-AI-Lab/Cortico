@@ -33,7 +33,7 @@ import { RESERVED_FRAME_NAMES } from './core/loop.ts';
 import type { ResponseClient } from './core/generation.ts';
 import { acquireInstanceLock, type InstanceLock } from './core/instance-lock.ts';
 import { assembleSystemSegments, envPromptOverridePath, envPromptTemplateSource, renderWorldEnvPrompt, type EnvPromptDirs, type EnvPromptOrigin } from './core/prefix.ts';
-import { aggregateUsage, usageRecordFilter } from './core/cost.ts';
+import { aggregateUsage, usageRecordFilter, usageRecordRange } from './core/cost.ts';
 import { createUsageRates } from './core/usage-rates.ts';
 import { DeadlineError, nowIso, withDeadline, readTextFile } from './core/util.ts';
 import { closeRun } from './core/run.ts';
@@ -1048,7 +1048,11 @@ export function createBot<C extends CoreConfig>(
         aggregate: async (opts) => {
           const { rates, sources } = await liveRates.resolve();
           const options = { ...opts, timezone: core.config.timezone, rates, now: new Date() };
-          return { ...aggregateUsage(await core.usageLog.readAll(usageRecordFilter(options)), options), rateSources: sources };
+          // 只查今天的请求由控制台页在每次模型调用后发出，记录由 usageLog 留在内存里;其余范围读整本账本。
+          const records = opts.days === 1 && opts.dailyTokenDays === undefined
+            ? await core.usageLog.readRange(usageRecordRange(options))
+            : await core.usageLog.readAll(usageRecordFilter(options));
+          return { ...aggregateUsage(records, options), rateSources: sources };
         },
         status: () => core.usageLog.status(),
       },

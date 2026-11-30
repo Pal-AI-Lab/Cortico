@@ -6,7 +6,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { nowIso, parseTimeIn, readTextFile } from '../../src/core/util.ts';
+import { nowIso, parseTimeIn, readTextFile, Runlog } from '../../src/core/util.ts';
+import type { LogRecord } from '../../src/core/types.ts';
 
 const dirs: string[] = [];
 
@@ -83,5 +84,20 @@ describe('nowIso / parseTimeIn', () => {
     expect(parseTimeIn('America/Chicago', '2026-03-08T03:30')).toBe(Date.parse('2026-03-08T03:30:00-05:00'));
     expect(parseTimeIn('Asia/Shanghai', '2026-07-16T12:10:00Z')).toBe(Date.parse('2026-07-16T12:10:00Z'));
     expect(parseTimeIn('Asia/Shanghai', 'yesterday')).toBeNaN();
+  });
+});
+
+describe('Runlog 折叠', () => {
+  it('同一 area 同一 msg 的 warn 按错误文本分组:文本不同各写一条,相同的折进第一条', () => {
+    const runlog = new Runlog(null, { stdout: false });
+    const written: LogRecord[] = [];
+    runlog.onWrite((record) => written.push(record));
+    const log = runlog.logger('provider');
+    log.warn('attempt failed; retrying', { ordinal: 1, err: 'upstream 550' });
+    log.warn('attempt failed; retrying', { ordinal: 2, err: 'fetch failed (ECONNRESET: read ECONNRESET)' });
+    log.warn('attempt failed; retrying', { ordinal: 3, err: 'upstream 550' });
+    log.warn('attempt failed; retrying', new Error('socket hang up'));
+    expect(written.map((record) => (record.data as { ordinal?: number } | undefined)?.ordinal ?? record.err?.message))
+      .toEqual([1, 2, 'socket hang up']);
   });
 });
