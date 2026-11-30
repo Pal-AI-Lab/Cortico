@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, appendFileSync, writeFileSync, readFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { UsageLog } from '../../src/core/usage-log.ts';
+import { aggregateUsage, usageRecordFilter, usageRecordRange, type UsageAggregateOptions } from '../../src/core/cost.ts';
 import type { UsageRecord } from '../../src/core/types.ts';
 
 let dir: string;
@@ -98,5 +99,40 @@ describe('UsageLog', () => {
     log.flush(); log.flush();
     expect(log.status()).toEqual({pending:0,error:null});
     expect(await new UsageLog(join(blocked,'usage.jsonl')).readAll()).toHaveLength(2);
+  });
+
+  const at = (ts: string): UsageRecord => ({ ...rec(1), ts });
+  const today = (now: string): UsageAggregateOptions => ({ bucket: 'day', days: 1, timezone: 'Asia/Shanghai', now: new Date(now) });
+  const scanned = async (opts: UsageAggregateOptions) => aggregateUsage(await new UsageLog(file).readAll(usageRecordFilter(opts)), opts);
+
+  it('readRange 第一次之后不再读盘:只查今天的汇总与整本扫描相同，之后追加的记录算在内', async () => {
+    const log = new UsageLog(file);
+    for (const ts of ['2026-07-16T12:00:00+08:00', '2026-07-19T09:00:00+08:00', '2026-07-19T11:00:00+08:00']) log.append(at(ts));
+    const opts = today('2026-07-19T20:00:00+08:00');
+    expect(aggregateUsage(await log.readRange(usageRecordRange(opts)), opts)).toEqual(await scanned(opts));
+    log.append(at('2026-07-19T19:00:00+08:00'));
+    const expected = await scanned(opts);
+    expect(expected.totals.calls).toBe(3);
+    writeFileSync(file, '');
+    expect(aggregateUsage(await log.readRange(usageRecordRange(opts)), opts)).toEqual(expected);
+  });
+
+  it('readRange 过零点后放掉新范围之前的记录;追加的记录越过范围末端后重新读盘', async () => {
+    const log = new UsageLog(file);
+    for (const ts of ['2026-07-19T11:00:00+08:00', '2026-07-19T19:00:00+08:00']) log.append(at(ts));
+    await log.readRange(usageRecordRange(today('2026-07-19T23:50:00+08:00')));
+    log.append(at('2026-07-20T00:10:00+08:00'));
+    // 07-20 的范围从 07-19T18:00+08:00 起:比 UTC 零点早 14 小时。
+    const next = today('2026-07-20T00:20:00+08:00');
+    const held = await log.readRange(usageRecordRange(next));
+    expect(held.map((r) => r.ts)).toEqual(['2026-07-19T19:00:00+08:00', '2026-07-20T00:10:00+08:00']);
+    expect(aggregateUsage(held, next)).toEqual(await scanned(next));
+    // 07-20 的范围到 07-21T20:00+08:00 为止。
+    log.append(at('2026-07-22T08:00:00+08:00'));
+    log.append(at('2026-07-22T09:00:00+08:00'));
+    const later = today('2026-07-22T10:00:00+08:00');
+    const reread = await log.readRange(usageRecordRange(later));
+    expect(reread.map((r) => r.ts)).toEqual(['2026-07-22T08:00:00+08:00', '2026-07-22T09:00:00+08:00']);
+    expect(aggregateUsage(reread, later)).toEqual(await scanned(later));
   });
 });
