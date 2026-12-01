@@ -249,6 +249,7 @@ const LIST_FILES: Omit<ToolDef, 'handler'> = {
 const GLOB_FILES: Omit<ToolDef, 'handler'> = {
   name: 'glob_files',
   description: 'Find files in your workspace by name pattern, most recently modified first, each with its size and last-modified date. '
+    + 'Supply a non-empty glob_pattern (or its alias pattern). '
     + 'Patterns not starting with **/ get it prepended, so *.md matches everywhere; '
     + 'use a directory prefix to narrow (minecraft/worlds/*/目标.md, viewers/**/1234*.md).',
   tags: ['read'],
@@ -256,9 +257,11 @@ const GLOB_FILES: Omit<ToolDef, 'handler'> = {
     type: 'object',
     properties: {
       glob_pattern: { type: 'string', description: 'Glob such as *.md, notes/**/*.md, viewers/**/1234*.md.' },
+      pattern: { type: 'string', description: 'Alias for glob_pattern.' },
       target_directory: { type: 'string', description: 'Directory relative to your workspace to search under. Omit for the whole workspace.' },
+      path: { type: 'string', description: 'Alias for target_directory.' },
     },
-    required: ['glob_pattern'],
+    required: [],
   },
 };
 
@@ -572,9 +575,12 @@ function globTool(host: WorkspaceHost): ToolDef {
   return {
     ...GLOB_FILES,
     handler: async (args) => {
-      const pattern = String(args.glob_pattern ?? '');
-      const dir = typeof args.target_directory === 'string' ? args.target_directory : '';
-      if (!pattern) return '[glob failed] glob_pattern 不能为空';
+      const rawPattern = args.glob_pattern !== undefined ? args.glob_pattern : args.pattern;
+      const pattern = typeof rawPattern === 'string' ? rawPattern : '';
+      const dir = typeof args.target_directory === 'string'
+        ? args.target_directory
+        : (typeof args.path === 'string' ? args.path : '');
+      if (!pattern) return '[glob failed] glob_pattern 或 pattern 不能为空';
       let root: string;
       try {
         root = host.memory.insideWorkspace(dir || '.');

@@ -1,5 +1,5 @@
 /** 验证文件工具回执与实际文件内容、路径、行区间及改动统计一致。 */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
@@ -9,6 +9,8 @@ import { CORMINI_CONTEXT_DEFAULTS, Cormini } from '../../bots/cormini/persona/pe
 import { GitWorkspaceMemory, globToRegExp, writeBlockReason } from '../../bots/cormini/persona/memory.ts';
 import { workspaceInvoke } from '../../bots/cormini/persona/webUiSurface.ts';
 import { nullLogger } from '../../src/core/util.ts';
+import { responseRequest } from '../../src/protocol/open-responses/context-helpers.ts';
+import { ResponsesProvider } from '../../src/providers/openai-responses-compat/native.ts';
 
 /** 临时目录所在的卷会不会给 .git 生成 8.3 短名 GIT~1(fsutil 8dot3name 可以关掉它)。 */
 const SHORT_NAMES = (() => {
@@ -297,6 +299,46 @@ describe('glob_files:按名找,最近改过的在前', () => {
     expect(await run('glob_files', { glob_pattern: '*.json' })).toBe('没有匹配 *.json 的文件');
     expect(await run('glob_files', { glob_pattern: '*.md', target_directory: 'nope' })).toContain('[glob failed]');
     expect(await run('glob_files', { glob_pattern: '' })).toContain('[glob failed]');
+    expect(await run('glob_files', {})).toBe('[glob failed] glob_pattern 或 pattern 不能为空');
+  });
+
+  it('兼容 pattern/path 别名，原参数仍然优先', async () => {
+    expect(paths(await run('glob_files', { pattern: '*.md', path: 'notes' }))).toEqual(['notes/a.md']);
+    expect(paths(await run('glob_files', { pattern: 'deep/**/*.md' }))).toEqual(['deep/x/c.md']);
+    expect(paths(await run('glob_files', {
+      glob_pattern: '*.md', pattern: '*.txt', target_directory: 'notes', path: 'deep',
+    }))).toEqual(['notes/a.md']);
+    expect(await run('glob_files', { pattern: '*.md', path: '..' })).toContain('[glob failed]');
+  });
+
+  it('Responses 工具声明同时公布两套参数，允许只传别名', async () => {
+    const tool = p.declareSessions()[0].tools().find(({ name }) => name === 'glob_files')!;
+    const request = responseRequest({ model: 'fixture', thinking: false }, [], [tool]);
+    let wireBody = '';
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      wireBody = String(init.body);
+      return Response.json({ id: 'fixture-response', model: 'fixture', status: 'completed', output: [] });
+    });
+    try {
+      await new ResponsesProvider({ baseUrl: 'https://fixture.test' }).respond(request);
+      expect(JSON.parse(wireBody).tools).toEqual([{
+        type: 'function',
+        name: 'glob_files',
+        description: expect.stringContaining('Supply a non-empty glob_pattern (or its alias pattern).'),
+        parameters: {
+          type: 'object',
+          properties: {
+            glob_pattern: expect.objectContaining({ type: 'string' }),
+            pattern: expect.objectContaining({ type: 'string' }),
+            target_directory: expect.objectContaining({ type: 'string' }),
+            path: expect.objectContaining({ type: 'string' }),
+          },
+          required: [],
+        },
+      }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('globToRegExp:** 跨目录、* 不跨、? 单字、{} 择一', () => {
