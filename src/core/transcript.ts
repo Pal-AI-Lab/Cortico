@@ -1,14 +1,14 @@
 /**
  * 主 session 的追加记录，保存在 data/runs/<run>/transcript.jsonl。
  * session-main.jsonl 会在上下文替换时重写；本文件保留每次追加的正文，
- * 并在交接、清空和前缀重载时写入边界记录。
+ * 并在上下文重写时写入边界记录。
  */
 import { appendFileSync } from 'node:fs';
 import type { ContextRecord } from '../protocol/open-responses/context.ts';
 import { currentAnchors } from './log-context.ts';
 import { nowIso, SYSTEM_TIMEZONE } from './util.ts';
 
-export type TranscriptBoundary = 'handoff' | 'clear' | 'prefix-reload' | 'ephemeral-drop' | 'orphan-result-drop';
+export type TranscriptBoundary = 'handoff' | 'clear' | 'prefix-reload' | 'ephemeral-drop' | 'orphan-result-drop' | 'internal-no-op-drop';
 
 export interface TranscriptItemRecord {
   kind: 'item';

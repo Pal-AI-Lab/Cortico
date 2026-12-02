@@ -1,6 +1,6 @@
 import { message, record, functionCall, functionResult, responseRecords, withText, type ContextRecord, type Item } from '../protocol/open-responses/context.ts';
 import { hasRole, textOf, withoutPastReasoning, responseRequest, usageCounters } from '../protocol/open-responses/context-helpers.ts';
-import type { StreamEvent } from '../protocol/open-responses/index.ts';
+import type { OutputItem, StreamEvent } from '../protocol/open-responses/index.ts';
 import { GenerationError, type ResponseClient, type TokenMeters } from './generation.ts';
 /**
  * MainLoop 执行 receivesEvents=true 的常驻 session。
@@ -359,6 +359,8 @@ export class MainLoop {
   private currentRound: Flight | null = null;
   /** preempt 或 interrupt 到达时没有可取消的轮：下一次模型请求前先接收已就绪的事件。 */
   private takeReadyBeforeRequest = false;
+  private openingReason: SessionOpeningReason | null = null;
+  private readonly reconnectOpenings = new WeakSet<EventEnvelope>();
   /** 每次 stop 都使此前捕获的异步 continuation 永久失效。 */
   private generation = 0;
   private stopped = false;
@@ -649,12 +651,12 @@ export class MainLoop {
    * 内部行合成一条 user 消息；外部正文按 eventDelivery 进入合成工具回执或同一条 user 消息。
    * round 是批内轮间投递时的当前轮序号。
    */
-  private async deliverBatch(batch: WakeItem[], generation: number, round?: number): Promise<boolean> {
-    if (!this.active(generation)) return false;
+  private async deliverBatch(batch: WakeItem[], generation: number, round?: number): Promise<{ changed: boolean; noOpWake: boolean } | null> {
+    if (!this.active(generation)) return null;
     this.enterPhase('delivering', { round });
     const { session, persona, store, cfg, log } = this.d;
     const projections = this.prepareCandidateProjections(batch, generation);
-    if (!this.active(generation)) return false;
+    if (!this.active(generation)) return null;
     // 已调用候选处理函数的原始事件均标记已处理，含选中与丢弃项。
     // 尚未交给处理函数的候选继续阻止水位推进。
     for (const item of batch) {
@@ -685,7 +687,7 @@ export class MainLoop {
       const deferred = batch[index].deferred;
       if (!deferred) continue;
       const rendered = await this.renderDeferred(deferred, generation);
-      if (!this.active(generation)) return false;
+      if (!this.active(generation)) return null;
       if (rendered === null) continue; // 未生成正文，不归档、不投递。
       const body = typeof rendered === 'string' ? { text: rendered } : rendered;
       const blobs = this.d.blobs.intern(body.blobs);
@@ -732,7 +734,7 @@ export class MainLoop {
     if (events.length > 0 && inUser) lines.push(renderEventLines(events));
     // 仅当整条消息都可清除时标记 ephemeral，混合消息需保留其他内容。
     const ephemeral = ephemeralCount > 0 && ephemeralCount === internals.length && events.length === 0;
-    if (!this.active(generation)) return false;
+    if (!this.active(generation)) return null;
     this.dropEphemeral();
     const appendedFrom = session.records.length;
     if (lines.length > 0) {
@@ -754,7 +756,11 @@ export class MainLoop {
     this.notifySettled(delivered, 'delivered');
     const changed = lines.length > 0 || events.length > 0;
     if (changed) this.batchesHandled++;
-    return changed;
+    const noOpWake = round === undefined && this.d.decl.dropNoOpInternalTurns === true
+      && events.length === 0 && batch.every(item => (item.event ?? item.deferred)?.origin === 'internal')
+      && internals.every(event => !event.blobs?.length && event.source === 'persona'
+        && (event.type === 'tick' || this.reconnectOpenings.has(event)));
+    return { changed, noOpWake };
   }
 
   /** 候选选择由来源 World 决定；Core 组批、校验来源引用并收集输出。 */
@@ -943,10 +949,13 @@ export class MainLoop {
   /** session 开场时调用 Persona 钩子；未注入时不添加开场文本。 */
   private pushOpening(reason: SessionOpeningReason): void {
     const { persona, log } = this.d;
+    this.openingReason = reason;
     try {
       persona.onOpening?.({ reason });
     } catch (e) {
       log.warn('onOpening钩子异常', { err: e });
+    } finally {
+      this.openingReason = null;
     }
   }
 
@@ -1065,7 +1074,7 @@ export class MainLoop {
   async run(): Promise<void> {
     if (!this.activeNow()) return;
     const generation = this.generation;
-    const { bus, log, persona, decl } = this.d;
+    const { bus, log, persona, decl, session } = this.d;
     this.running = true;
     try {
       this.mainTrack = this.d.tracker?.open(decl.id, decl.label, {
@@ -1100,11 +1109,29 @@ export class MainLoop {
         this.processingBatch = true;
         this.takeReadyBeforeRequest = false;
         try {
-          const changed = await this.deliverBatch(batch, generation);
+          const prefix = session.records;
+          const turnStartIndex = prefix.length;
+          const { anchor, openingTokens, openingPending } = this;
+          const delivery = await this.deliverBatch(batch, generation);
           if (!this.active(generation)) break;
-          if (changed) {
-            await this.rounds(generation);
+          if (delivery?.changed) {
+            // 投递会清理旧 ephemeral 项。旧前缀仍在原位时，才能按原下标截断。
+            const mayDrop = delivery.noOpWake && session.records[turnStartIndex - 1] === prefix[turnStartIndex - 1];
+            const drop = await this.rounds(generation, mayDrop);
             if (!this.active(generation)) break;
+            if (drop) {
+              const dropped = session.records.length - turnStartIndex;
+              try {
+                session.reset(prefix);
+                this.anchor = anchor;
+                this.openingTokens = openingTokens;
+                this.openingPending = openingPending;
+                this.newInput.length = 0;
+                this.d.transcript?.boundary('internal-no-op-drop', { turnStartIndex, dropped });
+              } catch (err) {
+                log.warn('空转上下文截断失败，保留本批上下文', { err });
+              }
+            }
             this.enterPhase('idle');
             // 先执行本批登记的交接请求，再运行批末钩子与容量检查。
             await this.flushRequestedHandoff(generation);
@@ -1139,10 +1166,10 @@ export class MainLoop {
   }
 
   /** 本批模型调用共享 sess 关联字段；每轮更新 round、resp 和 call。 */
-  private rounds(generation: number): Promise<void> {
+  private rounds(generation: number, mayDrop: boolean): Promise<true | void> {
     return withAnchors({ sess: this.d.decl.id }, async () => {
       try {
-        await this.roundsInScope(generation);
+        return await this.roundsInScope(generation, mayDrop);
       } finally {
         this.currentRound = null;
       }
@@ -1157,7 +1184,7 @@ export class MainLoop {
     }
   }
 
-  private async roundsInScope(generation: number): Promise<void> {
+  private async roundsInScope(generation: number, mayDrop: boolean): Promise<true | void> {
     const { llm, session, log, bus, decl } = this.d;
     const schemas = this.getToolSchemas();
     const caps = decl.rounds();
@@ -1180,6 +1207,7 @@ export class MainLoop {
         this.takeReadyBeforeRequest = false;
         const ready = bus.takeIfReady();
         if (ready) {
+          mayDrop = false;
           await this.deliverBatch(ready, generation, round);
           if (!this.active(generation)) return;
         }
@@ -1252,13 +1280,33 @@ export class MainLoop {
           round: roundNo, outcome, llmMs, ttftMs, outputTokens: meters?.output ?? null, toolMs, ...extra,
         } });
       };
+      let silentTurn = mayDrop && round === 1;
+      let streamedCall: { id: string; name: string } | undefined;
       // 生成请求一律流式:onEvent 总是传给 provider。外化判定、提前派发和 tap 只在有 tap 时运行。
       const onEvent = (event: StreamEvent): void => {
         if (!this.active(generation) || flight.controller.signal.aborted) return;
         if (event.type === 'response.created') setAnchors({ resp: event.response.id });
         if (ttftMs === null && ('delta' in event || event.type === 'response.output_item.added')) ttftMs = Date.now() - roundStart;
+        if (silentTurn) {
+          if ((event.type === 'response.output_item.added' || event.type === 'response.output_item.done') && event.item) {
+            silentTurn = isSilentTurnItem(event.item);
+            if (event.item.type === 'function_call') {
+              const { call_id: id, name } = event.item;
+              silentTurn &&= !streamedCall || (streamedCall.id === id && streamedCall.name === name);
+              streamedCall = { id, name };
+            }
+          } else if (event.type === 'response.content_part.added' || event.type === 'response.content_part.done') {
+            silentTurn = event.part.type === 'reasoning_text' || isEmptyOutputText(event.part);
+          } else if ((event.type === 'response.output_text.delta' && event.delta.length > 0)
+            || (event.type === 'response.output_text.done' && event.text.length > 0)
+            || event.type === 'response.output_text.annotation.added'
+            || event.type === 'response.refusal.delta' || event.type === 'response.refusal.done') {
+            silentTurn = false;
+          }
+        }
         if (!tap) return;
         const tappedEffect = tap.externalizes ? tap.externalizes(event) : defaultExternalizes(event);
+        if (tappedEffect) silentTurn = false;
         if (tappedEffect || (event.type === 'response.output_item.done' && event.item?.type === 'function_call' && event.item.status === 'completed')) flight.externalized = true;
         eager?.onEvent(event);
         try { tap.onEvent(event); } catch (error) { log.warn('outputTap.onEvent异常', { err: error }); }
@@ -1284,6 +1332,12 @@ export class MainLoop {
           llmMs = Date.now() - llmStart;
         }
         assistant = responseRecords(res.response, res.origin);
+        if (silentTurn) {
+          const calls = res.response.output.filter(item => item.type === 'function_call');
+          silentTurn = res.response.status === 'completed' && calls.length === 1
+            && res.response.output.every(isSilentTurnItem)
+            && (!streamedCall || (streamedCall.id === calls[0].call_id && streamedCall.name === calls[0].name));
+        }
         sources.output = this.outputSources(assistant);
         if (res.response.status === 'incomplete') {
           incomplete = { kind: 'response-incomplete', responseId: res.response.id,
@@ -1484,6 +1538,7 @@ export class MainLoop {
           if (pastBarrier && !streamedNames.includes(def.name)) streamedNames.push(def.name);
           if (def.barrierAfter) barrierHit = true;
           if (def.endsTurn) turnEnded = true;
+          if (silentTurn) silentTurn = def.allowsNoOpTurnDrop === true && !def.streamsOutput && !out.failed && !out.blobs?.length;
         }
         if (out.text.length > LARGE_RESULT_WARN_CHARS) {
           log.warn('工具回执过长,体积归 World 管', { tool: call.name, chars: out.text.length, limit: LARGE_RESULT_WARN_CHARS });
@@ -1533,6 +1588,7 @@ export class MainLoop {
       if (turnEnded) {
         noteRound('ended', { toolCalls: calls.length, arrived: arrived.length });
         this.finishTurn();
+        if (silentTurn && !flight.interrupted && arrived.length === 0) return true;
         return;
       }
       if (round >= caps.hard) {
@@ -2118,6 +2174,9 @@ export class MainLoop {
   injectInternal(text: string, kind = 'notice', blobs?: BlobInput[]): void {
     if (!this.activeNow()) return;
     const item = this.internalItem('persona', kind, text, blobs);
+    if (this.d.decl.dropNoOpInternalTurns && kind === 'opening' && this.openingReason === 'restarted') {
+      this.reconnectOpenings.add(item.event);
+    }
     if (this.deliveryCollector) {
       this.deliveryCollector.push(item.event);
       return;
@@ -2236,6 +2295,15 @@ export class MainLoop {
       this.d.log.error('关机时工具调用配对记录写入失败', { callIds: failed });
     }
   }
+}
+
+function isSilentTurnItem(item: OutputItem): boolean {
+  return item.type === 'reasoning' || item.type === 'function_call'
+    || (item.type === 'message' && item.role === 'assistant' && item.content.every(isEmptyOutputText));
+}
+
+function isEmptyOutputText(part: Extract<OutputItem, { type: 'message' }>['content'][number]): boolean {
+  return part.type === 'output_text' && part.text.length === 0 && part.annotations.length === 0;
 }
 
 /** 工具参数解析:非法 JSON 返回 null(两条执行路径共用,回执措辞由调用方给) */

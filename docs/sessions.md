@@ -17,6 +17,7 @@ Persona 声明,Core 只把 `role` 当分类标签。
 | `persistent` | 是否落盘;临时 fork 不落 |
 | `receivesEvents` | 是否接收事件投递 |
 | `eventDelivery` | 事件以 `tool` 回执还是 `user` 消息进入上下文 |
+| `dropNoOpInternalTurns` | 是否丢弃空转的心跳和重连上下文，默认关闭 |
 | `outputTap` | 输出流的旁路(演出、字幕) |
 | `tools()` | 这个 session 可用的工具 |
 
@@ -34,6 +35,11 @@ Persona 声明,Core 只把 `role` 当分类标签。
 可取消的轮,事件在下一次模型请求前送入。
 
 ## 上下文与交接
+
+启用 `dropNoOpInternalTurns` 后，只有 `tick` 或 `onOpening({ reason: 'restarted' })` 注入的 `opening`
+参与投递、单轮顺利完成且仅执行纯结束工具的无正文批次，才可删除本批追加的上下文。
+纯结束工具声明 `endsTurn` 和 `allowsNoOpTurnDrop`，其 handler 只能返回结束回执。
+参考 Persona 的 `end_turn` 符合此契约。事件水位、事件库、运行日志、transcript 和用量账本保留该批记录。
 
 Core 的输入上限为 `hardTokens = max(0, 生效窗口 − (spec.maxTokens ?? 0))`。生效窗口取服务探测值与配置的
 `contextWindow` 中的较小者；两者都缺失时不设置此上限。超过上限或服务拒绝超长输入时(413 请求体过大也算),

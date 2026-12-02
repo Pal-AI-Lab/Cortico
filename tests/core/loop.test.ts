@@ -16,14 +16,16 @@ import { JsonlEventStore } from '../../src/core/event-store.ts';
 import { CoreState } from '../../src/core/state.ts';
 import { estimateMessagesTokens, estimateTokens, nullLogger } from "./fixture-util.ts";
 import { ToolCallLog } from '../../src/core/tool-log.ts';
-import { Transcript } from '../../src/core/transcript.ts';
+import { Transcript, type TranscriptRecord } from '../../src/core/transcript.ts';
 import { LLMError, LLMStreamAborted } from './fixture-errors.ts';
 import { SessionTracker } from '../../src/core/sessions.ts';
+import { UsageLog } from '../../src/core/usage-log.ts';
+import { Runlog } from '../../src/core/util.ts';
 import { ABORT_PREEMPTED, ABORT_SHUTDOWN, INTERRUPTED_WHILE_RUNNING, NOT_EXECUTED_BARRIER, NOT_EXECUTED_INTERRUPTED, SHUTDOWN_INTERRUPTED, streamedPastBarrier } from '../../src/core/markers.ts';
 import type { UsageRecord, Persona } from '../../src/core/types.ts';
 import type { ChatMessage, LLMDelta } from './fixture-types.ts';
 import { functionCall, functionResult, type ContextRecord } from '../../src/protocol/open-responses/context.ts';
-import type { Logger, CandidateProjector, EventEnvelope, RunPhase, World, WorldHost, ToolDef } from '../../src/core/types.ts';
+import type { Logger, CandidateProjector, EventEnvelope, RunPhase, World, WorldHost, ToolDef, OutputTap as NativeOutputTap } from '../../src/core/types.ts';
 import type { BotConfig } from '../../bots/corti-soulmate/assemble.ts';
 import {
   activeSpec,
@@ -76,8 +78,10 @@ interface RigOptions {
   preState?: (state: CoreState, store: JsonlEventStore) => void;
   /** 事件正文怎么进上下文(缺省=声明里不写,即 tool 帧投递) */
   eventDelivery?: 'tool' | 'user';
+  dropNoOpInternalTurns?: boolean;
   /** 输出旁路(缺省=声明里不写) */
   outputTap?: OutputTap;
+  nativeOutputTap?: NativeOutputTap;
   /** 模型工具调用流水(缺省=不接) */
   toolLog?: ToolCallLog;
   transcript?: Transcript;
@@ -123,7 +127,8 @@ function makeRig(opts: RigOptions = {}) {
     hardHint: opts.hardHint,
     mainPatch: {
       ...(opts.eventDelivery ? { eventDelivery: opts.eventDelivery } : {}),
-      ...(opts.outputTap ? { outputTap: opts.outputTap } : {}),
+      ...(opts.dropNoOpInternalTurns !== undefined ? { dropNoOpInternalTurns: opts.dropNoOpInternalTurns } : {}),
+      outputTap: opts.nativeOutputTap ?? opts.outputTap,
     },
   });
   if (opts.hooks) Object.assign(persona, opts.hooks);
@@ -2927,9 +2932,214 @@ describe("MainLoop endsTurn", () => {
     tags: ['flow'],
     barrierAfter: true,
     endsTurn: true,
+    allowsNoOpTurnDrop: true,
     parameters: { type: 'object', properties: {} },
     handler: async () => '[turn ended]',
   };
+
+  it('纯心跳只调用 end_turn 时恢复磁盘上下文与请求前缀，保留事件水位和审计记录', async () => {
+    const audit = makeTmpDir();
+    try {
+      const transcriptFile = join(audit.dir, 'transcript.jsonl');
+      const transcript = new Transcript(transcriptFile);
+      const usageFile = join(audit.dir, 'usage.jsonl');
+      const usageLog = new UsageLog(usageFile);
+      const runFile = join(audit.dir, 'log.jsonl');
+      const runlog = new Runlog(runFile, { stdout: false });
+      let idle = 0;
+      rig = makeRig({
+        silent: true,
+        dropNoOpInternalTurns: true,
+        worlds: [makeFakeIO('test', [endTurn])],
+        hooks: { onIdle: () => { idle++; } },
+        log: runlog.logger('core'),
+        transcript,
+        tracker: new SessionTracker('UTC', row => usageLog.append(row)),
+      });
+      rig.session.onAppend((record, index) => transcript.item(record, index));
+      const inputs: NonNullable<Exclude<Request['input'], string>>[] = [];
+      const respond = rig.llm.respond.bind(rig.llm);
+      rig.llm.respond = (request, options) => {
+        if (!Array.isArray(request.input)) throw new Error('expected an array of model input items');
+        inputs.push(structuredClone(request.input));
+        return respond(request, options);
+      };
+      rig.llm.usage = { promptTokens: 50, completionTokens: 10, cacheHitTokens: 0, cacheMissTokens: 50 };
+      rig.llm.script(textReply('Earlier turn'), {
+        ...toolReply([{ name: 'end_turn', id: 'heartbeat-end' }]),
+        reasoning_content: 'Internal reasoning',
+      });
+      rig.start();
+      const previous = rig.pushEvent('Earlier event');
+      await until(() => idle === 1);
+
+      const snapshot = rig.session.records;
+      const gauge = rig.loop.contextGauge();
+      const prefixLength = rig.loop.outboundMessages().length;
+      const sessionFile = join(rig.tmp.dir, 'session-main.jsonl');
+      const saved = readFileSync(sessionFile);
+      rig.loop.injectDeferred('tick', () => '[tick] heartbeat');
+      await until(() => idle === 2);
+
+      const cursor = rig.store.latestCursor();
+      expect(rig.session.records).toEqual(snapshot);
+      expect(rig.loop.contextGauge()).toEqual(gauge);
+      expect(readFileSync(sessionFile)).toEqual(saved);
+      expect(cursor).toBeGreaterThan(previous.cursor);
+      expect(rig.state.data.lastDeliveredCursor).toBe(cursor);
+      const loadedState = new CoreState(rig.tmp.dir);
+      loadedState.load();
+      expect(loadedState.data.lastDeliveredCursor).toBe(cursor);
+      const loadedStore = new JsonlEventStore({ dataDir: rig.tmp.dir, run: 'r-20260101-000000-0001' });
+      expect(loadedStore.get(cursor)).toMatchObject({ type: 'tick', origin: 'internal', text: '[tick] heartbeat' });
+      const auditItems = readFileSync(transcriptFile, 'utf8').trim().split('\n').map(line => JSON.parse(line) as TranscriptRecord)
+        .flatMap(row => row.kind === 'item' ? [row.item] : []);
+      expect(auditItems).toContainEqual(expect.objectContaining({ type: 'function_call_output', call_id: 'heartbeat-end' }));
+      expect(readFileSync(runFile, 'utf8').trim().split('\n').map(line => JSON.parse(line))).toContainEqual(
+        expect.objectContaining({ event: 'round', data: expect.objectContaining({ outcome: 'ended' }) }),
+      );
+      const usage = readFileSync(usageFile, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as UsageRecord);
+      expect(usage).toHaveLength(2);
+      expect(usage[1]).toMatchObject({ promptTokens: 50, completionTokens: 10 });
+
+      rig.pushEvent('Next event');
+      await until(() => idle === 3);
+      expect(JSON.stringify(inputs[2].slice(0, prefixLength))).toBe(JSON.stringify(inputs[1].slice(0, prefixLength)));
+      expect(JSON.stringify(inputs[2].slice(0, inputs[0].length))).toBe(JSON.stringify(inputs[0]));
+      expect(JSON.stringify(inputs[2])).toContain('Next event');
+      expect(JSON.stringify(inputs[2])).not.toContain('[tick] heartbeat');
+    } finally {
+      audit.cleanup();
+    }
+  });
+
+  it('重连开场只调用 end_turn 时恢复已有上下文', async () => {
+    let idle = false;
+    rig = makeRig({
+      dropNoOpInternalTurns: true,
+      preSession: [{ role: 'system', content: 'System' }, textReply('Earlier turn')],
+      worlds: [makeFakeIO('test', [endTurn])],
+      hooks: { onIdle: () => { idle = true; } },
+    });
+    const snapshot = rig.session.records;
+    rig.llm.script(toolReply([{ name: 'end_turn' }]));
+    rig.start();
+    await until(() => idle);
+    expect(rig.session.records).toEqual(snapshot);
+    expect(rig.store.range({})).toEqual([expect.objectContaining({ type: 'opening', origin: 'internal' })]);
+    expect(rig.state.data.lastDeliveredCursor).toBe(rig.store.latestCursor());
+  });
+
+  it('首次启动的 opening 回合保留在上下文', async () => {
+    let idle = false;
+    rig = makeRig({
+      dropNoOpInternalTurns: true,
+      worlds: [makeFakeIO('test', [endTurn])],
+      hooks: { onIdle: () => { idle = true; } },
+    });
+    rig.llm.script(toolReply([{ name: 'end_turn', id: 'first-opening-end' }]));
+    rig.start();
+    await until(() => idle);
+    expect(rig.session.messages.some(message => message.content.includes('Session started.'))).toBe(true);
+    expect(rig.session.messages.find(message => message.tool_call_id === 'first-opening-end')?.content).toBe('[turn ended]');
+  });
+
+  it('旧的 ephemeral 记录被清除时保留本批纯心跳', async () => {
+    let idle = 0;
+    rig = makeRig({
+      silent: true,
+      dropNoOpInternalTurns: true,
+      worlds: [makeFakeIO('test', [endTurn])],
+      hooks: { onIdle: () => { idle++; } },
+    });
+    rig.llm.script(textReply('Earlier turn'), toolReply([{ name: 'end_turn', id: 'heartbeat-end' }]));
+    rig.start();
+    const earlier = rig.store.append({
+      type: 'notice', source: 'persona', origin: 'internal', ts: '2026-07-17T10:00:00+08:00',
+      text: 'Ephemeral notice', ephemeral: true,
+    });
+    rig.bus.push({ event: earlier }, { trigger: 'flush' });
+    await until(() => idle === 1);
+    expect(rig.session.records.some(record => record.context.ephemeral)).toBe(true);
+
+    rig.loop.injectInternal('[tick] heartbeat', 'tick');
+    await until(() => idle === 2);
+    expect(rig.session.records.some(record => record.context.ephemeral)).toBe(false);
+    expect(rig.session.messages.map(message => message.content)).toEqual(expect.arrayContaining(['Earlier turn', '[tick] heartbeat']));
+    expect(rig.session.messages.find(message => message.tool_call_id === 'heartbeat-end')?.content).toBe('[turn ended]');
+    assertPairing(rig.session.messages);
+  });
+
+  it.each([true, false, undefined])('按输出接收器的外化判定保留上下文（%s）', async (externalized) => {
+    let idle = false;
+    const published: string[] = [];
+    const publishes = externalized !== false;
+    rig = makeRig({
+      silent: true,
+      dropNoOpInternalTurns: true,
+      worlds: [makeFakeIO('test', [endTurn])],
+      hooks: { onIdle: () => { idle = true; } },
+      nativeOutputTap: {
+        externalizes: externalized === undefined ? undefined : event => externalized && event.type === 'response.output_item.added',
+        onEvent: event => {
+          if (publishes && event.type === 'response.output_item.added' && event.item?.type === 'function_call') published.push(event.item.name);
+        },
+      },
+    });
+    rig.llm.script(toolReply([{ name: 'end_turn', id: 'heartbeat-end' }]));
+    rig.start();
+    rig.loop.injectInternal('[tick] heartbeat', 'tick');
+    await until(() => idle);
+    expect(published).toEqual(publishes ? ['end_turn'] : []);
+    expect(rig.session.messages.some(message => message.tool_call_id === 'heartbeat-end')).toBe(publishes);
+  });
+
+  it('空转上下文无法落盘时保留本批并继续投递下一批', async () => {
+    let idle = 0;
+    rig = makeRig({
+      silent: true,
+      dropNoOpInternalTurns: true,
+      worlds: [makeFakeIO('test', [endTurn])],
+      hooks: { onIdle: () => { idle++; } },
+    });
+    mkdirSync(join(rig.tmp.dir, `session-main.jsonl.${process.pid}.tmp`));
+    rig.llm.script(toolReply([{ name: 'end_turn', id: 'heartbeat-end' }]), textReply('Next reply'));
+    rig.start();
+    rig.loop.injectInternal('[tick] heartbeat', 'tick');
+    await until(() => idle === 1);
+    expect(rig.session.messages.find(message => message.tool_call_id === 'heartbeat-end')?.content).toBe('[turn ended]');
+
+    rig.pushEvent('Next event');
+    await until(() => idle === 2);
+    expect(rig.session.messages.at(-1)?.content).toBe('Next reply');
+  });
+
+  it.each([
+    { label: '带外部事件', enabled: true, touch: true, say: false, body: '', marker: '[touch]' },
+    { label: '调用第二个工具', enabled: true, touch: false, say: true, body: '', marker: '[said]' },
+    { label: '生成正文', enabled: true, touch: false, say: false, body: 'Visible response', marker: 'Visible response' },
+    { label: '未声明纯结束工具', enabled: true, touch: false, say: false, body: '', marker: '[tick] heartbeat', unmarked: true },
+    { label: '默认未开启', enabled: undefined, touch: false, say: false, body: '', marker: '[tick] heartbeat' },
+  ])('保留 $label 的 end_turn 回合', async ({ enabled, touch, say, body, marker, unmarked }) => {
+    let idle = false;
+    rig = makeRig({
+      silent: true,
+      dropNoOpInternalTurns: enabled,
+      worlds: [makeFakeIO('test', [makeTool('pet_say', '[said]'), unmarked ? { ...endTurn, allowsNoOpTurnDrop: false } : endTurn])],
+      hooks: { onIdle: () => { idle = true; } },
+    });
+    rig.llm.script(toolReply([
+      ...(say ? [{ name: 'pet_say' }] : []),
+      { name: 'end_turn', id: 'heartbeat-end' },
+    ], body));
+    rig.start();
+    rig.loop.injectInternal('[tick] heartbeat', 'tick');
+    if (touch) rig.pushEvent('[touch]');
+    await until(() => idle);
+    expect(rig.session.messages.some(message => message.content.includes(marker))).toBe(true);
+    expect(rig.session.messages.find(message => message.tool_call_id === 'heartbeat-end')?.content).toBe('[turn ended]');
+    assertPairing(rig.session.messages);
+  });
 
   it('end_turn执行后本次唤醒立即结束,不再发起下一轮', async () => {
     rig = makeRig({ worlds: [makeFakeIO('qq', [makeTool('send', '已发送'), endTurn])] });

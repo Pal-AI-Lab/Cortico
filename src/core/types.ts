@@ -279,6 +279,8 @@ export interface ToolDef extends ToolSchema {
    * 通常同时设置 barrierAfter，使同一条输出中的后续调用得到未执行回执。
    */
   endsTurn?: boolean;
+  /** 纯结束工具可随空转上下文丢弃。仅与 endsTurn 同用，handler 只能返回结束回执。 */
+  allowsNoOpTurnDrop?: boolean;
   /**
    * interrupt 事件到达时 ctx.signal 触发，handler 停止并返回已完成部分的回执；Core 等它返回，
    * 并在回执末尾注明执行期间发出过打断信号。缺省时工具执行到结束，interrupt 只跳过本轮尚未开始的调用。
@@ -459,6 +461,8 @@ export interface SessionDecl {
   /** 是否持久化；false 用于临时 fork。 */
   persistent: boolean;
   receivesEvents: boolean;
+  /** 丢弃只执行纯结束工具的安静心跳或重连上下文，默认关闭。 */
+  dropNoOpInternalTurns?: boolean;
   /**
    * 外部事件在上下文中的位置，运行中不变。
    * - tool（默认）：进入保留的 external_event_frame 调用/回执对；模型生成的同名调用会被丢弃。

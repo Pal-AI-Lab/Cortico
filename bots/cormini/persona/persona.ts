@@ -90,6 +90,7 @@ export const END_TURN_DECL: Omit<ToolDef, 'handler'> = {
 export function endTurnTool(): ToolDef {
   return {
     ...END_TURN_DECL,
+    allowsNoOpTurnDrop: true,
     handler: async () => '[turn ended]',
   };
 }
