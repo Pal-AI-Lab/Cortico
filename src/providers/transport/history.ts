@@ -44,6 +44,7 @@ export function mapTools(tools?: ToolSchema[]): Array<Record<string, unknown>> |
 /**
  * 渲染 Chat 请求消息，移除内部 blobs 字段。仅在 keepReasoning 时保留非空 reasoning_content。
  * 启用媒体时将可读取的图片附件转换为 data URL 内容块；其余附件跳过，原文本引用仍保留。
+ * 多条消息引用同一张图片时只在第一条带字节，各条正文里的 `[blob …]` 行都写着句柄。
  */
 export function renderMessagesWithMedia(
   messages: NativeChatMessage[],
@@ -51,6 +52,7 @@ export function renderMessagesWithMedia(
   opts?: { keepReasoning?: boolean },
 ): Array<Record<string, unknown>> {
   const renderMedia = media?.enabled() === true ? media : undefined;
+  const sentImages = new Set<string>();
   return messages.map((m) => {
     const refs = imageBlobs(m.blobs);
     const { reasoning_content: _r, parts: _parts, ...rest } = dropHeadMark(m);
@@ -60,8 +62,10 @@ export function renderMessagesWithMedia(
     const parts: Array<Record<string, unknown>> = m.parts ? [...m.parts] : [{ type: 'text', text: m.content }];
     let attached = false;
     for (const r of refs) {
+      if (sentImages.has(r.handle)) continue;
       const bytes = renderMedia.read(r.handle);
       if (!bytes) continue;
+      sentImages.add(r.handle);
       attached = true;
       parts.push({
         type: 'image_url',

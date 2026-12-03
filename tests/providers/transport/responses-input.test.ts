@@ -1,12 +1,14 @@
 /**
  * Responses 无状态重放的思维链形态。加密形态的规则由 tests/core/session-head.test.ts 覆盖;
  * 这里是明文形态:推理项以 reasoning_text 出线,当前轮不受 keepThinking 约束,本地合成的调用前补一项;
- * 另有别的端点记下的项出线时 id 的去留，以及调用名里端点不收的字符。
+ * 另有别的端点记下的项出线时 id 的去留，调用名里端点不收的字符，以及多条记录引用同一张图片时字节出线几次。
  */
 import { describe, expect, it } from 'vitest';
 import { REASONING_REPLAYS, SYNTHETIC_REASONING_TEXT, responsesInput } from '../../../src/providers/transport/responses-input.ts';
 import { functionCall, functionResult, message, record } from '../../../src/protocol/open-responses/context.ts';
 import type { ContextRecord } from '../../../src/protocol/open-responses/context.ts';
+import { blobLine } from '../../../src/core/blobs.ts';
+import type { BlobRef } from '../../../src/core/types.ts';
 
 type Item = Record<string, unknown>;
 
@@ -149,5 +151,30 @@ describe('responsesInput 历史调用的名字', () => {
     expect(input[2]).toMatchObject({ type: 'function_call_output', call_id: 'call_a', output: '[unknown tool]' });
     expect(input[3]).toMatchObject({ name: 'pet.say-2', call_id: 'call_b' });
     expect(context[1].item).toMatchObject({ name: 'app::pet_say' });
+  });
+});
+
+describe('responsesInput 图片附件', () => {
+  it('多条记录引用同一张图片时字节只随第一条出线，每条的 [blob …] 行都在', () => {
+    const picture: BlobRef = { handle: 'log:0123456789abcdef0123.png', mime: 'image/png', fallbackText: 'Image' };
+    const other: BlobRef = { handle: 'log:fedcba9876543210fedc.png', mime: 'image/png', fallbackText: 'Image' };
+    const stored: Record<string, Buffer> = { [picture.handle]: Buffer.from('one'), [other.handle]: Buffer.from('two') };
+    const url = (ref: BlobRef) => `data:${ref.mime};base64,${stored[ref.handle].toString('base64')}`;
+    const context = [
+      message('user', `look
+${blobLine(picture)}`, { blobs: [picture] }),
+      functionCall('call_a', 'look', '{}'),
+      functionResult('call_a', `${blobLine(picture)}
+${blobLine(other)}`, { blobs: [picture, other] }),
+      message('user', `again
+${blobLine(picture)}`, { blobs: [picture] }),
+    ];
+    const input = responsesInput(request, { context }, { media: { enabled: () => true, read: (handle) => stored[handle] ?? null } }).input;
+    const parts = (item: Item) => (item.content ?? item.output) as Item[];
+    const images = (item: Item) => parts(item).filter((part) => part.type === 'input_image').map((part) => part.image_url);
+    expect(images(input[0])).toEqual([url(picture)]);
+    expect(images(input[2])).toEqual([url(other)]);
+    expect(images(input[3])).toEqual([]);
+    for (const index of [0, 2, 3]) expect(parts(input[index])[0].text).toContain(blobLine(picture));
   });
 });

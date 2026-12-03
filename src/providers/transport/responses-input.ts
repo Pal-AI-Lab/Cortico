@@ -57,6 +57,8 @@ export interface ResponsesInputOptions {
  * A function call's `name` is whatever string the model wrote, and one character the endpoint does not
  * accept fails the whole request; each such character goes out as `_`. The call still pairs with its
  * output through `call_id`.
+ * An image several records refer to goes out once, with the first of them; every record keeps its
+ * `[blob …]` line, which names the handle.
  */
 export function responsesInput(
   request: Request,
@@ -68,6 +70,7 @@ export function responsesInput(
   const plaintext = opts.reasoningReplay === 'plaintext';
   const entries = requestContext(request, options);
   const roundStart = plaintext ? lastUserMessage(entries) : -1;
+  const sentImages = new Set<string>();
   entries.forEach((entry, index) => {
     const item = entry.item;
     const owner = entry.context.origin;
@@ -108,8 +111,11 @@ export function responsesInput(
       const content = wire[field];
       const parts = typeof content === 'string' ? [{ type: 'input_text', text: content }] : [...(content as Item[])];
       for (const ref of images) {
+        if (sentImages.has(ref.handle)) continue;
         const bytes = opts.media.read(ref.handle);
-        if (bytes) parts.push({ type: 'input_image', image_url: `data:${ref.mime};base64,${bytes.toString('base64')}` });
+        if (!bytes) continue;
+        sentImages.add(ref.handle);
+        parts.push({ type: 'input_image', image_url: `data:${ref.mime};base64,${bytes.toString('base64')}` });
       }
       wire[field] = parts;
     }
