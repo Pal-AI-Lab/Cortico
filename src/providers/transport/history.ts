@@ -32,6 +32,10 @@ export function imageBlobs<T extends { mime: string }>(refs: readonly T[] | unde
   return (refs ?? []).filter((r) => r.mime.startsWith('image/'));
 }
 
+/** 一次请求里字节已随前面的记录发出的图片，在后面引用它的记录正文后补这一行，一张图片一行。 */
+export const imageSentEarlier = (handle: string): string =>
+  `[${handle} not sent again: the same image is attached where this handle first appears above]`;
+
 /** OpenAI function 格式的 tools 段(各 chat 方言共用)。 */
 export function mapTools(tools?: ToolSchema[]): Array<Record<string, unknown>> | undefined {
   if (!tools || tools.length === 0) return undefined;
@@ -44,7 +48,8 @@ export function mapTools(tools?: ToolSchema[]): Array<Record<string, unknown>> |
 /**
  * 渲染 Chat 请求消息，移除内部 blobs 字段。仅在 keepReasoning 时保留非空 reasoning_content。
  * 启用媒体时将可读取的图片附件转换为 data URL 内容块；其余附件跳过，原文本引用仍保留。
- * 多条消息引用同一张图片时只在第一条带字节，各条正文里的 `[blob …]` 行都写着句柄。
+ * 多条消息引用同一张图片时只在第一条带字节，后面每条的正文后补一行 `imageSentEarlier`;
+ * 追加的文本分片以换行开头，因为 Chat 拼接文本分片时不加分隔。
  */
 export function renderMessagesWithMedia(
   messages: NativeChatMessage[],
@@ -59,19 +64,23 @@ export function renderMessagesWithMedia(
     const base = { ...rest, content: m.parts ?? m.content } as Record<string, unknown>;
     if (opts?.keepReasoning && m.reasoning_content) base.reasoning_content = m.reasoning_content;
     if (!renderMedia || !refs.length) return base;
-    const parts: Array<Record<string, unknown>> = m.parts ? [...m.parts] : [{ type: 'text', text: m.content }];
-    let attached = false;
+    const images: Array<Record<string, unknown>> = [];
+    const earlier: string[] = [];
     for (const r of refs) {
-      if (sentImages.has(r.handle)) continue;
+      if (sentImages.has(r.handle)) { earlier.push(imageSentEarlier(r.handle)); continue; }
       const bytes = renderMedia.read(r.handle);
       if (!bytes) continue;
       sentImages.add(r.handle);
-      attached = true;
-      parts.push({
+      images.push({
         type: 'image_url',
         image_url: { url: `data:${r.mime};base64,${bytes.toString('base64')}` },
       });
     }
-    return attached ? { ...base, content: parts } : base;
+    if (!images.length && !earlier.length) return base;
+    const note = earlier.join('\n');
+    const text = note ? `${m.content}\n${note}` : m.content;
+    if (!m.parts && !images.length) return { ...base, content: text };
+    const parts = m.parts ? [...m.parts, ...(note ? [{ type: 'text', text: `\n${note}` }] : [])] : [{ type: 'text', text }];
+    return { ...base, content: [...parts, ...images] };
   });
 }

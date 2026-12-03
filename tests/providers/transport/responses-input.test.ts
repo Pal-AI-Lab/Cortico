@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { REASONING_REPLAYS, SYNTHETIC_REASONING_TEXT, responsesInput } from '../../../src/providers/transport/responses-input.ts';
+import { imageSentEarlier } from '../../../src/providers/transport/history.ts';
 import { functionCall, functionResult, message, record } from '../../../src/protocol/open-responses/context.ts';
 import type { ContextRecord } from '../../../src/protocol/open-responses/context.ts';
 import { blobLine } from '../../../src/core/blobs.ts';
@@ -155,7 +156,7 @@ describe('responsesInput 历史调用的名字', () => {
 });
 
 describe('responsesInput 图片附件', () => {
-  it('多条记录引用同一张图片时字节只随第一条出线，每条的 [blob …] 行都在', () => {
+  it('多条记录引用同一张图片时字节只随第一条出线，后面每条的正文后补一行说明', () => {
     const picture: BlobRef = { handle: 'log:0123456789abcdef0123.png', mime: 'image/png', fallbackText: 'Image' };
     const other: BlobRef = { handle: 'log:fedcba9876543210fedc.png', mime: 'image/png', fallbackText: 'Image' };
     const stored: Record<string, Buffer> = { [picture.handle]: Buffer.from('one'), [other.handle]: Buffer.from('two') };
@@ -175,6 +176,9 @@ ${blobLine(picture)}`, { blobs: [picture] }),
     expect(images(input[0])).toEqual([url(picture)]);
     expect(images(input[2])).toEqual([url(other)]);
     expect(images(input[3])).toEqual([]);
-    for (const index of [0, 2, 3]) expect(parts(input[index])[0].text).toContain(blobLine(picture));
+    const text = (item: Item) => parts(item).filter((part) => part.type === 'input_text').map((part) => part.text).join('');
+    expect(text(input[0])).toBe(`look\n${blobLine(picture)}`);
+    expect(text(input[2])).toBe(`${blobLine(picture)}\n${blobLine(other)}\n${imageSentEarlier(picture.handle)}`);
+    expect(text(input[3])).toBe(`again\n${blobLine(picture)}\n${imageSentEarlier(picture.handle)}`);
   });
 });

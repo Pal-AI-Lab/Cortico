@@ -3,7 +3,7 @@ import type { Request } from '../../protocol/open-responses/index.ts';
 import { inputItem, itemText, type ContextRecord } from '../../protocol/open-responses/context.ts';
 import type { GenerateOptions } from '../../core/generation.ts';
 import { requestContext } from './native-input.ts';
-import { imageBlobs, type CompatMediaOptions } from './history.ts';
+import { imageBlobs, imageSentEarlier, type CompatMediaOptions } from './history.ts';
 
 type Item = Record<string, unknown>;
 
@@ -57,8 +57,8 @@ export interface ResponsesInputOptions {
  * A function call's `name` is whatever string the model wrote, and one character the endpoint does not
  * accept fails the whole request; each such character goes out as `_`. The call still pairs with its
  * output through `call_id`.
- * An image several records refer to goes out once, with the first of them; every record keeps its
- * `[blob …]` line, which names the handle.
+ * An image several records refer to goes out once, with the first of them; each later one gets the
+ * `imageSentEarlier` line after its text.
  */
 export function responsesInput(
   request: Request,
@@ -109,15 +109,20 @@ export function responsesInput(
     if (opts.media?.enabled() && images.length && (item.type === 'message' || item.type === 'function_call_output')) {
       const field = item.type === 'message' ? 'content' : 'output';
       const content = wire[field];
-      const parts = typeof content === 'string' ? [{ type: 'input_text', text: content }] : [...(content as Item[])];
+      const attached: Item[] = [];
+      const earlier: string[] = [];
       for (const ref of images) {
-        if (sentImages.has(ref.handle)) continue;
+        if (sentImages.has(ref.handle)) { earlier.push(imageSentEarlier(ref.handle)); continue; }
         const bytes = opts.media.read(ref.handle);
         if (!bytes) continue;
         sentImages.add(ref.handle);
-        parts.push({ type: 'input_image', image_url: `data:${ref.mime};base64,${bytes.toString('base64')}` });
+        attached.push({ type: 'input_image', image_url: `data:${ref.mime};base64,${bytes.toString('base64')}` });
       }
-      wire[field] = parts;
+      const note = earlier.join('\n');
+      const parts = typeof content === 'string'
+        ? [{ type: 'input_text', text: note ? `${content}\n${note}` : content }]
+        : [...(content as Item[]), ...(note ? [{ type: 'input_text', text: `\n${note}` }] : [])];
+      wire[field] = [...parts, ...attached];
     }
     input.push(wire);
   });
