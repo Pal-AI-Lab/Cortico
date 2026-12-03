@@ -100,11 +100,12 @@ export async function generate(request: Request, options: GenerateOptions, origi
   let lastError: unknown;
   let partial: Response | null = null;
   let authRetried = false;
+  let requestBytes: number | null = null;
   // 上一次尝试的 `Retry-After`;没有头或解析不成形时按固定间隔退避。
   let retryAfterMs: number | null = null;
   const delays = options.diagnostic ? [] : [1000, 4000, 10000];
   const fail = (error: unknown): GenerationError => new GenerationError(errorText(error) + reqIdSuffix(attempts.filter(attempt => attempt.purpose !== 'diagnostic').at(-1)?.requestId), attempts,
-    partial, origin, error instanceof LLMError ? error.status : 0, error instanceof LLMError ? error.body : '', { cause: error });
+    partial, origin, error instanceof LLMError ? error.status : 0, error instanceof LLMError ? error.body : '', { cause: error, requestBytes });
   for (let ordinal = 0; ordinal <= delays.length; ordinal++) {
     try {
       if (options.signal?.aborted) throw abortError(options.signal);
@@ -156,8 +157,10 @@ export async function generate(request: Request, options: GenerateOptions, origi
       attempt.startedAt = new Date().toISOString();
       quotes = structuredClone(options.quote?.({ startedAt: attempt.startedAt, requestedServiceTier: attempt.requestedServiceTier ?? null }) ?? []);
       sent = true;
+      const payload = requestJson(transport.body);
+      requestBytes = Buffer.byteLength(payload);
       // a redirect fails the attempt: the key headers a vendor uses besides Authorization would follow it to the new address
-      const response = await fetch(transport.url, { method: 'POST', body: requestJson(transport.body), headers, signal, redirect: 'error' });
+      const response = await fetch(transport.url, { method: 'POST', body: payload, headers, signal, redirect: 'error' });
       attempt.status = response.status;
       attempt.requestId = response.headers.get('x-request-id');
       if (!response.ok) {
@@ -222,7 +225,7 @@ export async function generate(request: Request, options: GenerateOptions, origi
         model: request.model ?? '', role: options.role, elapsedMs: Date.now() - started, status,
         requestId: attempt.requestId, body: error instanceof LLMError ? error.body : '', message: errorText(error),
       }, values => diagnostics.push(...values))) break;
-      transport.log.warn('Provider attempt failed; retrying', { ordinal, err: errorText(error) });
+      transport.log.warn('Provider attempt failed; retrying', { ordinal, err: errorText(error), requestBytes });
     } finally {
       clearTimeout(timer);
       if (contentTimer) clearTimeout(contentTimer);
