@@ -56,10 +56,10 @@ export class AttachmentFallback extends BaseProvider {
         generation = await this.inner.respond(request, { ...options, context: withoutAttachments(context, sent) });
       } catch (retry) {
         if (!(retry instanceof GenerationError)) throw retry;
-        throw new GenerationError(retry.message, [...error.attempts, ...retry.attempts], retry.partial, retry.origin, retry.status, retry.body, { cause: retry.cause });
+        throw new GenerationError(retry.message, [...error.attempts, ...retry.attempts], retry.partial, retry.origin, retry.status, retry.body, { cause: retry.cause, requestBytes: retry.requestBytes });
       }
       for (const handle of sent) this.refused.add(handle);
-      this.options.log.warn('Model service rejected a request with attachments; sent again without them', { status: error.status, attachments: [...sent] });
+      this.options.log.warn('Model service rejected a request with attachments; sent again without them', { status: error.status, requestBytes: error.requestBytes, attachments: [...sent] });
       return { ...generation, attempts: [...error.attempts, ...generation.attempts] };
     }
   }

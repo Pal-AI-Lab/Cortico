@@ -1,6 +1,6 @@
 /**
  * generate 的重试策略:429 按 Retry-After 决定下一次等待,408 与网络错误同入重试集,
- * 其余 4xx 与流内 error 事件不重试。Fixture 借道共享传输。
+ * 其余 4xx 与流内 error 事件不重试;失败时报告请求体的字节数。Fixture 借道共享传输。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer, type Server } from 'node:http';
@@ -87,6 +87,23 @@ describe('network failure detail', () => {
     await settled;
     expect(retries.length).toBeGreaterThan(0);
     expect(new Set(retries)).toEqual(new Set([text]));
+  });
+});
+
+describe('request size on a failure', () => {
+  it('the retry log and the final error carry the bytes of the body sent, counted as UTF-8', async () => {
+    vi.useFakeTimers();
+    let sent = '';
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => { sent = String(init.body); return new Response('upstream down', { status: 503 }); });
+    const logged: unknown[] = [];
+    const log = { ...nullLogger(), warn: (_msg: string, meta?: Record<string, unknown>) => logged.push(meta?.requestBytes) };
+    const settled = new Fixture(log).respond({ model: 'test', input: [{ type: 'message', role: 'user', content: '你好' }] }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const error = await settled;
+    const bytes = Buffer.byteLength(sent);
+    expect(bytes).toBeGreaterThan(sent.length);
+    expect(error).toMatchObject({ status: 503, requestBytes: bytes });
+    expect(new Set(logged)).toEqual(new Set([bytes]));
   });
 });
 
