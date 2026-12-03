@@ -77,7 +77,7 @@ export class ResponsesProvider extends OpenAIHttpClient {
       if (error instanceof GenerationError && error.status === 400 && /reasoning_text/.test(error.body)
         && this.opts.reasoningReplay === 'plaintext' && this.opts.sendSyntheticReasoning === false)
         throw new GenerationError(`${error.message}: 400 body names reasoning_text while sendSyntheticReasoning is off`,
-          error.attempts, error.partial, error.origin, error.status, error.body, { cause: error });
+          error.attempts, error.partial, error.origin, error.status, error.body, { cause: error, requestBytes: error.requestBytes });
       throw error;
     }
   }

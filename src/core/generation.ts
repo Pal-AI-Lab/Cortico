@@ -91,10 +91,13 @@ export interface ResponseClient {
   bind?(): ResponseClient;
 }
 export class GenerationError extends Error {
+  /** Bytes of the body of the last request sent; null when the client did not say or sent none. */
+  readonly requestBytes: number | null;
   constructor(message: string, readonly attempts: ProviderAttempt[], readonly partial: Response | null,
-    readonly origin: ItemOrigin, readonly status = 0, readonly body = '', options?: ErrorOptions) {
+    readonly origin: ItemOrigin, readonly status = 0, readonly body = '', options?: ErrorOptions & { requestBytes?: number | null }) {
     super(message, options);
     this.name = 'GenerationError';
+    this.requestBytes = options?.requestBytes ?? null;
   }
 }
 export function unknownMeters(): TokenMeters {

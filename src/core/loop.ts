@@ -1373,6 +1373,7 @@ export class MainLoop {
           // 4xx 正文截断后记录；流内失败保留协议层提供的失败事件。
           ...(e instanceof GenerationError && e.body ? { body: e.body.slice(0, 500) } : {}),
           ...(e instanceof GenerationError ? { status: e.status } : {}),
+          ...(e instanceof GenerationError && e.requestBytes !== null ? { requestBytes: e.requestBytes } : {}),
           attempt: consecutiveFailures,
         };
         this.noteStalled(detail);
