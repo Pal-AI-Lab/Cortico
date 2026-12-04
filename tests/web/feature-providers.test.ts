@@ -17,16 +17,24 @@ const flush = async () => {
 const entry = { kind: 'sample', baseUrl: 'https://model.test', spec: { model: 'test-model', thinking: false } };
 const BLOCKS = { endpoint: { id: 'endpoint', title: '连接', builtin: 'connection-endpoint', defaultOpen: true }, model: { id: 'model', title: '模型与生成', builtin: 'connection-model', defaultOpen: true }, pricing: { id: 'pricing', title: '成本与计价', builtin: 'connection-pricing', defaultOpen: false }, protocol: { id: 'protocol', title: '高级协议', builtin: 'connection-protocol', defaultOpen: false } };
 const DEFAULT_SECTIONS = [BLOCKS.endpoint, BLOCKS.model, BLOCKS.pricing, BLOCKS.protocol];
-interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: string; secretConfigured?: string }
-async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, models = [], usage = [], readiness = 'ready', secretConfigured = 'none' }: FixtureOptions = {}) {
+interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: string; secretConfigured?: string; revision?: string; saveDelay?: Promise<void> }
+async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, models = [], usage = [], readiness = 'ready', secretConfigured = 'none', revision = 'r1', saveDelay }: FixtureOptions = {}) {
   const calls: Array<{ path: string; body: any }> = [];
-  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness: { state: 'ready' }, config: [], references: [] });
+  const saved = new Map<string, { entry: typeof entry; revision: string }>();
+  const detail = (name: string) => ({ name, entry, revision, ...saved.get(name), secretConfigured, readiness: { state: 'ready' }, config: [], references: [] });
   vi.stubGlobal('fetch', async (path: string, init: any) => {
     calls.push({ path, body: init.body ? JSON.parse(init.body) : null });
     let result: unknown = {};
-    if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness: { state: readiness }, revision: 'r1' })) };
+    if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness: { state: readiness }, revision: detail(name).revision })) };
     else if (path === '/api/provider-modules') result = [{ id: 'sample', title: 'Sample driver', description: 'A sample connection', defaultBaseUrl: entry.baseUrl, reasoningTiers: [], serviceTiers: [], sections }];
     else if (path === '/api/provider-modules/config') result = [];
+    else if (path.endsWith('/save')) {
+      const body = JSON.parse(init.body);
+      await saveDelay;
+      if (body.expectedRevision !== detail(body.name).revision) return new Response('{"error":"Stale revision"}', { status: 409 });
+      saved.set(body.name, { entry: body.entry, revision: body.expectedRevision + '+' });
+      result = detail(body.name);
+    }
     else if (/\/activate$/.test(path)) active = decodeURIComponent(path.split('/')[3]);
     else if (/\/delete$/.test(path)) names = names.filter(name => name !== decodeURIComponent(path.split('/')[3]));
     else if (/\/models$/.test(path)) result = { models };
@@ -245,6 +253,46 @@ it('keeps the editor in place and inert while discard reloads its saved data', a
   expect(root.querySelector('.connection-detail')!.hasAttribute('inert')).toBe(false);
   expect(root.querySelector('[aria-label="API 地址"]')).not.toBe(input);
   expect((root.querySelector('[aria-label="API 地址"]') as HTMLInputElement).value).toBe(entry.baseUrl);
+});
+
+it('locks the editor until a pending save finishes and accepts the next edit after reload', async () => {
+  let release!: () => void;
+  const saveDelay = new Promise<void>(resolve => { release = resolve; });
+  const { root } = await fixture(['Alpha'], 'Alpha', { saveDelay });
+  const effort = () => root.querySelector<HTMLInputElement>('[aria-label="推理强度"]')!;
+  const saveEffort = (value: string) => {
+    effort().value = value;
+    effort().dispatchEvent(new Event('input'));
+    [...root.querySelectorAll('button')].find(button => button.textContent === '保存')!.click();
+  };
+  saveEffort('low');
+  expect(effort().closest('[inert]')).not.toBeNull();
+  expect(root.querySelector('[role="status"]')?.textContent).toContain('保存中');
+  release(); await flush();
+  expect(effort().closest('[inert]')).toBeNull();
+  expect(effort().value).toBe('low');
+  saveEffort('high'); await flush();
+  expect(effort().value).toBe('high');
+  expect(root.querySelector('[data-provider="Alpha"] .connection-secondary')?.textContent).not.toBe('✎ 草稿');
+});
+
+it('warns on restoring an outdated draft and keeps it editable after a revision conflict', async () => {
+  const first = await fixture();
+  const input = first.root.querySelector<HTMLInputElement>('[aria-label="API 地址"]')!;
+  input.value = 'https://draft.test'; input.dispatchEvent(new Event('input'));
+  first.ctx.lifecycle.dispose(); first.root.remove();
+  const { root } = await fixture(['Alpha'], 'Alpha', { revision: 'r2' });
+  const url = () => root.querySelector<HTMLInputElement>('[aria-label="API 地址"]')!;
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('旧草稿');
+  [...root.querySelectorAll('button')].find(button => button.textContent === '保存')!.click();
+  await flush();
+  expect(root.textContent).toContain('Stale revision');
+  expect(url().closest('[inert]')).toBeNull();
+  expect(url().value).toBe(input.value);
+  [...root.querySelectorAll('button')].find(button => button.textContent === '放弃更改')!.click();
+  await flush();
+  expect(url().value).toBe(entry.baseUrl);
+  expect(root.textContent).not.toContain('旧草稿');
 });
 
 it('a new connection uses the declared initial section states and marks required fields', async () => {

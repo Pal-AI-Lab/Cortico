@@ -23,6 +23,7 @@ export const S: Partial<typeof en> = {
   shared: '共有設定：この接続は複数のボットで使えます。変更するとこの共有設定が変わります。異なる設定が必要な場合は新しい接続を作成してください。',
   remove: '接続を削除', duplicate: '接続を複製', cancel: '変更を破棄', save: '保存', saved: '保存しました',
   draftNote: '編集内容はこのブラウザーに一時保存され、保存時に設定へ書き込まれます。API Key は一時保存されません。',
+  staleDraft: '古い下書きが表示されています。残したい変更を控えてから「変更を破棄」を選ぶと、最新の設定を読み込めます。',
   chooseModule: '接続の種類を選択してください。', invalidNumber: '許容範囲内の数値を入力してください。',
   contextAboveOutput: 'コンテキスト上限は最大出力 token 数より大きくしてください。',
   required: '必須項目です。', jsonObject: '有効な JSON オブジェクトを入力してください。', jsonArray: '有効な JSON 配列を入力してください。',
