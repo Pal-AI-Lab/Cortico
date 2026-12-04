@@ -12,10 +12,10 @@ import { nullLogger } from '../../../src/core/util.ts';
 import { blobLine } from '../../../src/core/blobs.ts';
 import type { BlobRef, LLMProviderEntry } from '../../../src/core/types.ts';
 import type { ProviderModule } from '../../../src/providers/base.ts';
-import type { Request } from '../../../src/protocol/open-responses/index.ts';
+import { createResponse, type Request } from '../../../src/protocol/open-responses/index.ts';
 import { message } from '../../../src/protocol/open-responses/context.ts';
 import { isContextOverflow } from '../../../src/providers/transport/errors.ts';
-import { attachmentLeftOut } from '../../../src/providers/transport/attachment-fallback.ts';
+import { AttachmentFallback, attachmentLeftOut } from '../../../src/providers/transport/attachment-fallback.ts';
 import COMPAT from '../../../src/providers/openai-responses-compat/index.ts';
 import LLAMACPP from '../../../src/providers/llamacpp/index.ts';
 
@@ -62,6 +62,29 @@ function client(module: ProviderModule, url: string, patch: Partial<LLMProviderE
 const ask = (target: ReturnType<typeof client>) => target.respond({ model: 'm', input: [] } as unknown as Request, { context });
 
 describe('a request the model service refuses for its images', () => {
+  it.each([0, 1, 2])('uses the %i context handles reported by the failed request', async (count) => {
+    const blobs = ['a', 'b', 'c', 'd'].map(handle => ({ ...picture, handle }));
+    const context = [message('user', 'pictures', { blobs })];
+    const origin = { instance: 'test', module: 'test', model: 'm', compatibilityDomain: 'test' };
+    const all = blobs.map(b => b.handle);
+    const calls: string[][] = [];
+    const target = new AttachmentFallback({
+      async respond(req, options) {
+        calls.push((options?.context?.[0]?.context.blobs ?? []).map(b => b.handle));
+        if (calls.length === 1) {
+          const error = new GenerationError('Bad request', [], null, origin, 400);
+          error.sentAttachmentHandles = all.slice(0, count);
+          throw error;
+        }
+        return { response: createResponse('response', req), origin, attempts: [] };
+      },
+    }, { media: { enabled: () => true, read: () => IMAGE }, contextOverflow: () => false, log: nullLogger() });
+    const request: Request = { model: 'm', input: [] };
+    await target.respond(request, { context });
+    await target.respond(request, { context });
+    expect(calls).toEqual([all, all.slice(count), count === 1 ? all.slice(1) : all]);
+  });
+
   it('is sent once more without them on both modules, and later requests leave them out: one request each', async () => {
     const { url, bodies } = await service(carriesImage);
     for (const module of [COMPAT, LLAMACPP]) {
