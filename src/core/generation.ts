@@ -93,6 +93,8 @@ export interface ResponseClient {
 export class GenerationError extends Error {
   /** Bytes of the body of the last request sent; null when the client did not say or sent none. */
   readonly requestBytes: number | null;
+  /** Context blob handles included in the failed generation request, when known by its provider. */
+  declare sentAttachmentHandles?: readonly string[];
   constructor(message: string, readonly attempts: ProviderAttempt[], readonly partial: Response | null,
     readonly origin: ItemOrigin, readonly status = 0, readonly body = '', options?: ErrorOptions & { requestBytes?: number | null }) {
     super(message, options);
