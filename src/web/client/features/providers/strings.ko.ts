@@ -23,6 +23,7 @@ export const S: Partial<typeof en> = {
   shared: '공유 설정: 여러 봇이 이 연결을 사용할 수 있습니다. 변경하면 이 공유 설정이 바뀝니다. 다른 설정이 필요하면 새 연결을 만드세요.',
   remove: '연결 삭제', duplicate: '연결 복제', cancel: '변경 취소', save: '저장', saved: '저장했습니다',
   draftNote: '편집 내용은 이 브라우저에 임시 저장되며 저장할 때 설정에 기록됩니다. API Key는 임시 저장하지 않습니다.',
+  staleDraft: '이전 설정을 바탕으로 작성한 초안입니다. 유지할 변경 사항을 기록한 후 ‘변경 취소’를 선택해 최신 설정을 불러오세요.',
   chooseModule: '연결 유형을 선택하세요.', invalidNumber: '허용 범위 안의 숫자를 입력하세요.',
   contextAboveOutput: '컨텍스트 한도는 최대 출력 token보다 커야 합니다.',
   required: '필수 항목입니다.', jsonObject: '올바른 JSON 객체를 입력하세요.', jsonArray: '올바른 JSON 배열을 입력하세요.',

@@ -23,6 +23,7 @@ export const S: Partial<typeof en> = {
   shared: '共享設定：此供應商可被多個 Bot 使用。修改會改變這份共享設定；若需要不同參數，建議新增一個供應商。',
   remove: '刪除供應商', duplicate: '複製供應商', cancel: '放棄變更', save: '儲存', saved: '已儲存',
   draftNote: '變更暫存在此瀏覽器，儲存後才寫入設定。API Key 不進暫存。',
+  staleDraft: '伺服器設定已更新，目前顯示舊草稿。請記下要保留的變更，再按「放棄變更」載入最新設定。',
   chooseModule: '請選擇供應商類型。', invalidNumber: '請輸入有效範圍內的數值。',
   contextAboveOutput: '上下文上限必須大於最大輸出 token。',
   required: '此項必填。', jsonObject: '請輸入有效的 JSON 物件。', jsonArray: '請輸入有效的 JSON 陣列。',

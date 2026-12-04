@@ -23,6 +23,7 @@ export const S: Partial<typeof en> = {
   shared: 'Configuração compartilhada: vários bots podem usar esta conexão. As alterações atualizam esta configuração compartilhada; crie outra conexão se precisar de configurações diferentes.',
   remove: 'Excluir conexão', duplicate: 'Duplicar conexão', cancel: 'Descartar alterações', save: 'Salvar', saved: 'Salvo',
   draftNote: 'As edições ficam neste navegador e são gravadas na configuração ao salvar. API Keys nunca ficam guardadas.',
+  staleDraft: 'Este rascunho está desatualizado. Anote as alterações que deseja manter e selecione “Descartar alterações” para carregar as configurações atuais.',
   chooseModule: 'Escolha um tipo de conexão.', invalidNumber: 'Digite um número dentro do intervalo permitido.',
   contextAboveOutput: 'O limite de contexto deve ser maior que o máximo de tokens de saída.',
   required: 'Obrigatório.', jsonObject: 'Digite um objeto JSON válido.', jsonArray: 'Digite um array JSON válido.',

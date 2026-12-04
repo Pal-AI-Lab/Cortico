@@ -23,6 +23,7 @@ export const S: Partial<typeof en> = {
   shared: 'Geteilte Konfiguration: Mehrere Bots können diese Verbindung nutzen. Änderungen aktualisieren diese geteilte Konfiguration; lege eine weitere Verbindung an, wenn du andere Einstellungen brauchst.',
   remove: 'Verbindung löschen', duplicate: 'Verbindung duplizieren', cancel: 'Änderungen verwerfen', save: 'Speichern', saved: 'Gespeichert',
   draftNote: 'Änderungen bleiben in diesem Browser und werden beim Speichern in die Konfiguration geschrieben. API Keys werden nie zwischengespeichert.',
+  staleDraft: 'Dieser Entwurf ist veraltet. Notiere die Änderungen, die du behalten möchtest, und wähle „Änderungen verwerfen“, um die aktuellen Einstellungen zu laden.',
   chooseModule: 'Wähle einen Verbindungstyp.', invalidNumber: 'Gib eine Zahl im erlaubten Bereich ein.',
   contextAboveOutput: 'Das Kontextlimit muss größer als die max. Ausgabe-Tokens sein.',
   required: 'Pflichtfeld.', jsonObject: 'Gib ein gültiges JSON-Objekt ein.', jsonArray: 'Gib ein gültiges JSON-Array ein.',
