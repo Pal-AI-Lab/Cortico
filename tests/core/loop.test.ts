@@ -1955,6 +1955,31 @@ describe('MainLoop user事件协议', () => {
     }
   });
 
+  it.each(['provider', 'model'] as const)('请求在途切换 %s 后，旧响应用量不触发新模型的交接', async (switchBy) => {
+    let handoffs = 0;
+    rig = makeRig({ onHandoff: async () => { handoffs++; return { tail: null }; } });
+    const previous = rig.cfg.activeProvider;
+    const next = structuredClone(rig.cfg.providers[previous]);
+    next.spec = { ...activeSpec(rig.cfg), contextWindow: 60000, maxTokens: 4096 };
+    if (switchBy === 'model') next.spec.model = 'second-model';
+    rig.llm.usage = { promptTokens: 90000, completionTokens: 4, cacheHitTokens: 0, cacheMissTokens: 90000 };
+    rig.llm.fallback = () => {
+      const name = switchBy === 'provider' ? 'second-provider' : previous;
+      rig.cfg.providers[name] = next;
+      rig.cfg.activeProvider = name;
+      return textReply('done');
+    };
+    rig.start();
+    await until(() => {
+      const status = rig.loop.getStatus();
+      return status.lastUsage?.promptTokens === 90000 && status.phase.state === 'idle';
+    });
+    expect(handoffs).toBe(0);
+    expect(rig.loop.getStatus().context.countedTokens).toBe(0);
+    expect(rig.loop.estTokens()).toBeLessThan(55904);
+    expect(rig.session.messages.at(-1)?.content).toBe('done');
+  });
+
   it('无上游计数时 estTokens 是请求内容加工具表的估算', async () => {
     rig = makeRig();
     try {

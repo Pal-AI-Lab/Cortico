@@ -35,6 +35,7 @@ Persona 声明,Core 只把 `role` 当分类标签。
 
 ## 上下文与交接
 
+检查输入上限时，上游计数取自当前供应商实例和模型；最近一次计数来自其他供应商实例或模型时，使用当前请求的本地估算。
 Core 的输入上限为 `hardTokens = max(0, 生效窗口 − (spec.maxTokens ?? 0))`。生效窗口取服务探测值与配置的
 `contextWindow` 中的较小者；两者都缺失时不设置此上限。超过上限或服务拒绝超长输入时(413 请求体过大也算),
 Core 调用 `Persona.onHandoff(snapshot, { hardTokens })`。Persona 决定保留的上下文和交接笔记，

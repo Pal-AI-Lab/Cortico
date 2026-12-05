@@ -1,7 +1,7 @@
 import { message, record, functionCall, functionResult, responseRecords, withText, type ContextRecord, type Item } from '../protocol/open-responses/context.ts';
 import { hasRole, textOf, withoutPastReasoning, responseRequest, usageCounters } from '../protocol/open-responses/context-helpers.ts';
 import type { StreamEvent } from '../protocol/open-responses/index.ts';
-import { GenerationError, type ResponseClient, type TokenMeters } from './generation.ts';
+import { GenerationError, type ProviderAttempt, type ResponseClient } from './generation.ts';
 /**
  * MainLoop 执行 receivesEvents=true 的常驻 session。
  * 内部文本进入 user 消息；外部正文按 eventDelivery 进入合成工具回执（默认）
@@ -341,7 +341,7 @@ export class MainLoop {
    * 最近成功请求的输入与输出 token 总数，覆盖前 records 条（含响应）。
    * 新增条目使用本地估算，下次成功后更新计数；上下文整体重写后失效。
    */
-  private anchor: { records: number; tokens: number; reasoningTokens: number } | null = null;
+  private anchor: { origin: ProviderAttempt['origin']; records: number; tokens: number; reasoningTokens: number } | null = null;
   /** 见 SessionInfo.openingTokens。 */
   private openingTokens: number | null = null;
   /** 交接后还没有响应留在 session 里。 */
@@ -1249,7 +1249,7 @@ export class MainLoop {
       let toolMs = 0;
       const noteRound = (outcome: string, extra: Record<string, unknown> = {}): void => {
         log.emit('debug', '一轮收束', { event: 'round', data: {
-          round: roundNo, outcome, llmMs, ttftMs, outputTokens: meters?.output ?? null, toolMs, ...extra,
+          round: roundNo, outcome, llmMs, ttftMs, outputTokens: attempt?.meters.output ?? null, toolMs, ...extra,
         } });
       };
       // 生成请求一律流式:onEvent 总是传给 provider。外化判定、提前派发和 tap 只在有 tap 时运行。
@@ -1265,7 +1265,7 @@ export class MainLoop {
       };
       let assistant: ContextRecord[];
       let incomplete: IncompleteTurnContext | undefined;
-      let meters: TokenMeters | null = null;
+      let attempt: ProviderAttempt | undefined;
       const outbound = this.outboundMessages();
       const sources = this.inputSources();
       const usage = { prefixHash: prefixFingerprint(outbound), sources };
@@ -1315,8 +1315,8 @@ export class MainLoop {
           this.finishTurn();
           return;
         }
-        meters = res.attempts[res.attempts.length - 1].meters;
-        this.lastUsage = usageCounters(meters);
+        attempt = res.attempts[res.attempts.length - 1];
+        this.lastUsage = usageCounters(attempt.meters);
         this.mainTrack?.recordAttempts(res.attempts, undefined, usage);
         this.noteStallsRecovered();
         consecutiveFailures = 0;
@@ -1408,10 +1408,11 @@ export class MainLoop {
       this.pendingToolCalls = new Set(calls.map((call) => call.call_id));
       for (const entry of assistant) session.append(entry);
       this.newInput.length = 0;
-      if (meters && meters.input !== null && meters.output !== null) {
-        this.anchor = { records: session.records.length, tokens: meters.input + meters.output, reasoningTokens: meters.reasoning ?? 0 };
+      const { origin, meters } = attempt;
+      if (meters.input !== null && meters.output !== null) {
+        this.anchor = { origin, records: session.records.length, tokens: meters.input + meters.output, reasoningTokens: meters.reasoning ?? 0 };
       }
-      this.noteOpening(outbound, meters?.input ?? null);
+      this.noteOpening(outbound, meters.input);
       if (tap) {
         try {
           tap.onRoundEnd?.();
@@ -1641,14 +1642,21 @@ export class MainLoop {
     return estimateTokens(JSON.stringify(this.toolDefs.map(({ name, description, parameters }) => ({ name, description, parameters }))));
   }
 
+  private currentAnchor() {
+    const { anchor } = this;
+    const { activeProvider, providers } = this.d.cfg;
+    if (!anchor || anchor.origin.instance !== activeProvider || anchor.origin.model !== providers[activeProvider]?.spec?.model) return null;
+    return this.d.session.records.length >= anchor.records ? anchor : null;
+  }
+
   /**
-   * 使用上次成功请求的 token 计数，加上此后新增条目的本地估算。
+   * 使用当前供应商实例和模型的上游计数，加上此后新增条目的本地估算。
    * 禁用历史推理时扣除上次输出中的推理量；无上游计数时估算完整请求，含合成首轮对话与工具表。
    */
   estTokens(): number {
-    const { anchor } = this;
+    const anchor = this.currentAnchor();
     const records = this.d.session.records;
-    if (anchor && records.length >= anchor.records) {
+    if (anchor) {
       const keep = this.d.cfg.context.keepPastThinking;
       return anchor.tokens - (keep ? 0 : anchor.reasoningTokens) + this.estimateOutbound(records.slice(anchor.records));
     }
@@ -1657,8 +1665,8 @@ export class MainLoop {
 
   /** 上游已计数的部分；全部由本地估算时为 0。 */
   private countedTokens(): number {
-    const { anchor } = this;
-    if (!anchor || this.d.session.records.length < anchor.records) return 0;
+    const anchor = this.currentAnchor();
+    if (!anchor) return 0;
     return anchor.tokens - (this.d.cfg.context.keepPastThinking ? 0 : anchor.reasoningTokens);
   }
 
