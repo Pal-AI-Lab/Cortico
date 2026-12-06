@@ -38,6 +38,7 @@ import { AUTH_KEY_FILE, WebUiAuth, SESSION_COOKIE, SESSION_COOKIE_MAX_AGE_SEC, c
 import { buildDiagnostics, DIAGNOSTICS_TAIL, type DiagnosticsEndpoint } from './diagnostics.ts';
 import { WebUiAssets, WebUiPageRegistry, type WebUiPageSource } from './webui-pages.ts';
 import { THEME_FILE, readDeploymentTheme, writeDeploymentTheme } from './theme-store.ts';
+import { WORLD_LAYOUT_FILE, readDeploymentWorldLayout, writeDeploymentWorldLayout, type WorldLayoutReadProblem } from './world-layout-store.ts';
 import { checkFrameworkRelease } from './framework-release.ts';
 import { THEME_SCRIPT_ID, type InjectedTheme, type StoredTheme } from './shared/theme.ts';
 import { EXTENSION_ASSET_PREFIX, extensionAssetSegment, type ExtensionWebUiAsset } from '../extensions/manifest.ts';
@@ -766,6 +767,8 @@ const FILE_MAX_BYTES = 1024 * 1024; // 1MB
 
 /** 主题记录的正文上限:三十多个 token 两份调色板,自定义方案再多也到不了这个量级。 */
 const THEME_MAX_BYTES = '256kb';
+/** 「我的 World」布局的正文上限：几百个扩展键加分组名也在几十 KB 之内。 */
+const WORLD_LAYOUT_MAX_BYTES = '256kb';
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -1705,6 +1708,30 @@ export class WebApp {
       const theme = writeDeploymentTheme(dir, req.body);
       this.deps.log.info('WebUI 配色已更新', { scheme: theme.selectedId, mode: theme.mode });
       res.json({ ok: true, theme });
+    }));
+
+    const layoutProblemText = (problem: WorldLayoutReadProblem, t: ReturnType<typeof serverText>): string =>
+      problem.kind === 'json' ? `${WORLD_LAYOUT_FILE}: ${problem.message}`
+        : problem.kind === 'duplicate' ? t.worldLayoutDuplicate(problem.key)
+          : problem.kind === 'missingGroup' ? t.worldLayoutMissingGroup(problem.token) : t.worldLayoutInvalid;
+
+    app.get('/api/worlds/layout', wrap((req, res) => {
+      const dir = this.deps.botDir;
+      const t = serverText(this.languageOf(req));
+      if (!dir) { res.status(503).json({ error: t.worldLayoutUnavailable }); return; }
+      const read = readDeploymentWorldLayout(dir);
+      if ('layout' in read) { res.json(read); return; }
+      this.deps.log.warn(`${WORLD_LAYOUT_FILE} 读不成`, { problem: read.problem });
+      res.json({ layout: null, error: layoutProblemText(read.problem, t) });
+    }));
+
+    app.post('/api/worlds/layout', express.json({ limit: WORLD_LAYOUT_MAX_BYTES }), wrap((req, res) => {
+      const dir = this.deps.botDir;
+      const t = serverText(this.languageOf(req));
+      if (!dir) { res.status(503).json({ error: t.worldLayoutUnavailable }); return; }
+      const written = writeDeploymentWorldLayout(dir, req.body);
+      if ('layout' in written) res.json({ ok: true, layout: written.layout });
+      else res.status(400).json({ error: layoutProblemText(written.problem, t) });
     }));
 
     // 能力清单只声明挂载情况，前端据此省略未挂载面板。

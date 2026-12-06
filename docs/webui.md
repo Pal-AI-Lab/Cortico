@@ -1,4 +1,4 @@
-<!-- Owner: src/core/language.ts, src/web/server.ts, src/web/auth.ts, src/web/diagnostics.ts, src/web/shared/webui-protocol.ts, src/web/client/main.ts, src/web/client/core/world-nav.ts, src/web/client/features/worlds/index.ts, src/web/client/shell/index.ts, src/web/client/core/language.ts, src/web/client/features/live/onboarding.ts, src/web/client/features/settings/general.ts -->
+<!-- Owner: src/core/language.ts, src/web/server.ts, src/web/auth.ts, src/web/diagnostics.ts, src/web/world-layout-store.ts, src/web/shared/world-layout.ts, src/web/shared/webui-protocol.ts, src/web/client/main.ts, src/web/client/core/world-nav.ts, src/web/client/features/worlds/index.ts, src/web/client/shell/index.ts, src/web/client/core/language.ts, src/web/client/features/live/onboarding.ts, src/web/client/features/settings/general.ts -->
 
 # WebUI
 
@@ -51,8 +51,14 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 `mem:` 回应 `no-store`,认不出或已不在回 404。回应带 `X-Content-Type-Options: nosniff` 与
 `Content-Security-Policy: sandbox`。
 
-侧栏 World 的顺序跟随「我的 World」，分组中的 World 在分组所在位置展开。顺序保存在浏览器 localStorage，
-尚未记录的 World 排在前面。侧栏重排保留滚动位置，并用滑动动画显示位置变化；减少动态效果时不播放。
+「我的 World」的分组、顺序与折叠状态属于部署，存在 `<部署>/world-layout.json`,尚未记录的 World 排在前面;
+在这一页卸载的扩展从记录里删掉，再装上时和新装的一样排在前面;记录里没装上的扩展(比如从另一份部署导入的)保留，
+装上后回到记录里的位置。「新建分组」旁的 ⋯ 菜单把记录导出成 `world-layout.json`,或在确认后导入一份、
+整份替换现在的记录，并报告其中有几个扩展没装上。部署还没有这份记录时，页面把这个浏览器 localStorage 里的旧记录存进去，
+旧记录不删，重复出现的键只留一处。文件读不成时页面按默认顺序显示，改动不保存，文件留给人修。
+
+侧栏 World 的顺序跟随「我的 World」，分组中的 World 在分组所在位置展开;侧栏用的这份顺序存在浏览器 localStorage,
+打开「我的 World」时更新。侧栏重排保留滚动位置，并用滑动动画显示位置变化；减少动态效果时不播放。
 
 「我的 World」中的扩展头像与名称都打开扩展详情，名称旁保留可用更新入口。新版本装在进程已加载的版本之上时，
 World 留在原位照常运行，名称旁换成重启进程的入口;「待生效」只放启动后新装、尚未加载的包和已卸载的包。
@@ -116,6 +122,7 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 | `GET /api/blob?handle=` | 附件字节 |
 | `GET /api/worlds`、`POST /api/worlds/activation` | World 清单;运行中的 World 环境提示词渲染失败时仍是 `status: active`,`envPrompt` 为空,`envPromptError` 是原因,不影响其他条目。激活或停用,体 `{ id, enabled }` |
 | `POST /api/storage/clear?owner=&key=` | 清除一个存储部分;`owner` 与 `key` 取自各页 manifest 的 `storageParts`,Core 自己的对话历史是 `core` 的 `session`。省略 `owner` 时 `key` 须只有一个归属,有多个时回 409 |
+| `GET /api/worlds/layout`、`POST /api/worlds/layout` | 「我的 World」的布局;GET 回 `{ layout }`,没有记录时为 null,文件读不成时多一个 `error`。POST 体是 `{ top, groups }`(`src/web/shared/world-layout.ts`):`top` 是条目键与 `group:<id>` 的顺序,`groups[id]` 是 `{ name, collapsed?, items }`,条目键可以是没装上的扩展;同一个键出现两次、`group:<id>` 没有对应分组或形状不对时回 400、文件不动，成功回 `{ ok, layout }`。不改 World 的激活与可见性 |
 | `GET /api/theme`、`POST /api/theme` | 部署的配色;GET 回 `{ defaultScheme, theme }`,POST 体是 `StoredTheme`(`src/web/shared/theme.ts`),回 `{ ok, theme }` |
 | `GET /api/avatar`、`POST /api/avatar` | bot 头像 PNG,没有时 404;POST 体是 `image/png` 原始字节，不是 PNG 时回 400 |
 | `GET /api/usage` | 用量聚合;查询参数 `bucket`(`auto`/`minute`/`hour`/`day`/`week`/`month`)、`currency`、`basis`(`marginal`/`equivalent`)、`from`、`to`、`days`(不小于 1 的整数)、`dailyTokenDays`(不小于 1 的整数)。带 `dailyTokenDays` 时回应多一个 `dailyTokens`,是从范围末日往前这么多天(范围更长时从范围起点起)逐日的 `{ day, tokens }`,`tokens` 为输入加输出 token,按部署时区分日。`rates` 是换算用的 1 USD 合多少该币种,`rateSources` 是各币种汇率的出处:`{ kind: 'live', feed, site, date }` 或 `{ kind: 'builtin', date }`。`byWorld` 按 World 分组(`key` 是 World id,`cost` 降序),`unattributed` 是不归任何 World 的部分，两者的 token 与各项费用相加等于 `totals`(token 有取整误差);其中的 `calls` 是分到份额的请求数。`series` 的每个桶同样带 `byWorld`(以 World id 为键)与 `unattributed`(这个桶没有未归属的部分时省略),相加等于这个桶。按 World 与模型交叉的是 `byWorldModel[world][model]` 与 `unattributedByModel[model]`。归属规则见 [sessions.md](sessions.md#用量归属) |
