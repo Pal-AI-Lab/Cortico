@@ -323,7 +323,8 @@ class WorkspaceView {
     findRows.append(findRow, replaceRow);
     this.findBar.append(expand, findRows);
     this.findBar.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); this.toggleFind(false); }
+      // 输入法组词时的 Escape 属于输入法
+      if (ev.key === 'Escape' && !ev.isComposing) { ev.preventDefault(); this.toggleFind(false); }
     }, { signal: ctx.signal });
 
     // ---- 编辑器本体 ----
