@@ -108,6 +108,9 @@ const ICON_DOWN = svg('<path d="M12 5v14M19 12l-7 7-7-7"/>');
 const ICON_CLOSE = svg('<path d="M18 6 6 18M6 6l12 12"/>');
 const ICON_CHEVRON = svg('<path d="m9 18 6-6-6-6"/>');
 const ICON_REPLACE = svg('<path d="M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M20 2a2 2 0 0 1 2 2M22 8a2 2 0 0 1-2 2"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a3 3 0 0 1 3-3h1"/><rect x="2" y="14" width="8" height="8" rx="2"/>');
+const ICON_CASE = svg('<path d="m3 15 4-8 4 8M4 13h6M21 9v6"/><circle cx="18" cy="12" r="3"/>');
+const ICON_WORD = svg('<circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 9v6M14 7v8M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1"/>');
+const ICON_REGEX = svg('<path d="M17 3v10M12.67 5.5l8.66 5M12.67 10.5l8.66-5"/><path d="M9 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2z"/>');
 const ICON_REPLACE_ALL = svg('<path d="M14 14a2 2 0 0 1 2-2M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M16 22a2 2 0 0 1-2-2M20 12a2 2 0 0 1 2 2M20 2a2 2 0 0 1 2 2M22 20a2 2 0 0 1-2 2M22 8a2 2 0 0 1-2 2"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a3 3 0 0 1 3-3h1"/><rect x="2" y="14" width="8" height="8" rx="2"/>');
 
 /** 只有图标的小按钮(侧栏标题行、文件头、查找框),名字在 title 和 aria-label 里。 */
@@ -181,6 +184,9 @@ class WorkspaceView {
   private readonly findInput: HTMLInputElement;
   private readonly replaceInput: HTMLInputElement;
   private readonly findCount: HTMLElement;
+  private readonly findField: HTMLDivElement;
+  /** 区分大小写、全字匹配、正则表达式;三个开关在查找框右端。 */
+  private readonly findFlags = { caseSensitive: false, wholeWord: false, regexp: false };
 
   /** 仅应用最近一次打开文件请求的结果。 */
   private openSeq = 0;
@@ -267,11 +273,31 @@ class WorkspaceView {
     // ---- 查找:浮在编辑区右上角的小框;点左边的箭头多一行替换 ----
     this.findInput = ui.input({
       placeholder: T.find,
-      onInput: () => this.updateFindCount(),
+      onInput: () => this.seekFind(),
       onCommit: () => this.jumpFind(1),
     });
+    this.findInput.spellcheck = false;
+    const toggle = (icon: string, label: string, key: keyof typeof this.findFlags): HTMLButtonElement => {
+      const btn = iconButton(ctx, 'ct-findtoggle', icon, label, () => {
+        this.findFlags[key] = !this.findFlags[key];
+        btn.setAttribute('aria-pressed', String(this.findFlags[key]));
+        this.seekFind();
+        this.findInput.focus();
+      });
+      btn.setAttribute('aria-pressed', 'false');
+      return btn;
+    };
+    this.findField = ui.h('div', 'ct-findfield');
+    this.findField.append(
+      this.findInput,
+      toggle(ICON_CASE, T.matchCase, 'caseSensitive'),
+      toggle(ICON_WORD, T.wholeWord, 'wholeWord'),
+      toggle(ICON_REGEX, T.regex, 'regexp'),
+    );
     this.replaceInput = ui.input({ placeholder: T.replaceWith, onCommit: () => this.replaceOne() });
+    this.replaceInput.spellcheck = false;
     this.findCount = ui.h('span', 'ct-findcount');
+    this.findCount.setAttribute('aria-live', 'polite');
     this.findBar = ui.h('div', 'ct-find ct-hidden');
     const expand = iconButton(ctx, 'ct-findexpand', ICON_CHEVRON, T.replace, () => {
       const on = this.findBar.classList.toggle('is-replacing');
@@ -281,7 +307,7 @@ class WorkspaceView {
     expand.setAttribute('aria-expanded', 'false');
     const findRow = ui.h('div', 'ct-findrow');
     findRow.append(
-      this.findInput,
+      this.findField,
       this.findCount,
       iconButton(ctx, '', ICON_UP, T.previous, () => this.jumpFind(-1)),
       iconButton(ctx, '', ICON_DOWN, T.next, () => this.jumpFind(1)),
@@ -896,55 +922,142 @@ class WorkspaceView {
     if (!open) { this.editor.focus(); return; }
     this.findInput.focus();
     this.findInput.select();
-    this.updateFindCount();
+    this.seekFind();
   }
 
-  private matches(): number[] {
+  /** 查找框的表达式;无效的正则是 `null`。 */
+  private findRegExp(): RegExp | null {
+    const { caseSensitive, regexp } = this.findFlags;
     const needle = this.findInput.value;
+    const source = regexp ? needle : needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    try {
+      return new RegExp(source, caseSensitive ? 'gm' : 'gim');
+    } catch {
+      return null;
+    }
+  }
+
+  /** 全部匹配,跳过空匹配;全字匹配时两端都要落在词的边界上。 */
+  private matches(): RegExpExecArray[] {
+    const out: RegExpExecArray[] = [];
+    const re = this.findInput.value ? this.findRegExp() : null;
+    if (!re) return out;
     const text = this.editor.value;
-    const out: number[] = [];
-    if (!needle) return out;
-    let at = 0;
-    while ((at = text.indexOf(needle, at)) >= 0) {
-      out.push(at);
-      at += Math.max(1, needle.length);
+    const word = (ch: string | undefined): boolean => !!ch && /[\p{L}\p{N}_]/u.test(ch);
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      const from = m.index;
+      const to = from + m[0].length;
+      if (this.findFlags.wholeWord
+        && ((word(text[from - 1]) && word(text[from])) || (word(text[to - 1]) && word(text[to])))) continue;
+      out.push(m);
     }
     return out;
   }
 
+  /** 替换文本;正则时填入 `$&`、`$1` 这类分组。 */
+  private replacement(m: RegExpExecArray): string {
+    const text = this.replaceInput.value;
+    if (!this.findFlags.regexp) return text;
+    return text.replace(/\$([$&]|\d+)/g, (all, i: string) => {
+      if (i === '&') return m[0];
+      if (i === '$') return '$';
+      for (let l = i.length; l > 0; l--) {
+        const n = +i.slice(0, l);
+        if (n > 0 && n < m.length) return (m[n] ?? '') + i.slice(l);
+      }
+      return all;
+    });
+  }
+
+  /** 选中的那段正好是一处匹配时返回它。 */
+  private selectedMatch(ms: RegExpExecArray[]): number {
+    const { selectionStart: from, selectionEnd: to } = this.editor;
+    return ms.findIndex((m) => m.index === from && m.index + m[0].length === to);
+  }
+
+  /** 计数恒为「n / 总数」,各语言一样;没有匹配是红色的 0 / 0,文字放在提示里。 */
   private updateFindCount(): void {
-    const n = this.matches().length;
-    this.findCount.textContent = n ? this.T.matches(n) : this.findInput.value ? this.T.noMatches : '';
+    const needle = this.findInput.value;
+    const invalid = !!needle && !this.findRegExp();
+    const ms = this.matches();
+    const none = !!needle && !ms.length;
+    this.findCount.textContent = needle ? `${this.selectedMatch(ms) + 1} / ${ms.length}` : '';
+    this.findCount.title = invalid ? this.T.invalidRegex : none ? this.T.noMatches : '';
+    this.findCount.classList.toggle('is-none', none);
+    this.findField.classList.toggle('is-none', none);
+    this.findInput.setAttribute('aria-invalid', String(invalid));
+  }
+
+  /**
+   * 改了查找内容或开关后,选中光标处起的第一处匹配(到底就从头),计数从第一个键起就是「1 / 总数」。
+   * 焦点留在查找框,编辑器自己滚动到那一处。
+   */
+  private seekFind(): void {
+    const ms = this.matches();
+    if (ms.length) {
+      const start = this.editor.selectionStart;
+      const m = ms.find((x) => x.index >= start) ?? ms[0];
+      this.editor.setSelectionRange(m.index, m.index + m[0].length);
+      this.scrollToOffset(m.index);
+      this.syncMeta();
+    }
+    this.updateFindCount();
+  }
+
+  /** 编辑器没有焦点时不会把选中处滚进视野:用同样宽度的隐藏副本量出这一处的高度,滚到可视区中间。 */
+  private scrollToOffset(at: number): void {
+    const a = this.editor;
+    const probe = a.cloneNode(false) as HTMLTextAreaElement;
+    probe.style.cssText = `position:absolute;visibility:hidden;height:0;min-height:0;width:${a.offsetWidth}px`;
+    probe.value = a.value.slice(0, at);
+    a.parentElement!.append(probe);
+    const y = probe.scrollHeight;
+    probe.remove();
+    if (y < a.scrollTop + 24 || y > a.scrollTop + a.clientHeight) a.scrollTop = y - a.clientHeight / 2;
   }
 
   private jumpFind(dir: 1 | -1): void {
     const ms = this.matches();
     if (!ms.length) return;
-    const from = dir > 0 ? this.editor.selectionEnd : this.editor.selectionStart;
-    let at = dir > 0 ? ms.find((x) => x >= from) : [...ms].reverse().find((x) => x < from);
-    if (at == null) at = dir > 0 ? ms[0] : ms[ms.length - 1];
-    this.editor.focus();
-    this.editor.setSelectionRange(at, at + this.findInput.value.length);
+    const a = this.editor;
+    const cur = this.selectedMatch(ms);
+    const m = dir > 0
+      ? ms.find((x, i) => i !== cur && x.index >= a.selectionEnd) ?? ms[0]
+      : [...ms].reverse().find((x) => x.index + x[0].length <= a.selectionStart) ?? ms[ms.length - 1];
+    a.focus();
+    a.setSelectionRange(m.index, m.index + m[0].length);
     this.syncMeta();
+    this.updateFindCount();
   }
 
   private replaceOne(): void {
-    const needle = this.findInput.value;
-    if (!needle) return;
+    if (!this.findInput.value) return;
     const a = this.editor;
-    if (a.value.slice(a.selectionStart, a.selectionEnd) !== needle) this.jumpFind(1);
-    if (a.value.slice(a.selectionStart, a.selectionEnd) === needle) {
-      a.setRangeText(this.replaceInput.value, a.selectionStart, a.selectionEnd, 'end');
+    let ms = this.matches();
+    if (this.selectedMatch(ms) < 0) this.jumpFind(1);
+    ms = this.matches();
+    const hit = ms[this.selectedMatch(ms)];
+    if (hit) {
+      a.setRangeText(this.replacement(hit), a.selectionStart, a.selectionEnd, 'end');
       this.record(false);
+      this.jumpFind(1);
     }
     this.syncMeta();
     this.updateFindCount();
   }
 
   private replaceAll(): void {
-    const needle = this.findInput.value;
-    if (!needle) return;
-    this.editor.value = this.editor.value.split(needle).join(this.replaceInput.value);
+    const ms = this.matches();
+    if (!ms.length) return;
+    const text = this.editor.value;
+    let out = '';
+    let last = 0;
+    for (const m of ms) {
+      out += text.slice(last, m.index) + this.replacement(m);
+      last = m.index + m[0].length;
+    }
+    this.editor.value = out + text.slice(last);
     this.record(false);
     this.syncMeta();
     this.updateFindCount();

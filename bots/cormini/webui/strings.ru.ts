@@ -53,6 +53,10 @@ export const S: Partial<typeof en> = {
   modePreview: 'Просмотр',
   replaceWith: 'Заменить на',
   noMatches: 'Нет совпадений',
+  matchCase: 'С учетом регистра',
+  wholeWord: 'Слово целиком',
+  regex: 'Регулярное выражение',
+  invalidRegex: 'Недопустимое регулярное выражение',
   previous: 'Назад',
   next: 'Далее',
   replace: 'Заменить',
@@ -98,5 +102,4 @@ export const S: Partial<typeof en> = {
   copyFull: 'Копировать полностью',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `Стр. ${line}, стлб. ${col} · ${lines} ${plural(lines, 'строка', 'строки', 'строк')}, ${chars} ${plural(chars, 'символ', 'символа', 'символов')} · ${dirty ? '● Не сохранено' : '✓ Сохранено'}`,
-  matches: (n: number) => `${n} ${plural(n, 'совпадение', 'совпадения', 'совпадений')}`,
 };
