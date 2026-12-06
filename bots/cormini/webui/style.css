@@ -371,6 +371,27 @@
 .ct-editwrap.ct-mode-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .ct-editwrap.ct-mode-split .ct-preview { border-left: 1px solid var(--line); }
 
+/* 查找时的底色层叠在编辑器背后同一格:字体、内边距、折行、滚动条位置都和编辑器一样,文字透明 */
+.ct-editwrap > .ct-textarea,
+.ct-editwrap > .ct-findmarks { grid-area: 1 / 1; position: relative; }
+.ct-editwrap.ct-mode-split .ct-preview { grid-area: 1 / 2; }
+.ct-editwrap.ct-mode-preview .ct-findmarks { display: none; }
+.ct-findmarks {
+  min-height: 0;
+  padding: 14px 18px;
+  font: 13.5px/1.72 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  tab-size: 2;
+  color: transparent;
+  pointer-events: none;
+}
+.ct-findmarks[hidden] { display: none; }
+.ct-findmarks mark { color: transparent; background: color-mix(in srgb, var(--warn) 28%, transparent); border-radius: 2px; }
+.ct-findmarks mark.is-current { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+
 /* 页脚像状态栏:行列、字数在左,保存状态在右 */
 .ct-file > .rowbar:last-child { flex: none; margin: 0; padding: 5px 14px; border-top: 1px solid var(--line); }
 

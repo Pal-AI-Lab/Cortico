@@ -163,6 +163,8 @@ class WorkspaceView {
   private readonly editor: HTMLTextAreaElement;
   private readonly preview: HTMLDivElement;
   private readonly editWrap: HTMLDivElement;
+  /** 编辑器背后的一层,同样的字体和折行,把匹配处涂上底色;编辑器没焦点时选中的那段靠它看得见。 */
+  private readonly findMarks: HTMLDivElement;
   private readonly histWrap: HTMLDivElement;
   /** 打开了文件时的整块（文件头、工具行、编辑区、页脚）；没打开时换成空态。 */
   private readonly fileArea: HTMLDivElement;
@@ -274,7 +276,6 @@ class WorkspaceView {
     this.findInput = ui.input({
       placeholder: T.find,
       onInput: () => this.seekFind(),
-      onCommit: () => this.jumpFind(1),
     });
     this.findInput.spellcheck = false;
     const toggle = (icon: string, label: string, key: keyof typeof this.findFlags): HTMLButtonElement => {
@@ -294,7 +295,7 @@ class WorkspaceView {
       toggle(ICON_WORD, T.wholeWord, 'wholeWord'),
       toggle(ICON_REGEX, T.regex, 'regexp'),
     );
-    this.replaceInput = ui.input({ placeholder: T.replaceWith, onCommit: () => this.replaceOne() });
+    this.replaceInput = ui.input({ placeholder: T.replaceWith });
     this.replaceInput.spellcheck = false;
     this.findCount = ui.h('span', 'ct-findcount');
     this.findCount.setAttribute('aria-live', 'polite');
@@ -322,9 +323,19 @@ class WorkspaceView {
     const findRows = ui.h('div', 'ct-findrows');
     findRows.append(findRow, replaceRow);
     this.findBar.append(expand, findRows);
+    // 框里的按键都不把焦点交给编辑器,连按 Enter 一直往下找、往下替换;组词时的按键属于输入法
     this.findBar.addEventListener('keydown', (ev) => {
-      // 输入法组词时的 Escape 属于输入法
-      if (ev.key === 'Escape' && !ev.isComposing) { ev.preventDefault(); this.toggleFind(false); }
+      if (ev.isComposing) return;
+      const mod = ev.ctrlKey || ev.metaKey;
+      const key = ev.key.toLowerCase();
+      if (ev.key === 'Escape') this.toggleFind(false);
+      else if (mod && key === 's') void this.save();
+      else if (mod && key === 'f') this.findInput.select();
+      else if (ev.key === 'F3' || (ev.key === 'Enter' && ev.target === this.findInput)) this.jumpFind(ev.shiftKey ? -1 : 1);
+      else if (ev.key === 'Enter' && ev.target === this.replaceInput) { if (mod && ev.altKey) this.replaceAll(); else this.replaceOne(); }
+      else return;
+      ev.preventDefault();
+      ev.stopPropagation();
     }, { signal: ctx.signal });
 
     // ---- 编辑器本体 ----
@@ -335,7 +346,10 @@ class WorkspaceView {
     this.editor.spellcheck = false;
     this.preview = ui.h('div', 'ct-preview');
     this.editWrap = ui.h('div', 'ct-editwrap');
-    this.editWrap.append(this.editor, this.preview);
+    this.findMarks = ui.h('div', 'ct-findmarks');
+    this.findMarks.setAttribute('aria-hidden', 'true');
+    this.editWrap.append(this.findMarks, this.editor, this.preview);
+    this.editor.addEventListener('scroll', () => { this.findMarks.scrollTop = this.editor.scrollTop; }, { signal: ctx.signal });
 
     this.histWrap = ui.h('div', 'ct-hist ct-hidden');
 
@@ -379,7 +393,7 @@ class WorkspaceView {
     this.el = split;
 
     for (const type of ['click', 'keyup'] as const) {
-      this.editor.addEventListener(type, () => this.syncMeta(), { signal: ctx.signal });
+      this.editor.addEventListener(type, () => { this.syncMeta(); this.updateFindCount(); }, { signal: ctx.signal });
     }
     this.editor.addEventListener('keydown', (ev) => {
       const mod = ev.ctrlKey || ev.metaKey;
@@ -387,6 +401,7 @@ class WorkspaceView {
       if (mod && key === 'z' && !ev.shiftKey) { ev.preventDefault(); this.undo(); return; }
       if (mod && (key === 'y' || (key === 'z' && ev.shiftKey))) { ev.preventDefault(); this.redo(); return; }
       if (mod && key === 'f') { ev.preventDefault(); this.toggleFind(true); return; }
+      if (ev.key === 'F3' && this.findBar.dataset.open === '1') { ev.preventDefault(); this.jumpFind(ev.shiftKey ? -1 : 1); return; }
       if (mod && key === 's') { ev.preventDefault(); void this.save(); return; }
       if (ev.key !== 'Tab') return;
       ev.preventDefault();
@@ -920,7 +935,7 @@ class WorkspaceView {
     }
     this.findBar.dataset.open = open ? '1' : '';
     this.findBar.classList.toggle('ct-hidden', !open);
-    if (!open) { this.editor.focus(); return; }
+    if (!open) { this.paintMarks([]); this.editor.focus(); return; }
     this.findInput.focus();
     this.findInput.select();
     this.seekFind();
@@ -988,11 +1003,42 @@ class WorkspaceView {
     this.findCount.classList.toggle('is-none', none);
     this.findField.classList.toggle('is-none', none);
     this.findInput.setAttribute('aria-invalid', String(invalid));
+    this.paintMarks(this.findBar.dataset.open === '1' ? ms : []);
+  }
+
+  /** 每处匹配一块底色,选中的那处更深;末尾补一个空格,让最后的空行也占高度,两边能滚到同一处。 */
+  private paintMarks(ms: RegExpExecArray[]): void {
+    const box = this.findMarks;
+    box.replaceChildren();
+    box.hidden = !ms.length;
+    if (!ms.length) return;
+    const text = this.editor.value;
+    const cur = this.selectedMatch(ms);
+    let last = 0;
+    ms.forEach((m, i) => {
+      const mark = this.ctx.ui.h('mark', i === cur ? 'is-current' : '', m[0]);
+      box.append(text.slice(last, m.index), mark);
+      last = m.index + m[0].length;
+    });
+    box.append(text.slice(last) + ' ');
+    box.scrollTop = this.editor.scrollTop;
+  }
+
+  /** 把选中的那处滚进编辑器的可视区中间;编辑器没焦点时自己不会滚。 */
+  private scrollToCurrent(): void {
+    const mark = this.findMarks.querySelector<HTMLElement>('mark.is-current');
+    if (!mark) return;
+    const a = this.editor;
+    const top = mark.offsetTop;
+    if (top < a.scrollTop || top + mark.offsetHeight > a.scrollTop + a.clientHeight) {
+      a.scrollTop = top - a.clientHeight / 2;
+    }
+    this.findMarks.scrollTop = a.scrollTop;
   }
 
   /**
    * 改了查找内容或开关后,选中光标处起的第一处匹配(到底就从头),计数从第一个键起就是「1 / 总数」。
-   * 焦点留在查找框,编辑器自己滚动到那一处。
+   * 焦点留在查找框。
    */
   private seekFind(): void {
     const ms = this.matches();
@@ -1000,22 +1046,10 @@ class WorkspaceView {
       const start = this.editor.selectionStart;
       const m = ms.find((x) => x.index >= start) ?? ms[0];
       this.editor.setSelectionRange(m.index, m.index + m[0].length);
-      this.scrollToOffset(m.index);
       this.syncMeta();
     }
     this.updateFindCount();
-  }
-
-  /** 编辑器没有焦点时不会把选中处滚进视野:用同样宽度的隐藏副本量出这一处的高度,滚到可视区中间。 */
-  private scrollToOffset(at: number): void {
-    const a = this.editor;
-    const probe = a.cloneNode(false) as HTMLTextAreaElement;
-    probe.style.cssText = `position:absolute;visibility:hidden;height:0;min-height:0;width:${a.offsetWidth}px`;
-    probe.value = a.value.slice(0, at);
-    a.parentElement!.append(probe);
-    const y = probe.scrollHeight;
-    probe.remove();
-    if (y < a.scrollTop + 24 || y > a.scrollTop + a.clientHeight) a.scrollTop = y - a.clientHeight / 2;
+    this.scrollToCurrent();
   }
 
   private jumpFind(dir: 1 | -1): void {
@@ -1026,10 +1060,10 @@ class WorkspaceView {
     const m = dir > 0
       ? ms.find((x, i) => i !== cur && x.index >= a.selectionEnd) ?? ms[0]
       : [...ms].reverse().find((x) => x.index + x[0].length <= a.selectionStart) ?? ms[ms.length - 1];
-    a.focus();
     a.setSelectionRange(m.index, m.index + m[0].length);
     this.syncMeta();
     this.updateFindCount();
+    this.scrollToCurrent();
   }
 
   private replaceOne(): void {
