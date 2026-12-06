@@ -1545,6 +1545,7 @@
 .providerchrome > .msgline { margin-top: 12px; }
 .pagetitle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pagetitle-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pagetitle-badges[hidden] { display: none; }
 .pagetitle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-left: auto; }
 .pagetitle .pagetitle-name { margin-left: 10px; font: 400 13px var(--sans); color: var(--ink-dim); }
 .providerchrome > .featureintro:has(~ .pagetabs) { border-bottom: 0; }
@@ -1946,6 +1947,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .providerintro.is-world .pagetitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .featureintro .page-badge-row { margin-top: 9px; }
 .page-badge-row { display: flex; align-items: center; gap: 6px; height: 22px; min-width: 0; overflow: hidden; }
+.page-badge-row[hidden] { display: none; }
 .page-badge-row > .pill { flex: none; white-space: nowrap; }
 .page-badge-row > .pill, .page-badge-pop > .pill { line-height: 14px; }
 .page-badge-more { cursor: pointer; }

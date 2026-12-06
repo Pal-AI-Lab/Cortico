@@ -40,6 +40,9 @@ export const FEATURES: readonly FrameworkFeature[] = [
 ];
 
 
+/** 贡献页挂载期间页头状态同步周期；与内置 World 面板轮询同档，页面隐藏或卸载时停止。 */
+const CHROME_POLL_MS = 2000;
+
 export function boot(doc: Document = document): { dispose(): void } {
   // 首次渲染前应用主题。
   try {
@@ -92,7 +95,7 @@ export function boot(doc: Document = document): { dispose(): void } {
     wsUrl: (path: string) => wsUrlOf(location, withLanguage(path)),
     onError,
   };
-  const host = new WebUiPageHost({ ...hostDeps, root: pageRoot });
+  const host = new WebUiPageHost({ ...hostDeps, root: pageRoot, pollMs: CHROME_POLL_MS });
   /** 框架页里嵌别的页的面板用的宿主:同一套加载器与 memo,只换容器与路由前缀。 */
   const webUiPageHost: NonNullable<FeatureContext['webUiPageHost']> = (opts) =>
     new WebUiPageHost({ ...hostDeps, root: opts.root, route: opts.route });

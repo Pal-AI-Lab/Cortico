@@ -69,4 +69,39 @@ describe('boot', () => {
     expect(window.location.hash).toBe('');
     expect(document.getElementById('kernel-root')!.textContent).toBe('');
   });
+
+  it('切入贡献页时自动拉取最新 manifest 更新页头 badges，无需刷新整页', async () => {
+    let online = '0 人';
+    vi.stubGlobal('fetch', (url: unknown) => {
+      const u = String(url);
+      if (u.includes('/api/capabilities')) return Promise.resolve(json({ capabilities: {} }));
+      if (u.includes('/api/webui/manifest')) {
+        return Promise.resolve(json({
+          protocolVersion: 1,
+          framework: { capabilities: {} },
+          providers: [{
+            id: 'world:console',
+            kind: 'world',
+            label: '控制台',
+            availability: 'active',
+            badges: [{ label: '在线', value: online, tone: online === '0 人' ? 'off' : 'on' }],
+          }],
+        }));
+      }
+      if (u.includes('/api/webui/lamps')) return Promise.resolve(json({ lamps: {} }));
+      return Promise.resolve(json({}));
+    });
+    const { boot } = (await import(MAIN)) as Any;
+    const app = boot(document);
+    try {
+      await flush();
+      online = '2 人';
+      window.location.hash = '#/provider/world:console';
+      window.dispatchEvent(new Event('hashchange'));
+      await flush();
+      expect(document.getElementById('kernel-root')!.textContent).toContain('在线 2 人');
+    } finally {
+      app.dispose();
+    }
+  });
 });

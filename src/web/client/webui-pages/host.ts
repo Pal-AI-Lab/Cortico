@@ -11,7 +11,7 @@ import type { Router } from '../core/router.ts';
 import type { SocketLike } from '../core/stream.ts';
 import { createWebUi } from '../ui/index.ts';
 import { pageTabs, type PageTabs } from '../ui/page-tabs.ts';
-import { pageBadges } from '../ui/page-badges.ts';
+import { createPageBadges, type PageBadges } from '../ui/page-badges.ts';
 import { createConfigView, type ConfigValue } from '../features/config/view.ts';
 import type { ToolSchemaDoc } from '../features/live/protocol.ts';
 import { createTemplateView } from '../features/prompts/template-view.ts';
@@ -63,6 +63,8 @@ export interface WebUiPageHostDeps {
    * 给自己那一页的前缀,页签切换才不会跳出那一页。
    */
   route?(pageId: string, panelId: string): readonly string[];
+  /** 挂载贡献页期间同步 manifest 的间隔（毫秒）；省略则不轮询。 */
+  pollMs?: number;
 }
 
 interface MountedPanel {
@@ -86,14 +88,26 @@ export class WebUiPageHost {
   /** Per World page, the values its restart-only settings had when the World last started; kept while the window is open. */
   private readonly restartApplied = new Map<string, Map<string, ConfigValue>>();
   private panes: Panes | null = null;
-  /** 页头里的页签。同一页内切换页签且页头内容没变时保留它，下面那根线才能滑过去。 */
-  private tabs: { pageId: string; key: string; bar: PageTabs } | null = null;
+  /** 当前页头状态。同一页内页头结构字段未变时保留它，仅就地更新徽标与页签选中态。 */
+  private chrome: {
+    pageId: string;
+    activePanel?: string;
+    key: string;
+    badgesKey: string;
+    updateBadges(page: WebUiPageManifest): void;
+    tabs?: PageTabs;
+  } | null = null;
   /**
    * 挂载代号。异步 mount 期间用户可能已经走了；回来时对不上号就整个丢弃，
    * 免得把一个已经不该存在的面板贴进 DOM。
    */
   private generation = 0;
   private chromeStop: AbortController | null = null;
+  private loadSeq = 0;
+  private navKey: string | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private pollStop: AbortController | null = null;
+  private pollPending = false;
   private readonly navListeners = new Set<() => void>();
 
   constructor(deps: WebUiPageHostDeps) {
@@ -106,24 +120,38 @@ export class WebUiPageHost {
 
   /** 取一次 manifest。失败时保留上一份（一次网络抖动不该让导航整个消失）。 */
   async load(): Promise<void> {
+    await this.fetchSnapshot(false);
+  }
+
+  private async fetchSnapshot(quiet: boolean): Promise<boolean> {
+    const seq = ++this.loadSeq;
     try {
       const next = await this.deps.fetchManifest();
       // 拒绝不支持的协议版本。
       if (next && next.protocolVersion !== WEBUI_PROTOCOL_VERSION) {
         throw new Error(S.protocolMismatch(String(next.protocolVersion), String(WEBUI_PROTOCOL_VERSION)));
       }
+      if (seq !== this.loadSeq) return false;
       this.snapshot = next;
     } catch (err) {
-      this.deps.onError(err);
+      if (seq !== this.loadSeq) return false;
+      if (!quiet) this.deps.onError(err);
       if (!this.snapshot) {
         this.snapshot = {
           protocolVersion: WEBUI_PROTOCOL_VERSION,
           providers: [],
           framework: { capabilities: {} },
         };
+      } else {
+        return false;
       }
     }
-    this.emitNav();
+    const nextNav = JSON.stringify(this.pages.map((p) => [p.id, p.kind, p.label, p.availability]));
+    if (nextNav !== this.navKey) {
+      this.navKey = nextNav;
+      this.emitNav();
+    }
+    return true;
   }
 
   /** Mount one of a page's panels inside the connection editor; `adapt` stages the panel's configuration edits. */
@@ -146,9 +174,49 @@ export class WebUiPageHost {
 
   /** 重取 manifest 并刷新导航与当前页头，**不重挂面板**。 */
   async refresh(): Promise<void> {
-    await this.load();
-    const cur = this.mounted;
+    if (await this.fetchSnapshot(false)) this.refreshChrome();
+  }
+
+  private refreshChrome(): void {
+    const cur = this.mounted
+      ? { pageId: this.mounted.pageId, panelId: this.mounted.panelId }
+      : this.chrome
+        ? { pageId: this.chrome.pageId, panelId: this.chrome.activePanel }
+        : null;
     if (cur) this.renderChrome(cur.pageId, cur.panelId);
+  }
+
+  private startPolling(immediate: boolean): void {
+    const ms = this.deps.pollMs;
+    if (!ms || ms <= 0) return;
+    if (this.pollTimer === null) {
+      const stop = new AbortController();
+      this.pollStop = stop;
+      this.deps.doc.addEventListener('visibilitychange', () => {
+        if (this.deps.doc.hidden === false) void this.pollTick();
+      }, { signal: stop.signal });
+      this.pollTimer = setInterval(() => { void this.pollTick(); }, ms);
+    }
+    if (immediate) void this.pollTick();
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer !== null) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    this.pollStop?.abort();
+    this.pollStop = null;
+  }
+
+  private async pollTick(): Promise<void> {
+    if (this.pollPending || !this.chrome || this.deps.doc.hidden !== false) return;
+    this.pollPending = true;
+    try {
+      if (await this.fetchSnapshot(true)) this.refreshChrome();
+    } finally {
+      this.pollPending = false;
+    }
   }
 
   onNavChange(cb: () => void): Disposable {
@@ -177,12 +245,13 @@ export class WebUiPageHost {
   /** 卸载当前面板：abort → dispose → 清空 root。顺序见 client-panel.ts 的说明。 */
   unmount(): void {
     const cur = this.mounted;
+    this.stopPolling();
     this.backFor = null;
     this.mounted = null;
     this.panes = null;
     this.chromeStop?.abort();
     this.chromeStop = null;
-    this.tabs = null;
+    this.chrome = null;
     this.generation++;
     if (cur) cur.lifecycle.dispose();
     this.deps.root.replaceChildren();
@@ -226,7 +295,8 @@ export class WebUiPageHost {
   }
 
   private async showInner(pageId: string, panelId?: string): Promise<void> {
-    if (this.tabs?.pageId === pageId) this.unmountPanel();
+    const samePage = this.chrome?.pageId === pageId;
+    if (samePage) this.unmountPanel();
     else this.unmount();
     const gen = this.generation;
 
@@ -246,29 +316,26 @@ export class WebUiPageHost {
     const last = this.deps.memo.get<string>(memoKey, '');
     const wanted = panelId ?? (tabIds.includes(last) ? last : tabIds[0]);
     if (wanted && tabIds.includes(wanted)) this.deps.memo.set(memoKey, wanted);
+    this.renderChrome(pageId, wanted);
+    this.startPolling(!samePage);
     if (wanted === PROVIDER_CONFIG_ROUTE && configGroups.length) {
-      this.renderChrome(pageId, PROVIDER_CONFIG_ROUTE);
       await this.showConfig(pageId, configGroups, gen);
       return;
     }
     if (wanted === PROVIDER_PROMPTS_ROUTE && prompts.length) {
-      this.renderChrome(pageId, PROVIDER_PROMPTS_ROUTE);
       await this.showPrompts(pageId, prompts.map((doc) => doc.key), gen);
       return;
     }
     if (wanted === PROVIDER_STORAGE_ROUTE && storage.length) {
-      this.renderChrome(pageId, PROVIDER_STORAGE_ROUTE);
       await this.showStorage(pageId, storage, gen);
       return;
     }
     if (wanted === PROVIDER_TOOLS_ROUTE && tools) {
-      this.renderChrome(pageId, PROVIDER_TOOLS_ROUTE);
       await this.showTools(pageId, gen);
       return;
     }
     const panel = wanted ? panels.find((p) => p.id === wanted) : undefined;
     if (!panel) {
-      this.renderChrome(pageId, wanted);
       if (tabIds.length === 0) {
         this.appendNote(S.noPanels(page.label));
       } else {
@@ -277,7 +344,6 @@ export class WebUiPageHost {
       return;
     }
 
-    this.renderChrome(pageId, panel.id);
     const { slot } = this.ensurePanes();
 
     const lifecycle = new Lifecycle(this.deps.onError);
@@ -477,12 +543,14 @@ export class WebUiPageHost {
       filter: (group) => wanted.has(group.id),
       showOwner: false,
       emptyText: S.configEmpty,
+      onSaved: () => { void this.refresh(); },
       ...(worldId ? { restart: {
         label: WORLD.restartWorld,
         applied: this.restartApplied.get(pageId) ?? this.restartApplied.set(pageId, new Map()).get(pageId)!,
         run: async () => {
           if (!await ui.confirm({ title: WORLD.restartTitle(page?.label || worldId), body: WORLD.restartBody })) return false;
           await post('/api/worlds/restart', { id: worldId }, { signal: lifecycle.signal });
+          void this.refresh();
           return true;
         },
       } } : {}),
@@ -559,6 +627,19 @@ export class WebUiPageHost {
     });
   }
 
+  private buildBadges(ui: ReturnType<typeof createWebUi>, page: WebUiPageManifest): HTMLElement[] {
+    const pills: HTMLElement[] = [];
+    for (const badge of asArray(page.badges)) {
+      if (!badge || typeof badge !== 'object') continue;
+      pills.push(ui.pill(`${badge.label} ${badge.value}`, badge.tone));
+    }
+    if (page.availability !== 'active') {
+      pills.push(ui.pill(page.availability === 'missing' ? S.notInstalled : S.notActivated, 'off'));
+    }
+    if (page.agentVisible === false) pills.push(ui.pill(S.hidden, 'off'));
+    return pills;
+  }
+
   private renderChrome(pageId: string, activePanel?: string): void {
     const page = this.find(pageId);
     const { chrome } = this.ensurePanes();
@@ -566,24 +647,30 @@ export class WebUiPageHost {
       chrome.replaceChildren();
       this.chromeStop?.abort();
       this.chromeStop = null;
-      this.tabs = null;
+      this.chrome = null;
       return;
     }
 
     const items = this.tabsOf(page);
-    // 页头里画的字段与页签都没变时才复用整个页头。
+    // 页头结构字段与页签都没变时复用整个页头，仅就地更新徽标与页签高亮。
     // The visit that came from the World list keeps its way back while it stays on this page.
     if (this.backFor !== pageId) this.backFor = page.kind === 'world' && takeReturn(this.deps.doc.defaultView!, pageId) ? pageId : null;
     const back = this.backFor === pageId;
-    const key = JSON.stringify([items, page.label, page.kind, page.availability, page.badges, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
-    if (this.tabs && this.tabs.pageId === pageId && this.tabs.key === key) {
-      this.tabs.bar.setValue(activePanel ?? '');
+    const key = JSON.stringify([items, page.label, page.kind, page.availability, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
+    const badgesKey = JSON.stringify([page.badges, page.availability, page.agentVisible]);
+    if (this.chrome && this.chrome.pageId === pageId && this.chrome.key === key) {
+      this.chrome.activePanel = activePanel;
+      this.chrome.tabs?.setValue(activePanel ?? '');
+      if (this.chrome.badgesKey !== badgesKey) {
+        this.chrome.badgesKey = badgesKey;
+        this.chrome.updateBadges(page);
+      }
       return;
     }
     chrome.replaceChildren();
     this.chromeStop?.abort();
-    this.chromeStop = new AbortController();
-    this.tabs = null;
+    const chromeStop = this.chromeStop = new AbortController();
+    this.chrome = null;
     const ui = this.ui();
     const head = ui.h('header', 'featureintro providerintro');
     head.classList.toggle('is-world', page.kind === 'world');
@@ -596,20 +683,13 @@ export class WebUiPageHost {
     if (back) {
       const button = ui.h('button', 'pagetitle-back') as HTMLButtonElement; button.type = 'button';
       button.title = S.backToWorlds; button.setAttribute('aria-label', S.backToWorlds); button.append(icon(this.deps.doc, 'arrow-left'));
-      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal: this.chromeStop.signal });
+      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal: chromeStop.signal });
       row.appendChild(button);
     }
     row.appendChild(title);
 
-    const badges = ui.h('div', 'pagetitle-badges');
-    for (const badge of asArray(page.badges)) {
-      badges.appendChild(ui.pill(`${badge.label} ${badge.value}`, badge.tone));
-    }
-    if (page.availability !== 'active') {
-      badges.appendChild(ui.pill(page.availability === 'missing' ? S.notInstalled : S.notActivated, 'off'));
-    }
-    if (page.agentVisible === false) badges.appendChild(ui.pill(S.hidden, 'off'));
-    if (badges.children.length && page.kind !== 'world') row.appendChild(badges);
+    const badgesEl = page.kind === 'world' ? null : ui.h('div', 'pagetitle-badges');
+    if (badgesEl) row.appendChild(badgesEl);
 
     const actions = ui.h('div', 'pagetitle-actions');
     const textButton = (label: string, onClick: () => void): HTMLButtonElement => {
@@ -626,21 +706,38 @@ export class WebUiPageHost {
     }
     if (actions.children.length) row.appendChild(actions);
     head.appendChild(row);
-    if (page.kind === 'world' && badges.children.length) {
-      head.append(pageBadges(this.deps.doc, this.deps.overlayHost, this.chromeStop.signal, Array.from(badges.children) as HTMLElement[]));
-    }
+
+    let badgeBar: PageBadges | null = null;
+    const updateBadges = (next: WebUiPageManifest): void => {
+      const pills = this.buildBadges(ui, next);
+      if (next.kind === 'world') {
+        if (badgeBar) {
+          badgeBar.update(pills);
+          return;
+        }
+        if (!pills.length) return;
+        badgeBar = createPageBadges(this.deps.doc, this.deps.overlayHost, chromeStop.signal, pills);
+        head.append(badgeBar.el);
+        return;
+      }
+      badgesEl!.replaceChildren(...pills);
+      badgesEl!.hidden = pills.length === 0;
+    };
+    updateBadges(page);
+
     if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', S.memoryDesc));
     chrome.append(head);
 
+    let bar: PageTabs | undefined;
     if (items.length > 1) {
-      const bar = pageTabs(this.deps.doc, this.chromeStop.signal, items, {
+      bar = pageTabs(this.deps.doc, chromeStop.signal, items, {
         value: activePanel ?? '',
         onSelect: (panelId) => this.deps.router.navigate(this.routeOf(page.id, panelId)),
       });
       bar.el.classList.add('providertabs');
       chrome.appendChild(bar.el);
-      this.tabs = { pageId, key, bar };
     }
+    this.chrome = { pageId, activePanel, key, badgesKey, updateBadges, ...(bar ? { tabs: bar } : {}) };
     if (page.reason) chrome.appendChild(ui.msgline(page.reason, true));
     const undeclared = [
       page.undeclared?.tools.length ? S.undeclaredTools(page.undeclared.tools.join(', ')) : '',
