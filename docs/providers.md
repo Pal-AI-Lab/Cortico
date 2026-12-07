@@ -129,7 +129,7 @@ router 自动加载。
 流里的 `error` 事件是上游自己报的失败,不重试。非 2xx 的错误消息是 `LLM API <状态码>: <上游的错误说明>`,
 说明取 JSON 正文的 `error.message` 或 `message`,没有就取正文，压成一行;完整正文在 `GenerationError.body`。
 最后一次发出的请求体有多少字节在 `GenerationError.requestBytes`,尝试失败、去掉附件重发和 Core 记录生成失败的日志都带 `requestBytes`。
-响应带 `Retry-After` 时按它退避,等待与生成中的其他等待一样可被调用方中断。
+响应带有效的 `Retry-After` 时，等待不超过 60 秒则按它退避，调用方可中断等待。超过 60 秒时，本次生成立即返回原始 HTTP 错误。
 已提交不可逆增量之后不再重试。终态只接受 `completed` 与 `incomplete`:截断落成
 `incomplete_details.reason`,被截断的工具调用由 Core 标成未执行。输出字符数超过
 `max_output_tokens × 12` 时终止请求并报告输出字符数超限。
