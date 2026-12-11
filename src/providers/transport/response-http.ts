@@ -225,7 +225,10 @@ export async function generate(request: Request, options: GenerateOptions, origi
         model: request.model ?? '', role: options.role, elapsedMs: Date.now() - started, status,
         requestId: attempt.requestId, body: error instanceof LLMError ? error.body : '', message: errorText(error),
       }, values => diagnostics.push(...values))) break;
-      transport.log.warn('Provider attempt failed; retrying', { ordinal, err: errorText(error), requestBytes });
+      // 下一次尝试前等多久:上游给了 `Retry-After` 记 retryAfterMs,否则记固定间隔 backoffMs。
+      transport.log.warn('Provider attempt failed; retrying', {
+        ordinal, err: errorText(error), requestBytes, ...(retryAfterMs === null ? { backoffMs: delays[ordinal] } : { retryAfterMs }),
+      });
     } finally {
       clearTimeout(timer);
       if (contentTimer) clearTimeout(contentTimer);
