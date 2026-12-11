@@ -38,6 +38,7 @@ import { AUTH_KEY_FILE, WebUiAuth, SESSION_COOKIE, SESSION_COOKIE_MAX_AGE_SEC, c
 import { buildDiagnostics, DIAGNOSTICS_TAIL, type DiagnosticsEndpoint } from './diagnostics.ts';
 import { WebUiAssets, WebUiPageRegistry, type WebUiPageSource } from './webui-pages.ts';
 import { THEME_FILE, readDeploymentTheme, writeDeploymentTheme } from './theme-store.ts';
+import { WORLD_LAYOUT_FILE, readDeploymentWorldLayout, writeDeploymentWorldLayout, type WorldLayoutReadProblem } from './world-layout-store.ts';
 import { checkFrameworkRelease } from './framework-release.ts';
 import { THEME_SCRIPT_ID, type InjectedTheme, type StoredTheme } from './shared/theme.ts';
 import { EXTENSION_ASSET_PREFIX, extensionAssetSegment, type ExtensionWebUiAsset } from '../extensions/manifest.ts';
@@ -1705,6 +1706,30 @@ export class WebApp {
       const theme = writeDeploymentTheme(dir, req.body);
       this.deps.log.info('WebUI 配色已更新', { scheme: theme.selectedId, mode: theme.mode });
       res.json({ ok: true, theme });
+    }));
+
+    const layoutProblemText = (problem: WorldLayoutReadProblem, t: ReturnType<typeof serverText>): string =>
+      problem.kind === 'json' ? `${WORLD_LAYOUT_FILE}: ${problem.message}`
+        : problem.kind === 'duplicate' ? t.worldLayoutDuplicate(problem.key)
+          : problem.kind === 'missingGroup' ? t.worldLayoutMissingGroup(problem.token) : t.worldLayoutInvalid;
+
+    app.get('/api/worlds/layout', wrap((req, res) => {
+      const dir = this.deps.botDir;
+      const t = serverText(this.languageOf(req));
+      if (!dir) { res.status(503).json({ error: t.worldLayoutUnavailable }); return; }
+      const read = readDeploymentWorldLayout(dir);
+      if ('layout' in read) { res.json(read); return; }
+      this.deps.log.warn(`${WORLD_LAYOUT_FILE} 读不成`, { problem: read.problem });
+      res.status(500).json({ error: layoutProblemText(read.problem, t) });
+    }));
+
+    app.post('/api/worlds/layout', express.json(), wrap((req, res) => {
+      const dir = this.deps.botDir;
+      const t = serverText(this.languageOf(req));
+      if (!dir) { res.status(503).json({ error: t.worldLayoutUnavailable }); return; }
+      const written = writeDeploymentWorldLayout(dir, req.body);
+      if ('layout' in written) res.json({ ok: true, layout: written.layout });
+      else res.status(400).json({ error: layoutProblemText(written.problem, t) });
     }));
 
     // 能力清单只声明挂载情况，前端据此省略未挂载面板。
