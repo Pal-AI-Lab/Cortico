@@ -75,6 +75,7 @@ function carriesContent(event: StreamEvent): boolean {
 const FIRST_RESPONSE_MS = { streaming: 300_000, unary: 120_000 } as const;
 /** 帧空闲:连续这么久一个字节都没来。 */
 const FRAME_IDLE_MS = 120_000;
+const MAX_RETRY_AFTER_MS = 60_000;
 /**
  * 内容事件的空闲期限；keepalive 和空 delta 不重置它。
  * 该计时器独立于字节接收计时，以覆盖持续收到空帧的响应。
@@ -167,6 +168,10 @@ export async function generate(request: Request, options: GenerateOptions, origi
         const body = await response.text();
         const error = new LLMError(`LLM API ${response.status}${body.trim() ? `: ${upstreamText(body)}` : ''}`, response.status, body);
         retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
+        if (retryAfterMs !== null && retryAfterMs > MAX_RETRY_AFTER_MS) {
+          lastError = error;
+          break;
+        }
         if (!options.diagnostic && (response.status === 401 || response.status === 403) && !authRetried && await transport.refresh()) {
           authRetried = true;
           lastError = error;

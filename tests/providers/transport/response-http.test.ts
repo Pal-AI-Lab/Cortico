@@ -33,14 +33,14 @@ describe('request body', () => {
 });
 
 describe('retry policy', () => {
-  it('waits out the Retry-After interval before retrying a 429', async () => {
+  it('waits exactly 60 seconds before retrying a 429 at the Retry-After limit', async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn()
-      .mockResolvedValueOnce(new Response('rate limited', { status: 429, headers: { 'retry-after': '2' } }))
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429, headers: { 'retry-after': '60' } }))
       .mockResolvedValueOnce(ok());
     vi.stubGlobal('fetch', fetcher);
     const promise = new Fixture().respond({ model: 'test', input: 'hi' });
-    await vi.advanceTimersByTimeAsync(1999);
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(fetcher).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
@@ -59,17 +59,16 @@ describe('retry policy', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it('waits out a long Retry-After; the caller signal is the only bound', async () => {
-    vi.useFakeTimers();
+  it.each(['61', 'Thu, 01 Jan 1970 00:01:01 GMT'])('returns the first 429 immediately for Retry-After %s', async (header) => {
+    vi.useFakeTimers({ now: 0 });
     const fetcher = vi.fn()
-      .mockResolvedValueOnce(new Response('rate limited', { status: 429, headers: { 'retry-after': '3600' } }))
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429, headers: { 'retry-after': header } }))
       .mockResolvedValueOnce(ok());
     vi.stubGlobal('fetch', fetcher);
-    const promise = new Fixture().respond({ model: 'test', input: 'hi' });
-    await vi.advanceTimersByTimeAsync(3_599_999);
+    const result = await new Fixture().respond({ model: 'test', input: 'hi' }).catch((error: unknown) => error);
+    expect(result).toBeInstanceOf(GenerationError);
+    expect(result).toMatchObject({ status: 429, body: 'rate limited', attempts: [{ status: 429, outcome: 'failed' }] });
     expect(fetcher).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
   });
 });
 
