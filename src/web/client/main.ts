@@ -116,7 +116,7 @@ export function boot(doc: Document = document): { dispose(): void } {
   const offNav = host.onNavChange(() => shell.setPages(host.pages));
 
   /**
-   * 状态灯的活数据。manifest 只在开页与显式刷新时取，而灯要跟得上"引擎起来了没"，
+   * 状态灯的活数据。manifest 只在开页、进贡献页与显式刷新时取，而灯要跟得上"引擎起来了没"，
    * 所以走那条只回灯的轻端点（节拍与不叠发都归 `subscribeLamps`）。
    */
   shellLife.own(subscribeLamps(doc, (lamps) => shell.setLamps(lamps)));

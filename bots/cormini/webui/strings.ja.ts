@@ -47,6 +47,10 @@ export const S: Partial<typeof en> = {
   modePreview: 'プレビュー',
   replaceWith: '置換後の文字列',
   noMatches: '一致なし',
+  matchCase: '大文字と小文字を区別',
+  wholeWord: '単語単位で検索',
+  regex: '正規表現を使用',
+  invalidRegex: '正規表現が無効です',
   previous: '前へ',
   next: '次へ',
   replace: '置換',
@@ -92,5 +96,4 @@ export const S: Partial<typeof en> = {
   copyFull: '全文をコピー',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `${line} 行 ${col} 列 · ${lines} 行 ${chars} 文字 · ${dirty ? '● 未保存' : '✓ 保存済み'}`,
-  matches: (n: number) => `${n} 件`,
 };

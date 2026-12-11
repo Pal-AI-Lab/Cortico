@@ -86,14 +86,23 @@ export class WebUiPageHost {
   /** Per World page, the values its restart-only settings had when the World last started; kept while the window is open. */
   private readonly restartApplied = new Map<string, Map<string, ConfigValue>>();
   private panes: Panes | null = null;
-  /** 页头里的页签。同一页内切换页签且页头内容没变时保留它，下面那根线才能滑过去。 */
-  private tabs: { pageId: string; key: string; bar: PageTabs } | null = null;
+  /** 画着的页头。同一页内除徽标外的字段都没变时留着它，只换徽标和页签的选中项，页签下面那根线才能滑过去。 */
+  private chrome: {
+    pageId: string;
+    activePanel?: string;
+    key: string;
+    badgesKey: string;
+    setBadges(page: WebUiPageManifest): void;
+    tabs?: PageTabs;
+  } | null = null;
   /**
    * 挂载代号。异步 mount 期间用户可能已经走了；回来时对不上号就整个丢弃，
    * 免得把一个已经不该存在的面板贴进 DOM。
    */
   private generation = 0;
   private chromeStop: AbortController | null = null;
+  /** 上一次通知导航时的页清单：左栏用到的字段。 */
+  private navKey: string | null = null;
   private readonly navListeners = new Set<() => void>();
 
   constructor(deps: WebUiPageHostDeps) {
@@ -123,6 +132,10 @@ export class WebUiPageHost {
         };
       }
     }
+    // 进页、保存配置都会重取；左栏只在它画的字段变了时重排，焦点才留得住。
+    const navKey = JSON.stringify(this.pages.map((p) => [p.id, p.kind, p.label, p.availability]));
+    if (navKey === this.navKey) return;
+    this.navKey = navKey;
     this.emitNav();
   }
 
@@ -147,8 +160,9 @@ export class WebUiPageHost {
   /** 重取 manifest 并刷新导航与当前页头，**不重挂面板**。 */
   async refresh(): Promise<void> {
     await this.load();
-    const cur = this.mounted;
-    if (cur) this.renderChrome(cur.pageId, cur.panelId);
+    // 没有面板的页也有页头。
+    if (this.mounted) this.renderChrome(this.mounted.pageId, this.mounted.panelId);
+    else if (this.chrome) this.renderChrome(this.chrome.pageId, this.chrome.activePanel);
   }
 
   onNavChange(cb: () => void): Disposable {
@@ -182,7 +196,7 @@ export class WebUiPageHost {
     this.panes = null;
     this.chromeStop?.abort();
     this.chromeStop = null;
-    this.tabs = null;
+    this.chrome = null;
     this.generation++;
     if (cur) cur.lifecycle.dispose();
     this.deps.root.replaceChildren();
@@ -226,8 +240,12 @@ export class WebUiPageHost {
   }
 
   private async showInner(pageId: string, panelId?: string): Promise<void> {
-    if (this.tabs?.pageId === pageId) this.unmountPanel();
-    else this.unmount();
+    if (this.chrome?.pageId === pageId) this.unmountPanel();
+    else {
+      this.unmount();
+      // 徽标是活数据：换页时重取 manifest，回来后就地更新页头。
+      void this.refresh();
+    }
     const gen = this.generation;
 
     const page = this.find(pageId);
@@ -477,12 +495,14 @@ export class WebUiPageHost {
       filter: (group) => wanted.has(group.id),
       showOwner: false,
       emptyText: S.configEmpty,
+      onSaved: () => { void this.refresh(); },
       ...(worldId ? { restart: {
         label: WORLD.restartWorld,
         applied: this.restartApplied.get(pageId) ?? this.restartApplied.set(pageId, new Map()).get(pageId)!,
         run: async () => {
           if (!await ui.confirm({ title: WORLD.restartTitle(page?.label || worldId), body: WORLD.restartBody })) return false;
           await post('/api/worlds/restart', { id: worldId }, { signal: lifecycle.signal });
+          void this.refresh();
           return true;
         },
       } } : {}),
@@ -559,6 +579,15 @@ export class WebUiPageHost {
     });
   }
 
+  private badgePills(ui: ReturnType<typeof createWebUi>, page: WebUiPageManifest): HTMLElement[] {
+    const pills = asArray(page.badges).map((badge) => ui.pill(`${badge.label} ${badge.value}`, badge.tone));
+    if (page.availability !== 'active') {
+      pills.push(ui.pill(page.availability === 'missing' ? S.notInstalled : S.notActivated, 'off'));
+    }
+    if (page.agentVisible === false) pills.push(ui.pill(S.hidden, 'off'));
+    return pills;
+  }
+
   private renderChrome(pageId: string, activePanel?: string): void {
     const page = this.find(pageId);
     const { chrome } = this.ensurePanes();
@@ -566,24 +595,31 @@ export class WebUiPageHost {
       chrome.replaceChildren();
       this.chromeStop?.abort();
       this.chromeStop = null;
-      this.tabs = null;
+      this.chrome = null;
       return;
     }
 
     const items = this.tabsOf(page);
-    // 页头里画的字段与页签都没变时才复用整个页头。
+    // 除徽标取值外画进页头的字段都没变时复用整个页头，只换徽标和页签的选中项。
     // The visit that came from the World list keeps its way back while it stays on this page.
     if (this.backFor !== pageId) this.backFor = page.kind === 'world' && takeReturn(this.deps.doc.defaultView!, pageId) ? pageId : null;
     const back = this.backFor === pageId;
-    const key = JSON.stringify([items, page.label, page.kind, page.availability, page.badges, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
-    if (this.tabs && this.tabs.pageId === pageId && this.tabs.key === key) {
-      this.tabs.bar.setValue(activePanel ?? '');
+    const badges = asArray(page.badges);
+    const key = JSON.stringify([items, page.label, page.kind, page.availability, badges.length > 0, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
+    const badgesKey = JSON.stringify(badges);
+    if (this.chrome && this.chrome.pageId === pageId && this.chrome.key === key) {
+      this.chrome.activePanel = activePanel;
+      this.chrome.tabs?.setValue(activePanel ?? '');
+      if (this.chrome.badgesKey !== badgesKey) {
+        this.chrome.badgesKey = badgesKey;
+        this.chrome.setBadges(page);
+      }
       return;
     }
     chrome.replaceChildren();
     this.chromeStop?.abort();
-    this.chromeStop = new AbortController();
-    this.tabs = null;
+    const chromeStop = this.chromeStop = new AbortController();
+    this.chrome = null;
     const ui = this.ui();
     const head = ui.h('header', 'featureintro providerintro');
     head.classList.toggle('is-world', page.kind === 'world');
@@ -596,20 +632,15 @@ export class WebUiPageHost {
     if (back) {
       const button = ui.h('button', 'pagetitle-back') as HTMLButtonElement; button.type = 'button';
       button.title = S.backToWorlds; button.setAttribute('aria-label', S.backToWorlds); button.append(icon(this.deps.doc, 'arrow-left'));
-      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal: this.chromeStop.signal });
+      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal: chromeStop.signal });
       row.appendChild(button);
     }
     row.appendChild(title);
 
-    const badges = ui.h('div', 'pagetitle-badges');
-    for (const badge of asArray(page.badges)) {
-      badges.appendChild(ui.pill(`${badge.label} ${badge.value}`, badge.tone));
-    }
-    if (page.availability !== 'active') {
-      badges.appendChild(ui.pill(page.availability === 'missing' ? S.notInstalled : S.notActivated, 'off'));
-    }
-    if (page.agentVisible === false) badges.appendChild(ui.pill(S.hidden, 'off'));
-    if (badges.children.length && page.kind !== 'world') row.appendChild(badges);
+    // A World page's badges take their own line below the title; the other pages' sit beside it.
+    const pills = this.badgePills(ui, page);
+    const beside = ui.h('div', 'pagetitle-badges');
+    if (pills.length && page.kind !== 'world') { beside.append(...pills); row.appendChild(beside); }
 
     const actions = ui.h('div', 'pagetitle-actions');
     const textButton = (label: string, onClick: () => void): HTMLButtonElement => {
@@ -626,21 +657,27 @@ export class WebUiPageHost {
     }
     if (actions.children.length) row.appendChild(actions);
     head.appendChild(row);
-    if (page.kind === 'world' && badges.children.length) {
-      head.append(pageBadges(this.deps.doc, this.deps.overlayHost, this.chromeStop.signal, Array.from(badges.children) as HTMLElement[]));
-    }
+    const below = page.kind === 'world' && pills.length ? pageBadges(this.deps.doc, this.deps.overlayHost, chromeStop.signal, pills) : null;
+    if (below) head.append(below.el);
+    // 有没有徽标算在 key 里：调到这里时换前换后都有徽标。
+    const setBadges = (next: WebUiPageManifest): void => {
+      const now = this.badgePills(ui, next);
+      if (below) below.update(now);
+      else beside.replaceChildren(...now);
+    };
     if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', S.memoryDesc));
     chrome.append(head);
 
+    let bar: PageTabs | undefined;
     if (items.length > 1) {
-      const bar = pageTabs(this.deps.doc, this.chromeStop.signal, items, {
+      bar = pageTabs(this.deps.doc, chromeStop.signal, items, {
         value: activePanel ?? '',
         onSelect: (panelId) => this.deps.router.navigate(this.routeOf(page.id, panelId)),
       });
       bar.el.classList.add('providertabs');
       chrome.appendChild(bar.el);
-      this.tabs = { pageId, key, bar };
     }
+    this.chrome = { pageId, activePanel, key, badgesKey, setBadges, ...(bar ? { tabs: bar } : {}) };
     if (page.reason) chrome.appendChild(ui.msgline(page.reason, true));
     const undeclared = [
       page.undeclared?.tools.length ? S.undeclaredTools(page.undeclared.tools.join(', ')) : '',
