@@ -47,6 +47,10 @@ export const S: Partial<typeof en> = {
   modePreview: 'Vorschau',
   replaceWith: 'Ersetzen durch',
   noMatches: 'Keine Treffer',
+  matchCase: 'Groß-/Kleinschreibung beachten',
+  wholeWord: 'Nur ganzes Wort',
+  regex: 'Regulären Ausdruck verwenden',
+  invalidRegex: 'Ungültiger regulärer Ausdruck',
   previous: 'Zurück',
   next: 'Weiter',
   replace: 'Ersetzen',
@@ -92,5 +96,4 @@ export const S: Partial<typeof en> = {
   copyFull: 'Volltext kopieren',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `Zeile ${line}, Spalte ${col} · ${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}, ${chars} Zeichen · ${dirty ? '● Nicht gespeichert' : '✓ Gespeichert'}`,
-  matches: (n: number) => `${n} Treffer`,
 };
