@@ -47,6 +47,10 @@ export const S: Partial<typeof en> = {
   modePreview: '預覽',
   replaceWith: '取代為',
   noMatches: '沒有相符項目',
+  matchCase: '大小寫須相符',
+  wholeWord: '全字拼寫須相符',
+  regex: '使用規則運算式',
+  invalidRegex: '規則運算式無效',
   previous: '上一個',
   next: '下一個',
   replace: '取代',
@@ -92,5 +96,4 @@ export const S: Partial<typeof en> = {
   copyFull: '複製全文',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `第 ${line} 行 第 ${col} 欄 · ${lines} 行 ${chars} 字 · ${dirty ? '● 未儲存' : '✓ 已儲存'}`,
-  matches: (n: number) => `${n} 處`,
 };
