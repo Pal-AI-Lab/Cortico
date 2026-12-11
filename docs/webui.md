@@ -154,7 +154,7 @@ WebUI 网页本身(页面、DOM、类名与 `src/web/client/` 下的模块)是�
 
 `GET /api/diagnostics`(控制台页的「导出诊断」)把排查一场跑要看的记录收进一个
 JSON:运行指纹(`runs/index.jsonl` 的这一行与 `run.json`)、状态快照、常驻 session 的上下文与
-合成开头、session 列表、工具表、最近事件、运行日志(warn 及以上与不分级别的尾部各一段)、
+合成开头、session 列表、工具表(`toolSchemas`,每个工具的 `owner` 是它归属的 World 或 Persona)、最近事件、运行日志(warn 及以上与不分级别的尾部各一段)、
 工具调用、transcript 里的交接记号、用量聚合与本 run 的用量行、当前端点(`endpoint`:端点名、Provider 模块与
 `spec` 里填了的 `model`、`thinking`、`reasoningEffort`、`temperature`、`maxTokens`、`contextWindow`)、`config.json`。每段各有条数
 上限(`DIAGNOSTICS_TAIL`),取到上限的段名列在 `truncated` 里;键名含 secret / token / key /

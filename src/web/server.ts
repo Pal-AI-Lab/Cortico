@@ -1760,6 +1760,8 @@ export class WebApp {
     // 诊断包:一次导出把排查一场跑要看的记录收进一个 JSON。缺席的接缝那一段为空。
     app.get('/api/diagnostics', wrap(async (req, res) => {
       const dbg = this.deps.debug;
+      const language = this.languageOf(req);
+      const owners = new Map(this.deps.toolSchemas?.list(language).map((t) => [t.name, t.owner] as const));
       res.json(buildDiagnostics({
         dataDir: this.deps.dataDir,
         runId: dbg?.runId?.() ?? null,
@@ -1767,10 +1769,10 @@ export class WebApp {
         status: this.deps.getStatus(),
         session: dbg ? { messages: dbg.sessionMessages(), head: dbg.sessionHead?.() ?? [] } : null,
         sessions: this.deps.sessions?.list() ?? [],
-        toolSchemas: dbg?.toolSchemas() ?? [],
+        toolSchemas: (dbg?.toolSchemas() ?? []).map((t) => ({ ...t, owner: owners.get(t.name) })),
         events: this.deps.store.range({ limit: DIAGNOSTICS_TAIL }),
         latestCursor: this.deps.store.latestCursor(),
-        worlds: (await this.deps.worlds?.(this.languageOf(req))) ?? [],
+        worlds: (await this.deps.worlds?.(language)) ?? [],
         usage: (await this.deps.usage?.aggregate({ bucket: 'day' })) ?? null,
         endpoint: dbg?.activeEndpoint?.() ?? null,
       }));
