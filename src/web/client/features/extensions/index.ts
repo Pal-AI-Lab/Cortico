@@ -433,6 +433,8 @@ export interface ExtensionWorkspace {
   onChange(items: readonly ExtensionView[]): void;
   /** `from` is where the package's icon was on screen when the install started. */
   onAdded(name: string, from?: DOMRect): void;
+  /** The package was uninstalled; it stays loaded until the process restarts. */
+  onRemoved(name: string): void;
   /** Shows the installed package's row in the World library. */
   reveal(name: string): void;
   /** The installed packages that have an update, by name, each time that set changes. */
@@ -1527,6 +1529,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       const activateHint = actionLabel === S.installedAction && resultKind === 'world' ? ' ' + S.worldActivateHint : '';
       if (!quiet) report(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''} ${S.restartNeeded}${activateHint}`);
       updateGeneration++; if (updates.delete(name)) announceUpdates();
+      if (action === 'delete') workspace?.onRemoved(name);
       if (action === 'install' && actionLabel === S.installedAction) workspace?.onAdded(name, anchor?.()?.closest('.extension-market-card')?.querySelector('.extension-avatar')?.getBoundingClientRect());
       if (!await load()) report(S.completed(actionLabel, name) + ' ' + S.syncedFailed, true);
     } catch (error) { if (!signal.aborted) problem = errorText(error); }

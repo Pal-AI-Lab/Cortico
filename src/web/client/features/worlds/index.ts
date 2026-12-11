@@ -13,7 +13,8 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { mountExtensionContent, iconUrl, type ExtensionView, type ExtensionController } from '../extensions/index.ts';
 import { S as E } from '../extensions/strings.ts';
 import { worldLibrary, needsRestart, updatePending, type WorldLibraryItem } from './library.ts';
-import { addGroup, arrangeLayout, groupToken, moveGroup, moveItem, readLayout, removeGroup, writeLayout, type WorldGroup, type WorldLayout } from './groups.ts';
+import { addGroup, arrangeLayout, forgetItem, groupToken, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
+import { downloadJson } from '../../core/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../ui/strings.ts';
 import { measureReflow, prefersStill } from '../../core/motion.ts';
@@ -81,7 +82,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const recent: string[] = [];
   /** The package just installed from the market, landing in the rail on its next render. */
   let arrival: { key: string; from?: DOMRect } | undefined;
-  let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse;
+  let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse, layoutReady = false;
   /** The extension list arrived, so a World without a package is built in. */
   let extensionsListed = false;
   /** Installed packages with an update, by name, as the market last reported them. */
@@ -123,7 +124,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   railList.append(pendingGroup, readyGroup);
   // My World's filter row and groups. Filtering, collapsing and dragging apply to the rows view;
   // the market view's rail shows every avatar in the user's order.
-  let layout: WorldLayout | undefined = readLayout(win.localStorage);
+  let layout: WorldLayout | undefined;
+  /** The serialized layout that needs no save: the one the deployment last stored, or the default order while it has none. `undefined` while saving is off. */
+  let savedText: string | undefined;
+  let saving = false;
   let filterText = '', filterState = 'all';
   const filtering = () => !!filterText.trim() || filterState !== 'all';
   const tools = ui.h('div', 'world-library-tools');
@@ -133,9 +137,49 @@ export function mountWorlds(ctx: FeatureContext): void {
     { value: 'all', label: S.allStates }, { value: 'attached', label: S.modeAttached }, { value: 'running', label: S.modeRunning },
     { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
   ], onChange: value => { filterState = value; applyFilter(true); } });
-  const newGroup = ui.button(S.newGroup, { size: 'sm', onClick: () => createGroup() });
-  tools.append(search, stateFilter, newGroup);
+  const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
+  newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
+  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => { if (groupMenu.hidden) openGroupMenu(); else closeGroupMenu(); });
+  menuButton.setAttribute('aria-haspopup', 'menu'); menuButton.setAttribute('aria-expanded', 'false');
+  tools.append(search, stateFilter, newGroup, menuButton);
   readyHeading.after(tools);
+  const groupMenu = ui.h('div', 'combo-list world-group-menu'); groupMenu.setAttribute('role', 'menu'); groupMenu.hidden = true;
+  const menuItem = (name: WebUiIconName, label: string, run: () => void) => {
+    const item = ui.h('button', 'combo-option'); item.type = 'button'; item.setAttribute('role', 'menuitem');
+    item.append(icon(doc, name), ui.h('span', 'combo-label', label));
+    item.addEventListener('click', () => { closeGroupMenu(true); run(); }, { signal });
+    return item;
+  };
+  const picker = doc.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json';
+  picker.addEventListener('change', () => { const file = picker.files?.[0]; picker.value = ''; if (file) void importGroups(file); }, { signal });
+  const exportItem = menuItem('download', S.exportGroups, exportGroups);
+  groupMenu.append(exportItem, menuItem('folder-open', S.importGroups, () => picker.click()));
+  doc.body.append(groupMenu); lifecycle.add(() => groupMenu.remove());
+  function openGroupMenu() {
+    // A layout that could not be read has nothing to export; importing one replaces it.
+    exportItem.disabled = savedText === undefined;
+    groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
+    const at = menuButton.getBoundingClientRect();
+    groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
+    groupMenu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }
+  function closeGroupMenu(refocus = false) {
+    if (groupMenu.hidden) return;
+    groupMenu.hidden = true; menuButton.setAttribute('aria-expanded', 'false');
+    if (refocus) menuButton.focus();
+  }
+  doc.addEventListener('pointerdown', event => { const target = event.target as Node; if (!groupMenu.contains(target) && !menuButton.contains(target)) closeGroupMenu(); }, { capture: true, signal });
+  doc.addEventListener('scroll', () => closeGroupMenu(), { capture: true, passive: true, signal });
+  win.addEventListener('resize', () => closeGroupMenu(), { signal });
+  groupMenu.addEventListener('focusout', event => { const next = event.relatedTarget as Node | null; if (next && !groupMenu.contains(next) && !menuButton.contains(next)) closeGroupMenu(); }, { signal });
+  groupMenu.addEventListener('keydown', event => {
+    const items = [...groupMenu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    const at = items.indexOf(doc.activeElement as HTMLButtonElement);
+    if (event.key === 'Escape') closeGroupMenu(true);
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    else return;
+    event.preventDefault(); event.stopPropagation();
+  }, { signal });
   const noMatches = ui.h('p', 'world-no-matches', S.noMatches); noMatches.hidden = true; readyGroup.append(noMatches);
   const groupNodes = new Map<string, { el: HTMLElement; head: HTMLElement; name: HTMLElement; count: HTMLElement; list: HTMLElement }>();
   const status = ui.h('div', 'world-workspace-status');
@@ -221,6 +265,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     onLoadError: () => { extensionsReady = true; render(); },
     onUpdates: next => { updatable = next; render(); },
     reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name); if (item) reveal(item); },
+    onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
     onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
   });
   else status.hidden = true;
@@ -365,10 +410,10 @@ export function mountWorlds(ctx: FeatureContext): void {
       const toggle = ui.h('button', 'world-group-toggle') as HTMLButtonElement; toggle.type = 'button';
       const name = ui.h('span', 'world-group-name'), count = ui.h('span', 'world-group-count');
       toggle.append(ui.h('span', 'world-group-chevron'), name, count);
-      toggle.addEventListener('click', () => { const own = layout?.groups[group.id]; if (!own || !layout) return; own.collapsed = !own.collapsed; writeLayout(win.localStorage, layout); paintGroup(own); syncDraggable(); }, { signal });
+      toggle.addEventListener('click', () => { const own = layout?.groups[group.id]; if (!own || !layout) return; own.collapsed = !own.collapsed; void saveLayout(); paintGroup(own); syncDraggable(); }, { signal });
       head.append(toggle,
         iconButton('pencil', S.renameGroup, 'world-group-action', () => renameGroup(group.id)),
-        iconButton('trash', S.deleteGroup, 'world-group-action', () => { if (!layout) return; removeGroup(layout, group.id); writeLayout(win.localStorage, layout); groupNodes.get(group.id)?.el.remove(); groupNodes.delete(group.id); reorder(); }));
+        iconButton('trash', S.deleteGroup, 'world-group-action', () => { if (!layout) return; removeGroup(layout, group.id); void saveLayout(); groupNodes.get(group.id)?.el.remove(); groupNodes.delete(group.id); reorder(); }));
       head.dataset.group = group.id;
       const list = ui.h('div', 'world-group-list');
       el.append(head, list);
@@ -386,7 +431,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   function placeReady(ready: readonly WorldLibraryItem[]) {
     const labels = new Map(ready.map(item => [item.key, item.label]));
     const arranged = arrangeLayout(layout, ready.map(item => item.key), key => labels.get(key) ?? key);
-    layout = arranged.layout; writeLayout(win.localStorage, layout);
+    // With no record in the deployment or in this window, the default order is stored only once something
+    // changes it: the old record may sit under another origin, and is handed over when the page opens there.
+    if (!layout && savedText === '') savedText = JSON.stringify(arranged.layout);
+    layout = arranged.layout; void saveLayout();
     // The sidebar lists the World pages in this order, groups opened up in place.
     const worldOf = new Map(ready.map(item => [item.key, item.world?.id]));
     setNavOrder(win, arranged.entries.flatMap(entry => 'key' in entry ? [entry.key] : entry.keys).flatMap(key => { const id = worldOf.get(key); return id ? [worldPageId(id)] : []; }));
@@ -419,20 +467,21 @@ export function mountWorlds(ctx: FeatureContext): void {
   function createGroup() {
     if (!layout) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    addGroup(layout, S.groupDefaultName, id); writeLayout(win.localStorage, layout);
+    addGroup(layout, S.groupDefaultName, id); void saveLayout();
     reorder(); renameGroup(id);
   }
   function renameGroup(id: string) {
     const group = layout?.groups[id], node = groupNodes.get(id);
-    if (!group || !node || !layout) return;
-    const own = layout;
+    if (!group || !node) return;
     const input = ui.input({ value: group.name }); input.classList.add('world-group-rename'); input.setAttribute('aria-label', S.renameGroup);
     let done = false;
     const finish = (commit: boolean) => {
       if (done) return; done = true;
       const name = input.value.trim();
-      if (commit && name) { group.name = name; writeLayout(win.localStorage, own); }
-      input.replaceWith(node.name); paintGroup(group);
+      // A render while the name was being typed replaces the layout with a copy.
+      const live = layout?.groups[id] ?? group;
+      if (commit && name) { live.name = name; void saveLayout(); }
+      input.replaceWith(node.name); paintGroup(live);
     };
     input.addEventListener('keydown', event => { if (event.key === 'Enter') finish(true); else if (event.key === 'Escape') finish(false); event.stopPropagation(); }, { signal });
     input.addEventListener('blur', () => finish(true), { signal });
@@ -529,7 +578,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (!dragging || !dropAt || !layout) { settleDrag(); return; }
       if (dragging.kind === 'item') moveItem(layout, dragging.key, dropAt.group, dropAt.group ? (dropAt.before && !dropAt.before.startsWith('group:') ? dropAt.before : null) : dropAt.before);
       else moveGroup(layout, dragging.id, dropAt.before);
-      writeLayout(win.localStorage, layout);
+      void saveLayout();
       // The dropped row or group slides into place from where its copy was.
       const moved = dragging.kind === 'group' ? el.querySelector<HTMLElement>('.world-group-head') ?? el : el;
       settleDrag(new Map([[moved, copyTop]]));
@@ -678,8 +727,65 @@ export function mountWorlds(ctx: FeatureContext): void {
     else if (!failed && !m && !pending) row.append(ui.h('p', 'world-blade-note', E.worldNotLoaded));
     return row;
   }
+  /**
+   * Reads the deployment's layout, or this window's older record when the deployment has none.
+   * A layout that could not be read is never saved over: the page keeps the default order.
+   */
+  async function loadLayout(): Promise<void> {
+    try {
+      const read = await get<{ layout: WorldLayout | null }>('/api/worlds/layout', { signal });
+      layout = read.layout ?? readLegacyLayout(win.localStorage); savedText = read.layout ? JSON.stringify(read.layout) : '';
+    } catch (error) {
+      if (signal.aborted) return;
+      setMsg(S.layoutLoadFailed(errText(error)), true);
+    }
+    layoutReady = true; render();
+  }
+  /**
+   * Sends the layout when it differs from what the deployment holds, one request at a time. A save
+   * outlives the page, so a drop just before leaving still lands.
+   */
+  async function saveLayout(): Promise<void> {
+    if (saving || !layout || savedText === undefined) return;
+    const text = JSON.stringify(layout);
+    if (text === savedText) return;
+    saving = true;
+    try {
+      await post('/api/worlds/layout', layout);
+    } catch (error) {
+      if (!signal.aborted) setMsg(S.layoutSaveFailed(errText(error)), true);
+    } finally {
+      // A failed save is not retried until the layout changes again.
+      savedText = text; saving = false;
+    }
+    void saveLayout();
+  }
+  /** Downloads the layout as the deployment stores it. */
+  function exportGroups() {
+    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layout });
+  }
+  /**
+   * Replaces the deployment's layout with the file's, once confirmed. Keys of extensions not installed
+   * here stay in it, and their count is reported; installed extensions the file lacks go first.
+   */
+  async function importGroups(file: File) {
+    let value: unknown;
+    try { value = JSON.parse(await file.text()); } catch { ui.toast(S.importNotJson, 'bad'); return; }
+    if (signal.aborted || !await ui.confirm({ title: S.importTitle, body: S.importBody }) || signal.aborted) return;
+    try {
+      const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
+      if (signal.aborted) return;
+      layout = out.layout; savedText = JSON.stringify(out.layout);
+      const installed = new Set(worldLibrary(worlds, extensions, recent).map(item => item.key));
+      const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
+      reorder();
+      ui.toast(missing ? S.importedMissing(missing) : S.imported, 'ok');
+    } catch (error) {
+      if (!isAbort(error) && !signal.aborted) ui.toast(S.importFailed(errText(error)), 'bad');
+    }
+  }
   function render(): void {
-    if (!worldsReady || !extensionsReady || signal.aborted) return;
+    if (!worldsReady || !extensionsReady || !layoutReady || signal.aborted) return;
     // A row or group being dragged keeps the list as it is; the drop renders it again.
     if (readyList.querySelector('.is-dragging')) return;
     const items = worldLibrary(worlds, extensions, recent);
@@ -700,6 +806,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
   }
   readyList.append(ui.placeholder(S.loading));
+  void loadLayout();
   void load();
 }
 
