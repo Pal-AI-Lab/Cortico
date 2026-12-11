@@ -28,7 +28,7 @@ export const serverText: Partial<typeof en> = {
   worldLayoutUnavailable: 'World 版面記錄無法使用',
   worldLayoutInvalid: 'World 版面不合法：需要 { top: 字串陣列, groups: { <id>: { name, collapsed?, items } } }，version 省略或為 1',
   worldLayoutDuplicate: (key: string) => `World 版面裡 ${key} 出現了不只一次`,
-  worldLayoutMissingGroup: (key: string) => `World 版面的 top 裡 ${key} 沒有對應的群組`,
+  worldLayoutMissingGroup: (key: string) => `World 版面的 top 裡 ${key} 沒有對應的分組`,
   sessionsUnavailable: 'session 觀察無法使用',
   debugUnavailable: '除錯通道無法使用',
   onboardingUnavailable: '開場引導標記無法使用',

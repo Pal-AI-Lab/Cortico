@@ -1,6 +1,6 @@
 /**
  * 部署的「我的 World」布局：`<部署>/world-layout.json`,形状见 `shared/world-layout.ts`。
- * 文件读不成时不当作空布局：浏览器据此不回写，文件留给人修。
+ * 文件在却读不成时给出原因，`GET /api/worlds/layout` 回 500,页面据此不回写。
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

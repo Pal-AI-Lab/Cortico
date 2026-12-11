@@ -76,7 +76,7 @@ function stub(over: Any = {}) {
     let status = 200;
     let body: Any = {};
     if (u === '/api/worlds/layout' && method === 'POST') { status = over.layoutSaveStatus ?? 200; over.layoutStored = JSON.parse(init.body); body = status === 200 ? { ok: true, layout: over.layoutStored } : { error: '磁盘已满' }; }
-    else if (u === '/api/worlds/layout') body = over.layoutRead ?? { layout: over.layoutStored ?? null };
+    else if (u === '/api/worlds/layout') { if (over.layoutReadError) { status = 500; body = { error: over.layoutReadError }; } else body = { layout: over.layoutStored ?? null }; }
     else if (u === '/api/worlds') body = { worlds: over.worlds ?? [{ id: 'alpha', label: '甲扩展', status: 'active', visible: true }, { id: 'builtin', label: 'Builtin', status: 'inactive' }] };
     else if (u === '/api/worlds/visibility') body = { driftedWorlds: over.driftedWorlds ?? [] };
     else if (u === '/api/providers') body = { scope: 'test-provider-tabs', active: over.active ?? '', providers: over.providers ?? [] };
@@ -1238,14 +1238,14 @@ describe('World library and catalog', () => {
     } finally { window.localStorage.removeItem('cortico.world-groups.v1'); }
   });
   it('never saves over a layout file that could not be read, and says changes are not kept', async () => {
-    const { root, ctx } = await openWorlds({ layoutRead: { layout: null, error: 'Unexpected token' } });
+    const { root, ctx } = await openWorlds({ layoutReadError: 'Unexpected token' });
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     button($('.world-library-tools', root), '新建分组').click(); await flush();
     expect(lastLayout()).toBeUndefined();
     expect($('.world-feedback .msgline.bad', root).textContent).toContain('Unexpected token');
   });
   it('reports a save the deployment refused', async () => {
-    const { root } = await openWorlds({ layoutSaveStatus: 500 });
+    const { root } = await openWorlds({ layoutSaveStatus: 500, layoutStored: { top: [], groups: {} } });
     expect(lastLayout()).toBeDefined();
     await vi.waitFor(() => expect($('.world-feedback .msgline.bad', root)?.textContent).toContain('磁盘已满'));
   });
@@ -1316,8 +1316,11 @@ describe('World library and catalog', () => {
     expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
     expect(lastLayout().top).not.toContain('beta-mod');
   });
-  it('sends nothing when the page opens on the layout the deployment already holds', async () => {
+  it('sends nothing when the page opens with no record anywhere, or on the layout the deployment already holds', async () => {
     await openWorlds();
+    expect(lastLayout()).toBeUndefined();
+    lives.splice(0).forEach((life: Any) => life.dispose());
+    await openWorlds({ layoutStored: { top: [], groups: {} } });
     const stored = lastLayout();
     lives.splice(0).forEach((life: Any) => life.dispose()); calls.length = 0;
     await openWorlds({ layoutStored: stored });

@@ -79,15 +79,17 @@ describe('/api/worlds/layout', () => {
     expect(readFileSync(join(dir, WORLD_LAYOUT_FILE), 'utf8')).toBe(before);
   });
 
-  it('文件读不成时 GET 带上原因，不当作没有布局', async () => {
+  it('文件读不成时 GET 回 500 并带上原因', async () => {
     const { base, dir } = await serve();
     writeFileSync(join(dir, WORLD_LAYOUT_FILE), '{ 坏了', 'utf8');
-    const got = await (await fetch(`${base}/api/worlds/layout`)).json() as { layout: null; error?: string };
-    expect(got.layout).toBe(null);
-    expect(got.error).toContain(WORLD_LAYOUT_FILE);
+    const broken = await fetch(`${base}/api/worlds/layout`);
+    expect(broken.status).toBe(500);
+    expect((await broken.json() as { error: string }).error).toContain(WORLD_LAYOUT_FILE);
     writeFileSync(join(dir, WORLD_LAYOUT_FILE), JSON.stringify({ top: ['x-mod', 'x-mod'], groups: {} }), 'utf8');
     expect(readDeploymentWorldLayout(dir)).toEqual({ problem: { kind: 'duplicate', key: 'x-mod' } });
-    expect((await (await fetch(`${base}/api/worlds/layout`)).json() as { error: string }).error).toContain('x-mod');
+    const invalid = await fetch(`${base}/api/worlds/layout`);
+    expect(invalid.status).toBe(500);
+    expect((await invalid.json() as { error: string }).error).toContain('x-mod');
   });
 
   it('没有部署目录时两条都是 503,也不写文件', async () => {

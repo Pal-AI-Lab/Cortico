@@ -767,8 +767,6 @@ const FILE_MAX_BYTES = 1024 * 1024; // 1MB
 
 /** 主题记录的正文上限:三十多个 token 两份调色板,自定义方案再多也到不了这个量级。 */
 const THEME_MAX_BYTES = '256kb';
-/** 「我的 World」布局的正文上限：几百个扩展键加分组名也在几十 KB 之内。 */
-const WORLD_LAYOUT_MAX_BYTES = '256kb';
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -1722,10 +1720,10 @@ export class WebApp {
       const read = readDeploymentWorldLayout(dir);
       if ('layout' in read) { res.json(read); return; }
       this.deps.log.warn(`${WORLD_LAYOUT_FILE} 读不成`, { problem: read.problem });
-      res.json({ layout: null, error: layoutProblemText(read.problem, t) });
+      res.status(500).json({ error: layoutProblemText(read.problem, t) });
     }));
 
-    app.post('/api/worlds/layout', express.json({ limit: WORLD_LAYOUT_MAX_BYTES }), wrap((req, res) => {
+    app.post('/api/worlds/layout', express.json(), wrap((req, res) => {
       const dir = this.deps.botDir;
       const t = serverText(this.languageOf(req));
       if (!dir) { res.status(503).json({ error: t.worldLayoutUnavailable }); return; }

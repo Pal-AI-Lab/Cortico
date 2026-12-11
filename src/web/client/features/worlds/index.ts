@@ -125,7 +125,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   // My World's filter row and groups. Filtering, collapsing and dragging apply to the rows view;
   // the market view's rail shows every avatar in the user's order.
   let layout: WorldLayout | undefined;
-  /** The layout as the deployment last stored it, serialized; `undefined` while saving is off. */
+  /** The serialized layout that needs no save: the one the deployment last stored, or the default order while it has none. `undefined` while saving is off. */
   let savedText: string | undefined;
   let saving = false;
   let filterText = '', filterState = 'all';
@@ -431,6 +431,9 @@ export function mountWorlds(ctx: FeatureContext): void {
   function placeReady(ready: readonly WorldLibraryItem[]) {
     const labels = new Map(ready.map(item => [item.key, item.label]));
     const arranged = arrangeLayout(layout, ready.map(item => item.key), key => labels.get(key) ?? key);
+    // With no record in the deployment or in this window, the default order is stored only once something
+    // changes it: the old record may sit under another origin, and is handed over when the page opens there.
+    if (!layout && savedText === '') savedText = JSON.stringify(arranged.layout);
     layout = arranged.layout; void saveLayout();
     // The sidebar lists the World pages in this order, groups opened up in place.
     const worldOf = new Map(ready.map(item => [item.key, item.world?.id]));
@@ -730,9 +733,8 @@ export function mountWorlds(ctx: FeatureContext): void {
    */
   async function loadLayout(): Promise<void> {
     try {
-      const read = await get<{ layout: WorldLayout | null; error?: string }>('/api/worlds/layout', { signal });
-      if (read.error !== undefined) setMsg(S.layoutLoadFailed(read.error), true);
-      else { layout = read.layout ?? readLegacyLayout(win.localStorage); savedText = read.layout ? JSON.stringify(read.layout) : ''; }
+      const read = await get<{ layout: WorldLayout | null }>('/api/worlds/layout', { signal });
+      layout = read.layout ?? readLegacyLayout(win.localStorage); savedText = read.layout ? JSON.stringify(read.layout) : '';
     } catch (error) {
       if (signal.aborted) return;
       setMsg(S.layoutLoadFailed(errText(error)), true);
@@ -749,7 +751,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (text === savedText) return;
     saving = true;
     try {
-      await post('/api/worlds/layout', JSON.parse(text));
+      await post('/api/worlds/layout', layout);
     } catch (error) {
       if (!signal.aborted) setMsg(S.layoutSaveFailed(errText(error)), true);
     } finally {
