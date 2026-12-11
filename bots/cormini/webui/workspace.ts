@@ -353,8 +353,10 @@ class WorkspaceView {
 
     this.histWrap = ui.h('div', 'ct-hist ct-hidden');
 
+    const findLayer = ui.h('div', 'ct-findlayer');
+    findLayer.append(this.findBar);
     const body = ui.h('div', 'ct-body');
-    body.append(this.editWrap, this.histWrap, this.findBar);
+    body.append(this.editWrap, this.histWrap, findLayer);
 
     this.foot = ui.rowbar();
     this.foot.append(this.metaLabel, ui.h('span', 'grow'), this.stateLabel);

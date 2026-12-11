@@ -249,7 +249,6 @@
 
 .ct-body {
   position: relative;
-  container-type: inline-size;
   flex: 1 1 0;
   min-height: 0;
   display: grid;
@@ -279,13 +278,23 @@
   min-width: 0;
 }
 
+/* 查找框量宽度用的容器:和编辑区同宽、不占高度,里面只有查找框。
+   容器不能设在 .ct-body 上:编辑区的窄屏规则是不具名的容器查询,要落在页面的内容容器上。 */
+.ct-findlayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  container-type: inline-size;
+}
+
 /* 查找:浮在编辑区右上角;展开后多一行替换。两个输入框同宽,随编辑区变窄而缩,两行在各语言下都对齐 */
 .ct-find {
   --find-field: clamp(120px, calc(100cqw - 232px), 250px);
   position: absolute;
   top: 8px;
   right: 22px;
-  z-index: 5;
   display: flex;
   align-items: flex-start;
   gap: 2px;
