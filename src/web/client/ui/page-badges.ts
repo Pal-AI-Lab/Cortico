@@ -3,10 +3,11 @@ import { overflowPopover } from './overflow-popover.ts';
 
 export interface PageBadges {
   readonly el: HTMLElement;
+  /** Replaces the badges. An open overflow popup stays open and keeps focus while badges still overflow. */
   update(badges: readonly HTMLElement[]): void;
 }
 
-export function createPageBadges(doc: Document, overlayHost: HTMLElement, signal: AbortSignal, badges: readonly HTMLElement[]): PageBadges {
+export function pageBadges(doc: Document, overlayHost: HTMLElement, signal: AbortSignal, badges: readonly HTMLElement[]): PageBadges {
   const view = doc.defaultView!;
   const row = doc.createElement('div');
   row.className = 'pagedesc page-badge-row';
@@ -30,40 +31,30 @@ export function createPageBadges(doc: Document, overlayHost: HTMLElement, signal
   }, { signal });
   doc.addEventListener('scroll', () => { if (!pop.hidden) popover.show(); }, { capture: true, signal });
 
-  let items = [...badges];
   const layout = (): void => {
     if (!row.isConnected) return;
-    if (items.length === 0) {
-      row.hidden = true;
-      popover.hide();
-      row.replaceChildren();
-      pop.replaceChildren();
-      return;
-    }
-    row.hidden = false;
     const focused = doc.activeElement === more || pop.contains(doc.activeElement) ? doc.activeElement as HTMLElement : null;
     popover.refill(() => {
-      row.replaceChildren(...items);
+      row.replaceChildren(...badges);
       pop.replaceChildren();
       const width = row.clientWidth;
       const gap = parseFloat(view.getComputedStyle(row).columnGap) || 0;
-      const widths = items.map(b => b.getBoundingClientRect().width);
-      let used = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, items.length - 1) * gap;
+      const widths = badges.map(b => b.getBoundingClientRect().width);
+      let used = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, badges.length - 1) * gap;
       if (used <= width) return false;
       row.append(more);
-      let count = items.length;
+      let count = badges.length;
       do {
         count--;
         used -= widths[count] + (count ? gap : 0);
-        more.textContent = `+${items.length - count}`;
+        more.textContent = `+${badges.length - count}`;
       } while (count > 0 && used + gap + more.getBoundingClientRect().width > width);
-      row.replaceChildren(...items.slice(0, count), more);
-      pop.replaceChildren(...items.slice(count));
+      row.replaceChildren(...badges.slice(0, count), more);
+      pop.replaceChildren(...badges.slice(count));
       return true;
     }, overflow => (overflow ? focused : focused && row)?.focus({ preventScroll: true }));
   };
-  row.hidden = items.length === 0;
-  row.append(...items);
+  row.append(...badges);
   // the observer's first callback lays the row out; a web font arriving later changes the badges' widths but not the row's
   const resize = view.ResizeObserver ? new view.ResizeObserver(layout) : null;
   resize?.observe(row);
@@ -72,20 +63,5 @@ export function createPageBadges(doc: Document, overlayHost: HTMLElement, signal
     resize?.disconnect();
     pop.remove();
   }, { once: true });
-  return {
-    el: row,
-    update(next: readonly HTMLElement[]): void {
-      if (signal.aborted) return;
-      items = [...next];
-      if (row.isConnected) layout();
-      else {
-        row.hidden = items.length === 0;
-        row.replaceChildren(...items);
-      }
-    },
-  };
-}
-
-export function pageBadges(doc: Document, overlayHost: HTMLElement, signal: AbortSignal, badges: readonly HTMLElement[]): HTMLElement {
-  return createPageBadges(doc, overlayHost, signal, badges).el;
+  return { el: row, update(next) { badges = next; layout(); } };
 }

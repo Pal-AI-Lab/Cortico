@@ -11,7 +11,7 @@ import type { Router } from '../core/router.ts';
 import type { SocketLike } from '../core/stream.ts';
 import { createWebUi } from '../ui/index.ts';
 import { pageTabs, type PageTabs } from '../ui/page-tabs.ts';
-import { createPageBadges, type PageBadges } from '../ui/page-badges.ts';
+import { pageBadges } from '../ui/page-badges.ts';
 import { createConfigView, type ConfigValue } from '../features/config/view.ts';
 import type { ToolSchemaDoc } from '../features/live/protocol.ts';
 import { createTemplateView } from '../features/prompts/template-view.ts';
@@ -63,8 +63,6 @@ export interface WebUiPageHostDeps {
    * 给自己那一页的前缀,页签切换才不会跳出那一页。
    */
   route?(pageId: string, panelId: string): readonly string[];
-  /** 挂载贡献页期间同步 manifest 的间隔（毫秒）；省略则不轮询。 */
-  pollMs?: number;
 }
 
 interface MountedPanel {
@@ -88,13 +86,13 @@ export class WebUiPageHost {
   /** Per World page, the values its restart-only settings had when the World last started; kept while the window is open. */
   private readonly restartApplied = new Map<string, Map<string, ConfigValue>>();
   private panes: Panes | null = null;
-  /** 当前页头状态。同一页内页头结构字段未变时保留它，仅就地更新徽标与页签选中态。 */
+  /** 画着的页头。同一页内除徽标外的字段都没变时留着它，只换徽标和页签的选中项，页签下面那根线才能滑过去。 */
   private chrome: {
     pageId: string;
     activePanel?: string;
     key: string;
     badgesKey: string;
-    updateBadges(page: WebUiPageManifest): void;
+    setBadges(page: WebUiPageManifest): void;
     tabs?: PageTabs;
   } | null = null;
   /**
@@ -103,11 +101,8 @@ export class WebUiPageHost {
    */
   private generation = 0;
   private chromeStop: AbortController | null = null;
-  private loadSeq = 0;
+  /** 上一次通知导航时的页清单：左栏用到的字段。 */
   private navKey: string | null = null;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private pollStop: AbortController | null = null;
-  private pollPending = false;
   private readonly navListeners = new Set<() => void>();
 
   constructor(deps: WebUiPageHostDeps) {
@@ -120,38 +115,28 @@ export class WebUiPageHost {
 
   /** 取一次 manifest。失败时保留上一份（一次网络抖动不该让导航整个消失）。 */
   async load(): Promise<void> {
-    await this.fetchSnapshot(false);
-  }
-
-  private async fetchSnapshot(quiet: boolean): Promise<boolean> {
-    const seq = ++this.loadSeq;
     try {
       const next = await this.deps.fetchManifest();
       // 拒绝不支持的协议版本。
       if (next && next.protocolVersion !== WEBUI_PROTOCOL_VERSION) {
         throw new Error(S.protocolMismatch(String(next.protocolVersion), String(WEBUI_PROTOCOL_VERSION)));
       }
-      if (seq !== this.loadSeq) return false;
       this.snapshot = next;
     } catch (err) {
-      if (seq !== this.loadSeq) return false;
-      if (!quiet) this.deps.onError(err);
+      this.deps.onError(err);
       if (!this.snapshot) {
         this.snapshot = {
           protocolVersion: WEBUI_PROTOCOL_VERSION,
           providers: [],
           framework: { capabilities: {} },
         };
-      } else {
-        return false;
       }
     }
-    const nextNav = JSON.stringify(this.pages.map((p) => [p.id, p.kind, p.label, p.availability]));
-    if (nextNav !== this.navKey) {
-      this.navKey = nextNav;
-      this.emitNav();
-    }
-    return true;
+    // 进页、保存配置都会重取；左栏只在它画的字段变了时重排，焦点才留得住。
+    const navKey = JSON.stringify(this.pages.map((p) => [p.id, p.kind, p.label, p.availability]));
+    if (navKey === this.navKey) return;
+    this.navKey = navKey;
+    this.emitNav();
   }
 
   /** Mount one of a page's panels inside the connection editor; `adapt` stages the panel's configuration edits. */
@@ -174,49 +159,10 @@ export class WebUiPageHost {
 
   /** 重取 manifest 并刷新导航与当前页头，**不重挂面板**。 */
   async refresh(): Promise<void> {
-    if (await this.fetchSnapshot(false)) this.refreshChrome();
-  }
-
-  private refreshChrome(): void {
-    const cur = this.mounted
-      ? { pageId: this.mounted.pageId, panelId: this.mounted.panelId }
-      : this.chrome
-        ? { pageId: this.chrome.pageId, panelId: this.chrome.activePanel }
-        : null;
-    if (cur) this.renderChrome(cur.pageId, cur.panelId);
-  }
-
-  private startPolling(immediate: boolean): void {
-    const ms = this.deps.pollMs;
-    if (!ms || ms <= 0) return;
-    if (this.pollTimer === null) {
-      const stop = new AbortController();
-      this.pollStop = stop;
-      this.deps.doc.addEventListener('visibilitychange', () => {
-        if (this.deps.doc.hidden === false) void this.pollTick();
-      }, { signal: stop.signal });
-      this.pollTimer = setInterval(() => { void this.pollTick(); }, ms);
-    }
-    if (immediate) void this.pollTick();
-  }
-
-  private stopPolling(): void {
-    if (this.pollTimer !== null) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
-    }
-    this.pollStop?.abort();
-    this.pollStop = null;
-  }
-
-  private async pollTick(): Promise<void> {
-    if (this.pollPending || !this.chrome || this.deps.doc.hidden !== false) return;
-    this.pollPending = true;
-    try {
-      if (await this.fetchSnapshot(true)) this.refreshChrome();
-    } finally {
-      this.pollPending = false;
-    }
+    await this.load();
+    // 没有面板的页也有页头。
+    if (this.mounted) this.renderChrome(this.mounted.pageId, this.mounted.panelId);
+    else if (this.chrome) this.renderChrome(this.chrome.pageId, this.chrome.activePanel);
   }
 
   onNavChange(cb: () => void): Disposable {
@@ -245,7 +191,6 @@ export class WebUiPageHost {
   /** 卸载当前面板：abort → dispose → 清空 root。顺序见 client-panel.ts 的说明。 */
   unmount(): void {
     const cur = this.mounted;
-    this.stopPolling();
     this.backFor = null;
     this.mounted = null;
     this.panes = null;
@@ -295,9 +240,12 @@ export class WebUiPageHost {
   }
 
   private async showInner(pageId: string, panelId?: string): Promise<void> {
-    const samePage = this.chrome?.pageId === pageId;
-    if (samePage) this.unmountPanel();
-    else this.unmount();
+    if (this.chrome?.pageId === pageId) this.unmountPanel();
+    else {
+      this.unmount();
+      // 徽标是活数据：换页时重取 manifest，回来后就地更新页头。
+      void this.refresh();
+    }
     const gen = this.generation;
 
     const page = this.find(pageId);
@@ -316,26 +264,29 @@ export class WebUiPageHost {
     const last = this.deps.memo.get<string>(memoKey, '');
     const wanted = panelId ?? (tabIds.includes(last) ? last : tabIds[0]);
     if (wanted && tabIds.includes(wanted)) this.deps.memo.set(memoKey, wanted);
-    this.renderChrome(pageId, wanted);
-    this.startPolling(!samePage);
     if (wanted === PROVIDER_CONFIG_ROUTE && configGroups.length) {
+      this.renderChrome(pageId, PROVIDER_CONFIG_ROUTE);
       await this.showConfig(pageId, configGroups, gen);
       return;
     }
     if (wanted === PROVIDER_PROMPTS_ROUTE && prompts.length) {
+      this.renderChrome(pageId, PROVIDER_PROMPTS_ROUTE);
       await this.showPrompts(pageId, prompts.map((doc) => doc.key), gen);
       return;
     }
     if (wanted === PROVIDER_STORAGE_ROUTE && storage.length) {
+      this.renderChrome(pageId, PROVIDER_STORAGE_ROUTE);
       await this.showStorage(pageId, storage, gen);
       return;
     }
     if (wanted === PROVIDER_TOOLS_ROUTE && tools) {
+      this.renderChrome(pageId, PROVIDER_TOOLS_ROUTE);
       await this.showTools(pageId, gen);
       return;
     }
     const panel = wanted ? panels.find((p) => p.id === wanted) : undefined;
     if (!panel) {
+      this.renderChrome(pageId, wanted);
       if (tabIds.length === 0) {
         this.appendNote(S.noPanels(page.label));
       } else {
@@ -344,6 +295,7 @@ export class WebUiPageHost {
       return;
     }
 
+    this.renderChrome(pageId, panel.id);
     const { slot } = this.ensurePanes();
 
     const lifecycle = new Lifecycle(this.deps.onError);
@@ -627,12 +579,8 @@ export class WebUiPageHost {
     });
   }
 
-  private buildBadges(ui: ReturnType<typeof createWebUi>, page: WebUiPageManifest): HTMLElement[] {
-    const pills: HTMLElement[] = [];
-    for (const badge of asArray(page.badges)) {
-      if (!badge || typeof badge !== 'object') continue;
-      pills.push(ui.pill(`${badge.label} ${badge.value}`, badge.tone));
-    }
+  private badgePills(ui: ReturnType<typeof createWebUi>, page: WebUiPageManifest): HTMLElement[] {
+    const pills = asArray(page.badges).map((badge) => ui.pill(`${badge.label} ${badge.value}`, badge.tone));
     if (page.availability !== 'active') {
       pills.push(ui.pill(page.availability === 'missing' ? S.notInstalled : S.notActivated, 'off'));
     }
@@ -652,18 +600,19 @@ export class WebUiPageHost {
     }
 
     const items = this.tabsOf(page);
-    // 页头结构字段与页签都没变时复用整个页头，仅就地更新徽标与页签高亮。
+    // 除徽标取值外画进页头的字段都没变时复用整个页头，只换徽标和页签的选中项。
     // The visit that came from the World list keeps its way back while it stays on this page.
     if (this.backFor !== pageId) this.backFor = page.kind === 'world' && takeReturn(this.deps.doc.defaultView!, pageId) ? pageId : null;
     const back = this.backFor === pageId;
-    const key = JSON.stringify([items, page.label, page.kind, page.availability, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
-    const badgesKey = JSON.stringify([page.badges, page.availability, page.agentVisible]);
+    const badges = asArray(page.badges);
+    const key = JSON.stringify([items, page.label, page.kind, page.availability, badges.length > 0, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
+    const badgesKey = JSON.stringify(badges);
     if (this.chrome && this.chrome.pageId === pageId && this.chrome.key === key) {
       this.chrome.activePanel = activePanel;
       this.chrome.tabs?.setValue(activePanel ?? '');
       if (this.chrome.badgesKey !== badgesKey) {
         this.chrome.badgesKey = badgesKey;
-        this.chrome.updateBadges(page);
+        this.chrome.setBadges(page);
       }
       return;
     }
@@ -688,8 +637,10 @@ export class WebUiPageHost {
     }
     row.appendChild(title);
 
-    const badgesEl = page.kind === 'world' ? null : ui.h('div', 'pagetitle-badges');
-    if (badgesEl) row.appendChild(badgesEl);
+    // A World page's badges take their own line below the title; the other pages' sit beside it.
+    const pills = this.badgePills(ui, page);
+    const beside = ui.h('div', 'pagetitle-badges');
+    if (pills.length && page.kind !== 'world') { beside.append(...pills); row.appendChild(beside); }
 
     const actions = ui.h('div', 'pagetitle-actions');
     const textButton = (label: string, onClick: () => void): HTMLButtonElement => {
@@ -706,25 +657,14 @@ export class WebUiPageHost {
     }
     if (actions.children.length) row.appendChild(actions);
     head.appendChild(row);
-
-    let badgeBar: PageBadges | null = null;
-    const updateBadges = (next: WebUiPageManifest): void => {
-      const pills = this.buildBadges(ui, next);
-      if (next.kind === 'world') {
-        if (badgeBar) {
-          badgeBar.update(pills);
-          return;
-        }
-        if (!pills.length) return;
-        badgeBar = createPageBadges(this.deps.doc, this.deps.overlayHost, chromeStop.signal, pills);
-        head.append(badgeBar.el);
-        return;
-      }
-      badgesEl!.replaceChildren(...pills);
-      badgesEl!.hidden = pills.length === 0;
+    const below = page.kind === 'world' && pills.length ? pageBadges(this.deps.doc, this.deps.overlayHost, chromeStop.signal, pills) : null;
+    if (below) head.append(below.el);
+    // 有没有徽标算在 key 里：调到这里时换前换后都有徽标。
+    const setBadges = (next: WebUiPageManifest): void => {
+      const now = this.badgePills(ui, next);
+      if (below) below.update(now);
+      else beside.replaceChildren(...now);
     };
-    updateBadges(page);
-
     if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', S.memoryDesc));
     chrome.append(head);
 
@@ -737,7 +677,7 @@ export class WebUiPageHost {
       bar.el.classList.add('providertabs');
       chrome.appendChild(bar.el);
     }
-    this.chrome = { pageId, activePanel, key, badgesKey, updateBadges, ...(bar ? { tabs: bar } : {}) };
+    this.chrome = { pageId, activePanel, key, badgesKey, setBadges, ...(bar ? { tabs: bar } : {}) };
     if (page.reason) chrome.appendChild(ui.msgline(page.reason, true));
     const undeclared = [
       page.undeclared?.tools.length ? S.undeclaredTools(page.undeclared.tools.join(', ')) : '',

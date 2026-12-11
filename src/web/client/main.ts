@@ -40,9 +40,6 @@ export const FEATURES: readonly FrameworkFeature[] = [
 ];
 
 
-/** 贡献页挂载期间页头状态同步周期；与内置 World 面板轮询同档，页面隐藏或卸载时停止。 */
-const CHROME_POLL_MS = 2000;
-
 export function boot(doc: Document = document): { dispose(): void } {
   // 首次渲染前应用主题。
   try {
@@ -95,7 +92,7 @@ export function boot(doc: Document = document): { dispose(): void } {
     wsUrl: (path: string) => wsUrlOf(location, withLanguage(path)),
     onError,
   };
-  const host = new WebUiPageHost({ ...hostDeps, root: pageRoot, pollMs: CHROME_POLL_MS });
+  const host = new WebUiPageHost({ ...hostDeps, root: pageRoot });
   /** 框架页里嵌别的页的面板用的宿主:同一套加载器与 memo,只换容器与路由前缀。 */
   const webUiPageHost: NonNullable<FeatureContext['webUiPageHost']> = (opts) =>
     new WebUiPageHost({ ...hostDeps, root: opts.root, route: opts.route });
@@ -119,7 +116,7 @@ export function boot(doc: Document = document): { dispose(): void } {
   const offNav = host.onNavChange(() => shell.setPages(host.pages));
 
   /**
-   * 状态灯的活数据。manifest 只在开页与显式刷新时取，而灯要跟得上"引擎起来了没"，
+   * 状态灯的活数据。manifest 只在开页、进贡献页与显式刷新时取，而灯要跟得上"引擎起来了没"，
    * 所以走那条只回灯的轻端点（节拍与不叠发都归 `subscribeLamps`）。
    */
   shellLife.own(subscribeLamps(doc, (lamps) => shell.setLamps(lamps)));

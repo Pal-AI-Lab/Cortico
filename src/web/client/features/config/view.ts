@@ -414,7 +414,7 @@ export interface ConfigViewDeps {
   emptyText?: string;
   /** 是否显示组的 owner 标签。 */
   showOwner?: boolean;
-  /** 配置保存成功后通知宿主。 */
+  /** 每次保存成功后调用。 */
   onSaved?(): void;
   /**
    * A World page's restart. The bar gets its button and a note while a saved value of a setting

@@ -82,7 +82,7 @@ upgrade 断开;登录态是 HttpOnly Cookie 里的无状态签名令牌(见 [web
 `features/config/view.ts` 与 `features/storage/view.ts` 是配置组与存储清单的通用视图,运行诊断页与
 `WebUiPageHost` 共用。
 
-`WebUiPageHost` 渲染页面声明中的徽标、状态灯、配置组、提示词文档、存储项与面板；挂载贡献页期间按节拍同步 manifest 并就地更新页头徽标，页面隐藏或卸载时停止。
+`WebUiPageHost` 渲染页面声明中的徽标、状态灯、配置组、提示词文档、存储项与面板；进入贡献页、保存配置、重启 World 以及面板调用 `ctx.refresh()` 之后重取 manifest，页头徽标就地更新。
 `WebUiPageLoader` 按页 id 查找 bundle，缓存成功的导入，校验默认导出的 `{ panels }`；缺少 `mount` 的面板显示错误。
 卸载依次执行 abort、dispose、清空 root，并释放上下文登记的轮询、RAF、observer、监听器、请求和音频资源。
 
