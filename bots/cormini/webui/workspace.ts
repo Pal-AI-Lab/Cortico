@@ -187,7 +187,6 @@ class WorkspaceView {
   private readonly replaceInput: HTMLInputElement;
   private readonly findCount: HTMLElement;
   private readonly findField: HTMLDivElement;
-  /** 区分大小写、全字匹配、正则表达式;三个开关在查找框右端。 */
   private readonly findFlags = { caseSensitive: false, wholeWord: false, regexp: false };
 
   /** 仅应用最近一次打开文件请求的结果。 */
@@ -626,6 +625,7 @@ class WorkspaceView {
     this.record(false);
     setMsg(this.msg, this.T.reverted);
     this.syncMeta();
+    this.updateFindCount();
   }
 
   private async remove(): Promise<void> {
@@ -818,6 +818,7 @@ class WorkspaceView {
                 this.editor.value = f.content;
                 this.record(false);
                 this.syncMeta();
+                this.updateFindCount();
               },
             }),
             ui.copyButton(() => f.content, { label: this.T.copyFull }),
@@ -988,7 +989,7 @@ class WorkspaceView {
     });
   }
 
-  /** 选中的那段正好是一处匹配时返回它。 */
+  /** 选中的那段正好是一处匹配时返回它的下标,否则 -1。 */
   private selectedMatch(ms: RegExpExecArray[]): number {
     const { selectionStart: from, selectionEnd: to } = this.editor;
     return ms.findIndex((m) => m.index === from && m.index + m[0].length === to);
@@ -1012,7 +1013,6 @@ class WorkspaceView {
   private paintMarks(ms: RegExpExecArray[]): void {
     const box = this.findMarks;
     box.replaceChildren();
-    box.hidden = !ms.length;
     if (!ms.length) return;
     const text = this.editor.value;
     const cur = this.selectedMatch(ms);
