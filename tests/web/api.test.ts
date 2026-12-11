@@ -556,4 +556,23 @@ describe('/api/diagnostics', () => {
     expect(b.worlds.map((w: any) => w.id)).toEqual(['qq', 'console']);
     expect(b.truncated).toEqual([]);
   });
+
+  it('主循环的工具表按工具名带上归属', async () => {
+    const app2 = new WebApp({
+      store, memoryDir, dataDir,
+      getStatus: () => ({}), log: nullLogger(),
+      debug: {
+        sessionMessages: () => [],
+        onSessionAppend: () => {}, onSessionReset: () => {}, onEvent: () => {}, onRunlog: () => {},
+        toolSchemas: () => baseToolSchemas.map(({ name, description, parameters }) => ({ name, description, parameters })),
+      },
+      toolSchemas: { list: () => baseToolSchemas },
+    });
+    const p2 = await app2.start(0);
+    try {
+      expect((await getJson(`http://127.0.0.1:${p2}/api/diagnostics`)).toolSchemas).toEqual(baseToolSchemas);
+    } finally {
+      await app2.stop();
+    }
+  });
 });
