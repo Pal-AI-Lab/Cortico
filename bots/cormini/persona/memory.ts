@@ -6,6 +6,7 @@ import {
   appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync,
   realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
+import type { Stats } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize as pathNormalize, relative, resolve, sep } from 'node:path';
 import { MEM_SCHEME, mimeOfHandle } from 'cortico/core/blobs.ts';
 import { retryBusy } from 'cortico/core/fs-busy.ts';
@@ -134,6 +135,21 @@ function fileFacts(size: number, mtimeMs: number): string {
   return `(${formatSize(size)}, ${nowIso(SYSTEM_TIMEZONE, new Date(mtimeMs)).slice(0, 10)})`;
 }
 
+/** ENOENT:条目在列目录之后消失(被删,或符号链接的目标不存在)。 */
+function isEnoent(err: unknown): boolean {
+  return (err as NodeJS.ErrnoException)?.code === 'ENOENT';
+}
+
+/** statSync 的容忍版:条目已消失时返回 null;其余错误照常抛出。 */
+function statIfPresent(abs: string): Stats | null {
+  try {
+    return statSync(abs);
+  } catch (err) {
+    if (isEnoent(err)) return null;
+    throw err;
+  }
+}
+
 /** 一个目录的清单行,文件带大小和日期。`full` 为假时只取前 `LIST_DIR_CAP` 项,末尾补一行"共几项、怎么看全"。 */
 function listDirLines(abs: string, prefix: string, full: boolean): string[] {
   const names = readdirSync(abs).sort().filter((name) => !name.startsWith('.'));
@@ -142,9 +158,15 @@ function listDirLines(abs: string, prefix: string, full: boolean): string[] {
   for (const name of shown) {
     const child = join(abs, name);
     const rel = prefix ? `${prefix}/${name}` : name;
-    const st = statSync(child);
-    if (st.isDirectory()) out.push(...listDirLines(child, rel, false));
-    else out.push(`${rel} ${fileFacts(st.size, st.mtimeMs)}`);
+    const st = statIfPresent(child);
+    if (!st) continue;
+    if (st.isDirectory()) {
+      try {
+        out.push(...listDirLines(child, rel, false));
+      } catch (err) {
+        if (!isEnoent(err)) throw err;
+      }
+    } else out.push(`${rel} ${fileFacts(st.size, st.mtimeMs)}`);
   }
   if (names.length > shown.length) {
     out.push(`${prefix}/ … 共 ${names.length} 项,以上只列了前 ${shown.length} 项;list_files 指定 dir 为 ${prefix} 可列出全部`);
@@ -157,8 +179,15 @@ function walkFilesAbs(dir: string, prefix: string, out: string[] = []): string[]
     if (name.startsWith('.')) continue;
     const abs = join(dir, name);
     const rel = prefix ? `${prefix}/${name}` : name;
-    if (statSync(abs).isDirectory()) walkFilesAbs(abs, rel, out);
-    else out.push(rel);
+    const st = statIfPresent(abs);
+    if (!st) continue;
+    if (st.isDirectory()) {
+      try {
+        walkFilesAbs(abs, rel, out);
+      } catch (err) {
+        if (!isEnoent(err)) throw err;
+      }
+    } else out.push(rel);
   }
   return out;
 }
@@ -226,9 +255,15 @@ export class WorkspaceBlobStore implements BlobStore {
       for (const name of readdirSync(dir).sort()) {
         if (name.startsWith('.')) continue;
         const abs = join(dir, name);
-        const st = statSync(abs);
-        if (st.isDirectory()) walk(abs);
-        else {
+        const st = statIfPresent(abs);
+        if (!st) continue;
+        if (st.isDirectory()) {
+          try {
+            walk(abs);
+          } catch (err) {
+            if (!isEnoent(err)) throw err;
+          }
+        } else {
           const rel = relative(this.root, abs);
           out.push({ handle: memHandle(rel), mime: mimeOfHandle(rel), size: st.size });
         }
@@ -480,7 +515,13 @@ export class GitWorkspaceMemory {
       entries.forEach((e, i) => {
         const last = i === entries.length - 1;
         lines.push(prefix + (last ? '└── ' : '├── ') + e.name + (e.isDirectory() ? '/' : ''));
-        if (e.isDirectory()) walk(join(abs, e.name), prefix + (last ? '    ' : '│   '));
+        if (e.isDirectory()) {
+          try {
+            walk(join(abs, e.name), prefix + (last ? '    ' : '│   '));
+          } catch (err) {
+            if (!isEnoent(err)) throw err;
+          }
+        }
       });
     };
     walk(this.memoryDir, '');
@@ -510,7 +551,11 @@ export class GitWorkspaceMemory {
     const re = globToRegExp(pattern.startsWith('**/') ? pattern : `**/${pattern}`);
     return this.walkFiles(dir)
       .filter((f) => re.test(f))
-      .map((f) => ({ f, mtime: statSync(join(this.memoryDir, f)).mtimeMs }))
+      .map((f) => {
+        const st = statIfPresent(join(this.memoryDir, f));
+        return st ? { f, mtime: st.mtimeMs } : null;
+      })
+      .filter((x): x is { f: string; mtime: number } => x !== null)
       .sort((a, b) => b.mtime - a.mtime)
       .map((x) => x.f);
   }
