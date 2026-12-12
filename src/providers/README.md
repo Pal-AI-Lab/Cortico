@@ -95,8 +95,9 @@ function_call 出线时换成只带 `_cortico_replay` 字段的对象(`REPLAY_AR
 `response-meters.ts` 把两种 usage 归一成 `TokenMeters`,缺项保持 null。
 
 `attachment-fallback.ts` 的 `AttachmentFallback` 是带附件请求被拒时的回落:请求带附件、上游回 413,或回 400
-且模块的 `contextOverflow` 不认，就去掉这次请求带上的附件重发一次。重发被接受，按句柄记下这些附件(只在内存里),之后经这个 client
-的请求都不带，每条失去附件的记录在正文后补一行 `attachmentLeftOut`;重发也被拒，错误带上两次尝试，什么都不记。
+且模块的 `contextOverflow` 不认，可重发一次。Provider 可在 `GenerationError.sentAttachmentHandles` 给出失败请求实际携带的上下文附件句柄。
+空列表表示保持原上下文重试一次；非空时只省略实发附件。已知单个句柄时，成功后在客户端内记住它。多份同时被省略时，后续请求仍可尝试使用它们。
+缺少实发信息的模块沿用候选句柄回退。被省略的记录补一行 `attachmentLeftOut`。重发再次失败时，错误保留两次尝试。
 `attached` 交回 client 实际带附件的那些记录，不给就按全部记录算;`accepts` 是 client 会发的附件类型，不给只算图片。`isContextOverflow` 把任何 413 算作超限，所以去掉附件后仍 413 时由 Core 交接。
 两个内建模块的 client 自己套着它，实例声明 `handlesRefusedAttachments`;其余实例由 `ProviderRegistry.bind` 套，附件开关取端点的 `multimodal`,
 `contextOverflow` 和 `accepts` 取模块的，不给 `attached`。只给一部分记录带附件的 client 自己套并声明 `handlesRefusedAttachments`。

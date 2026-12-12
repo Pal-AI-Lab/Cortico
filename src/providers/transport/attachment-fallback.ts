@@ -1,10 +1,9 @@
 /**
  * Fallback for a request whose attachments the model service refuses. A request that carries
  * attachments and is refused with 413, or with a 400 that is not a context overflow, is sent once
- * more without them. When that one is accepted, the attachments were the cause: their handles are
- * remembered, every later request through this client leaves them out, and each record that lost
- * one gets the `attachmentLeftOut` line after its text. The handles live in memory only, so after a
- * restart the first request carrying one of them is refused once more.
+ * more. A provider can report which context blobs it sent. An empty list retries unchanged; a
+ * reported batch retries without those blobs and remembers an omission only for a single handle.
+ * Providers without a receipt retain the existing candidate-based fallback.
  *
  * A 413 is retried without attachments even though `isContextOverflow` counts it: attachment bytes reach a
  * service's body size limit long before they move the token count. A 413 that survives the retry
@@ -49,17 +48,28 @@ export class AttachmentFallback extends BaseProvider {
       return await this.inner.respond(request, context ? { ...options, context } : options);
     } catch (error) {
       if (!context || options.diagnostic || options.signal?.aborted || !(error instanceof GenerationError) || !this.retried(error)) throw error;
-      const sent = this.sentAttachments(context);
-      if (!sent.size) throw error;
+      const reported = error.sentAttachmentHandles;
+      if (reported !== undefined && error.partial?.output.length) throw error;
+      const candidates = this.sentAttachments(context);
+      if (!candidates.size) throw error;
+      const sent = reported === undefined ? candidates : new Set(reported.filter(handle => candidates.has(handle)));
       let generation: Generation;
       try {
         generation = await this.inner.respond(request, { ...options, context: withoutAttachments(context, sent) });
       } catch (retry) {
         if (!(retry instanceof GenerationError)) throw retry;
-        throw new GenerationError(retry.message, [...error.attempts, ...retry.attempts], retry.partial, retry.origin, retry.status, retry.body, { cause: retry.cause, requestBytes: retry.requestBytes });
+        const failure = new GenerationError(retry.message, [...error.attempts, ...retry.attempts], retry.partial, retry.origin, retry.status, retry.body, { cause: retry.cause, requestBytes: retry.requestBytes });
+        failure.sentAttachmentHandles = retry.sentAttachmentHandles;
+        throw failure;
       }
-      for (const handle of sent) this.refused.add(handle);
-      this.options.log.warn('Model service rejected a request with attachments; sent again without them', { status: error.status, requestBytes: error.requestBytes, attachments: [...sent] });
+      if (reported === undefined || (reported.length === 1 && sent.size === 1)) {
+        for (const handle of sent) this.refused.add(handle);
+      }
+      if (sent.size) {
+        this.options.log.warn('Model service rejected a request with attachments; sent again without them', { status: error.status, requestBytes: error.requestBytes, attachments: [...sent] });
+      } else {
+        this.options.log.warn('Retried generation after provider sent no context attachments', { status: error.status, requestBytes: error.requestBytes });
+      }
       return { ...generation, attempts: [...error.attempts, ...generation.attempts] };
     }
   }
