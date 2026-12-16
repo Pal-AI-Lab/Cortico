@@ -102,8 +102,8 @@ export async function skillPickup(bot: Bot, ctx: SkillContext, item?: string): P
  * 站着不动捡不回来。远端只用来在几个方向里挑更开阔的那个。
  */
 export const TOSS_RANGE = { min: 4, max: 8 } as const;
-/** 抛远的仰角(弧度)。mineflayer 的 pitch 是**负值朝上**,抬头 30–45° 取中间偏上的 40° */
-export const TOSS_PITCH = -(40 * Math.PI) / 180;
+/** 抛远的仰角(弧度)。mineflayer 的 pitch 正值朝上,抬头 30–45° 取中间偏上的 40° */
+export const TOSS_PITCH = (40 * Math.PI) / 180;
 /** 找方向时按这个角度间隔扫一圈(度) */
 export const TOSS_YAW_STEP = 30;
 
@@ -171,7 +171,7 @@ export async function skillToss(
   const want = Math.min(count, have);
   let left = want;
   let tossed = 0;
-  // 先转向再扔。两种瞄法:
+  // 先转向再扔。丢弃包不带朝向,服务端按已收到的朝向算初速度;转向后等一个物理刻,朝向包先发出。两种瞄法:
   //   · 给了 at —— 朝那一格扔(以物易物把金锭扔到猪灵脚边就是这一形态)
   //   · 没给 —— 自己挑一个开阔方向,让抛物线把东西送出自己的拾取半径(见 planTossThrow)
   const aim = call.at === undefined ? null : resolveAt(bot, call.at);
@@ -187,6 +187,7 @@ export async function skillToss(
     if (typeof bot.lookAt === 'function') {
       checkAbort(ctx);
       await bot.lookAt(new Vec3(aim.x + 0.5, aim.y + 0.5, aim.z + 0.5), true);
+      await bot.waitForTicks(1);
     }
     // 落点不承诺:抛物线的终点是服务端算的,这里只说得出朝哪儿扔的、隔多远
     where = `,朝 ${cellText(aim)} 扔的(隔 ${flat.toFixed(1)} 格);东西按抛物线落在那个方向,不保证正好落在那一格`;
@@ -195,11 +196,12 @@ export async function skillToss(
     if (throwTo) {
       checkAbort(ctx);
       await bot.look(throwTo.yaw, throwTo.pitch, true);
+      await bot.waitForTicks(1);
     }
     const stand = cellText(feetOf(bot));
     where = throwTo
-      ? `,站在 ${stand} 朝${yawCompass(throwTo.yaw)}${throwTo.pitch < 0 ? '抬头抛出去' : '平着扔出去'},`
-        + `那个方向 ${throwTo.distance} 格内是空的,东西停在那边约 3–4 格外`
+      ? `,站在 ${stand} 朝${yawCompass(throwTo.yaw)}${throwTo.pitch > 0 ? '抬头抛出去' : '平着扔出去'},`
+        + `那个方向 ${throwTo.distance} 格内是空的`
       : `,周围没有连续 ${TOSS_RANGE.min} 格空着的方向,就在脚边扔的(站在 ${stand});`
         + '扔出的东西 2 秒后就能被捡,人还站在这儿会马上收回包里';
   }
