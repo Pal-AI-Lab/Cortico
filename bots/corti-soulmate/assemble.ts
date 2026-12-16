@@ -1,4 +1,4 @@
-/** Test and script assembly entry point with LLM injection and typed module access. */
+/** Test and script assembly entry point with LLM injection and typed Persona access. */
 import { resolve } from 'node:path';
 import type { ResponseClient } from 'cortico/core/generation.ts';
 import type { Bot } from 'cortico/bot.ts';
@@ -6,8 +6,6 @@ import { createBot } from 'cortico/bot.ts';
 import { loadDeployment, type LoadedConfig } from 'cortico/deploy.ts';
 import { withWorlds } from 'cortico/world.ts';
 import { loadBuiltinWorlds } from 'cortico/worlds/index.ts';
-import { QQWorld } from 'cortico/worlds/qq/world.ts';
-import { ConsoleWorld } from 'cortico/worlds/console/world.ts';
 import type { CortiSoulmate } from './persona/index.ts';
 import type { Dream } from './persona/subconscious/index.ts';
 import packageDefinition, { type BotConfig } from './index.ts';
@@ -34,8 +32,6 @@ export function loadConfig(botDir: string): LoadedConfig<BotConfig> {
 export interface AssembledBot extends Bot<BotConfig> {
   persona: CortiSoulmate;
   dream: Dream;
-  qqWorld: QQWorld | null;
-  consoleWorld: ConsoleWorld | null;
 }
 
 export function assembleBot(
@@ -46,13 +42,6 @@ export function assembleBot(
     ...definition,
     build: (l, worlds) => ({ ...definition.build(l, worlds), llm: overrides?.llm }),
   });
-  const find = <T>(ctor: new (...args: never[]) => T): T | null =>
-    (bot.assembly.mounted.find((m) => m instanceof ctor) as T | undefined) ?? null;
   const persona = bot.parts.persona as CortiSoulmate;
-  return Object.assign(bot, {
-    persona,
-    dream: persona.dream,
-    qqWorld: find(QQWorld),
-    consoleWorld: find(ConsoleWorld),
-  });
+  return Object.assign(bot, { persona, dream: persona.dream });
 }
