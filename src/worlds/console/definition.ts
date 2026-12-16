@@ -1,16 +1,13 @@
 import { describeTools, type WorldDefinition } from '../../world.ts';
 import { CONSOLE_DEFAULTS, type ConsoleConfigSection } from './config.ts';
-import { CONSOLE_TOOL_DECLS, ConsoleWorld } from './world.ts';
+import { ConsoleWorldProxy } from './proxy.ts';
+import { CONSOLE_TOOL_DECLS } from './world.ts';
 
 export const CONSOLE: WorldDefinition<ConsoleConfigSection> = {
   id: 'console',
   label: '控制台对话',
   defaults: () => ({ ...CONSOLE_DEFAULTS }),
-  create: (ctx) => new ConsoleWorld({
-    timezone: ctx.timezone,
-    botName: ctx.botName,
-    cfg: ctx.cfg,
-  }),
+  create: (ctx) => new ConsoleWorldProxy(ctx),
   describe: {
     tools: describeTools(CONSOLE_TOOL_DECLS, {
       console_send: {
