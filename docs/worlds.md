@@ -35,7 +35,7 @@ Core 通过 `WorldHost` 向 World 提供以下能力:
 | `promotePending?(cursor, trigger)` | 让本 World 一条未投递的事件按 `flush`、`preempt` 或 `interrupt` 立即触发;暂停或闸门挡着时,放行后随整批投递,不打断 |
 | `modelFacts` | 当前端点的模型名、接受的 MIME 与上下文窗口，每次调用按当前端点读取;未选端点或端点未选模型时 `accepts` 为 false |
 | `blob(handle)`、`reportUsage()`、`llmStalls?()` | 附件、用量上报、模型停滞查询 |
-| `cognition?` | 向 Persona 请求后台认知计算;Persona 未提供时该成员不存在 |
+| `cognition?` | 向 Persona 请求后台认知计算;Persona 未提供时该成员不存在。见[并发请求示例](concurrent-cognition.md) |
 | `log` | 包含 World 区域和调用关联字段的 Logger |
 
 `trigger` 控制投递时机，五档的中文名依次是抢占、打断、清出、分批、搭车:
