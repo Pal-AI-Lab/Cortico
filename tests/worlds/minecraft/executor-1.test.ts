@@ -44,6 +44,47 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('follow 的寻路目标归属', () => {
+  function setup() {
+    const player = { type: 'player', username: 'Alex', position: new V(10, 64, 0), isValid: true };
+    const pathfinder = fakePathfinder();
+    const { exec } = makeExecutorOn({
+      entity: { position: new V(0, 64, 0) },
+      players: { Alex: player }, entities: { 1: player }, registry: {}, pathfinder,
+    });
+    const follow = { skill: 'follow', name: player.username } as const;
+    exec.submit([follow]);
+    return { exec, pathfinder, player, follow };
+  }
+
+  it.each(['follow', 'goto_player'] as const)('抢占后旧跟随退出时保留新 %s 的目标', async (skill) => {
+    const { exec, pathfinder, follow } = setup();
+    const previous = pathfinder.goal;
+    expect(previous).toBeTruthy();
+    pathfinder.goto = async (goal) => {
+      pathfinder.setGoal(goal);
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    };
+    exec.submit([{ skill, name: follow.name }], 'now');
+    const next = pathfinder.goal;
+    expect(next).toBeTruthy();
+    expect(next).not.toBe(previous);
+    await sleep(600);
+    expect(pathfinder.goal).toBe(next);
+    exec.clear();
+    expect(pathfinder.goal).toBeNull();
+  });
+
+  it('队友离开时释放仍属于该跟随的目标', async () => {
+    const { exec, pathfinder, player } = setup();
+    expect(pathfinder.goal).toBeTruthy();
+    player.isValid = false;
+    await sleep(600);
+    expect(pathfinder.goal).toBeNull();
+    expect(exec.status().running).toBeNull();
+  });
+});
+
 describe('parseScoutSteps:同一套校验,只留下试算', () => {
   const ok = (raw: unknown): SkillCall[] => {
     const r = parseScoutSteps(raw);
