@@ -258,6 +258,8 @@ interface PreparedCandidateProjection {
 interface Flight {
   /** 取消模型请求。 */
   controller: AbortController;
+  /** 让模型请求不再等待重试；已发出的请求不取消。 */
+  retryWait: AbortController;
   /** 合并进 interruptible 工具的 signal。 */
   interrupt: AbortController;
   phase: 'model' | 'tools' | 'done';
@@ -475,6 +477,16 @@ export class MainLoop {
     }
     if (this.processingBatch) this.takeReadyBeforeRequest = true;
     return false;
+  }
+
+  /**
+   * activeProvider 换成了另一个端点。`cancelRetryWaitOnProviderSwitch` 开着时，当前模型请求不再等待重试：
+   * 它以上一次尝试的错误失败，本批按 ResubmitPolicy 重新请求，重新请求读取新的端点。
+   */
+  providerSwitched(): void {
+    if (!this.d.cfg.cancelRetryWaitOnProviderSwitch) return;
+    const round = this.currentRound;
+    if (round?.phase === 'model') round.retryWait.abort();
   }
 
   /**
@@ -1199,7 +1211,7 @@ export class MainLoop {
       const roundNo = ++this.roundSeq;
       setAnchors({ round: roundNo, resp: undefined, call: undefined });
       const flight: Flight = {
-        controller: new AbortController(), interrupt: new AbortController(), phase: 'model',
+        controller: new AbortController(), retryWait: new AbortController(), interrupt: new AbortController(), phase: 'model',
         externalized: false, interrupted: false, abortReason: null,
       };
       this.currentRound = flight;
@@ -1279,6 +1291,7 @@ export class MainLoop {
             role: decl.id,
             sessionId: this.mainTrack?.id,
             signal: flight.controller.signal,
+            retryWaitSignal: flight.retryWait.signal,
           });
         } finally {
           llmMs = Date.now() - llmStart;

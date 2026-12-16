@@ -6,6 +6,8 @@ export const text: Partial<typeof en> = {
   secret: '비밀 값 환경 변수',
   secretDescription: '변수 이름을 입력하세요. 비밀 값은 배포 환경에서 제공합니다.',
   multimodal: '이미지 입력 사용',
+  maxRetryAfter: '재시도 대기 상한',
+  maxRetryAfterDescription: '모델 서비스가 Retry-After로 대기를 요구하면 최대 이 시간만 기다린 뒤 재시도합니다. 비워 두면 서비스가 요구한 시간만큼 기다립니다.',
   activeInstanceLamp: '현재 공급자 인스턴스',
   availableLamp: '사용 가능한 엔드포인트',
   availableLampNone: '사용 가능한 엔드포인트 없음',

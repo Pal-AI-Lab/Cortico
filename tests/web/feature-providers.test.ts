@@ -17,8 +17,8 @@ const flush = async () => {
 const entry = { kind: 'sample', baseUrl: 'https://model.test', spec: { model: 'test-model', thinking: false } };
 const BLOCKS = { endpoint: { id: 'endpoint', title: '连接', builtin: 'connection-endpoint', defaultOpen: true }, model: { id: 'model', title: '模型与生成', builtin: 'connection-model', defaultOpen: true }, pricing: { id: 'pricing', title: '成本与计价', builtin: 'connection-pricing', defaultOpen: false }, protocol: { id: 'protocol', title: '高级协议', builtin: 'connection-protocol', defaultOpen: false } };
 const DEFAULT_SECTIONS = [BLOCKS.endpoint, BLOCKS.model, BLOCKS.pricing, BLOCKS.protocol];
-interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: string; secretConfigured?: string }
-async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, models = [], usage = [], readiness = 'ready', secretConfigured = 'none' }: FixtureOptions = {}) {
+interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: string; secretConfigured?: string }
+async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = 'ready', secretConfigured = 'none' }: FixtureOptions = {}) {
   const calls: Array<{ path: string; body: any }> = [];
   const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness: { state: 'ready' }, config: [], references: [] });
   vi.stubGlobal('fetch', async (path: string, init: any) => {
@@ -26,7 +26,7 @@ async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sec
     let result: unknown = {};
     if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness: { state: readiness }, revision: 'r1' })) };
     else if (path === '/api/provider-modules') result = [{ id: 'sample', title: 'Sample driver', description: 'A sample connection', defaultBaseUrl: entry.baseUrl, reasoningTiers: [], serviceTiers: [], sections }];
-    else if (path === '/api/provider-modules/config') result = [];
+    else if (path === '/api/provider-modules/config') result = config;
     else if (/\/activate$/.test(path)) active = decodeURIComponent(path.split('/')[3]);
     else if (/\/delete$/.test(path)) names = names.filter(name => name !== decodeURIComponent(path.split('/')[3]));
     else if (/\/models$/.test(path)) result = { models };
@@ -285,4 +285,17 @@ it('saved keys show a masked placeholder without staging a replacement secret', 
   expect(key.value).toBe('');
   ([...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement).click(); await flush();
   expect(calls.find(call => call.path.endsWith('/save'))?.body).not.toHaveProperty('secretValue');
+});
+
+it('the protocol section edits maxRetryAfterMs in seconds; a blank field leaves the key out of the saved entry', async () => {
+  const connection = { id: 'llm.sample.Alpha.connection', owner: 'provider:sample', schema: { type: 'object', title: 'Alpha', properties: {
+    'providers.Alpha.maxRetryAfterMs': { type: 'integer', nullable: true, title: '重试等待上限', 'x-scale': 1000, 'x-suffix': 's' } } } };
+  const { root, calls } = await fixture(['Alpha'], 'Alpha', { config: [connection] });
+  const input = root.querySelector('[aria-label="重试等待上限"]') as HTMLInputElement;
+  const save = [...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement;
+  const saves = () => calls.filter(call => call.path.endsWith('/save')).map(call => call.body.entry);
+  input.value = '90'; input.dispatchEvent(new Event('change')); save.click(); await flush();
+  expect(saves().at(-1)).toMatchObject({ maxRetryAfterMs: 90_000 });
+  input.value = ''; input.dispatchEvent(new Event('change')); save.click(); await flush();
+  expect(saves().at(-1)).not.toHaveProperty('maxRetryAfterMs');
 });

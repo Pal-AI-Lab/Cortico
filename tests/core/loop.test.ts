@@ -1,6 +1,6 @@
 import { FixtureHandoffResult as ContextHandoffResult } from './fixture-protocol.ts';
 import { createResponse, type StreamEvent, type FunctionCall } from '../../src/protocol/open-responses/index.ts';
-import { unknownMeters, type ProviderAttempt } from '../../src/core/generation.ts';
+import { GenerationError, unknownMeters, type ProviderAttempt } from '../../src/core/generation.ts';
 import { FixtureStream, FixtureTap as OutputTap } from './fixture-protocol.ts';
 import type { ResponseClient } from '../../src/core/generation.ts';
 import type { Request } from '../../src/protocol/open-responses/index.ts';
@@ -4240,5 +4240,64 @@ describe('MainLoop · World 读取失败只卸载该 World', () => {
     const names = rig.llm.calls[1].tools?.map((t) => t.name) ?? [];
     expect(names).toContain('good_act');
     expect(names).not.toContain('bad_act');
+  });
+});
+
+describe('MainLoop provider switch', () => {
+  const origin = { instance: 'first', module: 'test', model: 'test', compatibilityDomain: 'test' };
+  /**
+   * The first request waits to retry a 429 until its retryWaitSignal aborts, then fails with that 429,
+   * as the transport does; every later request completes. `models` is one entry per request.
+   */
+  function waitingClient() {
+    const models: string[] = [];
+    let waitSignal: AbortSignal | undefined;
+    const client: ResponseClient = {
+      respond: async (request, options) => {
+        models.push(request.model ?? '');
+        if (models.length === 1) {
+          waitSignal = options!.retryWaitSignal!;
+          await new Promise<void>((resolve, reject) => {
+            waitSignal!.addEventListener('abort', () => resolve(), { once: true });
+            options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason), { once: true });
+          });
+          throw new GenerationError('LLM API 429: quota used up', [], null, origin, 429, 'quota used up');
+        }
+        const response = createResponse(`r_${models.length}`, request);
+        response.status = 'completed';
+        return { response, origin, attempts: [] };
+      },
+    };
+    return { client, models, waitSignal: () => waitSignal };
+  }
+  const switchProvider = (cfg: BotConfig): void => {
+    cfg.providers.second = { kind: 'openai-responses-compat', baseUrl: 'https://second.test', spec: { model: 'second-model', thinking: false } };
+    cfg.activeProvider = 'second';
+  };
+
+  it('a request waiting to retry stops waiting, and the batch re-requests with the endpoint now active', async () => {
+    const { client, models, waitSignal } = waitingClient();
+    const rig = makeRig({ silent: true, llm: client });
+    try {
+      rig.start(); rig.pushEvent('go');
+      await until(() => waitSignal() !== undefined);
+      switchProvider(rig.cfg);
+      rig.loop.providerSwitched();
+      await until(() => models.length === 2);
+      expect(models).toEqual(['test-model', 'second-model']);
+    } finally { await rig.cleanup(); }
+  });
+
+  it('with cancelRetryWaitOnProviderSwitch off, the request keeps waiting', async () => {
+    const { client, models, waitSignal } = waitingClient();
+    const rig = makeRig({ silent: true, llm: client, cfgPatch: (cfg) => { cfg.cancelRetryWaitOnProviderSwitch = false; } });
+    try {
+      rig.start(); rig.pushEvent('go');
+      await until(() => waitSignal() !== undefined);
+      switchProvider(rig.cfg);
+      rig.loop.providerSwitched();
+      expect(waitSignal()!.aborted).toBe(false);
+      expect(models).toEqual(['test-model']);
+    } finally { await rig.cleanup(); }
   });
 });

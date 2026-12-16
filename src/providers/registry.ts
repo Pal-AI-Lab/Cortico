@@ -143,6 +143,7 @@ export class ProviderRegistry {
       respond: (request, options) =>
         target.respond(request, {
           ...options,
+          maxRetryAfterMs: entry.maxRetryAfterMs ?? undefined,
           quote: (at) => quotePrices(entry, request, at, module.prices?.(entry, request, at) ?? []),
           origin: {
             instance: name,

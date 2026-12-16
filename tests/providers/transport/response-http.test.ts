@@ -71,6 +71,57 @@ describe('retry policy', () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
   });
+
+  it('with maxRetryAfterMs, a longer Retry-After is waited for the cap and a shorter one as sent', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response('quota used up', { status: 429, headers: { 'retry-after': '3600' } }))
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429, headers: { 'retry-after': '2' } }))
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal('fetch', fetcher);
+    const logged: Array<Record<string, unknown>> = [];
+    const log = { ...nullLogger(), warn: (_msg: string, meta?: Record<string, unknown>) => logged.push(meta ?? {}) };
+    const maxRetryAfterMs = 60_000;
+    const promise = new Fixture(log).respond({ model: 'test', input: 'hi' }, { maxRetryAfterMs });
+    await vi.advanceTimersByTimeAsync(maxRetryAfterMs - 1);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
+    expect(logged[0]).toMatchObject({ retryAfterMs: 3_600_000, maxRetryAfterMs });
+    expect(logged[1]).toMatchObject({ retryAfterMs: 2000 });
+    expect(logged[1]).not.toHaveProperty('maxRetryAfterMs');
+  });
+
+  it('aborting retryWaitSignal during the wait fails the generation with the 429: one request', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response('quota used up', { status: 429, headers: { 'retry-after': '3600' } }))
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal('fetch', fetcher);
+    const wait = new AbortController();
+    const failed = expect(new Fixture().respond({ model: 'test', input: 'hi' }, { retryWaitSignal: wait.signal }))
+      .rejects.toMatchObject({ name: 'GenerationError', status: 429, body: 'quota used up' });
+    await vi.advanceTimersByTimeAsync(1000);
+    wait.abort();
+    await failed;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborting retryWaitSignal leaves a request already sent to complete', async () => {
+    let answer!: (response: Response) => void;
+    const fetcher = vi.fn(() => new Promise<Response>(resolve => { answer = resolve; }));
+    vi.stubGlobal('fetch', fetcher);
+    const wait = new AbortController();
+    const promise = new Fixture().respond({ model: 'test', input: 'hi' }, { retryWaitSignal: wait.signal });
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    wait.abort();
+    answer(ok());
+    await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
+  });
 });
 
 describe('wait before the next attempt', () => {

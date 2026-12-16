@@ -30,6 +30,9 @@ export interface ConnectionSave {
 }
 export class ProviderHub {
   private readonly revisions = new Map<string, string>();
+  private activated: (name: string) => void = () => {};
+  /** `listener` runs after `activate` moves this deployment to another endpoint; activating the current one again does not call it. */
+  onActivate(listener: (name: string) => void): void { this.activated = listener; }
   constructor(private readonly config: CoreConfig, private readonly registry: ProviderRegistry,
     private readonly settings: ProviderSettings, private readonly file: string,
     private readonly root: string, private readonly modules: readonly ProviderModule[] = providerModules) {}
@@ -267,8 +270,10 @@ export class ProviderHub {
       if (!entry) throw hubError(S => S.unknownInstance, 404);
       const readiness = this.readiness(name, entry, language);
       if (readiness.state !== 'ready') { const reason = readiness.reason ?? readiness.state; throw new LocalizedError(() => reason); }
+      const previous = this.config.activeProvider;
       updateJsonObject(this.file, raw => { raw.activeProvider = name; });
       this.config.activeProvider = name;
+      if (name !== previous) this.activated(name);
     });
   }
   delete(name: string, revision: string): void {

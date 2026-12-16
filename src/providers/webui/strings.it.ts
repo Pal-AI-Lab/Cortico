@@ -6,6 +6,8 @@ export const text: Partial<typeof en> = {
   secret: 'Variabile di ambiente del secret',
   secretDescription: "Inserisci il nome della variabile; l'ambiente di deployment fornisce il secret.",
   multimodal: 'Abilita input immagini',
+  maxRetryAfter: 'Attesa massima prima di riprovare',
+  maxRetryAfterDescription: "Quando il servizio chiede un'attesa con Retry-After, il nuovo tentativo parte al più tardi dopo questo tempo. Vuoto: l'attesa chiesta dal servizio.",
   activeInstanceLamp: 'Istanza del provider attiva',
   availableLamp: 'Endpoint utilizzabile',
   availableLampNone: 'Nessun endpoint utilizzabile',
