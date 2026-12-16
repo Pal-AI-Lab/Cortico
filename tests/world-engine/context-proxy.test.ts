@@ -184,6 +184,11 @@ describe('ContextEngineProxy', () => {
     live.say('hi');
     await vi.waitFor(() => expect(live.sent).toEqual(['started:ja:hi']));
 
+    // 主进程刚改的配置,紧接着的一帧就读得到(不等每秒一次的采样)
+    s.cfg.greeting = 'changed';
+    live.say('greeting?');
+    await vi.waitFor(() => expect(live.sent).toEqual(['started:ja:hi', 'changed']));
+
     const unknown = fakeSocket();
     s.proxy.webUi('ja').stream!('nope', unknown.socket);
     await vi.waitFor(() => expect(unknown.socket.open).toBe(false));

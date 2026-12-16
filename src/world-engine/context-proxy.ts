@@ -12,10 +12,10 @@ import type { WorldContext, WorldSection } from '../world.ts';
 import { EngineProxy } from './proxy.ts';
 import type { ContextEngineInit } from './ipc.ts';
 
-export interface ContextEngineProxyOptions<S extends WorldSection> {
+export interface ContextEngineProxyOptions<S extends WorldSection, W extends World = World> {
   ctx: WorldContext<S>;
-  /** 两个进程各调一次;构造不能有副作用,和未启用的 World 也会被构造是同一条要求。 */
-  create(ctx: WorldContext<S>): World;
+  /** 主进程和子进程都用它造实例;主进程那个不启动,子进程每次起来时重造一次。 */
+  create(ctx: WorldContext<S>): W;
   /** 子进程入口文件的路径;那个文件用同一个工厂调 `runContextEngine`。 */
   entry: string;
   /** 日志和报错里称呼这个引擎的名字。 */
@@ -26,8 +26,12 @@ export interface ContextEngineProxyOptions<S extends WorldSection> {
   acceptsMimes?: readonly string[];
 }
 
-/** `State` 是子进程入口随状态上报的 World 自有数据(`runContextEngine` 的第二个参数),子类经 `this.state` 读。 */
-export class ContextEngineProxy<S extends WorldSection, State = null> extends EngineProxy<S, ContextEngineInit<S>, State> {
+/**
+ * `State` 是子进程入口随状态上报的 World 自有数据(`runContextEngine` 的第二个参数),子类经 `this.state` 读;
+ * `W` 是工厂造出的 World 的类型,子类经 `this.shell` 读主进程那个实例。
+ */
+export class ContextEngineProxy<S extends WorldSection, State = null, W extends World = World>
+  extends EngineProxy<S, ContextEngineInit<S>, State> {
   readonly id: string;
 
   protected readonly label: string;
@@ -40,13 +44,13 @@ export class ContextEngineProxy<S extends WorldSection, State = null> extends En
   shutdownVerification?: World['shutdownVerification'];
 
   private readonly ctx: WorldContext<S>;
-  private readonly create: (ctx: WorldContext<S>) => World;
+  private readonly create: (ctx: WorldContext<S>) => W;
   /** 不启动的实例:只读它的声明。 */
-  protected shell: World;
+  protected shell: W;
   /** 子进程没起时接到主进程实例上的面板推送连接。 */
   private readonly shellSockets = new Set<WorldStreamSocket>();
 
-  constructor(options: ContextEngineProxyOptions<S>) {
+  constructor(options: ContextEngineProxyOptions<S, W>) {
     const { ctx } = options;
     super({
       cfg: ctx.cfg,
@@ -98,6 +102,8 @@ export class ContextEngineProxy<S extends WorldSection, State = null> extends En
   async envPromptVars(): Promise<Record<string, string> | null> {
     if (this.engineReady) {
       try {
+        // 先投最新配置,让这次读到刚写入的值。
+        this.pushConfigIfChanged();
         return (await this.rpc({ kind: 'env-prompt-vars' })) as Record<string, string> | null;
       } catch {
         /** 子进程在这次读取期间退出:用主进程实例的值。 */

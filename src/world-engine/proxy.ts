@@ -221,7 +221,10 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   protected bridgeStream(panel: string, socket: WorldStreamSocket, language: Language): void {
     const stream = this.nextStreamId++;
     this.streams.set(stream, socket);
-    socket.onMessage((text) => this.cast({ kind: 'stream-message', stream, text }));
+    socket.onMessage((text) => {
+      this.pushConfigIfChanged();
+      this.cast({ kind: 'stream-message', stream, text });
+    });
     socket.onClose(() => {
       if (this.streams.delete(stream)) this.cast({ kind: 'stream-closed', stream });
     });
@@ -551,8 +554,8 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     };
   }
 
-  /** 每秒采样并推送配置、密钥与模型事实。 */
-  private pushConfigIfChanged(): void {
+  /** 配置、密钥与模型事实变了就推给子进程:每秒采样一次,转工具调用、面板调用和面板来帧之前也各推一次。 */
+  protected pushConfigIfChanged(): void {
     if (!this.ready) return;
     this.pushCapsIfChanged();
     const facts = this.readModelFacts();

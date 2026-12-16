@@ -84,7 +84,7 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
       invoke: async (_panel, method) => `${where()}:${method}:${language}`,
       stream: (panel, socket) => {
         if (panel !== 'chat') throw new Error(`unknown panel ${panel}`);
-        socket.onMessage((text) => socket.send(`${where()}:${language}:${text}`));
+        socket.onMessage((text) => socket.send(text === 'greeting?' ? ctx.cfg.greeting : `${where()}:${language}:${text}`));
       },
       storage: [{
         key: 'probe',
