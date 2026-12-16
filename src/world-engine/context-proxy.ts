@@ -40,8 +40,9 @@ export class ContextEngineProxy<S extends WorldSection, State = null> extends En
   shutdownVerification?: World['shutdownVerification'];
 
   private readonly ctx: WorldContext<S>;
+  private readonly create: (ctx: WorldContext<S>) => World;
   /** 不启动的实例:只读它的声明。 */
-  protected readonly shell: World;
+  protected shell: World;
   /** 子进程没起时接到主进程实例上的面板推送连接。 */
   private readonly shellSockets = new Set<WorldStreamSocket>();
 
@@ -61,18 +62,23 @@ export class ContextEngineProxy<S extends WorldSection, State = null> extends En
     this.id = ctx.id;
     this.label = options.label;
     this.entry = options.entry;
+    this.create = options.create;
     const shell = options.create(ctx);
     this.shell = shell;
     if (shell.onTurnEnded) this.onTurnEnded = (context) => this.castTurnEnded(context);
     if (shell.shutdownVerification) {
       // 停过之后读子进程停止时给的结果;还没启动过时读主进程实例。
-      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? shell.shutdownVerification!(language);
+      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? this.shell.shutdownVerification!(language);
     }
   }
 
-  /** 子进程起来后,原先接在主进程实例上的面板推送连接关掉,对端重连时接到子进程。 */
+  /**
+   * 子进程起来后,原先接在主进程实例上的面板推送连接关掉,对端重连时接到子进程。主进程实例跟着重建:
+   * 它和子进程里那个按同一份配置和密钥创建,构造时定下的声明(工具表、存储)才和子进程对得上。
+   */
   protected onReady(): void {
     for (const socket of [...this.shellSockets]) socket.close();
+    this.shell = this.create(this.ctx);
   }
 
   protected init(cfg: S): ContextEngineInit<S> {
@@ -138,7 +144,7 @@ export class ContextEngineProxy<S extends WorldSection, State = null> extends En
         : {}),
       ...(storage
         ? {
-            storage: storage.map(({ stat, clear, ...decl }) => this.storagePart(decl, { stat, clear })),
+            storage: storage.map(({ stat, clear, ...decl }) => this.storagePart(decl, language, { stat, clear })),
           }
         : {}),
     };

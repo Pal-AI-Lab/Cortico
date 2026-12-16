@@ -85,8 +85,8 @@ describe('ContextEngineProxy', () => {
     const ui = proxy.webUi('en');
     expect(ui.lamps?.[0]).toMatchObject({ state: 'offline', hint: 'en' });
     expect(await ui.invoke!('p', 'state', [])).toBe('idle:state:en');
-    expect(ui.storage![0].stat()).toBe('idle');
-    expect(await ui.storage![0].clear()).toBe('cleared:idle');
+    expect(ui.storage![0].stat()).toBe('idle:en');
+    expect(await ui.storage![0].clear()).toBe('cleared:idle:en');
     expect(await proxy.envPromptVars()).toEqual({ 'probe.where': 'idle' });
     expect(proxy.tools().map((t) => t.name)).toContain('probe_read');
   });
@@ -96,8 +96,18 @@ describe('ContextEngineProxy', () => {
     expect(await call('probe_read')).toBe('started:hi:k1');
     const ui = proxy.webUi('en');
     expect(await ui.invoke!('p', 'state', [])).toBe('started:state:en');
-    expect(await ui.storage![0].clear()).toBe('cleared:started');
+    expect(await ui.storage![0].clear()).toBe('cleared:started:en');
     expect(await proxy.envPromptVars()).toEqual({ 'probe.where': 'started' });
+  });
+
+  it('创建之后、启动之前改了配置:启动后工具表和子进程里的实例对得上', async () => {
+    const s = setup();
+    expect(s.proxy.tools().map((t) => t.name)).not.toContain('probe_extra');
+    s.cfg.greeting = 'extra-tool';
+    await s.proxy.start(new FakeHost());
+    stop = () => s.proxy.stop();
+    const extra = s.proxy.tools().find((t) => t.name === 'probe_extra');
+    expect(await extra?.handler({}, toolCtx)).toBe('started');
   });
 
   it('灯和存储占用读子进程报的状态,按请求的界面语言取', async () => {
@@ -105,7 +115,7 @@ describe('ContextEngineProxy', () => {
     await vi.waitFor(() => {
       expect(proxy.webUi('ja').lamps?.[0]).toMatchObject({ state: 'online', hint: 'ja' });
     }, { timeout: 5000 });
-    expect(proxy.webUi('ja').storage![0].stat()).toBe('started');
+    expect(proxy.webUi('ja').storage![0].stat()).toBe('started:ja');
   });
 
   it('主进程改了配置和密钥,下一次工具调用就读到', async () => {

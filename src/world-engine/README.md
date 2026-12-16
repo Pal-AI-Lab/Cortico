@@ -18,11 +18,13 @@ Owner: `src/world-engine/proxy.ts`, `src/world-engine/child.ts`, `src/world-engi
 
 两种接法。
 
-**用现成的代理。** World 的构造没有副作用、静态声明读一个没启动的实例就够时:
+**用现成的代理。** 静态声明读一个没启动的实例就够时:
 
 - 导出一个 `create(ctx: WorldContext)` 工厂。
 - `engine-child.ts` 只有一句 `runContextEngine(create)`。
 - `definition.ts` 的 `create` 返回 `new ContextEngineProxy({ ctx, create, entry, label, secretNames, acceptsMimes })`;`secretNames` 列出它经 `ctx.secret` 读的全部密钥名,`acceptsMimes` 列出它经 `host.modelFacts.accepts` 问的全部 MIME,没列的在子进程里读会抛错。
+
+主进程也用这个工厂造一个实例,不启动,只读它的声明;子进程每次起来时重造一个,让它和子进程里那个按同一份配置创建。构造函数里做的事因此两个进程各做一遍,要经得起这样做:只读自己的状态文件可以,开端口、连网络不行。
 
 子进程没起(World 未启用)时,面板调用、存储和环境提示词变量落在主进程那个实例上;起来之后转给子进程。样板是 `src/worlds/websearch/`。
 

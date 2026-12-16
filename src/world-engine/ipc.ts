@@ -80,7 +80,7 @@ export type EngineRequest<Init> =
     }
   /** 回执与错误按 language 措辞。 */
   | { kind: 'panel'; panel: string; method: string; args: unknown[]; language: Language }
-  | { kind: 'storage-clear'; key: string }
+  | { kind: 'storage-clear'; key: string; language: Language }
   /** 投递时调用子进程登记的渲染回调；null 表示不生成事件正文。 */
   | { kind: 'render-deferred'; type: string }
   /** 投递时调用子进程登记的投影函数,回执是 `IpcProjection[]`。 */
@@ -166,7 +166,8 @@ export type EngineNote<State> =
       kind: 'status';
       /** 每种界面语言各一份;子进程算哪几种由它的入口定,代理取不到的语言读它的基础语言。 */
       decl: Partial<Record<Language, EngineStatusDecl>>;
-      storage: StorageStat[];
+      /** 存储占用,同样每种界面语言各一份。 */
+      storage: Partial<Record<Language, StorageStat[]>>;
       state: State;
     }
   | { kind: 'store-secret'; name: string; value: string }
