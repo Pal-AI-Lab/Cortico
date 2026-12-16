@@ -110,6 +110,8 @@ describe('全系统集成(控制台对话链路)', () => {
     );
     // 等console.message确实落库(与广播之间没有顺序保证)
     await waitFor(() => bot.core.store.range({}).some((e) => e.type === 'console.message'));
+    // 广播从引擎子进程先到,console_send 的回执后到:等它记进 session
+    await waitFor(() => validatePairing(legacyMessages(bot.core.session.records)).length === 0);
   });
 
   it('事件库:console.message与console.self都落库,console.self不投递', () => {

@@ -177,8 +177,9 @@ describe.sequential('CortiV 集成测试', () => {
       message.type === 'msg' && String(message.text).includes('我收到了')));
     expect(bot.core.store.range({}).some((event) =>
       event.type === 'console.message' && event.text.includes('试播检查'))).toBe(true);
-    expect(bot.core.store.range({}).some((event) =>
-      event.type === 'console.self' && event.text.includes('试播 WebUI 链路正常'))).toBe(true);
+    // 广播和回录从引擎子进程各走一条消息,回录可以晚一拍到
+    await waitFor(() => bot.core.store.range({}).some((event) =>
+      event.type === 'console.self' && event.text.includes('试播 WebUI 链路正常')));
   });
 
   it('真实工作区覆写会保留历史，并把异常缩短警告回给主 session', async () => {
