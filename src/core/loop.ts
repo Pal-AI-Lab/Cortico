@@ -242,7 +242,7 @@ const WATERMARK_STALL_MS = 300_000;
  */
 const WATERMARK_RESTATE_MS = [15 * 60_000, 60 * 60_000] as const;
 
-/** 延迟渲染期限；超时项不归档、不投递。 */
+/** 延迟渲染与异步候选投影的期限；超时项不归档、不投递。 */
 const RENDER_DEADLINE_MS = 3000;
 /** renderDeferred 超时哨兵(render 合法返回 null,不能拿 null 当超时信号) */
 const RENDER_TIMED_OUT = Symbol('render-timed-out');
@@ -653,7 +653,7 @@ export class MainLoop {
     if (!this.active(generation)) return false;
     this.enterPhase('delivering', { round });
     const { session, persona, store, cfg, log } = this.d;
-    const projections = this.prepareCandidateProjections(batch, generation);
+    const projections = await this.prepareCandidateProjections(batch, generation);
     if (!this.active(generation)) return false;
     // 已调用候选处理函数的原始事件均标记已处理，含选中与丢弃项。
     // 尚未交给处理函数的候选继续阻止水位推进。
@@ -758,10 +758,10 @@ export class MainLoop {
   }
 
   /** 候选选择由来源 World 决定；Core 组批、校验来源引用并收集输出。 */
-  private prepareCandidateProjections(
+  private async prepareCandidateProjections(
     batch: readonly WakeItem[],
     generation: number,
-  ): Map<number, PreparedCandidateProjection[]> {
+  ): Promise<Map<number, PreparedCandidateProjection[]>> {
     const groups: Array<{
       source: string;
       origin: EventEnvelope['origin'];
@@ -785,7 +785,8 @@ export class MainLoop {
     const prepared = new Map<number, PreparedCandidateProjection[]>();
     for (const group of groups) {
       try {
-        const projected = group.project(group.entries.map((entry) => entry.candidate));
+        const out = group.project(group.entries.map((entry) => entry.candidate));
+        const projected = out instanceof Promise ? await this.withinRenderDeadline(out) : out;
         if (!this.active(generation)) return new Map();
         const claimed = new Set<number>();
         for (const projection of projected) {
@@ -817,6 +818,19 @@ export class MainLoop {
       }
     }
     return prepared;
+  }
+
+  /** 等一个异步候选投影;超过延迟渲染的期限就抛错。 */
+  private async withinRenderDeadline<T>(work: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`候选投影 ${RENDER_DEADLINE_MS / 1000}s 未返回`)), RENDER_DEADLINE_MS);
+      });
+      return await Promise.race([work, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /** 每批投递前删除带 ephemeral 标记的旧消息；重启读回的标记同样有效。 */
