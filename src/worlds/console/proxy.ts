@@ -8,13 +8,13 @@ import { CONSOLE_IMAGE_MIMES, createConsoleWorld, type ConsoleWorld } from './wo
 
 const ENGINE_ENTRY = fileURLToPath(new URL('./engine-child.ts', import.meta.url));
 
-export class ConsoleWorldProxy extends ContextEngineProxy<ConsoleConfigSection, EngineState> {
+export class ConsoleWorldProxy extends ContextEngineProxy<ConsoleConfigSection, EngineState, ConsoleWorld> {
   constructor(ctx: WorldContext<ConsoleConfigSection>) {
     super({ ctx, create: createConsoleWorld, entry: ENGINE_ENTRY, label: 'Console', acceptsMimes: CONSOLE_IMAGE_MIMES });
   }
 
   /** 还开着的对话连接数:子进程每秒随状态报一次;它没报过时数接在主进程实例上的连接。 */
   onlineCount(): number {
-    return this.state?.online ?? (this.shell as ConsoleWorld).onlineCount();
+    return this.state?.online ?? this.shell.onlineCount();
   }
 }

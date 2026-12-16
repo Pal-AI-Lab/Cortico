@@ -358,7 +358,7 @@ export class ConsoleWorld implements World {
   /** 排到队尾;一件抛错只记日志,后面的照常处理。 */
   private enqueue(work: () => void | Promise<void>): void {
     this.inbound = this.inbound.then(work).catch((err: unknown) => {
-      this.host?.log.warn('控制台连接上的帧或断开处理失败', { err: String(err) });
+      this.host?.log.error('控制台连接上的帧或断开处理失败', { err: String(err) });
     });
   }
 
