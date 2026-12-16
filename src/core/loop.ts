@@ -273,6 +273,7 @@ export class MainLoop {
   private running = false;
   private stopFn: (() => void) | null = null;
   private toolDefs: ToolDef[] = [];
+  private requestTools: ToolDef[] = [];
   private batchesHandled = 0;
   private roundsLastBatch = 0;
   /** 跨唤醒批次单调递增的轮序号;每建一份工具 ctx 加一,透传给 ToolCallContext.round */
@@ -341,7 +342,7 @@ export class MainLoop {
    * 最近成功请求的输入与输出 token 总数，覆盖前 records 条（含响应）。
    * 新增条目使用本地估算，下次成功后更新计数；上下文整体重写后失效。
    */
-  private anchor: { records: number; tokens: number; reasoningTokens: number } | null = null;
+  private anchor: { records: number; tokens: number; reasoningTokens: number; toolCount: number } | null = null;
   /** 见 SessionInfo.openingTokens。 */
   private openingTokens: number | null = null;
   /** 交接后还没有响应留在 session 里。 */
@@ -505,6 +506,38 @@ export class MainLoop {
       defs.push(def);
     }
     this.toolDefs = defs;
+    this.requestTools = defs;
+    if (decl.deferredTools) {
+      const names = new Set(decl.deferredTools.names());
+      const deferred = new Map(defs.filter(tool => names.has(tool.name)).map(tool => [tool.name, tool]));
+      const discovery = decl.deferredTools.discovery(
+        () => [...deferred.values()],
+        requested => this.loadTools(requested, deferred),
+      );
+      if (!seen.has(discovery.name) && !RESERVED_FRAME_NAMES.has(discovery.name)) {
+        defs.push({ ...discovery, barrierAfter: true });
+        this.requestTools = defs.filter(tool => !deferred.has(tool.name));
+        for (const name of this.d.state.data.loadedTools[decl.id] ?? []) {
+          const tool = deferred.get(name);
+          if (tool) this.requestTools.push(tool);
+        }
+      } else {
+        log.warn(`工具重名,跳过发现工具: ${discovery.name}`);
+      }
+    }
+  }
+
+  private loadTools(names: readonly string[], deferred: ReadonlyMap<string, ToolDef>): string[] {
+    const state = this.d.state.data.loadedTools;
+    const loaded = state[this.d.decl.id] ?? [];
+    const selected = [...new Set(names)].filter(name => deferred.has(name));
+    const additions = selected.filter(name => !loaded.includes(name));
+    if (additions.length) {
+      state[this.d.decl.id] = [...loaded, ...additions];
+      this.d.state.save();
+      this.requestTools = [...this.requestTools, ...additions.map(name => deferred.get(name)!)];
+    }
+    return selected;
   }
 
   /** 空 tags 只报告一次。 */
@@ -1159,7 +1192,6 @@ export class MainLoop {
 
   private async roundsInScope(generation: number): Promise<void> {
     const { llm, session, log, bus, decl } = this.d;
-    const schemas = this.getToolSchemas();
     const caps = decl.rounds();
     this.roundsLastBatch = 0;
     // tap 接收流式增量；其异常只记日志，不中断模型调用。
@@ -1195,6 +1227,8 @@ export class MainLoop {
         }
       }
 
+      const roundTools = this.requestTools;
+      const schemas = roundTools.map(({ name, description, parameters, tags }) => ({ name, description, parameters, tags }));
       const queuedEvents: EventEnvelope[] = [];
       const roundNo = ++this.roundSeq;
       setAnchors({ round: roundNo, resp: undefined, call: undefined });
@@ -1218,7 +1252,7 @@ export class MainLoop {
       // barrierAfter 阻止之后的调用提前执行。
       const eager = tap
         ? new EagerDispatch(
-            () => this.toolDefs, ctx, log, decl.id, this.d.toolLog,
+            () => roundTools, ctx, log, decl.id, this.d.toolLog,
             () => this.active(generation),
             (name) => this.worldToolOwners.get(name),
             flight.interrupt.signal,
@@ -1293,7 +1327,7 @@ export class MainLoop {
         if (!this.active(generation) || flight.controller.signal.aborted) {
           if (this.active(generation) && flight.abortReason === 'interrupt') {
             // 打断与响应完成同时到达：完整响应作为已外化的输出保存，尚未执行的调用不执行。
-            this.noteOpening(outbound, res.attempts[res.attempts.length - 1].meters.input);
+            this.noteOpening(outbound, res.attempts[res.attempts.length - 1].meters.input, roundTools);
             this.mainTrack?.recordAttempts(res.attempts, undefined, usage);
             await this.recordAbortedStream(assistant, eager, generation, NOT_EXECUTED_INTERRUPTED);
             if (!this.active(generation)) return;
@@ -1333,7 +1367,7 @@ export class MainLoop {
           const interrupted = flight.abortReason === 'interrupt';
           if (interrupted && e instanceof GenerationError && e.partial) {
             // 已外化的部分输出保存；提前执行的调用使用真实结果，其余调用不执行。
-            this.noteOpening(outbound, null);
+            this.noteOpening(outbound, null, roundTools);
             await this.recordAbortedStream(responseRecords(e.partial, e.origin), eager, generation, NOT_EXECUTED_INTERRUPTED);
             if (!this.active(generation)) return;
           }
@@ -1346,7 +1380,7 @@ export class MainLoop {
         this.recordFailedUsage(e, usage);
         if (tap && e instanceof GenerationError && e.partial) {
           // 已向外发送的部分输出必须保存；已执行的工具调用使用真实结果配对。
-          this.noteOpening(outbound, null);
+          this.noteOpening(outbound, null, roundTools);
           await this.recordAbortedStream(responseRecords(e.partial, e.origin), eager, generation);
           if (!this.active(generation)) {
             this.tapAbort(tap, ABORT_SHUTDOWN);
@@ -1409,9 +1443,9 @@ export class MainLoop {
       for (const entry of assistant) session.append(entry);
       this.newInput.length = 0;
       if (meters && meters.input !== null && meters.output !== null) {
-        this.anchor = { records: session.records.length, tokens: meters.input + meters.output, reasoningTokens: meters.reasoning ?? 0 };
+        this.anchor = { records: session.records.length, tokens: meters.input + meters.output, reasoningTokens: meters.reasoning ?? 0, toolCount: roundTools.length };
       }
-      this.noteOpening(outbound, meters?.input ?? null);
+      this.noteOpening(outbound, meters?.input ?? null, roundTools);
       if (tap) {
         try {
           tap.onRoundEnd?.();
@@ -1445,7 +1479,7 @@ export class MainLoop {
           barrierHit = true;
           continue;
         }
-        const def = this.toolDefs.find((t) => t.name === call.name);
+        const def = roundTools.find((tool) => tool.name === call.name);
         const pastBarrier = barrierHit;
         if (pastBarrier && !def?.streamsOutput) {
           barrierSkipped.push(results.length);
@@ -1630,15 +1664,15 @@ export class MainLoop {
   }
 
   /** 交接后第一次有响应留在 session 里时，记下那次请求的输入；input 为 null 时取本地估算。 */
-  private noteOpening(outbound: readonly ContextRecord[], input: number | null): void {
+  private noteOpening(outbound: readonly ContextRecord[], input: number | null, tools: ToolDef[]): void {
     if (!this.openingPending) return;
     this.openingPending = false;
-    this.openingTokens = input ?? this.estimateOutbound(outbound) + this.estimateTools();
+    this.openingTokens = input ?? this.estimateOutbound(outbound) + this.estimateTools(tools);
   }
 
   /** 工具表随每次请求发出，不在 session 记录里。 */
-  private estimateTools(): number {
-    return estimateTokens(JSON.stringify(this.toolDefs.map(({ name, description, parameters }) => ({ name, description, parameters }))));
+  private estimateTools(tools = this.requestTools): number {
+    return estimateTokens(JSON.stringify(tools.map(({ name, description, parameters }) => ({ name, description, parameters }))));
   }
 
   /**
@@ -1650,7 +1684,8 @@ export class MainLoop {
     const records = this.d.session.records;
     if (anchor && records.length >= anchor.records) {
       const keep = this.d.cfg.context.keepPastThinking;
-      return anchor.tokens - (keep ? 0 : anchor.reasoningTokens) + this.estimateOutbound(records.slice(anchor.records));
+      const addedTools = this.requestTools.length > anchor.toolCount ? this.estimateTools(this.requestTools.slice(anchor.toolCount)) : 0;
+      return anchor.tokens - (keep ? 0 : anchor.reasoningTokens) + this.estimateOutbound(records.slice(anchor.records)) + addedTools;
     }
     return this.estimateOutbound(this.outboundMessages()) + this.estimateTools();
   }
@@ -1847,6 +1882,10 @@ export class MainLoop {
 
   private async performClearSession(generation: number): Promise<void> {
     const { session, log } = this.d;
+    if (this.d.state.data.loadedTools[this.d.decl.id]) {
+      delete this.d.state.data.loadedTools[this.d.decl.id];
+      this.d.state.save();
+    }
     const sysMsg = await this.buildSystem();
     if (!this.active(generation)) return;
     session.reset([sysMsg]);
