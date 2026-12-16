@@ -43,6 +43,7 @@ pnpm start mybot
 | `prompts/` | Persona 文本的部署侧覆盖:`ORIENTATION.md`;`FIRST_TURN_{USER,THINKING,REPLY}.md` 只有这一层 |
 | `worlds/<id>/ENV_PROMPT.md` | 某个 World 环境提示词的部署侧覆盖,整份替换。WebUI 编辑写入此文件,「移除部署覆盖」删除此文件 |
 | `theme.json` | WebUI 外观页的选择:方案 id、明暗挡位与自定义调色板。没有这个文件时用 `web.theme` |
+| `world-layout.json` | WebUI「我的 World」的分组、顺序与折叠状态(`GET`/`POST /api/worlds/layout`,见 [webui.md](webui.md));复制到另一份部署即恢复分组 |
 | `avatar.png`、`voices/` | 头像与参考声线 |
 | `.onboarding` | 开场引导的一次性标记,自建部署时写下;WebUI 见到它才给引导,操作员开口或按下那颗按钮后删除 |
 

@@ -51,7 +51,9 @@ export type WebUiIconName =
   | 'chevron-right'
   | 'radio-on'
   | 'radio-off'
-  | 'help';
+  | 'help'
+  | 'plus'
+  | 'more';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
 
@@ -219,6 +221,15 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18' }],
   ],
   check: [['path', { d: 'm5 12.5 4.5 4.5L19 7.5' }]],
+  plus: [
+    ['path', { d: 'M12 5v14' }],
+    ['path', { d: 'M5 12h14' }],
+  ],
+  more: [
+    ['circle', { cx: '5', cy: '12', r: '1' }],
+    ['circle', { cx: '12', cy: '12', r: '1' }],
+    ['circle', { cx: '19', cy: '12', r: '1' }],
+  ],
   'arrow-left': [
     ['path', { d: 'M19 12H5' }],
     ['path', { d: 'm11 6-6 6 6 6' }],

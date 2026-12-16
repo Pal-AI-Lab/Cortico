@@ -13,6 +13,7 @@ import type { EventEnvelope, LogRecord, ModelSpec } from '../core/types.ts';
 import type { SessionStats } from '../core/sessions.ts';
 import { redactSecrets, readTextFile } from '../core/util.ts';
 import { logPredicate, readRunsIndex, readTailRecordsWhere, type RunIndexRow } from './files.ts';
+import type { ToolOwner } from './server.ts';
 
 /**
  * 每段取最近多少条,与 `/api/log` 的缺省条数一致。事件段非它不可:`store.range` 不给 limit
@@ -24,6 +25,8 @@ export interface DiagnosticsToolSchema {
   name: string;
   description: string;
   parameters: Record<string, unknown>;
+  /** 没挂工具归属表时省略。 */
+  owner?: ToolOwner;
 }
 
 /** 当前端点:名字、Provider 模块与模型配置。端点的地址、密钥与原生参数不在其中。 */

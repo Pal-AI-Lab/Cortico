@@ -1,7 +1,13 @@
 /** One line of page badges; overflow remains available on hover, focus and click. */
 import { overflowPopover } from './overflow-popover.ts';
 
-export function pageBadges(doc: Document, overlayHost: HTMLElement, signal: AbortSignal, badges: readonly HTMLElement[]): HTMLElement {
+export interface PageBadges {
+  readonly el: HTMLElement;
+  /** Replaces the badges. An open overflow popup stays open and keeps focus while badges still overflow. */
+  update(badges: readonly HTMLElement[]): void;
+}
+
+export function pageBadges(doc: Document, overlayHost: HTMLElement, signal: AbortSignal, badges: readonly HTMLElement[]): PageBadges {
   const view = doc.defaultView!;
   const row = doc.createElement('div');
   row.className = 'pagedesc page-badge-row';
@@ -57,5 +63,5 @@ export function pageBadges(doc: Document, overlayHost: HTMLElement, signal: Abor
     resize?.disconnect();
     pop.remove();
   }, { once: true });
-  return row;
+  return { el: row, update(next) { badges = next; layout(); } };
 }

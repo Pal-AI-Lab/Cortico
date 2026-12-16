@@ -73,6 +73,30 @@ describe('retry policy', () => {
   });
 });
 
+describe('wait before the next attempt', () => {
+  it('the retry log carries it as retryAfterMs when the upstream sent Retry-After, else as backoffMs', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429, headers: { 'retry-after': '3600' } }))
+      .mockResolvedValueOnce(new Response('upstream down', { status: 503 }))
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal('fetch', fetcher);
+    const logged: Array<Record<string, unknown>> = [];
+    const log = { ...nullLogger(), warn: (_msg: string, meta?: Record<string, unknown>) => logged.push(meta ?? {}) };
+    const promise = new Fixture(log).respond({ model: 'test', input: 'hi' });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(logged[0]).toMatchObject({ retryAfterMs: 3_600_000 });
+    expect(logged[0]).not.toHaveProperty('backoffMs');
+    expect(logged[1]).toMatchObject({ backoffMs: expect.any(Number) });
+    expect(logged[1]).not.toHaveProperty('retryAfterMs');
+    // The logged backoff is the wait that follows.
+    await vi.advanceTimersByTimeAsync(Number(logged[1].backoffMs) - 1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
+  });
+});
+
 describe('network failure detail', () => {
   it('the retry log and the final error carry the cause code and message', async () => {
     vi.useFakeTimers();

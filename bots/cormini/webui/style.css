@@ -278,12 +278,23 @@
   min-width: 0;
 }
 
-/* 查找:浮在编辑区右上角;展开后多一行替换 */
+/* 查找框量宽度用的容器:和编辑区同宽、不占高度,里面只有查找框。
+   容器不能设在 .ct-body 上:编辑区的窄屏规则是不具名的容器查询,要落在页面的内容容器上。 */
+.ct-findlayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  container-type: inline-size;
+}
+
+/* 查找:浮在编辑区右上角;展开后多一行替换。两个输入框同宽,随编辑区变窄而缩,两行在各语言下都对齐 */
 .ct-find {
+  --find-field: clamp(120px, calc(100cqw - 232px), 250px);
   position: absolute;
   top: 8px;
   right: 22px;
-  z-index: 5;
   display: flex;
   align-items: flex-start;
   gap: 2px;
@@ -303,7 +314,8 @@
 
 /* 查找框里的两个输入框只有一行高,聚焦时只换边框颜色,不加外圈 */
 .ct-find input.field {
-  width: 200px;
+  box-sizing: border-box;
+  width: var(--find-field);
   height: 26px;
   min-height: 0;
   padding: 0 8px;
@@ -320,13 +332,43 @@
 
 .ct-ws input.field:focus { border-color: color-mix(in srgb, var(--accent) 60%, var(--line-2)); }
 
+/* 三个开关在查找框右端,文字停在它们前面 */
+.ct-findfield {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 22px);
+  align-items: center;
+  gap: 1px;
+  width: var(--find-field);
+}
+.ct-findfield > input.field { grid-area: 1 / 1 / 2 / -1; padding-right: 74px; }
+.ct-findfield.is-none > input.field { border-color: color-mix(in srgb, var(--danger) 60%, var(--line-2)); }
+.ct-findfield > .ct-findtoggle { grid-row: 1; z-index: 1; }
+.ct-findfield > .ct-findtoggle:nth-child(2) { grid-column: 2; }
+.ct-findfield > .ct-findtoggle:nth-child(3) { grid-column: 3; }
+.ct-findfield > .ct-findtoggle:nth-child(4) { grid-column: 4; margin-right: 2px; }
+.ct-find .ct-findtoggle { width: 22px; height: 22px; border-radius: 4px; }
+.ct-findtoggle svg { width: 14px; height: 14px; }
+.ct-findtoggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.ct-findtoggle[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--accent); }
+
+/* 计数恒为「n / 总数」,定宽、左对齐 */
 .ct-findcount {
-  min-width: 56px;
-  padding: 0 6px;
-  font-size: 12px;
+  box-sizing: border-box;
+  width: 64px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
 }
+.ct-findcount.is-none { color: var(--danger); }
 
 .ct-editwrap.ct-mode-edit { grid-template-columns: minmax(0, 1fr); }
 .ct-editwrap.ct-mode-edit .ct-preview { display: none; }
@@ -336,6 +378,28 @@
 
 .ct-editwrap.ct-mode-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .ct-editwrap.ct-mode-split .ct-preview { border-left: 1px solid var(--line); }
+
+/* 查找时的底色层叠在编辑器背后同一格:字体、内边距、折行、滚动条位置都和编辑器一样,文字透明 */
+.ct-editwrap > .ct-textarea,
+.ct-editwrap > .ct-findmarks { grid-area: 1 / 1; position: relative; }
+.ct-editwrap.ct-mode-split .ct-preview { grid-area: 1 / 2; }
+.ct-editwrap.ct-mode-preview .ct-findmarks { display: none; }
+.ct-findmarks {
+  min-height: 0;
+  padding: 14px 18px;
+  font: 13.5px/1.72 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  /* 滚动位置只跟编辑器:改宽重排时自己不做滚动锚定 */
+  overflow-anchor: none;
+  tab-size: 2;
+  color: transparent;
+  pointer-events: none;
+}
+.ct-findmarks mark { color: transparent; background: color-mix(in srgb, var(--warn) 28%, transparent); border-radius: 2px; }
+.ct-findmarks mark.is-current { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 /* 页脚像状态栏:行列、字数在左,保存状态在右 */
 .ct-file > .rowbar:last-child { flex: none; margin: 0; padding: 5px 14px; border-top: 1px solid var(--line); }

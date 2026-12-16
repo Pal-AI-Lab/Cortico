@@ -1,6 +1,6 @@
 /** The World library's saved arrangement (`console/advanced/features/worlds/groups.ts`). */
 import { describe, expect, it } from 'vitest';
-import { addGroup, arrangeLayout, moveGroup, moveItem, readLayout, removeGroup, writeLayout, LAYOUT_STORAGE_KEY } from '../../src/web/client/features/worlds/groups.ts';
+import { addGroup, arrangeLayout, moveGroup, moveItem, readLegacyLayout, removeGroup, LEGACY_LAYOUT_STORAGE_KEY } from '../../src/web/client/features/worlds/groups.ts';
 
 const names: Record<string, string> = { a: 'Alpha', b: 'Beta', c: 'Gamma', d: 'Delta', e: 'Epsilon' };
 const name = (key: string) => names[key] ?? key;
@@ -37,14 +37,18 @@ describe('World library layout', () => {
     expect(shape(arrangeLayout(layout, ['a', 'c'], name).entries)).toEqual(['a', 'c']);
     expect(shape(arrangeLayout(layout, ['a', 'b', 'c'], name).entries)).toEqual(['a', 'b', 'c']);
   });
-  it('round-trips through storage and ignores malformed data', () => {
+  it('reads the record this window kept before, and nothing from a malformed one', () => {
     const store = new Map<string, string>();
-    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
+    const storage = { getItem: (key: string) => store.get(key) ?? null };
     const { layout } = arrangeLayout(undefined, ['a'], name);
     addGroup(layout, 'Kept', 'k'); layout.groups.k.collapsed = true;
-    writeLayout(storage, layout);
-    expect(readLayout(storage)).toEqual(layout);
-    store.set(LAYOUT_STORAGE_KEY, '{"top":"x"}');
-    expect(readLayout(storage)).toBeUndefined();
+    store.set(LEGACY_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+    expect(readLegacyLayout(storage)).toEqual(layout);
+    store.set(LEGACY_LAYOUT_STORAGE_KEY, '{"top":"x"}');
+    expect(readLegacyLayout(storage)).toBeUndefined();
+  });
+  it('keeps one place for a key the old record has twice, so the deployment accepts it', () => {
+    const storage = { getItem: () => JSON.stringify({ top: ['a', 'group:g', 'a', 'group:g', 'group:gone', ''], groups: { g: { name: 'G', items: ['b', 'a', 'b', 'group:g'] } } }) };
+    expect(readLegacyLayout(storage)).toEqual({ top: ['group:g'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['b', 'a'] } } });
   });
 });

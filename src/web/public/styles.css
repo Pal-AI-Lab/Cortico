@@ -2266,6 +2266,14 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-library-tools input[type=search]{flex:0 1 240px;min-width:120px}
 .world-library-tools select{width:auto}
 .world-library-tools>.btn{margin-left:auto;min-height:32px;font-size:12px}
+.world-new-group{display:inline-flex;align-items:center;gap:6px}
+.world-new-group .icon{flex:none;width:14px;height:14px}
+.world-group-menu-button{flex:none}
+.world-group-menu{min-width:160px;padding:4px}
+.world-group-menu .combo-option{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.world-group-menu .combo-option:is(:hover,:focus-visible){background:var(--surface-hover);outline:none}
+.world-group-menu .combo-option:disabled{color:var(--ink-dim);background:none;cursor:default}
+.world-group-menu .combo-option .icon{flex:none;width:15px;height:15px;color:var(--ink-dim)}
 .world-workspace[data-view=market] .world-library-tools{height:0;margin:0;opacity:0}
 .world-workspace[data-view=mine] .is-filtered-out{display:none}
 /* Groups: a header row, then its rows. The market view's rail drops the headers and shows every avatar. */

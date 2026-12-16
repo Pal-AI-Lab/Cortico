@@ -60,6 +60,10 @@ const zh = {
   modePreview: '预览',
   replaceWith: '替换为',
   noMatches: '无匹配',
+  matchCase: '区分大小写',
+  wholeWord: '全字匹配',
+  regex: '使用正则表达式',
+  invalidRegex: '正则表达式无效',
   previous: '上一个',
   next: '下一个',
   replace: '替换',
@@ -105,7 +109,6 @@ const zh = {
   copyFull: '复制全文',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `第 ${line} 行 第 ${col} 列 · ${lines} 行 ${chars} 字 · ${dirty ? '● 未保存' : '✓ 已保存'}`,
-  matches: (n: number) => `${n} 处`,
 };
 export const en: typeof zh = {
   gitUnavailable: 'git unavailable',
@@ -154,6 +157,10 @@ export const en: typeof zh = {
   modePreview: 'Preview',
   replaceWith: 'Replace with',
   noMatches: 'No matches',
+  matchCase: 'Match case',
+  wholeWord: 'Match whole word',
+  regex: 'Use regular expression',
+  invalidRegex: 'Invalid regular expression',
   previous: 'Previous',
   next: 'Next',
   replace: 'Replace',
@@ -199,7 +206,6 @@ export const en: typeof zh = {
   copyFull: 'Copy full text',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `Ln ${line}, Col ${col} · ${lines} line${lines === 1 ? '' : 's'}, ${chars} char${chars === 1 ? '' : 's'} · ${dirty ? '● Unsaved' : '✓ Saved'}`,
-  matches: (n: number) => `${n} match${n === 1 ? '' : 'es'}`,
 };
 export const workspaceText = (language: Language) => pick(language, {
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,

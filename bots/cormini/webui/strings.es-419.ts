@@ -47,6 +47,10 @@ export const S: Partial<typeof en> = {
   modePreview: 'Vista previa',
   replaceWith: 'Reemplazar con',
   noMatches: 'Sin coincidencias',
+  matchCase: 'Coincidir mayúsculas y minúsculas',
+  wholeWord: 'Solo palabras completas',
+  regex: 'Usar expresión regular',
+  invalidRegex: 'Expresión regular no válida',
   previous: 'Anterior',
   next: 'Siguiente',
   replace: 'Reemplazar',
@@ -92,5 +96,4 @@ export const S: Partial<typeof en> = {
   copyFull: 'Copiar texto completo',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `Lín. ${line}, col. ${col} · ${lines} ${lines === 1 ? 'línea' : 'líneas'}, ${chars} ${chars === 1 ? 'carácter' : 'caracteres'} · ${dirty ? '● Sin guardar' : '✓ Guardado'}`,
-  matches: (n: number) => `${n} ${n === 1 ? 'coincidencia' : 'coincidencias'}`,
 };

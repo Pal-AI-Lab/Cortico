@@ -4,6 +4,8 @@ const { pageBadges } = (await import('../../src/web/client/ui/page-badges.ts')) 
 const { placeOverflowPopover } = (await import('../../src/web/client/ui/overflow-popover.ts')) as Any;
 const { watchPageScrollInset } = (await import('../../src/web/client/ui/page.ts')) as Any;
 const { pageTabs } = (await import('../../src/web/client/ui/page-tabs.ts')) as Any;
+const { WebUiPageHost } = (await import('../../src/web/client/webui-pages/host.ts')) as Any;
+const { S: WORLD } = (await import('../../src/web/client/features/worlds/strings.ts')) as Any;
 
 type Any = any;
 /** 查询结果按 Any 用:测试里节点必在,缺了就让断言或调用直接失败。 */
@@ -29,7 +31,7 @@ it('fits badges on one line and preserves every hidden badge through narrowing, 
     const w = this.classList.contains('page-badge-more') ? 30 : 100;
     return { x: 0, y: 0, left: 0, right: w, top: 0, bottom: 22, width: w, height: 22 };
   });
-  const row = pageBadges(document, document.body, life.signal, badges);
+  const row = pageBadges(document, document.body, life.signal, badges).el;
   row.style.columnGap = '6px';
   Object.defineProperty(row, 'clientWidth', { get: () => width });
   document.body.append(row);
@@ -186,4 +188,136 @@ it('updates the scroll inset when sticky headings resize or are replaced, and re
   slot.append(heading(120));
   await Promise.resolve();
   expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('');
+});
+
+it('replaces the badges in place: an open overflow popup stays open with focus on its trigger, and closes once nothing overflows', () => {
+  const make = (labels: string[]) => labels.map((text) => {
+    const el = document.createElement('span'); el.className = 'pill'; el.textContent = text; return el;
+  });
+  vi.spyOn(HTMLElement.prototype as Any, 'getBoundingClientRect').mockImplementation(function (this: Any) {
+    const w = this.classList.contains('page-badge-more') ? 30 : 100;
+    return { x: 0, y: 0, left: 0, right: w, top: 0, bottom: 22, width: w, height: 22 };
+  });
+  const bar = pageBadges(document, document.body, life.signal, make(['ready', 'online', 'watching', 'idle']));
+  bar.el.style.columnGap = '6px';
+  Object.defineProperty(bar.el, 'clientWidth', { get: () => 250 });
+  document.body.append(bar.el);
+  resize();
+  const more = $('button', bar.el);
+  const pop = $('.page-badge-pop');
+  more.focus();
+  expect(pop.hidden).toBe(false);
+
+  bar.update(make(['ready', 'busy', 'watching', 'idle']));
+  expect([...bar.el.children].map((el: Any) => el.textContent)).toEqual(['ready', 'busy', '+2']);
+  expect([...pop.children].map((el: Any) => el.textContent)).toEqual(['watching', 'idle']);
+  expect(pop.hidden).toBe(false);
+  expect(document.activeElement).toBe(more);
+
+  bar.update(make(['solo']));
+  expect([...bar.el.children].map((el: Any) => el.textContent)).toEqual(['solo']);
+  expect(pop.hidden).toBe(true);
+});
+
+/** A page host over one page whose manifest entry the test rewrites between fetches. */
+const pageHost = (root: HTMLElement, page: () => Any, mount: (ctx: Any) => void = () => {}) => new WebUiPageHost({
+  doc: document,
+  root,
+  overlayHost: document.body,
+  loader: { resolvePanel: async () => ({ mount }) },
+  router: { navigate() {}, addLeaveGuard: () => ({ dispose() {} }) },
+  fetchManifest: async () => ({ protocolVersion: 1, framework: { capabilities: { config: true } }, providers: [page()] }),
+  memo: { get: (_: string, fallback: unknown) => fallback, set() {} },
+  createSocket: () => { throw new Error('unused'); },
+  wsUrl: (p: string) => p,
+  onError: (err: unknown) => { throw err; },
+});
+
+it('refresh() replaces changed header badges and keeps the tabs, the mounted panel and the nav as they are', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let online = '0 人';
+  let mounts = 0;
+  let navChanges = 0;
+  const host = pageHost(root, () => ({
+    id: 'world:demo', kind: 'world', label: 'Demo', availability: 'active',
+    badges: [{ label: '在线', value: online, tone: 'plain' }],
+    panels: [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two' }],
+    client: { js: '/assets/demo.js' },
+  }), () => { mounts++; });
+  host.onNavChange(() => { navChanges++; });
+  await host.load();
+  await host.show('world:demo', 'one');
+  expect(root.textContent).toContain('在线 0 人');
+  const tabs = $('.providertabs', root);
+  expect(navChanges).toBe(1);
+
+  online = '2 人';
+  await host.refresh();
+  expect(root.textContent).toContain('在线 2 人');
+  expect(root.textContent).not.toContain('在线 0 人');
+  expect($('.providertabs', root)).toBe(tabs);
+  expect(mounts).toBe(1);
+  expect(navChanges).toBe(1);
+  host.unmount();
+});
+
+it('refresh() redraws the header of a page that has no panel', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let state = '待机';
+  const host = pageHost(root, () => ({
+    id: 'memory', kind: 'memory', label: 'Bare', availability: 'active',
+    badges: [{ label: '状态', value: state, tone: 'plain' }],
+  }));
+  await host.load();
+  await host.show('memory');
+  expect(root.textContent).toContain('状态 待机');
+
+  state = '运行中';
+  await host.refresh();
+  expect(root.textContent).toContain('状态 运行中');
+  host.unmount();
+});
+
+it('saving a value in the configuration tab and restarting the World each refetch the header badges, and the field stays mounted', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let pin = '';
+  let starts = 1;
+  vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
+    const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const path = String(url);
+    if (path.includes('/api/worlds/restart')) { starts++; return reply({ ok: true }); }
+    if (path.includes('/api/config') && init?.method === 'POST') {
+      pin = JSON.parse(String(init.body)).values['worlds.console.pin'];
+      return reply({ result: 'saved' });
+    }
+    if (path.includes('/api/config')) {
+      return reply({ groups: [{
+        group: { id: 'world:console', owner: 'world:console', schema: { title: '控制台', properties: { 'worlds.console.pin': { type: 'string', title: '口令' } } } },
+        values: { 'worlds.console.pin': pin },
+      }] });
+    }
+    throw new Error('Unexpected request: ' + path);
+  });
+  const host = pageHost(root, () => ({
+    id: 'world:console', kind: 'world', label: '控制台', availability: 'active',
+    badges: [{ label: '口令', value: pin ? '已启用' : '未设置', tone: 'plain' }, { label: '启动', value: starts + ' 次', tone: 'plain' }],
+    configGroups: ['world:console'],
+  }));
+  await host.load();
+  await host.show('world:console', '~config');
+  expect(root.textContent).toContain('口令 未设置');
+
+  const input = $('.configrow input', root);
+  input.value = '123456';
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await vi.waitFor(() => expect(root.textContent).toContain('口令 已启用'));
+  expect($('.configrow input', root)).toBe(input);
+
+  $$('.actionbar button', root).find((button: Any) => button.textContent === WORLD.restartWorld).click();
+  await vi.waitFor(() => $('.modal .primary').click());
+  await vi.waitFor(() => expect(root.textContent).toContain('启动 2 次'));
+  host.unmount();
 });

@@ -47,6 +47,10 @@ export const S: Partial<typeof en> = {
   modePreview: '미리 보기',
   replaceWith: '바꿀 내용',
   noMatches: '일치 항목 없음',
+  matchCase: '대/소문자 구분',
+  wholeWord: '단어 단위로',
+  regex: '정규식 사용',
+  invalidRegex: '잘못된 정규식',
   previous: '이전',
   next: '다음',
   replace: '바꾸기',
@@ -92,5 +96,4 @@ export const S: Partial<typeof en> = {
   copyFull: '전체 복사',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
     `${line}행 ${col}열 · ${lines}행 ${chars}자 · ${dirty ? '● 저장 안 됨' : '✓ 저장됨'}`,
-  matches: (n: number) => `${n}개`,
 };
