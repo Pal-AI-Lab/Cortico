@@ -125,6 +125,15 @@ export class ProviderHub {
       quotes: entry.spec ? [{ model: entry.spec.model, quotes: this.quotes(entry) }] : [],
     };
   }
+  /** The module's own rates for a draft entry's model, before the entry's `pricing` overrides them. */
+  defaultPrices(draft: LLMProviderEntry) {
+    if (!draft || typeof draft !== 'object' || typeof draft.kind !== 'string') throw hubError(S => S.bodyRequired);
+    const module = this.modules.find(module => module.id === draft.kind);
+    if (!module) throw hubError(S => S.moduleMissing);
+    const model = draft.spec?.model ?? '';
+    const at = { startedAt: new Date().toISOString(), requestedServiceTier: draft.serviceTier ?? null };
+    return { prices: (module.prices?.(draft, { model }, at) ?? []).filter(definition => definition.models.includes('*') || definition.models.includes(model)) };
+  }
   private quotes(entry: LLMProviderEntry) {
     const module = this.modules.find(module => module.id === entry.kind);
     const request = { model: entry.spec?.model };
@@ -275,19 +284,27 @@ export class ProviderHub {
       if (name !== previous) this.activated(name);
     });
   }
-  delete(name: string, revision: string): void {
+  /** The module's `onDelete` runs before the endpoint's directory is removed; its failure does not stop the deletion. */
+  async delete(name: string, revision: string): Promise<void> {
+    const entry = this.locked(() => this.deletable(name, revision));
+    await this.modules.find(m => m.id === entry.kind)?.onDelete?.(name, entry, this.path(name)).catch(() => {});
     this.locked(() => {
-      if (!this.config.providers[name]) throw hubError(S => S.unknownInstance, 404);
-      this.checkRevision(name, revision);
-      const refs = this.references(name);
-      if (this.config.activeProvider === name || refs.length)
-        throw hubError(S => refs.length ? S.inUse(refs.map(file => dirname(file).split(/[\\/]/).at(-1)).join(', ')) : S.deleteActive, 409);
+      this.deletable(name, revision);
       const tomb = join(this.root, `.deleted-${randomUUID()}`);
       renameSync(this.path(name), tomb);
       this.registry.invalidate(name);
       delete this.config.providers[name];
       rmSync(tomb, { recursive: true, force: true });
     });
+  }
+  private deletable(name: string, revision: string): LLMProviderEntry {
+    const entry = this.config.providers[name];
+    if (!entry) throw hubError(S => S.unknownInstance, 404);
+    this.checkRevision(name, revision);
+    const refs = this.references(name);
+    if (this.config.activeProvider === name || refs.length)
+      throw hubError(S => refs.length ? S.inUse(refs.map(file => dirname(file).split(/[\\/]/).at(-1)).join(', ')) : S.deleteActive, 409);
+    return entry;
   }
   /**
    * Probe (`test`) or list models (`models`). Without `draft`, the saved endpoint's instance answers.

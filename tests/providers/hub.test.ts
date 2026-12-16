@@ -52,7 +52,7 @@ it('withdraws a provider before package removal, rejects stale editors, and rest
     const saved = hub.save(null, { name: 'First', entry: input }, 'en');
     await expect(Promise.resolve().then(() => hub.removeModule(module.id, async () => 'removed'))).rejects.toMatchObject({ status: 409 });
     expect(cfg.providers.First.kind).toBe(module.id);
-    hub.delete('First', saved.revision);
+    await hub.delete('First', saved.revision);
     await hub.removeModule(module.id, async () => 'removed');
     expect(() => hub.save(null, { name: 'After', entry: input }, 'en')).toThrow();
     expect(providerModules).not.toContain(module);
@@ -90,7 +90,7 @@ it('rejects stale revisions, directory collisions and module changes without cha
   const fresh = hub.detail('Connection', 'en');
   expect(() => hub.save('Connection', { ...fresh, expectedRevision: fresh.revision, entry: { ...entry, kind: 'llamacpp' } }, 'en')).toThrow('cannot be changed');
 });
-it('renames historical directories and every deployment reference while retaining module-owned files', () => {
+it('renames historical directories and every deployment reference while retaining module-owned files', async () => {
   const { hub, cfg, root, file, temp } = fixture();
   const old = '历史.name'; mkdirSync(join(root, old));
   writeFileSync(join(root, old, 'config.json'), JSON.stringify(entry));
@@ -105,7 +105,30 @@ it('renames historical directories and every deployment reference while retainin
   expect(readFileSync(join(root, 'Renamed', 'owned.txt'), 'utf8')).toBe('retained');
   expect(cfg.activeProvider).toBe('Renamed');
   expect(JSON.parse(readFileSync(join(other, 'config.json'), 'utf8'))).toEqual({ activeProvider: 'Renamed', unrelated: 7 });
-  expect(() => hub.delete('Renamed', hub.detail('Renamed', 'en').revision)).toThrow('other');
+  await expect(hub.delete('Renamed', hub.detail('Renamed', 'en').revision)).rejects.toThrow('other');
+});
+it('runs the module onDelete with the endpoint directory still in place, and deletes even when it fails', async () => {
+  const seen: Array<[string, boolean]> = [];
+  const module = { ...providerModule(entry.kind), id: 'fixture-retiring', title: 'Fixture',
+    onDelete: async (name: string, _entry: unknown, stateDir: string) => { seen.push([name, existsSync(join(stateDir, 'config.json'))]); if (name === 'Second') throw new Error('offline'); } };
+  const { cfg, registry, settings, file, root } = fixture();
+  const hub = new ProviderHub(cfg, registry, settings, file, root, [module]);
+  for (const name of ['First', 'Second']) {
+    const saved = hub.save(null, { name, entry: { ...entry, kind: module.id } }, 'en');
+    await hub.delete(name, saved.revision);
+    expect(existsSync(join(root, name))).toBe(false);
+  }
+  expect(seen).toEqual([['First', true], ['Second', true]]);
+});
+it('default prices are the module rates that apply to the draft model', () => {
+  const rates = (models: string[]) => ({ models, currency: 'USD', basis: 'marginal' as const, rules: [{ meter: 'output' as const, perMillion: 1 }], source: 'fixture' });
+  const module = { ...providerModule(entry.kind), id: 'fixture-priced', title: 'Fixture', prices: () => [rates(['*']), rates(['test-model']), rates(['other-model'])] };
+  const { cfg, registry, settings, file, root } = fixture();
+  const hub = new ProviderHub(cfg, registry, settings, file, root, [module, providerModule(entry.kind)]);
+  expect(hub.defaultPrices({ ...entry, kind: module.id }).prices).toEqual([rates(['*']), rates(['test-model'])]);
+  expect(hub.defaultPrices({ ...entry, kind: module.id, spec: { model: '', thinking: false } }).prices).toEqual([rates(['*'])]);
+  expect(hub.defaultPrices(entry).prices).toEqual([]);
+  expect(() => hub.defaultPrices({ ...entry, kind: 'absent' })).toThrow();
 });
 it('missing modules remain visible and cannot be activated', () => {
   const { hub, root } = fixture();
