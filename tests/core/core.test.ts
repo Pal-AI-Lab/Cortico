@@ -418,6 +418,53 @@ describe('Core · session 声明与 fork 原语', () => {
       await core.stop();
     }
   });
+
+  it('project 返回 Promise 时投递等它的结果;storeAsync 与 blobAsync 读到和同步成员一样的内容', async () => {
+    tmp = makeTmpDir();
+    const loaded = loadedFor(tmp.dir);
+    let host: WorldHost | null = null;
+    const probe: World = {
+      id: 'probe',
+      envPromptVars: () => ({}),
+      tools: () => [],
+      start: async (h) => { host = h; },
+      stop: async () => {},
+    };
+    const persona = makeFakePersona([], { cfg: loaded.config, worlds: [probe], silent: true });
+    const core = new Core(loaded, { persona, worlds: [probe], llm: new FakeLLM() });
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7, 7]);
+    try {
+      await core.start();
+      const [source] = await host!.pushCandidate!({
+        sourceEvents: [{
+          type: 'probe.msg',
+          ts: '2026-08-27T21:00:00+08:00',
+          text: '原始',
+          blobs: [{ bytes: png, mime: 'image/png', fallbackText: '图' }],
+        }],
+        gateText: '原始',
+        value: {},
+        project: async () => {
+          await sleep(20);
+          return [{ candidateIndexes: [0], event: { type: 'probe.msg', text: '[晚到的投影]' } }];
+        },
+      }, { trigger: 'flush' });
+
+      let receipt = core.session.messages.find((m) => m.content.includes('[晚到的投影]'));
+      for (let i = 0; i < 100 && !receipt; i++) {
+        await sleep(20);
+        receipt = core.session.messages.find((m) => m.content.includes('[晚到的投影]'));
+      }
+      expect(receipt).toBeDefined();
+
+      expect(await host!.storeAsync!.get(source.cursor)).toEqual(host!.store.get(source.cursor));
+      expect(await host!.storeAsync!.range({ source: 'probe' })).toEqual(host!.store.range({ source: 'probe' }));
+      const handle = source.blobs![0].handle;
+      expect(await host!.blobAsync!(handle)).toEqual(host!.blob(handle));
+    } finally {
+      await core.stop();
+    }
+  });
 });
 
 describe('Core · 启动期 World 隔离', () => {
