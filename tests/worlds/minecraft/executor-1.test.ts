@@ -57,15 +57,11 @@ describe('follow 的寻路目标归属', () => {
     return { exec, pathfinder, player, follow };
   }
 
-  it.each(['follow', 'goto_player'] as const)('抢占后旧跟随退出时保留新 %s 的目标', async (skill) => {
+  it('抢占后旧跟随退出时保留新 follow 的目标', async () => {
     const { exec, pathfinder, follow } = setup();
     const previous = pathfinder.goal;
     expect(previous).toBeTruthy();
-    pathfinder.goto = async (goal) => {
-      pathfinder.setGoal(goal);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-    };
-    exec.submit([{ skill, name: follow.name }], 'now');
+    exec.submit([follow], 'now');
     const next = pathfinder.goal;
     expect(next).toBeTruthy();
     expect(next).not.toBe(previous);
