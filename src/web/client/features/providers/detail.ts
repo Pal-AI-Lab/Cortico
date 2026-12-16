@@ -22,7 +22,7 @@ type Spec = NonNullable<Detail['entry']['spec']>;
 /** What a save would write; `raw` only carries field text and never reaches the server. */
 const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
 /** Protocol knobs the editor keeps under the protocol block; the rest of a module's scalars belong to its own sections. */
-const PROTOCOL_FIELDS = ['endpointPath', 'extraHeaders', 'extraBody'];
+const PROTOCOL_FIELDS = ['endpointPath', 'extraHeaders', 'extraBody', 'maxRetryAfterMs'];
 /**
  * One connection's editor. Sections come from `module.sections` in declared order: a `builtin`
  * names a block drawn here, the rest are the module's own panels, mounted with their edits staged
@@ -247,9 +247,11 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       const at = entryPath(suffix);
       if (property.type === 'object') { jsonField(body, path, property.title ?? suffix.split('.').at(-1)!, at.get(), false, at.set); continue; }
       if (!PROTOCOL_FIELDS.some(name => suffix.endsWith(name))) continue;
-      const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read()); change(); } }, lifecycle.signal);
+      // A nullable number left blank reads null: the key leaves the entry.
+      const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal);
       control.node.setAttribute('aria-label', property.title ?? suffix);
-      body.append(ui.field(property.title ?? suffix, control.node));
+      const unit = property['x-suffix'];
+      body.append(ui.field((property.title ?? suffix) + (unit ? ` (${unit})` : ''), control.node));
       if (property.description) body.append(ui.h('p', 'tdesc', property.description));
     }
   }
@@ -300,8 +302,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     if (!selectedModule) return;
     const flow = ui.h('div', 'connection-flow');
     identityCard.el.after(flow);
-    const groups = (await post<ConfigGroup[]>('/api/provider-modules/config', { name: identity, entry: editing.entry }, opts)).filter(group => !group.id.endsWith('.connection'));
+    const declared = await post<ConfigGroup[]>('/api/provider-modules/config', { name: identity, entry: editing.entry }, opts);
     if (gen !== rendering || lifecycle.disposed) return;
+    const groups = declared.filter(group => !group.id.endsWith('.connection'));
     const ownSections = selectedModule.sections.some(section => !section.builtin);
     const pending: Array<{ section: Section; host: HTMLElement }> = [];
     for (const section of selectedModule.sections) {
@@ -313,7 +316,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           if (!ownSections) for (const group of groups) groupBlock(box, group);
           break;
         case 'connection-pricing': pricingBlock(box, section); break;
-        case 'connection-protocol': protocolBlock(box, section, groups); break;
+        case 'connection-protocol': protocolBlock(box, section, declared); break;
         default: pending.push({ section, host: block(box, section, true) });
       }
     }
