@@ -7,11 +7,12 @@ import { ioPageContribution } from '../../src/bot.ts';
 import { isPanelId } from '../../src/web/shared/webui-protocol.ts';
 import type { WebUiStream } from '../../src/web/shared/webui-protocol.ts';
 import type { ToolCallContext } from '../../src/core/types.ts';
+import { asyncStoreOf } from '../../src/core/host-async.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import { FakeHost, type PushedRecord } from './fakes.ts';
 
 const toolCtx: ToolCallContext = { role: 'main', log: nullLogger() };
-/** 回显在 pushEvent 落库之后才广播(句柄那时才有);让微任务与一个宏任务跑完 */
+/** 帧排队处理,回显在 pushEvent 落库之后才广播(句柄那时才有);让微任务与一个宏任务跑完 */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 // ── 假件 ────────────────────────────────────────────────────────────────
@@ -109,6 +110,7 @@ describe('ConsoleWorld 的流式通道', () => {
     expect(mod.onlineCount()).toBe(1);
 
     sock.feed(JSON.stringify({ type: 'hello', name: '阿明' }));
+    await settle();
     expect(String(sock.frames()[1].text)).toContain('阿明');
     // 进出控制台不投递事件:presence 噪音不打扰bot
     expect(host.pushed.some((p) => p.e.type === 'console.presence')).toBe(false);
@@ -133,6 +135,7 @@ describe('ConsoleWorld 的流式通道', () => {
     const sock = new FakeStream();
     mod.stream('chat', sock);
     sock.feed(JSON.stringify({ type: 'hello', name: '小北' }));
+    await settle();
 
     const send = mod.tools().find((t) => t.name === 'console_send')!;
     const result = await send.handler({ text: '我在。' }, toolCtx);
@@ -164,6 +167,7 @@ describe('ConsoleWorld 的流式通道', () => {
     const sock = new FakeStream();
     mod.stream('chat', sock);
     sock.feed(JSON.stringify({ type: 'hello', name: '小北' }));
+    await settle();
     const withPeer = String(await send.handler({ text: '我在。' }, toolCtx));
     expect(withPeer).toContain('1 connection online');
     expect(withPeer).toContain('小北');
@@ -172,6 +176,7 @@ describe('ConsoleWorld 的流式通道', () => {
     expect(withPeer).toContain('nobody has said anything');
 
     sock.feed(JSON.stringify({ type: 'msg', text: '在的' }));
+    await settle();
     const afterReply = String(await send.handler({ text: '好' }, toolCtx));
     expect(afterReply).toContain('1 message from people');
     await mod.stop();
@@ -188,6 +193,7 @@ describe('ConsoleWorld 的流式通道', () => {
     mod.stream('chat', b);
     a.feed(JSON.stringify({ type: 'hello', name: '阿明' }));
     b.feed(JSON.stringify({ type: 'hello', name: '小北' }));
+    await settle();
     expect(a.frames().some((f) => String(f.text).includes('小北 进入了对话'))).toBe(true);
 
     a.feed(JSON.stringify({ type: 'msg', text: '在吗' }));
@@ -214,8 +220,52 @@ describe('ConsoleWorld 的流式通道', () => {
     const sock = new FakeStream();
     mod.stream('chat', sock);
     sock.feed(JSON.stringify({ type: 'hello', name: '阿明' }));
+    await settle();
     expect(sock.frames().some((f) => f.history === true && f.text === '昨天那事')).toBe(true);
 
+    await mod.stop();
+  });
+
+  it('读事件库还没返回时,后到的帧和断开排在后面:历史先于下一帧的应答,别人先收到加入再收到离开', async () => {
+    const stored = new FakeHost();
+    stored.store.append({
+      type: 'console.message', ts: '2026-08-12T10:00:00+08:00', source: 'console', origin: 'external',
+      text: '[10:00] 阿明: 昨天那事', senderKey: '阿明', meta: { from: '阿明', body: '昨天那事' },
+    });
+    // 引擎子进程里的宿主只有异步读,结果隔一次往返才到;这里由用例决定它什么时候到。
+    let arrive!: () => void;
+    const arrived = new Promise<void>((resolve) => { arrive = resolve; });
+    const host = Object.assign(stored, {
+      storeAsync: {
+        ...asyncStoreOf(stored),
+        range: async (q: Parameters<FakeHost['store']['range']>[0]) => {
+          await arrived;
+          return stored.store.range(q);
+        },
+      },
+    });
+    const mod = new ConsoleWorld({ timezone: 'Asia/Shanghai' });
+    await mod.start(host);
+    const a = new FakeStream();
+    const b = new FakeStream();
+    mod.stream('chat', a);
+    mod.stream('chat', b);
+    a.feed(JSON.stringify({ type: 'hello', name: '阿明' }));
+    a.feed(JSON.stringify({ type: 'zzz' }));
+    b.feed(JSON.stringify({ type: 'hello', name: '小北' }));
+    b.hangup();
+    await settle();
+    // 开场白和问候之后停在历史回放上
+    expect(a.frames()).toHaveLength(2);
+
+    arrive();
+    await settle();
+    expect(a.frames().slice(2)).toMatchObject([
+      { type: 'msg', history: true, text: '昨天那事' },
+      { type: 'sys', kind: 'rejected' },
+      { type: 'sys', text: '小北 进入了对话' },
+      { type: 'sys', text: '小北 离开了对话' },
+    ]);
     await mod.stop();
   });
 });
@@ -232,6 +282,7 @@ describe('控制台消息附图', () => {
     const sock = new FakeStream();
     mod.stream('chat', sock);
     sock.feed(JSON.stringify({ type: 'hello', name: '阿明' }));
+    await settle();
     return { mod, sock };
   };
 
@@ -291,6 +342,7 @@ describe('控制台消息附图', () => {
       type: 'msg', text: 'y',
       images: Array.from({ length: 9 }, () => ({ mime: 'image/png', base64: PNG.toString('base64') })),
     }));
+    await settle();
     expect(host.pushed.filter((p) => p.e.type === 'console.message')).toHaveLength(0);
     const refusals = sock.frames().filter((f) => f.type === 'sys' && String(f.text).startsWith('图片未发送'));
     expect(refusals.map((f) => f.text)).toEqual([
@@ -328,6 +380,7 @@ describe('协议解析', () => {
     const sock = new FakeStream();
     mod.stream('chat', sock);
     for (const line of SCRIPT) sock.feed(line);
+    await settle();
 
     const frames = normFrames(sock.frames());
     const texts = frames.map((f) => String((f as { text?: unknown }).text));
@@ -349,6 +402,7 @@ describe('协议解析', () => {
     const sock = new FakeStream();
     mod.stream('chat', sock);
     for (const line of SCRIPT) sock.feed(line);
+    await settle();
     const sys = sock.frames().filter((f) => f.type === 'sys');
     const rejected = sys.filter((f) => f.kind === 'rejected').map((f) => String(f.text));
     expect(rejected).toHaveLength(5);
@@ -376,6 +430,7 @@ describe('WebUI 通道', () => {
     mod.stream('chat', sock);
     sock.feed(JSON.stringify({ type: 'hello', name: '操作员' }));
     sock.feed(JSON.stringify({ type: 'msg', text }));
+    await settle();
     return host.pushed.find((p) => p.e.type === 'console.message')!;
   };
 
@@ -401,6 +456,7 @@ describe('WebUI 通道', () => {
     const echo = new FakeStream();
     mod.stream('chat', echo);
     echo.feed(JSON.stringify({ type: 'hello', name: '操作员' }));
+    await settle();
     expect(echo.sent.join('\n')).not.toContain('406193');
     await mod.stop();
   });
@@ -437,8 +493,10 @@ describe('WebUI 通道', () => {
     mod.stream('chat', sock);
     sock.feed(JSON.stringify({ type: 'hello', name: '操作员' }));
     sock.feed(JSON.stringify({ type: 'msg', text: '一' }));
+    await settle();
     cfg.pin = '406193'; // WebUI 写配置就是就地写这个对象
     sock.feed(JSON.stringify({ type: 'msg', text: '二' }));
+    await settle();
     const texts = host.pushed.filter((p) => p.e.type === 'console.message').map((p) => p.e.text);
     expect(texts[0]).not.toContain('PIN');
     expect(texts[1]).toContain('[console|PIN:406193]');
@@ -541,6 +599,7 @@ describe('界面语言', () => {
     expect(String(en.frames()[0].text)).toContain('introduce yourself');
     zh.feed(JSON.stringify({ type: 'hello', name: '阿明' }));
     en.feed(JSON.stringify({ type: 'hello', name: 'Bob' }));
+    await settle();
     // 同一件事,两条流各看各的语言
     expect(zh.frames().some((f) => f.text === 'Bob 进入了对话')).toBe(true);
     expect(en.frames().some((f) => f.text === '阿明 joined the chat')).toBe(true);

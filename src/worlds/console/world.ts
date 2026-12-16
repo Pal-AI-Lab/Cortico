@@ -42,11 +42,15 @@
  *
  * 图片进媒体库(core data/media/),事件只带引用;正文末尾标注张数,模型不接受
  * 图像时标注里同时写明她看不到,不让她对着一句"附图"猜内容。
+ *
+ * 各条连接上到达的帧和断开排成一队,按到达顺序一件一件处理:读事件库(历史回放、按钮事件)
+ * 要等宿主回执,等待期间后到的帧和断开不越过它。
  */
 import { fileURLToPath } from 'node:url';
 import type { BlobInput, EventEnvelope, World, WorldHost, WorldWebUiDecl, ToolDef } from '../../core/types.ts';
 import type { ConfigGroup } from '../../core/config-schema.ts';
 import type { WebUiStream } from '../../web/shared/webui-protocol.ts';
+import { asyncStoreOf } from '../../core/host-async.ts';
 import { nowIso, shortTime, SYSTEM_TIMEZONE } from '../../core/util.ts';
 import type { Language } from '../../core/language.ts';
 import { CONSOLE_DEFAULTS, type ConsoleConfigSection } from './config.ts';
@@ -227,6 +231,8 @@ export class ConsoleWorld implements World {
   /** 本场收到的操作员消息条数,以及上一条 console_send 发出时的读数 */
   private operatorMessages = 0;
   private operatorMessagesAtLastSend = 0;
+  /** 帧和断开的处理队列的队尾。 */
+  private inbound: Promise<void> = Promise.resolve();
 
   constructor(opts: ConsoleWorldOptions = {}) {
     this.timezone = opts.timezone ?? SYSTEM_TIMEZONE;
@@ -338,9 +344,16 @@ export class ConsoleWorld implements World {
   stream(panel: string, socket: WebUiStream, language: Language = 'zh'): void {
     if (panel !== PANEL_CHAT) throw new Error(text(language).unknownPanel(panel));
     const client = this.attach(streamPeer(socket), language);
-    socket.onMessage((text) => this.onFrame(client, text));
-    socket.onClose(() => this.detach(client));
+    socket.onMessage((text) => this.enqueue(() => this.onFrame(client, text)));
+    socket.onClose(() => this.enqueue(() => this.detach(client)));
     this.greet(client);
+  }
+
+  /** 排到队尾;一件抛错只记日志,后面的照常处理。 */
+  private enqueue(work: () => void | Promise<void>): void {
+    this.inbound = this.inbound.then(work).catch((err: unknown) => {
+      this.host?.log.warn('控制台连接上的帧或断开处理失败', { err: String(err) });
+    });
   }
 
   tools(): ToolDef[] {
@@ -418,7 +431,7 @@ export class ConsoleWorld implements World {
    * 收到一帧原始文本。**这是协议解析的唯一入口**——`/ws/chat` 的 `RawData` 与
    * 流式通道的 `string` 在各自入口就已经归一成文本,到这里两条路完全同一份代码。
    */
-  private onFrame(client: ChatClient, raw: string): void {
+  private async onFrame(client: ChatClient, raw: string): Promise<void> {
     const t = text(client.language);
     let parsed: unknown;
     try {
@@ -442,7 +455,7 @@ export class ConsoleWorld implements World {
       const firstHello = client.name === null;
       client.name = name;
       this.sendJson(client.peer, { type: 'sys', text: t.hello(name) });
-      if (firstHello) this.replayHistory(client);
+      if (firstHello) await this.replayHistory(client);
       // 给其他在场客户端一条提示;进出不打扰bot
       if (firstHello) this.broadcastSys((tt) => tt.joined(name), client);
       return;
@@ -524,13 +537,14 @@ export class ConsoleWorld implements World {
       const label = typeof msg.label === 'string' ? msg.label.replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX) : '';
       if (!label) return;
       const host = this.host;
+      const spokenBefore = await this.spokenBefore(host);
       host.pushEvent(
         {
           type: 'console.invite',
           ts: nowIso(this.timezone),
           source: this.id,
           origin: 'internal',
-          text: MODEL_TEXT.inviteLine(shortTime(this.timezone), client.name, label, this.spokenBefore()),
+          text: MODEL_TEXT.inviteLine(shortTime(this.timezone), client.name, label, spokenBefore),
           senderKey: client.name,
           meta: { from: client.name, label },
         },
@@ -546,13 +560,12 @@ export class ConsoleWorld implements World {
   }
 
   /** 已保存的控制台事件里有没有人说过话;从最新往前逐页读,读到一条发言即止。 */
-  private spokenBefore(): boolean {
-    if (!this.host) return false;
-    const store = this.host.store;
+  private async spokenBefore(host: WorldHost): Promise<boolean> {
+    const store = asyncStoreOf(host);
     // 每页条数只决定往前读几次,不影响结果
     const pageSize = 100;
-    for (let toCursor = store.latestCursor(); ;) {
-      const page = store.range({ source: this.id, toCursor, limit: pageSize });
+    for (let toCursor = await store.latestCursor(); ;) {
+      const page = await store.range({ source: this.id, toCursor, limit: pageSize });
       if (page.some((e) => e.type === 'console.message' || e.type === 'console.self')) return true;
       if (page.length < pageSize) return false;
       toCursor = page[0].cursor - 1;
@@ -560,10 +573,9 @@ export class ConsoleWorld implements World {
   }
 
   /** hello 后回放最近的对话历史;发言人与正文读本 World 落库时写下的 meta.from/body。 */
-  private replayHistory(client: ChatClient): void {
+  private async replayHistory(client: ChatClient): Promise<void> {
     if (!this.host) return;
-    const events = this.host.store
-      .range({ source: this.id, limit: 60 })
+    const events = (await asyncStoreOf(this.host).range({ source: this.id, limit: 60 }))
       .filter((e) => e.type === 'console.message' || e.type === 'console.self')
       .slice(-30);
     for (const e of events) {
