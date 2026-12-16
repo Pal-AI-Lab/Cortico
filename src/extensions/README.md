@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions/manifest.ts, src/extensions/runtime.ts, src/extensions/dry-mount.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, src/extensions.ts, src/extensions/author-guide.ts, src/extensions/previous-contract.ts -->
+<!-- Owner: src/extensions/manifest.ts, src/extensions/runtime.ts, src/extensions/importer.ts, src/extensions/dry-mount.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, src/extensions.ts, src/extensions/author-guide.ts, src/extensions/previous-contract.ts -->
 
 # src/extensions
 
@@ -74,6 +74,10 @@ bot 包不在这条循环里 import:`deployment.json` 的 `bot` 字段指向哪�
 扩展写 `import { nowIso } from 'cortico/core/util.ts'`:`cortico/<路径>` 就是 `src/<路径>`。
 `runtime.ts` 用 `module.registerHooks` 把这个前缀映到框架源码,再交给链上下一个解析器,
 所以扩展与框架拿到同一份模块实例。fork 出去的子进程用 `childExecArgv()` 带上同一个钩子。
+
+钩子拒绝扩展包里的文件 import 内建 World 与内建 provider 的文件,名单是 `runtime.ts` 的 `BLOCKED_FOR_EXTENSIONS`;
+`importer.ts` 按最近一个带 `cortico` 块的 package.json 判断发起 import 的文件属于哪个扩展包。规则见
+[docs/extensions.md](../../docs/extensions.md)「写一个 World 扩展」。
 
 浏览器侧(面板 bundle)对 `cortico/*` 只允许 `import type`;bundle 里要用的运行时值由包自带。
 

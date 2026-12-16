@@ -384,7 +384,7 @@ export async function loadExtensions(
       exported = ((await import(pathToFileURL(entry).href)) as { default?: unknown }).default;
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      record.reason = (language) => text(language).importFailed(detail);
+      record.reason = (language) => text(language).importFailed(errorText(error, language));
       opts.log?.warn(`扩展导入失败: ${name}`, { entry, error: detail });
       continue;
     }

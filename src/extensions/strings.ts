@@ -39,6 +39,8 @@ const zh = {
   shapeMismatch: (kind: string, type: string, members: string) => `声明是 ${kind} 类,但默认导出缺 ${type} 的 ${members}。`,
   notInNodeModules: 'node_modules 里没有这个包;在 extensions/ 下重新安装一次。',
   importFailed: (detail: string) => `导入失败: ${detail}`,
+  importBlocked: (pkg: string, file: string, specifier: string) =>
+    `${pkg} 的 ${file} 引用了 ${specifier}。这个路径是内建 World 或内建 provider 的文件,有的发行版不带它们,扩展不能引用。需要的代码放进扩展包;只用到类型时改成 import type。`,
   worldIdTaken: (id: string) => `World id「${id}」已被内建 World 或先加载的扩展占用。`,
   providerIdTaken: (id: string) => `provider id「${id}」已被内建 provider 或先加载的扩展占用。`,
   // ── 安装、卸载与查询 ───────────────────────────────────────────────
@@ -103,6 +105,8 @@ export const en: typeof zh = {
   shapeMismatch: (kind, type, members) => `Declared as a ${kind} extension, but the default export lacks ${type}'s ${members}.`,
   notInNodeModules: 'The package is not in node_modules; install it again under extensions/.',
   importFailed: (detail) => `Import failed: ${detail}`,
+  importBlocked: (pkg, file, specifier) =>
+    `${file} in ${pkg} imports ${specifier}. That path is a file of a built-in World or a built-in provider; some distributions ship without them, so an extension must not import it. Keep the code you need inside the package; where only types are used, switch to import type.`,
   worldIdTaken: (id) => `World id "${id}" is already taken by a built-in World or an extension loaded earlier.`,
   providerIdTaken: (id) => `Provider id "${id}" is already taken by a built-in provider or an extension loaded earlier.`,
   localPackageMissing: 'The local package is missing',

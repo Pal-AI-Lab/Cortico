@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (removeDefinition), src/extensions/manifest.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
+<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (removeDefinition), src/extensions/manifest.ts, src/extensions/runtime.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
 
 # 扩展
 
@@ -213,6 +213,22 @@ corepack pnpm add -D cortico
 npm 上的 `cortico` 装下来就是框架的 `src/`,没有入口,启动不了 bot。它的版本跟着框架走;
 按你写扩展时的版本钉住范围。仓库根的 `pnpm publish:package` 生成它。
 
+`src/` 下的路径都可以 import,没有公开入口清单。例外是内建 World 与内建 provider 的文件:扩展不能 import
+`cortico/worlds/<id>/` 与 `cortico/providers/llamacpp/` 下的路径。发行版可以不带这些目录,import 了它们的扩展在那里找不到文件。
+这两处之外的都可以,包括 `cortico/worlds/index.ts` 和 `cortico/providers/` 下的其他文件。
+`cortico/providers/openai-responses-compat/` 目前可以 import;`native.ts` 里给 provider 扩展当基类的导出移到
+`providers/` 的公共部分之后,这个目录也不能 import。
+
+模块钩子解析 `cortico/` 路径时检查。发起 import 的文件所在目录往上,最近一个带 `cortico` 块的 package.json 所在目录是它的
+扩展包;属于扩展包的文件 import 上面的路径时解析抛错,错误写明包名、文件和路径:
+
+- 入口静态 import 到的模块里有这种 import:这个扩展加载失败,其他扩展照常加载,扩展页显示这条原因。
+- 引擎子进程的模块里有:子进程启动时抛错。
+- 运行中才执行的 `import()`:执行到那一句时抛错。
+
+仓内 `bots/`、框架的脚本和装配框架的宿主不属于扩展包,import 内建 World 不受限。`import type` 在运行时不存在,不受限。
+用相对路径或绝对路径 import 框架文件不经过这个钩子。
+
 WebUI 面板可选。自定义面板的 `src/webui/client.ts` 默认导出 `{ panels: { <id>: { mount(ctx) } } }`,
 用 esbuild 打成 `dist/webui.js`(+ `.css`),路径写进 manifest;浏览器侧对 `cortico/*` 只能
 `import type`。面板契约在 `src/web/shared/client-panel.ts`。
@@ -297,6 +313,9 @@ World 在假部署(默认配置、无密钥)下调用 `create()`、`tools()`、`
 `webUi(language)`,检查工具名与 Core 保留名及内建 World 的冲突;provider 按假端点调用
 `create()`;bot 按假部署调用 `build()`。检查不调用 `start()`,不验证真实服务运行。输出只有英文。
 装配层会为未启用的 World 创建实例,因此所有 World 都必须能以默认配置构造。
+
+导入入口时碰到扩展不能 import 的框架路径(见「写一个 World 扩展」)是失败。引擎子进程的模块和 `start()` 之后才执行的
+`import()` 不在导入入口的范围里,检查不到。
 
 最后两段只提示,不计入失败。「Tags」按「市场的官方索引」的两处来源读索引仓 main 上的 `index.json`,不带令牌;环境变量
 `CORTICO_MARKET_INDEX_BASE` 设了地址时用它代替 raw.githubusercontent.com,目录结构要求与扩展市场的「索引源」相同。

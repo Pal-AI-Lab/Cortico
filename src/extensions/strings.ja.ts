@@ -23,6 +23,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `${kind} として宣言されていますが、デフォルトエクスポートに ${type} の ${members} がありません。`,
   notInNodeModules: "node_modules にこのパッケージがありません。extensions/ でもう一度インストールしてください。",
   importFailed: (detail) => `インポートに失敗しました: ${detail}`,
+  importBlocked: (pkg, file, specifier) => `${pkg} の ${file} が ${specifier} をインポートしています。このパスは組み込み World または組み込み provider のファイルで、含まない配布版があるため、拡張機能からはインポートできません。必要なコードはパッケージ内に置き、型だけを使う場合は import type に変えてください。`,
   worldIdTaken: (id) => `World id「${id}」は組み込み World または先に読み込まれた拡張機能が使用中です。`,
   providerIdTaken: (id) => `provider id「${id}」は組み込み provider または先に読み込まれた拡張機能が使用中です。`,
   localPackageMissing: "ローカルのパッケージがありません",

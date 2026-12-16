@@ -23,6 +23,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `Объявлено как расширение ${kind}, но в экспорте по умолчанию нет ${members} из ${type}.`,
   notInNodeModules: "Пакета нет в node_modules; установите его заново в extensions/.",
   importFailed: (detail) => `Импорт не удался: ${detail}`,
+  importBlocked: (pkg, file, specifier) => `${file} в ${pkg} импортирует ${specifier}. Этот путь — файл встроенного World или встроенного provider; в некоторых дистрибутивах их нет, поэтому расширению нельзя его импортировать. Перенесите нужный код в пакет; если нужны только типы, замените на import type.`,
   worldIdTaken: (id) => `World id «${id}» уже занят встроенным World или расширением, загруженным раньше.`,
   providerIdTaken: (id) => `provider id «${id}» уже занят встроенным provider или расширением, загруженным раньше.`,
   localPackageMissing: "Локальный пакет отсутствует",

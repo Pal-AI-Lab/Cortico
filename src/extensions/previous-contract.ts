@@ -14,15 +14,13 @@
  * `check:extension` 不经过本模块,上一版契约的包在那里判失败。删除时连同调用点(搜 previous-contract)、
  * 各语言 strings 里的 `previousContract` 与文档里写过渡层的段落一起删。
  */
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { NextFunction, Request, Response } from 'express';
 import type { BotDefinition, BotParts, WebUiContribution } from '../bot.ts';
 import type { CoreConfig } from '../core/types.ts';
 import type { ProviderModule } from '../providers/base.ts';
 import type { WorldDeclaration, WorldDefinition, WorldSection } from '../world.ts';
+import { importerPackage } from './importer.ts';
 import type { ExtensionKind } from './manifest.ts';
-import { readTextFile } from '../core/util.ts';
 
 /** 写死而不由当前版本减一推出:契约再加一时这里不会跟着指向新的上一版。 */
 export const PREVIOUS_CONTRACT_VERSIONS: Readonly<Record<ExtensionKind, number>> = {
@@ -117,49 +115,12 @@ const RENAMED_MODULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^((?:providers|worlds)\/[a-z0-9-]+\/)console\//, '$1webui/'],
 ];
 
-/** 目录 → 它所属的包是不是上一版契约;按最近一个带 cortico 块的 package.json 判断。 */
-const importerDirs = new Map<string, boolean>();
-
-function corticoBlockAt(dir: string): Record<string, unknown> | null {
-  let raw: string;
-  try {
-    raw = readTextFile(join(dir, 'package.json'));
-  } catch {
-    return null;
-  }
-  const block = (JSON.parse(raw) as { cortico?: unknown }).cortico;
-  return block && typeof block === 'object' ? block as Record<string, unknown> : null;
-}
-
-function importerIsPreviousContract(parentURL: string | undefined): boolean {
-  if (!parentURL?.startsWith('file:')) return false;
-  const visited: string[] = [];
-  let dir = dirname(fileURLToPath(parentURL));
-  let result = false;
-  for (;;) {
-    const known = importerDirs.get(dir);
-    if (known !== undefined) {
-      result = known;
-      break;
-    }
-    visited.push(dir);
-    const block = corticoBlockAt(dir);
-    if (block) {
-      result = isPreviousContract(String(block.kind), block.api);
-      break;
-    }
-    const up = dirname(dir);
-    if (up === dir) break;
-    dir = up;
-  }
-  for (const seen of visited) importerDirs.set(seen, result);
-  return result;
-}
-
 /** 上一版契约的包 import 了改过名的框架模块时给出新路径;其余情况 null。 */
 export function previousContractModulePath(path: string, parentURL: string | undefined): string | null {
   const rule = RENAMED_MODULES.find(([from]) => from.test(path));
-  if (!rule || !importerIsPreviousContract(parentURL)) return null;
+  if (!rule) return null;
+  const block = importerPackage(parentURL)?.block;
+  if (!block || !isPreviousContract(String(block.kind), block.api)) return null;
   return path.replace(rule[0], rule[1]);
 }
 

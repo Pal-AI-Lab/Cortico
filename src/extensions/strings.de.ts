@@ -23,6 +23,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `Als ${kind}-Erweiterung deklariert, aber dem Standardexport fehlen ${members} von ${type}.`,
   notInNodeModules: "Das Paket fehlt in node_modules; installiere es unter extensions/ neu.",
   importFailed: (detail) => `Import fehlgeschlagen: ${detail}`,
+  importBlocked: (pkg, file, specifier) => `${file} in ${pkg} importiert ${specifier}. Dieser Pfad ist eine Datei einer eingebauten World oder eines eingebauten Providers; manche Distributionen enthalten sie nicht, deshalb darf eine Erweiterung ihn nicht importieren. Den benötigten Code ins Paket legen; werden nur Typen gebraucht, auf import type umstellen.`,
   worldIdTaken: (id) => `Die World-ID „${id}“ ist bereits von einer eingebauten World oder einer früher geladenen Erweiterung belegt.`,
   providerIdTaken: (id) => `Die Provider-ID „${id}“ ist bereits von einem eingebauten Provider oder einer früher geladenen Erweiterung belegt.`,
   localPackageMissing: "Das lokale Paket fehlt",

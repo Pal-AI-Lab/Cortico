@@ -23,6 +23,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `宣告是 ${kind} 類,但預設匯出缺少 ${type} 的 ${members}。`,
   notInNodeModules: "node_modules 裡沒有這個套件;在 extensions/ 下重新安裝一次。",
   importFailed: (detail) => `匯入失敗: ${detail}`,
+  importBlocked: (pkg, file, specifier) => `${pkg} 的 ${file} 匯入了 ${specifier}。這個路徑是內建 World 或內建 provider 的檔案,有的發行版不帶它們,擴充功能不能匯入。需要的程式碼放進擴充功能套件;只用到型別時改成 import type。`,
   worldIdTaken: (id) => `World id「${id}」已被內建 World 或先載入的擴充功能佔用。`,
   providerIdTaken: (id) => `provider id「${id}」已被內建 provider 或先載入的擴充功能佔用。`,
   localPackageMissing: "本機套件遺失",
