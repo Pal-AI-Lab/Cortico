@@ -53,6 +53,7 @@ import type { WebUiStream } from '../../web/shared/webui-protocol.ts';
 import { asyncStoreOf } from '../../core/host-async.ts';
 import { nowIso, shortTime, SYSTEM_TIMEZONE } from '../../core/util.ts';
 import type { Language } from '../../core/language.ts';
+import type { WorldContext } from '../../world.ts';
 import { CONSOLE_DEFAULTS, type ConsoleConfigSection } from './config.ts';
 import { text } from './strings.ts';
 
@@ -175,8 +176,8 @@ const LABEL_MAX = 40;
 /** 一条消息最多带几张图,单张解码后的字节上限。与面板侧的上限一致。 */
 const IMAGES_MAX = 8;
 const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
-/** 接收的图片格式:媒体库认得扩展名、主流多模态模型都吃的那几种。 */
-const IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+/** 接收的图片格式:媒体库认得扩展名、主流多模态模型都吃的那几种。经 `host.modelFacts.accepts` 问的也只有这几种。 */
+export const CONSOLE_IMAGE_MIMES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 /** 回显/回放帧里的一张图:ref 是附件句柄,字节经 WebUI 的 `/api/blob?handle=` 取。 */
 interface WireImage {
@@ -204,7 +205,7 @@ function parseImages(raw: unknown, t: ConsoleText): ParsedImages {
   const images: Array<{ bytes: Buffer; mime: string; name?: string }> = [];
   for (const item of raw) {
     const img = (item ?? {}) as { mime?: unknown; base64?: unknown; name?: unknown };
-    if (typeof img.mime !== 'string' || !IMAGE_MIMES.has(img.mime)) {
+    if (typeof img.mime !== 'string' || !CONSOLE_IMAGE_MIMES.includes(img.mime)) {
       return { ok: false, reason: t.unsupportedImage(String(img.mime)) };
     }
     if (typeof img.base64 !== 'string' || !img.base64) return { ok: false, reason: t.imageNoBase64 };
@@ -217,6 +218,11 @@ function parseImages(raw: unknown, t: ConsoleText): ParsedImages {
     images.push({ bytes, mime: img.mime, ...(name ? { name } : {}) });
   }
   return { ok: true, images };
+}
+
+/** 主进程的代理与引擎子进程都用它创建实例。 */
+export function createConsoleWorld(ctx: WorldContext<ConsoleConfigSection>): ConsoleWorld {
+  return new ConsoleWorld({ timezone: ctx.timezone, botName: ctx.botName, cfg: ctx.cfg });
 }
 
 export class ConsoleWorld implements World {
