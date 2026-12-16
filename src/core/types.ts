@@ -1249,6 +1249,8 @@ export interface CoreConfig {
   providers: Record<string, LLMProviderEntry>;
   /** providers 中的端点名；新模型调用读取当前值。 */
   activeProvider: string;
+  /** activeProvider 换成另一个端点时，主循环里正在等待重试的模型请求是否结束等待，由本批改用新端点重新请求。 */
+  cancelRetryWaitOnProviderSwitch: boolean;
   /** provider 配置格式版本，保存配置时写入。 */
   providerSchemaVersion?: number;
   context: {

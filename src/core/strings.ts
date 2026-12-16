@@ -38,6 +38,10 @@ const coreGroupZh = {
     title: '保留历史思维链',
     description: "启用后，provider 可回传兼容的历史推理；关闭后请求不含历史推理。已保存的 session 不变。",
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: '切换供应商时结束重试等待',
+    description: '启用后，更换当前供应商时，正在等待重试的模型请求不再等待，由这一批改用新供应商重新请求；正在生成的请求不受影响。',
+  },
   logFile: {
     title: '日志落盘门槛',
     description: "低于此级别的记录不写入 data/runs/<run>/log.jsonl。",
@@ -78,6 +82,10 @@ export const coreGroupEn: typeof coreGroupZh = {
   keepPastThinking: {
     title: 'Keep past reasoning',
     description: "Allow the provider to replay compatible past reasoning. When disabled, requests omit past reasoning. Saved sessions are unchanged.",
+  },
+  cancelRetryWaitOnProviderSwitch: {
+    title: 'End the retry wait on a provider switch',
+    description: 'When enabled, switching the active provider ends the wait of a model request that is waiting to retry, and the batch re-requests through the new provider. A request that is generating is not affected.',
   },
   logFile: {
     title: 'Log file threshold',

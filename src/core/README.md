@@ -90,6 +90,10 @@ piggyback 只入队，随后续唤醒一起投递。
 默认允许连续重试 2 次、每批最多 4 次，退避为 2 秒、10 秒；上下文超限、抢占、关机或轮数
 达到硬上限时不重试。
 
+`MainLoop.providerSwitched()` 在 `activeProvider` 换成另一个端点后由装配层调用。配置
+`cancelRetryWaitOnProviderSwitch` 开着时,它取消当前模型请求的 `GenerateOptions.retryWaitSignal`:请求不再等待重试,
+以上一次尝试的错误失败,走上面的 `ResubmitPolicy`;重新请求读取新的端点。已发出的请求不取消。
+
 `MainLoop` 维护 `RunPhase`:`delivering`(写入一批事件,含等待 `onDelivery`)、`model`、`tools`、
 `backoff`(带 `retryAt`)、`handoff`,其余时刻是 `idle`;一批的轮次结束即回到 `idle`,批末钩子在
 `idle` 下运行。`running` 按开始顺序列出执行中的工具,含流式提前执行的调用。state 或 round 改变、

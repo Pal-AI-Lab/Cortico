@@ -28,6 +28,10 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     title: 'Früheren Denkprozess behalten',
     description: 'Erlaubt dem Anbieter, kompatiblen früheren Denkprozess erneut zu senden. Ist die Option deaktiviert, enthalten Anfragen keinen früheren Denkprozess. Gespeicherte Sessions bleiben unverändert.',
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: 'Wartezeit vor erneutem Versuch beim Anbieterwechsel beenden',
+    description: 'Ist die Option aktiviert, beendet ein Wechsel des aktiven Anbieters die Wartezeit einer Modellanfrage, die auf einen erneuten Versuch wartet; der Batch fragt über den neuen Anbieter erneut an. Eine Anfrage, die gerade generiert, bleibt unberührt.',
+  },
   logFile: {
     title: 'Schwelle für Logdatei',
     description: 'Einträge unter dieser Stufe werden nicht in data/runs/<run>/log.jsonl geschrieben.',

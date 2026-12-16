@@ -28,6 +28,10 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     title: 'Conservar razonamiento previo',
     description: 'Permite que el proveedor reenvíe el razonamiento previo compatible. Si está desactivado, las solicitudes omiten el razonamiento previo. Las sesiones guardadas no cambian.',
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: 'Terminar la espera de reintento al cambiar de proveedor',
+    description: 'Si está activado, cambiar el proveedor activo termina la espera de una solicitud al modelo que aguarda un reintento, y el lote vuelve a solicitar mediante el nuevo proveedor. Una solicitud que está generando no se ve afectada.',
+  },
   logFile: {
     title: 'Umbral del archivo de registro',
     description: 'Los registros por debajo de este nivel no se escriben en data/runs/<run>/log.jsonl.',

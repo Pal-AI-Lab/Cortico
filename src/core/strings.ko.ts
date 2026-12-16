@@ -28,6 +28,10 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     title: '이전 추론 유지',
     description: '켜면 공급자가 호환되는 이전 추론을 다시 보낼 수 있습니다. 끄면 요청에 이전 추론을 넣지 않습니다. 저장된 세션은 바뀌지 않습니다.',
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: '공급자 전환 시 재시도 대기 종료',
+    description: '켜면 현재 공급자를 바꿀 때 재시도를 기다리던 모델 요청이 대기를 끝내고, 해당 배치가 새 공급자로 다시 요청합니다. 생성 중인 요청에는 영향을 주지 않습니다.',
+  },
   logFile: {
     title: '로그 파일 기록 기준',
     description: '이 수준보다 낮은 기록은 data/runs/<run>/log.jsonl에 쓰지 않습니다.',

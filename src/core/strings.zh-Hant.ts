@@ -28,6 +28,10 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     title: '保留歷史思維鏈',
     description: '啟用後，provider 可回傳相容的歷史推理；關閉後請求不含歷史推理。已儲存的 session 不變。',
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: '切換供應商時結束重試等待',
+    description: '啟用後，更換目前供應商時，正在等待重試的模型請求不再等待，由這一批改用新供應商重新請求；正在生成的請求不受影響。',
+  },
   logFile: {
     title: '日誌寫入磁碟門檻',
     description: '低於此層級的記錄不寫入 data/runs/<run>/log.jsonl。',

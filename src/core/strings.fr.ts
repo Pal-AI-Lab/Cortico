@@ -28,6 +28,10 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     title: 'Conserver le raisonnement passé',
     description: "Autoriser le fournisseur à renvoyer le raisonnement passé compatible. Désactivé, les requêtes omettent le raisonnement passé. Les sessions enregistrées ne changent pas.",
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: "Mettre fin à l'attente de nouvel essai au changement de fournisseur",
+    description: "Activé, changer de fournisseur actif met fin à l'attente d'une requête de modèle en attente de nouvel essai, et le lot relance sa requête via le nouveau fournisseur. Une requête en cours de génération n'est pas affectée.",
+  },
   logFile: {
     title: 'Seuil du fichier journal',
     description: "Les entrées sous ce niveau ne sont pas écrites dans data/runs/<run>/log.jsonl.",

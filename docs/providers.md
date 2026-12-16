@@ -136,6 +136,14 @@ router 自动加载。
 `response-http.ts`;自带 HTTP 传输的 provider 扩展不读。编辑页在协议段落里填,单位是秒。
 尝试失败的日志带下一次尝试前的等待时长:上游给了 `Retry-After` 时是 `retryAfterMs`,否则是 `backoffMs`;
 `retryAfterMs` 超过上限时同一条日志另带 `maxRetryAfterMs`,等的是后者。
+
+「设为当前」换到另一个端点时,主 session 正在两次尝试之间等待的模型请求立即结束等待:这次生成以上一次尝试的错误失败,
+日志记 `Provider retry wait cancelled`,Core 按 `ResubmitPolicy`(`src/core/README.md`)在同一批里重新请求,重新请求用新端点;
+连续失败已用完重试预算时这一批结束,下一批用新端点。换端点之后才失败的那次请求同样不再等待重试。已发出、正在接收的请求不取消;
+fork 与探测请求不受影响。部署配置 `cancelRetryWaitOnProviderSwitch`(缺省 `true`)设为 `false` 时没有这一条。
+`ProviderHub.activate` 经 `onActivate` 通知 `MainLoop.providerSwitched()`,后者取消这一轮的 `GenerateOptions.retryWaitSignal`;
+端点改名和别的进程改写部署 `config.json` 不触发。读这个信号的只有共享传输。
+
 已提交不可逆增量之后不再重试。终态只接受 `completed` 与 `incomplete`:截断落成
 `incomplete_details.reason`,被截断的工具调用由 Core 标成未执行。输出字符数超过
 `max_output_tokens × 12` 时终止请求并报告输出字符数超限。

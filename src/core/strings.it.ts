@@ -28,6 +28,10 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     title: 'Conserva ragionamento passato',
     description: 'Consente al provider di reinviare il ragionamento passato compatibile. Se disattivato, le richieste lo omettono. Le sessioni salvate non cambiano.',
   },
+  cancelRetryWaitOnProviderSwitch: {
+    title: "Termina l'attesa del nuovo tentativo al cambio di provider",
+    description: "Se attivato, cambiare il provider attivo termina l'attesa di una richiesta al modello in attesa di un nuovo tentativo, e il batch ripete la richiesta tramite il nuovo provider. Una richiesta in fase di generazione non viene toccata.",
+  },
   logFile: {
     title: 'Soglia file di log',
     description: 'Le voci sotto questo livello non vengono scritte in data/runs/<run>/log.jsonl.',
