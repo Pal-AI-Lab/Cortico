@@ -7,7 +7,7 @@
  * 子进程没起(World 未启用)时都落在主进程那个实例上。
  */
 import type { Language } from '../core/language.ts';
-import type { ToolDef, World, WorldWebUiDecl } from '../core/types.ts';
+import type { ToolDef, World, WorldStreamSocket, WorldWebUiDecl } from '../core/types.ts';
 import type { WorldContext, WorldSection } from '../world.ts';
 import { EngineProxy } from './proxy.ts';
 import type { ContextEngineInit } from './ipc.ts';
@@ -22,6 +22,8 @@ export interface ContextEngineProxyOptions<S extends WorldSection> {
   label: string;
   /** 这个 World 经 `ctx.secret` 读的密钥名。 */
   secretNames?: readonly string[];
+  /** 这个 World 经 `host.modelFacts.accepts` 问的 MIME。 */
+  acceptsMimes?: readonly string[];
 }
 
 export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, ContextEngineInit<S>, null> {
@@ -30,9 +32,15 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
   protected readonly label: string;
   protected readonly entry: string;
 
+  /** World 有这两个成员时才挂上,Core 按成员在不在决定调不调。 */
+  onTurnEnded?: World['onTurnEnded'];
+  shutdownVerification?: World['shutdownVerification'];
+
   private readonly ctx: WorldContext<S>;
   /** 不启动的实例:只读它的声明。 */
   private readonly shell: World;
+  /** 子进程没起时接到主进程实例上的面板推送连接。 */
+  private readonly shellSockets = new Set<WorldStreamSocket>();
 
   constructor(options: ContextEngineProxyOptions<S>) {
     const { ctx } = options;
@@ -42,6 +50,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
       ...(options.secretNames
         ? { secrets: { names: options.secretNames, read: (name) => ctx.secret(name), store: (name, value) => ctx.storeSecret(name, value) } }
         : {}),
+      ...(options.acceptsMimes ? { acceptsMimes: options.acceptsMimes } : {}),
       persist: (patch) => ctx.persist(patch as Parameters<typeof ctx.persist>[0]),
       restart: () => ctx.restart(),
     });
@@ -49,7 +58,18 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
     this.id = ctx.id;
     this.label = options.label;
     this.entry = options.entry;
-    this.shell = options.create(ctx);
+    const shell = options.create(ctx);
+    this.shell = shell;
+    if (shell.onTurnEnded) this.onTurnEnded = (context) => this.castTurnEnded(context);
+    if (shell.shutdownVerification) {
+      // 停过之后读子进程停止时给的结果;还没启动过时读主进程实例。
+      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? shell.shutdownVerification!(language);
+    }
+  }
+
+  /** 子进程起来后,原先接在主进程实例上的面板推送连接关掉,对端重连时接到子进程。 */
+  protected onReady(): void {
+    for (const socket of [...this.shellSockets]) socket.close();
   }
 
   protected init(cfg: S): ContextEngineInit<S> {
@@ -86,8 +106,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
   }
 
   webUi(language: Language = 'zh'): WorldWebUiDecl {
-    // 面板推送通道还不能过进程,不转出去。
-    const { invoke, storage, stream: _stream, ...declared } = this.shell.webUi?.(language) ?? {};
+    const { invoke, storage, stream, ...declared } = this.shell.webUi?.(language) ?? {};
     const status = this.statusDecl(language);
     return {
       ...declared,
@@ -99,6 +118,19 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
             invoke: (panel, method, args) => (this.engineReady
               ? this.panelCall(panel, method, args, language)
               : invoke(panel, method, args)),
+          }
+        : {}),
+      ...(stream
+        ? {
+            stream: (panel, socket) => {
+              if (this.engineReady) {
+                this.bridgeStream(panel, socket);
+                return;
+              }
+              this.shellSockets.add(socket);
+              socket.onClose(() => this.shellSockets.delete(socket));
+              stream(panel, socket);
+            },
           }
         : {}),
       ...(storage

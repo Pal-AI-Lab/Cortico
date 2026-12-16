@@ -4,12 +4,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import type { ToolCallContext, ToolOutcome } from '../../src/core/types.ts';
+import type { EventEnvelope, ToolCallContext, ToolOutcome, WorldStreamSocket } from '../../src/core/types.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import type { WorldContext } from '../../src/world.ts';
 import { ContextEngineProxy } from '../../src/world-engine/context-proxy.ts';
 import { FakeHost } from '../helpers/fake-host.ts';
-import { createProbeWorld, PROBE_SECRET, type ProbeSection } from '../fixtures/world-engine/probe-world.ts';
+import { createProbeWorld, PROBE_MIME, PROBE_SECRET, type ProbeSection } from '../fixtures/world-engine/probe-world.ts';
 
 const ENTRY = fileURLToPath(new URL('../fixtures/world-engine/probe-child.ts', import.meta.url));
 const toolCtx: ToolCallContext = { role: 'main', log: nullLogger() };
@@ -37,11 +37,33 @@ function setup() {
     restart: async () => { restarts += 1; },
   };
   const proxy = new ContextEngineProxy({
-    ctx, create: createProbeWorld, entry: ENTRY, label: 'Probe', secretNames: [PROBE_SECRET],
+    ctx, create: createProbeWorld, entry: ENTRY, label: 'Probe', secretNames: [PROBE_SECRET], acceptsMimes: [PROBE_MIME],
   });
-  const call = async (name: string): Promise<string | ToolOutcome> =>
-    proxy.tools().find((t) => t.name === name)!.handler({}, toolCtx);
+  const call = async (name: string, callCtx: ToolCallContext = toolCtx): Promise<string | ToolOutcome> =>
+    proxy.tools().find((t) => t.name === name)!.handler({}, callCtx);
   return { proxy, cfg, secrets, persisted, restarts: () => restarts, call };
+}
+
+/** 面板推送连接的这一头:记下收到的帧和有没有被关。 */
+function fakeSocket() {
+  const sent: string[] = [];
+  const onMessage: Array<(text: string) => void> = [];
+  const onClose: Array<() => void> = [];
+  let open = true;
+  const socket: WorldStreamSocket = {
+    send: (data) => { sent.push(data); },
+    close: () => {
+      if (!open) return;
+      open = false;
+      for (const cb of onClose) cb();
+    },
+    onMessage: (cb) => { onMessage.push(cb); },
+    onClose: (cb) => { onClose.push(cb); },
+    get open() {
+      return open;
+    },
+  };
+  return { socket, sent, say: (text: string) => { for (const cb of onMessage) cb(text); } };
 }
 
 describe('ContextEngineProxy', () => {
@@ -115,6 +137,53 @@ describe('ContextEngineProxy', () => {
   it('工具在子进程里抛的错原样抛出;读没声明给子进程的密钥名就是这样报错', async () => {
     const { call } = await started();
     await expect(call('probe_undeclared_secret')).rejects.toThrow('PROBE_OTHER');
+  });
+
+  it('模型事实读主进程宿主的现值;没声明的 MIME 不在其列', async () => {
+    const { call } = await started();
+    expect(await call('probe_facts')).toBe('test:false:128000');
+  });
+
+  it('工具执行期间交出的事件回到主进程这次调用的 queueExternalEvents', async () => {
+    const { call } = await started();
+    const queued: EventEnvelope[] = [];
+    expect(await call('probe_queue', { ...toolCtx, queueExternalEvents: (events) => { queued.push(...events); } })).toBe('queued');
+    expect(queued.map((e) => e.type)).toEqual(['probe.queued']);
+  });
+
+  it('一轮结束的通知到达子进程里的实例', async () => {
+    const { proxy, call } = await started();
+    proxy.onTurnEnded!();
+    proxy.onTurnEnded!();
+    expect(await call('probe_turns')).toBe('2');
+  });
+
+  it('面板推送连接:启动前接在主进程实例上,启动时被关掉;启动后的连接两个方向都经子进程', async () => {
+    const s = setup();
+    const early = fakeSocket();
+    s.proxy.webUi().stream!('chat', early.socket);
+    early.say('hi');
+    expect(early.sent).toEqual(['idle:chat:hi']);
+
+    await s.proxy.start(new FakeHost());
+    stop = () => s.proxy.stop();
+    expect(early.socket.open).toBe(false);
+
+    const live = fakeSocket();
+    s.proxy.webUi().stream!('chat', live.socket);
+    live.say('hi');
+    await vi.waitFor(() => expect(live.sent).toEqual(['started:chat:hi']));
+
+    await s.proxy.stop();
+    expect(live.socket.open).toBe(false);
+  });
+
+  it('关机核验:停止后读子进程停止时给的结果,没启动过时读主进程实例', async () => {
+    const s = setup();
+    expect(s.proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=0');
+    await s.proxy.start(new FakeHost());
+    await s.proxy.stop();
+    expect(s.proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=1');
   });
 
   it('子进程不在时工具回失败回执,不抛错', async () => {
