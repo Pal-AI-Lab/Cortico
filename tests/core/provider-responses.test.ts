@@ -9,7 +9,7 @@ import { nullLogger } from '../../src/core/util.ts';
 import { ChatResponseAssembly, NativeResponseAssembly } from '../../src/providers/transport/response-assembly.ts';
 import { EventDecoder } from '../../src/providers/transport/response-http.ts';
 import { GenerationError, priceUsage, unknownMeters, type Generation } from '../../src/core/generation.ts';
-import { ResponsesProvider } from '../../src/providers/openai-responses-compat/native.ts';
+import { ResponsesProvider } from '../../src/providers/transport/responses.ts';
 import type { FunctionCall, StreamEvent } from '../../src/protocol/open-responses/index.ts';
 
 const sse = (values: unknown[]): Response => new Response(values.map(value => `data: ${JSON.stringify(value)}\n\n`).join('') + 'data: [DONE]\n\n');

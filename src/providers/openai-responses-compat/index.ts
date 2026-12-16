@@ -4,7 +4,7 @@ import type { ResponseClient } from '../../core/generation.ts';
 import { isContextOverflow } from '../transport/errors.ts';
 import { AttachmentFallback } from '../transport/attachment-fallback.ts';
 import { REASONING_REPLAYS, type ReasoningReplay } from '../transport/responses-input.ts';
-import { ModelCatalog, ResponsesProvider, type ResponsesProviderOptions } from './native.ts';
+import { ModelCatalog, ResponsesProvider, type ResponsesProviderOptions } from '../transport/responses.ts';
 import { text } from './strings.ts';
 import { protocolConfig } from './config.ts';
 import { compatWebUi } from './webui/server.ts';

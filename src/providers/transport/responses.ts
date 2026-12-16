@@ -2,13 +2,13 @@
 import type { Logger } from '../../core/types.ts';
 import type { ListedModel } from '../base.ts';
 import { nullLogger } from '../../core/util.ts';
-import { OpenAIHttpClient } from '../transport/chat.ts';
+import { OpenAIHttpClient } from './chat.ts';
 import { ResponseProtocolError } from '../../protocol/open-responses/stream.ts';
 import { createResponse, type Request } from '../../protocol/open-responses/index.ts';
 import { GenerationError, standardUsage, type GenerateOptions, type Generation } from '../../core/generation.ts';
-import { NativeResponseAssembly, normalizeCompletedFunctionCalls, type ResponseAssembly, type parseChatResponse } from '../transport/response-assembly.ts';
-import { responseMeters } from '../transport/response-meters.ts';
-import { responsesInput, type ReasoningReplay, type ResponsesInputOptions } from '../transport/responses-input.ts';
+import { NativeResponseAssembly, normalizeCompletedFunctionCalls, type ResponseAssembly, type parseChatResponse } from './response-assembly.ts';
+import { responseMeters } from './response-meters.ts';
+import { responsesInput, type ReasoningReplay, type ResponsesInputOptions } from './responses-input.ts';
 
 type Item = Record<string, unknown>;
 
