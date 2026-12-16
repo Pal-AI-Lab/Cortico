@@ -494,6 +494,8 @@ export interface ForkOptions {
   id: string;
   /** 完整的初始上下文，由 Persona 构造。 */
   messages: ContextRecord[];
+  /** 取消当前生成和后续派发。已启动的工具通过 ctx.signal 协作退出。 */
+  signal?: AbortSignal;
   tools?: ToolDef[];
   /** 每次工具执行后检查；返回 true 时结束循环。 */
   stopWhen?: () => boolean;
@@ -666,6 +668,8 @@ export interface PushOptions {
  * Core 校验请求工具、转交请求方身份并统计并发数。World 自带模型的调用不经过此接口。
  */
 export interface CognitionRequest {
+  /** 撤回本次请求。Persona 可将信号传给 spawnFork。 */
+  signal?: AbortSignal;
   /** 任务说明；不指定身份、模型或执行预算。 */
   brief: string;
   /**

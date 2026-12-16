@@ -16,6 +16,7 @@ import {
 export interface ForkLoopOptions {
   id: string;
   llm: ResponseClient;
+  signal?: AbortSignal;
   spec: ModelSpec;
   messages: ContextRecord[];
   tools: ToolDef[];
@@ -38,17 +39,19 @@ export async function runForkLoop(opts: ForkLoopOptions): Promise<string> {
   const messages = [...opts.messages];
   const observed = [...messages];
   opts.observeMessages?.(observed);
-  const ctx: ToolCallContext = { role: id, log };
+  const ctx: ToolCallContext = { role: id, log, signal: opts.signal };
   const schemas = tools.map(({ name, description, parameters }) => ({ name, description, parameters }));
   const wrapUpAt = Math.min(Math.max(1, opts.softRounds ?? maxRounds - 1), Math.max(1, maxRounds - 1));
   const wrapUpHint = opts.wrapUpHint ?? 'Wrap up: give your conclusion next round, no more tool calls.';
   let lastContent = '';
   const runRound = async (round: number): Promise<'done' | 'continue'> => {
+    opts.signal?.throwIfAborted();
     let draft = new ResponseAccumulator();
     const settledLength = observed.length;
     let generated;
     try {
       generated = await llm.respond(responseRequest(spec, messages, schemas), {
+        signal: opts.signal,
         role: id, sessionId: opts.track?.id, context: messages, nativeSpec: spec,
         onEvent: event => {
           if (event.type === 'response.created') draft = new ResponseAccumulator();
@@ -61,18 +64,21 @@ export async function runForkLoop(opts: ForkLoopOptions): Promise<string> {
       });
     } catch (error) {
       if (error instanceof GenerationError) opts.track?.recordAttempts(error.attempts, observed);
+      opts.signal?.throwIfAborted();
       throw error;
     }
     const output = responseRecords(generated.response, generated.origin);
     messages.push(...output);
     observed.splice(settledLength, observed.length - settledLength, ...output);
     opts.track?.recordAttempts(generated.attempts, observed);
+    opts.signal?.throwIfAborted();
     const text = output.filter(entry => entry.item.type === 'message').map(textOf).join('');
     if (text) lastContent = text;
     const calls = generated.response.output.filter(item => item.type === 'function_call');
     if (!calls.length) return 'done';
     let barrier = false;
     for (const [index, call] of calls.entries()) {
+      opts.signal?.throwIfAborted();
       const def = tools.find(tool => tool.name === call.name);
       let out: string;
       let blobs: BlobRef[] | undefined;
@@ -96,6 +102,7 @@ export async function runForkLoop(opts: ForkLoopOptions): Promise<string> {
       if (round === wrapUpAt) out += `\n[system] ${wrapUpHint}`;
       const receipt = functionResult(call.call_id, out, blobs ? { blobs } : {});
       messages.push(receipt); observed.push(receipt);
+      opts.signal?.throwIfAborted();
       if (ended || opts.stopWhen?.()) {
         for (const skipped of calls.slice(index + 1)) {
           const receipt = functionResult(skipped.call_id, NOT_EXECUTED_THREAD_ENDED);
@@ -117,5 +124,6 @@ export async function runForkLoop(opts: ForkLoopOptions): Promise<string> {
     await runRound(maxRounds);
   }
   if (!finished && opts.capNote) lastContent = lastContent ? `${lastContent}\n\n${opts.capNote}` : opts.capNote;
+  opts.signal?.throwIfAborted();
   return lastContent;
 }

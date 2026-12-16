@@ -250,6 +250,51 @@ describe('认知外包 · 工具白名单(core 的机械校验)', () => {
   });
 });
 
+describe('认知请求的取消边界', () => {
+  it('入队前取消的请求不交给 Persona，忽略取消的实现也不能返回过期正文', async () => {
+    const controller = new AbortController();
+    const seen: string[] = [];
+    live = await rig({
+      async request(req) {
+        seen.push(req.brief);
+        controller.abort();
+        return { text: '旧结果' };
+      },
+    });
+    const host = live.host().cognition!;
+    await expect(host.request({ brief: 'A', signal: controller.signal })).resolves.toHaveProperty('error');
+    await expect(host.request({ brief: 'B', signal: controller.signal })).resolves.toHaveProperty('error');
+    expect(seen).toEqual(['A']);
+  });
+
+  it('同一声明下只取消等待首个增量的 fork，两个计数均在退出时恢复', async () => {
+    const counts: number[] = [];
+    live = await rig({
+      async request(req, ctx) {
+        counts.push(ctx.running);
+        const text = await live!.api.spawnFork({
+          id: cognitionDecl.id, messages: records([{ role: 'user', content: req.brief }]),
+          signal: req.signal,
+        });
+        return { text };
+      },
+    });
+    const host = live.host().cognition!;
+    const controller = new AbortController();
+    live.llm.blockUntilAbort = true;
+    live.llm.script(textReply('B'), textReply('C'));
+    const first = host.request({ brief: 'A', signal: controller.signal });
+    const second = host.request({ brief: 'B' });
+    expect(live.api.sessionInfo(cognitionDecl.id).running).toBe(2);
+    controller.abort();
+    await expect(first).resolves.toEqual({ error: 'cognition request cancelled' });
+    await expect(second).resolves.toEqual({ text: 'B' });
+    expect(live.api.sessionInfo(cognitionDecl.id).running).toBe(0);
+    await expect(host.request({ brief: 'C' })).resolves.toEqual({ text: 'C' });
+    expect(counts).toEqual([1, 2, 1]);
+  });
+});
+
 describe('认知外包 · 并发记账与用量归账', () => {
   it("Persona 可读取在途请求数，Core 不限制并发", async () => {
     const seen: number[] = [];
