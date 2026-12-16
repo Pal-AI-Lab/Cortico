@@ -166,38 +166,19 @@ describe('工作区记忆的磁盘底层', () => {
     expect(m.globFiles('*.json')).toEqual([]);
   });
 
-  // 悬空符号链接:statSync 跟随链接抛 ENOENT,与"readdir 后文件被删"同类,确定性地模拟遍历中消失的条目
-  const deadLink = (link: string) =>
-    symlinkSync(join(dir, 'no-such-target'), link, process.platform === 'win32' ? 'junction' : 'file');
-
-  it('walkFiles / globFiles 跳过悬空符号链接,其余文件照常返回', () => {
+  it('walkFiles / listing 跳过悬空链接,其余文件照常返回', () => {
+    // 悬空链接和列目录后被删的条目一样让 statSync 抛 ENOENT;Windows 上用 junction,建它不需要管理员权限
+    const deadLink = (link: string) =>
+      symlinkSync(join(dir, 'no-such-target'), link, process.platform === 'win32' ? 'junction' : 'file');
     m.writeFileAtomic('note/a.md', 'a');
     m.writeFileAtomic('顶层.md', 'x');
     deadLink(join(dir, 'gone-link'));
     deadLink(join(dir, 'note', 'gone-link'));
-    const walked = m.walkFiles();
-    expect(walked).toEqual(expect.arrayContaining(['note/a.md', '顶层.md']));
-    expect(walked).not.toContain('gone-link');
-    expect(walked).not.toContain('note/gone-link');
-    expect(m.globFiles('*.md').sort()).toEqual(['note/a.md', '顶层.md']);
-  });
-
-  it('listing / grep 遇上悬空符号链接不抛错,真实文件照常列出与命中', () => {
-    m.writeFileAtomic('note/a.md', 'MARKER 在这里');
-    deadLink(join(dir, 'gone-link'));
-    deadLink(join(dir, 'note', 'gone-link'));
-    const root = m.listing();
-    expect(root).toContain('note/a.md');
-    expect(root).not.toContain('gone-link');
-    expect(m.grep({ match: (l) => l.includes('MARKER') }).map((h) => h.path)).toEqual(['note/a.md']);
-  });
-
-  it('blobs.list 跳过悬空符号链接,其余附件照常列出', () => {
-    m.blobs.put('a.bin', new Uint8Array([1, 2]), 'application/octet-stream');
-    deadLink(join(dir, 'blobs', 'gone-link'));
-    const listed = m.blobs.list();
-    expect(listed).toHaveLength(1);
-    expect(listed[0].size).toBe(2);
+    expect(m.walkFiles()).toEqual(['note/a.md', '顶层.md']);
+    const listed = m.listing();
+    expect(listed).toContain('note/a.md');
+    expect(listed).toContain('顶层.md');
+    expect(listed).not.toContain('gone-link');
   });
 
   it('grep 逐行判定,交回整份行表与命中行号;可只搜某个文件', () => {

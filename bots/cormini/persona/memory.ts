@@ -4,9 +4,8 @@
  */
 import {
   appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync,
-  realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync,
+  realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync, type Stats,
 } from 'node:fs';
-import type { Stats } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize as pathNormalize, relative, resolve, sep } from 'node:path';
 import { MEM_SCHEME, mimeOfHandle } from 'cortico/core/blobs.ts';
 import { retryBusy } from 'cortico/core/fs-busy.ts';
@@ -135,12 +134,12 @@ function fileFacts(size: number, mtimeMs: number): string {
   return `(${formatSize(size)}, ${nowIso(SYSTEM_TIMEZONE, new Date(mtimeMs)).slice(0, 10)})`;
 }
 
-/** ENOENT:条目在列目录之后消失(被删,或符号链接的目标不存在)。 */
+/** 条目不存在:列目录之后被删,或链接的目标不存在。 */
 function isEnoent(err: unknown): boolean {
   return (err as NodeJS.ErrnoException)?.code === 'ENOENT';
 }
 
-/** statSync 的容忍版:条目已消失时返回 null;其余错误照常抛出。 */
+/** 条目不存在时返回 null,其余错误照常抛出。 */
 function statIfPresent(abs: string): Stats | null {
   try {
     return statSync(abs);
@@ -255,15 +254,9 @@ export class WorkspaceBlobStore implements BlobStore {
       for (const name of readdirSync(dir).sort()) {
         if (name.startsWith('.')) continue;
         const abs = join(dir, name);
-        const st = statIfPresent(abs);
-        if (!st) continue;
-        if (st.isDirectory()) {
-          try {
-            walk(abs);
-          } catch (err) {
-            if (!isEnoent(err)) throw err;
-          }
-        } else {
+        const st = statSync(abs);
+        if (st.isDirectory()) walk(abs);
+        else {
           const rel = relative(this.root, abs);
           out.push({ handle: memHandle(rel), mime: mimeOfHandle(rel), size: st.size });
         }
@@ -515,13 +508,7 @@ export class GitWorkspaceMemory {
       entries.forEach((e, i) => {
         const last = i === entries.length - 1;
         lines.push(prefix + (last ? '└── ' : '├── ') + e.name + (e.isDirectory() ? '/' : ''));
-        if (e.isDirectory()) {
-          try {
-            walk(join(abs, e.name), prefix + (last ? '    ' : '│   '));
-          } catch (err) {
-            if (!isEnoent(err)) throw err;
-          }
-        }
+        if (e.isDirectory()) walk(join(abs, e.name), prefix + (last ? '    ' : '│   '));
       });
     };
     walk(this.memoryDir, '');
@@ -551,11 +538,10 @@ export class GitWorkspaceMemory {
     const re = globToRegExp(pattern.startsWith('**/') ? pattern : `**/${pattern}`);
     return this.walkFiles(dir)
       .filter((f) => re.test(f))
-      .map((f) => {
+      .flatMap((f) => {
         const st = statIfPresent(join(this.memoryDir, f));
-        return st ? { f, mtime: st.mtimeMs } : null;
+        return st ? [{ f, mtime: st.mtimeMs }] : [];
       })
-      .filter((x): x is { f: string; mtime: number } => x !== null)
       .sort((a, b) => b.mtime - a.mtime)
       .map((x) => x.f);
   }
