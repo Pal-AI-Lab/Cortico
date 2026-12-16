@@ -150,6 +150,18 @@ it('switches the current connection without replacing instances already serving 
   expect(hub.current('en')).toMatchObject({ name: 'Beta', model: 'other-model', ready: true });
 });
 
+it('onActivate hears each move to another endpoint and not a repeat of the current one', () => {
+  const { hub } = fixture();
+  hub.save(null, { name: 'Alpha', entry }, 'en');
+  hub.save(null, { name: 'Beta', entry }, 'en');
+  const moves: string[] = [];
+  hub.onActivate(name => moves.push(name));
+  hub.activate('Alpha', 'en');
+  hub.activate('Alpha', 'en');
+  hub.activate('Beta', 'en');
+  expect(moves).toEqual(['Alpha', 'Beta']);
+});
+
 it('a saved maxRetryAfterMs bounds the wait of requests through that endpoint', async () => {
   const { hub, registry } = fixture();
   const maxRetryAfterMs = 5000;

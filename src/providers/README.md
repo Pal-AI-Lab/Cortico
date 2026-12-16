@@ -73,7 +73,7 @@ Core 侧:`activeProviderEntry()` / `activeSpec()` 每次现读;`contextWindowOf(
 
 `response-http.ts` 处理 HTTP/SSE:一次生成可包含多次请求尝试,重试间隔为 `[1s, 4s, 10s]`;超时
 四档(流式首包 300s、非流式 120s、帧空闲 120s、内容空闲 300s);只对状态 0 / 408 / 429 / 5xx
-重试,流内 `error` 事件不重试,响应带 `Retry-After` 时按它退避(`GenerateOptions.maxRetryAfterMs` 在场时最多等这么久),401 / 403 先 `transport.refresh()`
+重试,流内 `error` 事件不重试,响应带 `Retry-After` 时按它退避(`GenerateOptions.maxRetryAfterMs` 在场时最多等这么久),`GenerateOptions.retryWaitSignal` 取消后不再等待重试、以上一次尝试的错误失败,401 / 403 先 `transport.refresh()`
 一次;非 2xx 的错误消息带状态码和 `upstreamText()` 取出的上游说明;已提交不可逆增量后不再重试;输出字符超过
 `max_output_tokens × 12` 时终止请求并报告超限;终态只接受 `completed` / `incomplete`,`failed` 抛
 `LLMError`;每次请求尝试记录 `meters` 与 `charges`。
@@ -117,7 +117,8 @@ function_call 出线时换成只带 `_cortico_replay` 字段的对象(`REPLAY_AR
 `webui/hub.ts` 的 `ProviderHub` 是 WebUI 改端点的唯一入口,`hub-api.ts` 把它接到
 `/api/providers`(聚合、按名读取、保存、删除、设为当前、测试、模型列表)与
 `/api/provider-modules`(已注册模块)。列表保留 `kind` 没有对应模块的端点,active 与可用性
-分别报告;状态帧的 `modelConnection` 带当前端点的名称、模型、模块与地址。
+分别报告;状态帧的 `modelConnection` 带当前端点的名称、模型、模块与地址。「设为当前」换到另一个端点后调用
+`onActivate` 登记的回调,装配层用它通知 `MainLoop.providerSwitched()`;再次设为当前的同一个端点不调用。
 
 新名称由 `name.ts` 校验:英文字母、数字、`-` 或 `_`,首字符是字母或数字,不收空格与 Windows
 设备名——名字就是 `<部署根>/providers/` 下的目录名。已在磁盘上的名字不改就继续有效。保存带
