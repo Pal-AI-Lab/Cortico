@@ -5,6 +5,7 @@
 import { fileURLToPath } from 'node:url';
 import type { World, WorldHost, WorldWebUiDecl, ToolDef } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
+import type { WorldContext } from '../../world.ts';
 import { BraveClient } from './brave-client.ts';
 import { DeepSeekClient } from './deepseek-client.ts';
 import type { Freshness, SearchClient, SearchMode } from './search.ts';
@@ -29,6 +30,15 @@ export interface WebSearchWorldOptions {
   /** 按变量名取密钥;空串=未配置，工具仍在，调用时提示。 */
   secret(name: string): string;
   storeSecret(name: string, value: string): void;
+}
+
+/** 主进程的代理与引擎子进程都用它创建实例。 */
+export function createWebSearchWorld(ctx: WorldContext<WebSearchConfigSection>): WebSearchWorld {
+  return new WebSearchWorld({
+    cfg: ctx.cfg,
+    secret: (name) => ctx.secret(name),
+    storeSecret: (name, value) => ctx.storeSecret(name, value),
+  });
 }
 
 /** 打码后的密钥:前 6 位与后 4 位;短 key 只露前 2 位。 */

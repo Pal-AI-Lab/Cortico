@@ -181,7 +181,7 @@ Minecraft 的 `PwsrTables` 管理目标、路标及蓝图的 realm 视图,空间
 | `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门 |
 | `bilibili` | B 站直播间只读接入与本机 Overlay |
 | `minecraft` | mineflayer 客户端,观察 = 结构化文本、动作 = 异步执行器;子进程 |
-| `websearch` | 只有请求 / 响应工具,不产事件 |
+| `websearch` | 只有请求 / 响应工具,不产事件;子进程 |
 | `webui-fixture` | 开发 WebUI 与验收测试使用的 World |
 
 `vtuber`、`asr`、`pvz`、`canvas` 是扩展包(见 [extensions.md](extensions.md))。`qq`、`bilibili` 与
