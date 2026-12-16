@@ -8,7 +8,6 @@ import { withWorlds } from 'cortico/world.ts';
 import { loadBuiltinWorlds } from 'cortico/worlds/index.ts';
 import { QQWorld } from 'cortico/worlds/qq/world.ts';
 import { ConsoleWorld } from 'cortico/worlds/console/world.ts';
-import { WebSearchWorld } from 'cortico/worlds/websearch/world.ts';
 import type { CortiSoulmate } from './persona/index.ts';
 import type { Dream } from './persona/subconscious/index.ts';
 import packageDefinition, { type BotConfig } from './index.ts';
@@ -37,7 +36,6 @@ export interface AssembledBot extends Bot<BotConfig> {
   dream: Dream;
   qqWorld: QQWorld | null;
   consoleWorld: ConsoleWorld | null;
-  webSearchWorld: WebSearchWorld | null;
 }
 
 export function assembleBot(
@@ -56,6 +54,5 @@ export function assembleBot(
     dream: persona.dream,
     qqWorld: find(QQWorld),
     consoleWorld: find(ConsoleWorld),
-    webSearchWorld: find(WebSearchWorld),
   });
 }
