@@ -30,6 +30,7 @@ Core 在生命周期节点调用 Persona 钩子。Persona 通过钩子返回值�
 不在其中的名字记一条 warn、在 Persona 页列出;未提供时仅告警并保留先注册的工具,也不做这项对照)、
 `cognition`(处理 World 的后台认知请求)、`webUi()`(Persona 页的声明;其中 `memory` 子声明是
 Memory 页的面板、模板与存储项)。
+多个请求共享资源时，Persona 可按需采用[并发调度](cognition-scheduler.md)。
 Persona 页的标题取 Persona 的类名;Memory 页的标题先取 `BotDefinition.memoryName`,
 没给就取 `Persona.memory` 的类名,两者都没有时是 `Memory`。
 钩子的异常处理方式见 [Core 文档](../src/core/README.md)。
