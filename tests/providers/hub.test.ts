@@ -150,6 +150,25 @@ it('switches the current connection without replacing instances already serving 
   expect(hub.current('en')).toMatchObject({ name: 'Beta', model: 'other-model', ready: true });
 });
 
+it('a saved maxRetryAfterMs bounds the wait of requests through that endpoint', async () => {
+  const { hub, registry } = fixture();
+  const maxRetryAfterMs = 5000;
+  expect(() => hub.save(null, { name: 'Capped', entry: { ...entry, maxRetryAfterMs: 0 } }, 'en')).toThrow('maxRetryAfterMs');
+  hub.save(null, { name: 'Capped', entry: { ...entry, maxRetryAfterMs } }, 'en');
+  vi.useFakeTimers();
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(new Response('quota used up', { status: 429, headers: { 'retry-after': '3600' } }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'r', model: 'test-model', status: 'completed', output: [], usage: null })));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const promise = registry.bind('Capped').respond({ model: 'test-model', input: [] });
+    await vi.advanceTimersByTimeAsync(maxRetryAfterMs - 1);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(promise).resolves.toMatchObject({ response: { status: 'completed' } });
+  } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+});
+
 it('rejects credentials changed in another process without overwriting them', () => {
   const { hub, root } = fixture();
   const saved = hub.save(null, { name: 'Alpha', entry, secretValue: 'first-key' }, 'en');

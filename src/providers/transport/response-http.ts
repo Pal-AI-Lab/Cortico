@@ -103,13 +103,14 @@ export async function generate(request: Request, options: GenerateOptions, origi
   let requestBytes: number | null = null;
   // 上一次尝试的 `Retry-After`;没有头或解析不成形时按固定间隔退避。
   let retryAfterMs: number | null = null;
+  const cap = options.maxRetryAfterMs;
   const delays = options.diagnostic ? [] : [1000, 4000, 10000];
   const fail = (error: unknown): GenerationError => new GenerationError(errorText(error) + reqIdSuffix(attempts.filter(attempt => attempt.purpose !== 'diagnostic').at(-1)?.requestId), attempts,
     partial, origin, error instanceof LLMError ? error.status : 0, error instanceof LLMError ? error.body : '', { cause: error, requestBytes });
   for (let ordinal = 0; ordinal <= delays.length; ordinal++) {
     try {
       if (options.signal?.aborted) throw abortError(options.signal);
-      if (ordinal) await retryDelay(retryAfterMs ?? delays[ordinal - 1], options.signal);
+      if (ordinal) await retryDelay(retryAfterMs === null ? delays[ordinal - 1] : Math.min(retryAfterMs, cap ?? Infinity), options.signal);
     } catch (error) { throw fail(error); }
     retryAfterMs = null;
     const attempt: ProviderAttempt = {
@@ -226,8 +227,10 @@ export async function generate(request: Request, options: GenerateOptions, origi
         requestId: attempt.requestId, body: error instanceof LLMError ? error.body : '', message: errorText(error),
       }, values => diagnostics.push(...values))) break;
       // 下一次尝试前等多久:上游给了 `Retry-After` 记 retryAfterMs,否则记固定间隔 backoffMs。
+      // retryAfterMs 超过上限时另记 maxRetryAfterMs,等的是它。
       transport.log.warn('Provider attempt failed; retrying', {
-        ordinal, err: errorText(error), requestBytes, ...(retryAfterMs === null ? { backoffMs: delays[ordinal] } : { retryAfterMs }),
+        ordinal, err: errorText(error), requestBytes,
+        ...(retryAfterMs === null ? { backoffMs: delays[ordinal] } : { retryAfterMs, ...(cap !== undefined && cap < retryAfterMs ? { maxRetryAfterMs: cap } : {}) }),
       });
     } finally {
       clearTimeout(timer);

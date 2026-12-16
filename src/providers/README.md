@@ -1,4 +1,4 @@
-<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/history.ts, src/providers/transport/attachment-fallback.ts, src/providers/llamacpp/native.ts -->
+<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/history.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/llamacpp/native.ts -->
 
 # src/providers
 
@@ -54,14 +54,14 @@ effort 收任意非空串)、`serviceTiers`、`create(name, entry, host)`。可�
 `ProviderRegistry.resolve(name)`:按 `entry.kind` 找模块,`normalize`,以去掉 `pricing` 与
 `spec` 的条目 JSON 加端点 `.env` 的内容指纹为缓存键(改模型或价格不重建实例,密钥文件变更后
 下一次解析重建),填 `stateDir` 与 `secret`。
-`bind(name)` 在实例外包一层:注入 `quote`(报价快照)与 `origin`(实例、模块、模型、
+`bind(name)` 在实例外包一层:注入 `quote`(报价快照)、`maxRetryAfterMs`(端点的同名字段)与 `origin`(实例、模块、模型、
 `compatibilityDomain` = sha256(kind + baseUrl + `compatibilityKey()`));实例没有声明 `handlesRefusedAttachments` 时,
 client 外再套一层 `AttachmentFallback`,每个实例一份,随实例重建。Responses 历史推理仅在实例、
 模块、兼容域与模型均匹配时回传。`invalidate()` 清除缓存,WebUI 保存端点后调用;`.env` 变更经缓存键在下一次解析生效。
 
 ## 配置形状
 
-`LLMProviderEntry`:`kind`、`baseUrl`、`secret?`、`multimodal?`、`serviceTier?`、`pricing?`、
+`LLMProviderEntry`:`kind`、`baseUrl`、`secret?`、`multimodal?`、`maxRetryAfterMs?`、`serviceTier?`、`pricing?`、
 `options?`、`spec?: ModelSpec`。`ModelSpec`:`model`、`thinking`、`reasoningEffort?`、
 `temperature?`、`maxTokens?`、`contextWindow?`。`providerSchemaVersion` 现在是 3。
 
@@ -73,7 +73,7 @@ Core 侧:`activeProviderEntry()` / `activeSpec()` 每次现读;`contextWindowOf(
 
 `response-http.ts` 处理 HTTP/SSE:一次生成可包含多次请求尝试,重试间隔为 `[1s, 4s, 10s]`;超时
 四档(流式首包 300s、非流式 120s、帧空闲 120s、内容空闲 300s);只对状态 0 / 408 / 429 / 5xx
-重试,流内 `error` 事件不重试,响应带 `Retry-After` 时按它退避,401 / 403 先 `transport.refresh()`
+重试,流内 `error` 事件不重试,响应带 `Retry-After` 时按它退避(`GenerateOptions.maxRetryAfterMs` 在场时最多等这么久),401 / 403 先 `transport.refresh()`
 一次;非 2xx 的错误消息带状态码和 `upstreamText()` 取出的上游说明;已提交不可逆增量后不再重试;输出字符超过
 `max_output_tokens × 12` 时终止请求并报告超限;终态只接受 `completed` / `incomplete`,`failed` 抛
 `LLMError`;每次请求尝试记录 `meters` 与 `charges`。

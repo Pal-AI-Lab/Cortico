@@ -6,6 +6,8 @@ export const text: Partial<typeof en> = {
   secret: 'Переменная окружения с секретом',
   secretDescription: 'Укажите имя переменной; сам секрет задаёт среда развёртывания.',
   multimodal: 'Включить ввод изображений',
+  maxRetryAfter: 'Предел ожидания перед повтором',
+  maxRetryAfterDescription: 'Если сервис просит подождать через Retry-After, повтор отправляется не позже чем через это время. Пусто: ожидание, которое просит сервис.',
   activeInstanceLamp: 'Активный экземпляр провайдера',
   availableLamp: 'Доступный эндпоинт',
   availableLampNone: 'Нет доступного эндпоинта',

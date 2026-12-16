@@ -1,4 +1,4 @@
-<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/openai-responses-compat/native.ts, src/providers/llamacpp/config.ts, src/providers/llamacpp/options.ts, src/providers/llamacpp/native.ts, src/providers/llamacpp/huggingface.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/attachment-fallback.ts, src/providers/pricebook.ts, src/core/generation.ts (PriceSnapshot, priceUsage) -->
+<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/openai-responses-compat/native.ts, src/providers/llamacpp/config.ts, src/providers/llamacpp/options.ts, src/providers/llamacpp/native.ts, src/providers/llamacpp/huggingface.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/pricebook.ts, src/core/generation.ts (PriceSnapshot, priceUsage) -->
 
 # Provider
 
@@ -21,6 +21,7 @@ Provider 适配模型服务的通信协议。仓库内建 `openai-responses-comp
 | `secret` | 自定义密钥环境变量名；优先读取进程环境，其次读取端点目录的 `.env` |
 | `spec` | 模型与生成参数：`model`、`thinking`、`reasoningEffort`、`temperature`、`maxTokens`、`contextWindow` |
 | `multimodal` | 是否接受图片 |
+| `maxRetryAfterMs` | 上游 `Retry-After` 的等待上限,毫秒;缺省或 `null` 不设上限(见「传输」) |
 | `serviceTier` / `pricing` / `options` | 服务档位、价目、模块自定义项 |
 
 主 session 与 fork 用哪个端点见 [sessions.md](sessions.md)。
@@ -129,8 +130,12 @@ router 自动加载。
 流里的 `error` 事件是上游自己报的失败,不重试。非 2xx 的错误消息是 `LLM API <状态码>: <上游的错误说明>`,
 说明取 JSON 正文的 `error.message` 或 `message`,没有就取正文，压成一行;完整正文在 `GenerationError.body`。
 最后一次发出的请求体有多少字节在 `GenerationError.requestBytes`,尝试失败、去掉附件重发和 Core 记录生成失败的日志都带 `requestBytes`。
-响应带 `Retry-After` 时按它退避,等待与生成中的其他等待一样可被调用方中断。
-尝试失败的日志带下一次尝试前的等待时长:上游给了 `Retry-After` 时是 `retryAfterMs`,否则是 `backoffMs`。
+响应带 `Retry-After` 时按它退避,等待与生成中的其他等待一样可被调用方中断。端点设了 `maxRetryAfterMs` 时,
+`Retry-After` 要求的等待超过它就等满它再发下一次尝试,不超过的照上游要求的时长等;固定间隔不受它影响。
+`ProviderRegistry.bind` 把它放进 `GenerateOptions.maxRetryAfterMs`,经这个端点的每次请求都带,读它的是共享传输
+`response-http.ts`;自带 HTTP 传输的 provider 扩展不读。编辑页在协议段落里填,单位是秒。
+尝试失败的日志带下一次尝试前的等待时长:上游给了 `Retry-After` 时是 `retryAfterMs`,否则是 `backoffMs`;
+`retryAfterMs` 超过上限时同一条日志另带 `maxRetryAfterMs`,等的是后者。
 已提交不可逆增量之后不再重试。终态只接受 `completed` 与 `incomplete`:截断落成
 `incomplete_details.reason`,被截断的工具调用由 Core 标成未执行。输出字符数超过
 `max_output_tokens × 12` 时终止请求并报告输出字符数超限。

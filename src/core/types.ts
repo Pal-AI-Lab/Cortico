@@ -1228,6 +1228,8 @@ export interface LLMProviderEntry {
   secret?: string;
   /** 图像输入的手动开关；provider 可通过 accepts 提供具体的 MIME 支持判断。 */
   multimodal?: boolean;
+  /** 上游 `Retry-After` 的等待上限：要求的等待更长时，等满这个时长就发下一次尝试。缺省或 null 时按上游要求的时长等。 */
+  maxRetryAfterMs?: number | null;
 }
 
 /**

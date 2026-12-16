@@ -6,6 +6,8 @@ export const text: Partial<typeof en> = {
   secret: 'シークレットの環境変数',
   secretDescription: '変数名を入力してください。シークレットの値はデプロイ環境から提供されます。',
   multimodal: '画像入力を有効化',
+  maxRetryAfter: 'リトライ待機の上限',
+  maxRetryAfterDescription: 'モデルサービスが Retry-After で待機を求めたとき、最長でこの時間だけ待ってからリトライします。空欄の場合はサービスが求めた時間だけ待ちます。',
   activeInstanceLamp: '現在のプロバイダーインスタンス',
   availableLamp: '利用可能なエンドポイント',
   availableLampNone: '利用可能なエンドポイントがありません',

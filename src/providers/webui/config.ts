@@ -30,6 +30,7 @@ export function connectionGroup(name: string, entry: LLMProviderEntry, language:
         [`${prefix}baseUrl`]: { type: 'string', title: S.baseUrl, 'x-hot': true },
         [`${prefix}secret`]: { type: 'string', title: S.secret, description: S.secretDescription, 'x-hot': true },
         [`${prefix}multimodal`]: { type: 'boolean', title: S.multimodal, 'x-hot': true },
+        [`${prefix}maxRetryAfterMs`]: { type: 'integer', nullable: true, title: S.maxRetryAfter, description: S.maxRetryAfterDescription, 'x-scale': 1000, 'x-suffix': 's', 'x-hot': true },
       },
     },
   };

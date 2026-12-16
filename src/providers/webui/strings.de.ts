@@ -6,6 +6,8 @@ export const text: Partial<typeof en> = {
   secret: 'Umgebungsvariable für das Secret',
   secretDescription: 'Gib den Variablennamen ein; die Deployment-Umgebung liefert das Secret.',
   multimodal: 'Bildeingabe aktivieren',
+  maxRetryAfter: 'Maximale Wartezeit vor erneutem Versuch',
+  maxRetryAfterDescription: 'Verlangt der Dienst per Retry-After eine Wartezeit, folgt der nächste Versuch spätestens nach dieser Dauer. Leer: die vom Dienst verlangte Wartezeit.',
   activeInstanceLamp: 'Aktive Anbieter-Instanz',
   availableLamp: 'Nutzbarer Endpunkt',
   availableLampNone: 'Kein nutzbarer Endpunkt',
