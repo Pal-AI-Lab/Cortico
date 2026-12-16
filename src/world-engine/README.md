@@ -45,7 +45,8 @@ Owner: `src/world-engine/proxy.ts`, `src/world-engine/child.ts`, `src/world-engi
 - 面板推送连接由代理的 `bridgeStream` 接到子进程 World 的 `webUi().stream`;子进程退出时这些连接被关掉,由对端重连。`ContextEngineProxy` 在子进程没起时把连接接在主进程实例上,子进程起来时关掉它们。
 - 工具在子进程里抛的错,`ContextEngineProxy` 原样抛给 Core;子进程不可用时回一条失败回执。
 - 状态每秒算一次,有变化才发:`webUi()` 的灯、徽标、链接(每种上报语言一份)、存储占用,以及 World 的自有数据。代理的 `statusDecl(language)`、`storageStat(key)`、`state` 读的是最近一次的状态。
-- 子进程里的 `WorldHost` 不提供同步的 `store` 和 `blob`(用 `storeAsync`、`blobAsync`),也不提供 `withdrawPending`、`promotePending`、`llmStalls`;`modelFacts` 读的是主进程最近推来的快照。`outputTap` 和 `onTurnEnded` 以外的钩子不转给子进程。用到这些的 World 现在不能放进子进程。
+- 子进程里的 `WorldHost` 不提供同步的 `store` 和 `blob`(用 `storeAsync`、`blobAsync`),也不提供 `withdrawPending`、`promotePending`、`llmStalls`;`modelFacts` 读的是主进程最近推来的快照。钩子里只有 `onTurnEnded` 转给子进程,`outputTap`、`onRunPhase`、`onEventsSettled`、`onHandoffEnded` 不转;延迟事件的 `render` 只带回正文,不带附件。用到这些的 World 现在不能放进子进程。
+- `ctx.persist` 在子进程里是通知:主进程写配置文件失败时,子进程里的调用方收不到这个错。
 
 ## 期限
 

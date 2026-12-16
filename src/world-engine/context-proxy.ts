@@ -32,6 +32,8 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
   protected readonly label: string;
   protected readonly entry: string;
 
+  protected readonly surfaceStopErrors = true;
+
   /** World 有这两个成员时才挂上,Core 按成员在不在决定调不调。 */
   onTurnEnded?: World['onTurnEnded'];
   shutdownVerification?: World['shutdownVerification'];
@@ -124,7 +126,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
         ? {
             stream: (panel, socket) => {
               if (this.engineReady) {
-                this.bridgeStream(panel, socket);
+                this.bridgeStream(panel, socket, language);
                 return;
               }
               this.shellSockets.add(socket);

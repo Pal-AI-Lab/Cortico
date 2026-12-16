@@ -162,7 +162,8 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     return id;
   }
 
-  const storeCall = (method: keyof EventStoreReader) => (...args: unknown[]) => hostRpc({ kind: 'store', method, args });
+  /** 读事件库和附件不设期限:一次查询可以读回整段历史,进程内时也没有期限。 */
+  const storeCall = (method: keyof EventStoreReader) => (...args: unknown[]) => hostRpc({ kind: 'store', method, args }, null);
   const storeAsync = {
     get: async (cursor: number) => (await storeCall('get')(cursor)) ?? undefined,
     latestCursor: storeCall('latestCursor'),
@@ -214,7 +215,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     },
     blob: () => unavailable('blob'),
     blobAsync: async (handle) => {
-      const blob = (await hostRpc({ kind: 'blob', handle })) as { b64: string; mime: string } | null;
+      const blob = (await hostRpc({ kind: 'blob', handle }, null)) as { b64: string; mime: string } | null;
       return blob ? { bytes: Buffer.from(blob.b64, 'base64'), mime: blob.mime } : null;
     },
     reportUsage: (usage, opts) => send({ t: 'note', note: { kind: 'usage', usage, opts } }),
@@ -249,7 +250,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
   };
   /** 面板推送通道在子进程这头的连接对象,按主进程给的号对上。 */
   const streams = new Map<number, { deliver(text: string): void; closed(): void }>();
-  function openStream(stream: number, panel: string): void {
+  function openStream(stream: number, panel: string, language: Language): void {
     const onMessage: Array<(text: string) => void> = [];
     const onClose: Array<() => void> = [];
     let open = true;
@@ -275,9 +276,14 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       for (const cb of onClose) cb();
     }
     streams.set(stream, { deliver: (text) => { for (const cb of onMessage) cb(text); }, closed: end });
-    const attach = mod?.webUi?.().stream;
-    if (attach) attach(panel, socket);
-    else socket.close();
+    // World 不认这个面板时抛错;进程内时服务端据此关掉连接,这里把原因带回去关。
+    try {
+      const attach = mod?.webUi?.(language).stream;
+      if (!attach) throw new Error('World 没有面板推送通道');
+      attach(panel, socket);
+    } catch (err) {
+      socket.close(err instanceof Error ? err.message : String(err));
+    }
   }
 
   function shutdownChecks(world: W): ShutdownChecks | null {
@@ -329,9 +335,13 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       statusTimer = null;
       const world = mod;
       mod = null;
-      await world?.stop();
-      setImmediate(() => process.exit(0));
-      return world ? shutdownChecks(world) : null;
+      // stop() 抛错时回执带着它的消息,进程照样退出。
+      try {
+        await world?.stop();
+        return world ? shutdownChecks(world) : null;
+      } finally {
+        setImmediate(() => process.exit(0));
+      }
     }
     if (req.kind === 'render-deferred') {
       /** 渲染失败返回 null。 */
@@ -407,7 +417,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       return;
     }
     if (cast.kind === 'stream-open') {
-      openStream(cast.stream, cast.panel);
+      openStream(cast.stream, cast.panel, cast.language);
       return;
     }
     if (cast.kind === 'stream-message') {

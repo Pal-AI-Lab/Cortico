@@ -130,7 +130,7 @@ export type EngineCast<S> =
   | { kind: 'model-facts'; facts: ModelFactsSnapshot }
   | { kind: 'turn-ended'; context?: IncompleteTurnContext }
   /** 面板推送通道:主进程这头有一条连接接上、收到一帧、断开。 */
-  | { kind: 'stream-open'; stream: number; panel: string }
+  | { kind: 'stream-open'; stream: number; panel: string; language: Language }
   | { kind: 'stream-message'; stream: number; text: string }
   | { kind: 'stream-closed'; stream: number };
 

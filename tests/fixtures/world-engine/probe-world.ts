@@ -80,7 +80,8 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
       lamps: [{ label: 'probe', state: started ? 'online' as const : 'offline' as const, hint: language }],
       invoke: async (_panel, method) => `${where()}:${method}:${language}`,
       stream: (panel, socket) => {
-        socket.onMessage((text) => socket.send(`${where()}:${panel}:${text}`));
+        if (panel !== 'chat') throw new Error(`unknown panel ${panel}`);
+        socket.onMessage((text) => socket.send(`${where()}:${language}:${text}`));
       },
       storage: [{
         key: 'probe',
@@ -99,6 +100,9 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
       started = true;
       starts += 1;
     },
-    stop: async () => { started = false; },
+    stop: async () => {
+      started = false;
+      if (ctx.cfg.greeting === 'stop-fails') throw new Error('probe stop failed');
+    },
   };
 }

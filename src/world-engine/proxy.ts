@@ -124,6 +124,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   private readonly streams = new Map<number, WorldStreamSocket>();
   /** 最近一次关机回执里的核验结果。 */
   private shutdownChecks: ShutdownChecks | null = null;
+  private stopError: Error | null = null;
   private configTimer: ReturnType<typeof setInterval> | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly retiring = new WeakMap<ChildProcess, Promise<void>>();
@@ -142,6 +143,9 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
 
   /** 子进程完成初始化时调用,首次启动和崩溃后重启都算。 */
   protected onReady(): void {}
+
+  /** 为 true 时,子进程里 World 的 `stop()` 抛的错由代理的 `stop()` 再抛出,Core 记为这个 World 停止失败。 */
+  protected readonly surfaceStopErrors: boolean = false;
 
   /** 子进程发来认知请求时宿主已没有这项能力,回给它的 error。 */
   protected cognitionAbsent(): string {
@@ -213,14 +217,14 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
    * 把一条面板推送连接接到子进程 World 的 `webUi().stream` 上。子进程退出时这些连接被关掉,
    * 由对端重连。
    */
-  protected bridgeStream(panel: string, socket: WorldStreamSocket): void {
+  protected bridgeStream(panel: string, socket: WorldStreamSocket, language: Language): void {
     const stream = this.nextStreamId++;
     this.streams.set(stream, socket);
     socket.onMessage((text) => this.cast({ kind: 'stream-message', stream, text }));
     socket.onClose(() => {
       if (this.streams.delete(stream)) this.cast({ kind: 'stream-closed', stream });
     });
-    this.cast({ kind: 'stream-open', stream, panel });
+    this.cast({ kind: 'stream-open', stream, panel, language });
   }
 
   /** 最近一次停止时子进程给出的关机核验结果;没停过或 World 没有这个成员时为 null。 */
@@ -263,8 +267,12 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     if (this.configTimer) clearInterval(this.configTimer);
     this.configTimer = null;
     const child = this.child;
+    this.stopError = null;
     if (child) await this.retireChild(child);
     this.host = null;
+    const err = this.stopError;
+    this.stopError = null;
+    if (err && this.surfaceStopErrors) throw err;
   }
 
   private retireChild(child: ChildProcess): Promise<void> {
@@ -273,8 +281,9 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     const work = Promise.resolve().then(async () => {
       try {
         this.shutdownChecks = (await this.rpc({ kind: 'shutdown' }, SHUTDOWN_TIMEOUT_MS)) as ShutdownChecks | null;
-      } catch {
-        /** shutdown RPC 超时后终止子进程。 */
+      } catch (err) {
+        /** shutdown RPC 超时后终止子进程;World 的 stop() 抛的错留给 stop() 处理。 */
+        if (err instanceof EngineRemoteError) this.stopError = err;
       }
       await waitExit(child, EXIT_WAIT_MS);
       if (child.exitCode === null && child.signalCode === null) {

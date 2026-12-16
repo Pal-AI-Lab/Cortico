@@ -161,21 +161,34 @@ describe('ContextEngineProxy', () => {
   it('面板推送连接:启动前接在主进程实例上,启动时被关掉;启动后的连接两个方向都经子进程', async () => {
     const s = setup();
     const early = fakeSocket();
-    s.proxy.webUi().stream!('chat', early.socket);
+    s.proxy.webUi('en').stream!('chat', early.socket);
     early.say('hi');
-    expect(early.sent).toEqual(['idle:chat:hi']);
+    expect(early.sent).toEqual(['idle:en:hi']);
 
     await s.proxy.start(new FakeHost());
     stop = () => s.proxy.stop();
     expect(early.socket.open).toBe(false);
 
     const live = fakeSocket();
-    s.proxy.webUi().stream!('chat', live.socket);
+    s.proxy.webUi('ja').stream!('chat', live.socket);
     live.say('hi');
-    await vi.waitFor(() => expect(live.sent).toEqual(['started:chat:hi']));
+    await vi.waitFor(() => expect(live.sent).toEqual(['started:ja:hi']));
+
+    const unknown = fakeSocket();
+    s.proxy.webUi('ja').stream!('nope', unknown.socket);
+    await vi.waitFor(() => expect(unknown.socket.open).toBe(false));
 
     await s.proxy.stop();
     expect(live.socket.open).toBe(false);
+  });
+
+  it('子进程里 World 的 stop() 抛的错由代理的 stop() 抛出,子进程照样退出', async () => {
+    const s = setup();
+    s.cfg.greeting = 'stop-fails';
+    await s.proxy.start(new FakeHost());
+    await expect(s.proxy.stop()).rejects.toThrow('probe stop failed');
+    await s.proxy.start(new FakeHost());
+    stop = async () => { await s.proxy.stop().catch(() => {}); };
   });
 
   it('关机核验:停止后读子进程停止时给的结果,没启动过时读主进程实例', async () => {
