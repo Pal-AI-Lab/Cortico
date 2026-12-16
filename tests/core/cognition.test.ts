@@ -119,6 +119,64 @@ afterEach(async () => {
   live = null;
 });
 
+describe('认知请求的正文预览', () => {
+  it('仅转发 Persona 选定的正文，每轮重新开始，最终结果仍来自 fork', async () => {
+    const events: unknown[] = [];
+    live = await rig({
+      async request(req, ctx) {
+        const text = await live!.api.spawnFork({
+          id: cognitionDecl.id, tools: ctx.tools,
+          messages: records([{ role: 'user', content: req.brief }]),
+          onPreview: req.brief === '公开' ? req.onPreview : undefined,
+        });
+        events.push('settled');
+        return { text };
+      },
+    });
+    live.llm.script({
+      ...textReply('第一轮'), reasoning_content: '内部推理',
+      tool_calls: [{ id: 'call', type: 'function', function: { name: 'mc_goal', arguments: '{"key":"value"}' } }],
+    }, textReply('完成'), textReply('内部'));
+    const host = live.host().cognition!;
+    const onPreview = (event: unknown) => { events.push(event); };
+    await expect(host.request({ brief: '公开', tools: ['mc_goal'], onPreview })).resolves.toEqual({ text: '完成' });
+    await expect(host.request({ brief: '私有', onPreview })).resolves.toEqual({ text: '内部' });
+    expect(events).toEqual([
+      { kind: 'reset' }, { kind: 'delta', text: '第一轮' },
+      { kind: 'reset' }, { kind: 'delta', text: '完成' },
+      'settled', 'settled',
+    ]);
+  });
+
+  it('预览接收器抛错不触发重试，也不改变最终结果', async () => {
+    live = await rig();
+    live.llm.script(textReply('完成'));
+    const seen: string[] = [];
+    const result = await live.api.spawnFork({
+      id: cognitionDecl.id, messages: records([{ role: 'user', content: '开始' }]),
+      onPreview(event) {
+        seen.push(event.kind);
+        throw new Error('closed');
+      },
+    });
+    expect(result).toBe('完成');
+    expect(seen).toEqual(['reset']);
+    expect(live.llm.calls).toHaveLength(1);
+  });
+
+  it('断流前可见的增量不会把失败改为成功', async () => {
+    live = await rig();
+    live.llm.emitBeforeThrow = [{ type: 'content', text: '片段' }];
+    live.llm.throwNext = new Error('interrupted');
+    const events: unknown[] = [];
+    await expect(live.api.spawnFork({
+      id: cognitionDecl.id, messages: records([{ role: 'user', content: '开始' }]),
+      onPreview(event) { events.push(event); },
+    })).rejects.toThrow('interrupted');
+    expect(events).toEqual([{ kind: 'reset' }, { kind: 'delta', text: '片段' }]);
+  });
+});
+
 describe('认知外包 · 注入与开关', () => {
   it("Persona 未提供实现时 WorldHost.cognition 为 undefined", async () => {
     live = await rig();

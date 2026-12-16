@@ -46,6 +46,16 @@ Core 重建 system 前缀、按容量截断保留内容并重置 session。
 阶段预算(`context.maxTokens`、`softRatio`、`keepRatio`)是 Persona 自己的配置,不在 Core 里。
 Cormini 一系的默认:64000 / 0.85 / 1/3;控制台页上下文圈的分母与黄线读的是这几个数。
 
+## fork 的正文预览
+
+Persona 可在 `ForkOptions.onPreview` 同步接收 `{ kind: 'reset' }` 和
+`{ kind: 'delta', text }`。收到 reset 时清空上一次尝试的预览，随后按顺序追加正文。
+工具参数与推理增量不进入预览。接收器抛错时，fork 停止推送并继续生成。
+断流、重试或下一轮工具调用都可能使已显示的正文失效，最终结果以 fork 返回值为准。
+
+World 可通过 `CognitionRequest.onPreview` 提供接收器。Persona 判断哪些轮次的正文可以公开，
+显式转发给请求方。请求结束或 World 租约失效后停止转发。
+
 ## fork
 
 `ForkOptions { id, messages, tools?, stopWhen?, wrapUpHint?, capNote?, nudge? }` 创建临时 session，

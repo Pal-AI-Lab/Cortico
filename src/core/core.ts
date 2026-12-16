@@ -361,6 +361,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
         wrapUpHint: opts.wrapUpHint,
         capNote: opts.capNote,
         nudge: opts.nudge,
+        onPreview: opts.onPreview,
         track,
         observeMessages: (messages) => {
           observedMessages = messages;
@@ -399,6 +400,11 @@ export class Core<C extends CoreConfig = CoreConfig> {
           };
         }
         const tools = named.map((name) => mod.tools().find((t) => t.name === name)!);
+        const preview = req.onPreview;
+        let open = true;
+        if (preview) req = { ...req, onPreview(event) {
+          if (open && active()) preview(event);
+        } };
         const running = (this.cognitionRunning.get(mod.id) ?? 0) + 1;
         this.cognitionRunning.set(mod.id, running);
         try {
@@ -408,6 +414,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
           log.warn('认知请求受理失败', { err: e });
           return { error: e instanceof Error ? e.message : String(e) };
         } finally {
+          open = false;
           this.cognitionRunning.set(mod.id, this.cognitionRunning.get(mod.id)! - 1);
         }
       },

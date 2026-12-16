@@ -489,6 +489,9 @@ export function defaultExternalizes(event: StreamEvent): boolean {
     || (event.type === 'response.output_item.added' && event.item?.type === 'function_call');
 }
 
+/** 每次生成尝试从 reset 开始。delta 仅含临时正文，最终结果以请求结算为准。 */
+export type TextPreview = { kind: 'reset' } | { kind: 'delta'; text: string };
+
 export interface ForkOptions {
   /** 已声明的 session id；默认工具和轮数上限来自该声明，模型来自当前 provider。 */
   id: string;
@@ -506,6 +509,8 @@ export interface ForkOptions {
    * 循环结束后，若 stopWhen 未满足且 when(最后正文) 为真，追加 user 提示并再运行一轮。
    */
   nudge?: { when: (lastContent: string) => boolean; message: string };
+  /** 同步观察每轮正文。接收器抛错后停止向它推送。 */
+  onPreview?: (event: TextPreview) => void;
 }
 
 /** Persona 可查询的 session 状态。 */
@@ -673,6 +678,8 @@ export interface CognitionRequest {
    * 缺省为空；Persona 仍可自行提供 Memory 等自有工具。
    */
   tools?: string[];
+  /** Persona 选择可公开的内容并显式转发。 */
+  onPreview?: (event: TextPreview) => void;
   /** 供 Persona 参考的任务规模；不强制执行。 */
   hint?: {
     /** 建议的工具循环轮数。 */
