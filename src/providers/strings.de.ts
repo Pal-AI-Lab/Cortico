@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: 'Preise je Servicestufe müssen ein Objekt sein',
   tierNameRequired: 'Der Name der Servicestufe darf nicht leer sein',
   tierRules: 'Preise je Servicestufe brauchen ein Regelobjekt',
-  timeWindowsUnsupported: 'Tageszeitabhängige Preise deklariert eine Anbieter-Erweiterung in der Preisangabe ihres Moduls; Endpunktpreise akzeptieren kein timeWindows',
+  windowsArray: 'timeWindows muss ein Array sein',
+  windowClock: 'Beginn und Ende eines Zeitfensters werden als HH:MM geschrieben',
+  windowTimezone: 'Die Zeitzone eines Zeitfensters ist kein gültiger IANA-Zonenname',
+  windowWeekdays: 'Die Wochentage eines Zeitfensters sind ganze Zahlen von 1 bis 7',
+  windowDates: 'Ausgenommene Daten eines Zeitfensters werden als JJJJ-MM-TT geschrieben',
   noModel: 'Kein Modell ausgewählt',
   noSecret: (name: string) => `Secret ${name} fehlt`,
 };

@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: 'La tarification par niveau de service doit être un objet',
   tierNameRequired: 'Le nom du niveau de service ne peut pas être vide',
   tierRules: 'La tarification par niveau de service nécessite un objet de règles',
-  timeWindowsUnsupported: "La tarification par plage horaire est déclarée par une extension de fournisseur dans le tarif de son module ; la tarification d'un endpoint n'accepte pas timeWindows",
+  windowsArray: 'timeWindows doit être un tableau',
+  windowClock: "Le début et la fin d'une plage horaire s'écrivent HH:MM",
+  windowTimezone: "Le fuseau d'une plage horaire n'est pas un nom de fuseau IANA valide",
+  windowWeekdays: "Les jours d'une plage horaire sont des entiers de 1 à 7",
+  windowDates: "Les dates exclues d'une plage horaire s'écrivent AAAA-MM-JJ",
   noModel: 'Aucun modèle sélectionné',
   noSecret: (name: string) => `Secret ${name} manquant`,
 };

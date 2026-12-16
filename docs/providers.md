@@ -169,8 +169,8 @@ fork 与探测请求不受影响。部署配置 `cancelRetryWaitOnProviderSwitch
 都不命中用窗口外的那张表;窗口随价目写进快照,重算历史流水得到同一结果。窗口的时区、时刻、星期
 或日期读不出来时,这次调用的金额记为未知。
 
-内建 provider 不带分时段价目,端点的 `pricing` 也不接受 `timeWindows`:按时段计费由 provider
-扩展在自己的模块价目里声明。
+内建 provider 不带分时段价目。模块价目和端点的 `pricing` 都可以带 `timeWindows`;端点写入时
+校验窗口的时刻、时区、星期和日期,读不出来的拒绝保存。
 
 ## 添加 Provider
 

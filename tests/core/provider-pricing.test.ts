@@ -110,11 +110,20 @@ describe('Provider price snapshots', () => {
     expect(priceUsage(meters, [windowedQuote(offPeak)])[0]).toMatchObject({ amount:null, knownAmount:0, missing:['serviceTier'] });
     expect(priceUsage(meters, [windowedQuote(offPeak, { ...OFF_PEAK, timezone:'Nowhere/Nozone' })], 'default')[0]).toMatchObject({ amount:null, knownAmount:0, missing:['timeWindow'] });
   });
-  it('snapshots module-declared windows and keeps them out of endpoint pricing', () => {
-    const definition: PriceDefinition = { models:[MODEL], currency:'USD', basis:'equivalent', rules: windowRules(1), source:'样本价目表(错峰窗口)', timeWindows:[OFF_PEAK] };
-    const quoted = quotePrices(entry, { model: MODEL }, { startedAt:'2026-09-19T16:30:00Z', requestedServiceTier:null }, [definition]);
+  it('takes time windows in endpoint pricing and prices the request by the window holding it', () => {
+    const definition: PriceDefinition = { models:[MODEL], currency:'USD', basis:'equivalent', rules: windowRules(1), source:'样本价目表(错峰窗口)', timeWindows:[{ ...OFF_PEAK, weekdays:[1,2,3,4,5,6,7], exceptDates:['2026-10-01'] }] };
+    const own = validatePrices(JSON.parse(JSON.stringify([definition])));
+    expect(own).toEqual([definition]);
+    const quoted = quotePrices({ ...entry, pricing: own }, { model: MODEL }, { startedAt:'2026-09-19T16:30:00Z', requestedServiceTier:null }, []);
     expect(priceUsage(meters, quoted, 'default')[0].amount).toBeCloseTo(PEAK_RATE / 2);
-    expect(()=>validatePrices([definition])).toThrow();
+  });
+  it('refuses a time window it cannot read', () => {
+    const base = { models:[MODEL], currency:'USD', basis:'equivalent', rules: windowRules(1), source:'x' };
+    const window = { from:'09:00', to:'12:00', timezone:'Asia/Shanghai', rules: windowRules(1) };
+    for (const timeWindows of [{}, [{ ...window, from:'9am' }], [{ ...window, timezone:'Nowhere/Nozone' }], [{ ...window, weekdays:[0] }], [{ ...window, weekdays:[] }],
+      [{ ...window, exceptDates:['2026-02-30'] }], [{ ...window, rules:[{ meter:'output', perMillion:-1 }] }]]) {
+      expect(()=>validatePrices([{ ...base, timeWindows }])).toThrow();
+    }
   });
 });
 

@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: '서비스 등급 가격은 객체여야 합니다',
   tierNameRequired: '서비스 등급 이름은 비워 둘 수 없습니다',
   tierRules: '서비스 등급 가격에는 규칙 객체가 필요합니다',
-  timeWindowsUnsupported: '시간대별 가격은 공급자 확장이 모듈 가격표에서 선언하며, 엔드포인트 가격은 timeWindows를 받지 않습니다',
+  windowsArray: 'timeWindows는 배열이어야 합니다',
+  windowClock: '시간대의 시작과 끝은 HH:MM으로 씁니다',
+  windowTimezone: '시간대의 표준시가 유효한 IANA 표준시 이름이 아닙니다',
+  windowWeekdays: '시간대의 요일은 1부터 7까지의 정수로 씁니다',
+  windowDates: '시간대의 제외 날짜는 YYYY-MM-DD로 씁니다',
   noModel: '선택된 모델 없음',
   noSecret: (name: string) => `비밀 값 ${name}이(가) 없습니다`,
 };

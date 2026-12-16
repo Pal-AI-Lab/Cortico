@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: 'サービス階層の料金はオブジェクトである必要があります',
   tierNameRequired: 'サービス階層名を空にすることはできません',
   tierRules: 'サービス階層の料金にはルールのオブジェクトが必要です',
-  timeWindowsUnsupported: '時間帯別の料金はプロバイダー拡張機能がモジュールの料金表で宣言するもので、エンドポイントの料金では timeWindows を受け付けません',
+  windowsArray: 'timeWindows は配列である必要があります',
+  windowClock: '時間帯の開始と終了は HH:MM で書きます',
+  windowTimezone: '時間帯のタイムゾーンが有効な IANA タイムゾーン名ではありません',
+  windowWeekdays: '時間帯の曜日は 1 から 7 の整数で書きます',
+  windowDates: '時間帯の除外日は YYYY-MM-DD で書きます',
   noModel: 'モデルが選択されていません',
   noSecret: (name: string) => `シークレット ${name} がありません`,
 };

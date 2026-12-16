@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: 'Os preços por nível de serviço devem ser um objeto',
   tierNameRequired: 'O nome do nível de serviço não pode ficar vazio',
   tierRules: 'Os preços por nível de serviço precisam de um objeto de regras',
-  timeWindowsUnsupported: 'Preços por horário são declarados por uma extensão de provedor na cotação do módulo; os preços do endpoint não aceitam timeWindows',
+  windowsArray: 'timeWindows deve ser uma lista',
+  windowClock: 'O início e o fim de uma faixa de horário são escritos HH:MM',
+  windowTimezone: 'O fuso de uma faixa de horário não é um nome de fuso IANA válido',
+  windowWeekdays: 'Os dias de uma faixa de horário são inteiros de 1 a 7',
+  windowDates: 'As datas excluídas de uma faixa são escritas AAAA-MM-DD',
   noModel: 'Nenhum modelo selecionado',
   noSecret: (name: string) => `Segredo ${name} ausente`,
 };
