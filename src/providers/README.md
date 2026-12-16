@@ -85,7 +85,7 @@ Core 侧:`activeProviderEntry()` / `activeSpec()` 每次现读;`contextWindowOf(
 `responses.ts` 是原生 Responses 的客户端与模型目录,内建 `openai-responses-compat` 与 provider 扩展共用:`ResponsesProvider`
 发 `POST <baseUrl><endpointPath>`(缺省 `/responses`),带 Bearer 密钥与 `extraHeaders`,请求体由 `buildResponsesBody` 组
 (`store: false`,`extraBody` 最后合并);`ModelCatalog` 读 `GET <baseUrl>/models`。扩展按 `cortico/providers/transport/responses.ts`
-导入。
+导入;`openai-responses-compat/native.ts` 再导出同一批东西,已发布的扩展按这条旧路径导入,0.3.0 删除。
 
 `responses-input.ts` 是原生 Responses 的无状态重放(system / developer 上提为
 `instructions`;思维链按 `reasoningReplay` 以签名块或 `reasoning_text` 回传,明文形态下没有记录来源
