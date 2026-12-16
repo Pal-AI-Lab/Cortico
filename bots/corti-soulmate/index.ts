@@ -21,7 +21,7 @@ import type { PersonaConfig } from './persona/config.ts';
 
 import { type QQConfigSection } from 'cortico/worlds/qq/config.ts';
 import type { ConsoleConfigSection } from 'cortico/worlds/console/config.ts';
-import type { ConsoleWorld } from 'cortico/worlds/console/world.ts';
+import type { ConsoleWorldProxy } from 'cortico/worlds/console/proxy.ts';
 import { type WebSearchConfigSection } from 'cortico/worlds/websearch/config.ts';
 import type { CoreConfig } from 'cortico/core/types.ts';
 
@@ -103,7 +103,7 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
   const { persona, worlds } = p;
   // 梦在 core attach 后创建;WebUI 通过闭包延迟取值。
   const dream = () => persona.dream;
-  const consoleWorld = (): ConsoleWorld | undefined => worlds.find((m) => m.id === 'console') as ConsoleWorld | undefined;
+  const consoleWorld = (): ConsoleWorldProxy | undefined => worlds.find((m) => m.id === 'console') as ConsoleWorldProxy | undefined;
 
   // 各 World 的环境提示词由 World 自报(webUi().promptDocs);这里只声明Persona自己那份。
   const promptDocs = [{
