@@ -12,7 +12,7 @@ import { text as ru } from './strings.ru.ts';
 /** Validation errors that reach the WebUI as `{ error }` from the provider settings. */
 const zh = {
   profileObject: '模型配置必须是对象',
-  modelRequired: '模型名不能为空',
+  modelString: '模型名必须是字符串',
   thinkingBoolean: '推理开关必须是布尔值',
   tierUnsupported: (title: string) => `${title} 不支持该推理档位`,
   effortString: '推理强度必须是非空字符串',
@@ -52,7 +52,7 @@ const zh = {
 };
 export const en: typeof zh = {
   profileObject: 'Model configuration must be an object',
-  modelRequired: 'Model name cannot be empty',
+  modelString: 'Model name must be a string',
   thinkingBoolean: 'Reasoning switch must be a boolean',
   tierUnsupported: (title: string) => `${title} does not support this reasoning tier`,
   effortString: 'Reasoning effort must be a non-empty string',

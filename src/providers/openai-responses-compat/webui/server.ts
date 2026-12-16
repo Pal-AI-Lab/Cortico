@@ -94,7 +94,7 @@ export function compatWebUi(host: ProviderWebUiHost): Partial<WebUiPageContribut
   };
   const detect = async (name: string): Promise<DetectResult> => {
     const entry = entryOf(name);
-    if (!entry.spec) throw new Error(S.modelRequired);
+    if (!entry.spec?.model) throw new Error(S.modelRequired);
     if (!entry.spec.thinking) throw new Error(S.thinkingOff);
     const control = host.instance(name).control as CompatControl;
     const bare = await probe(control.probeClient('encrypted'), entry.spec);

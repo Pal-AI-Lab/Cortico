@@ -203,7 +203,6 @@ export class ProviderHub {
       const module = this.modules.find(m => m.id === input.entry.kind);
       if (!module) throw hubError(S => S.moduleMissing);
       const requested = withTypedSecret(name, structuredClone(input.entry), input.secretValue);
-      if (!requested.spec?.model) throw hubError(S => S.modelMissing);
       const entry = validateEntry(module, requested, language);
       const prefix = `providers.${name}.`;
       for (const group of this.groups(name, entry, language)) {
@@ -323,7 +322,7 @@ export class ProviderHub {
       // llamacpp 的 contextWindow(id) 按模型向服务发 /props 探测;它的列表已带探测过的窗口。
       return { models: entry.kind === 'llamacpp' ? models : withContextWindows(instance, models) };
     }
-    if (!entry.spec) throw hubError(S => S.modelMissing);
+    if (!entry.spec?.model) throw hubError(S => S.modelMissing);
     return this.settings.probeClient(registry.bind(name), entry.spec, language);
   }
 }

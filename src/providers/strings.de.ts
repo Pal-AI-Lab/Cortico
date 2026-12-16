@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: 'Die Modellkonfiguration muss ein Objekt sein',
-  modelRequired: 'Der Modellname darf nicht leer sein',
+  modelString: 'Der Modellname muss eine Zeichenkette sein',
   thinkingBoolean: 'Der Denkprozess-Schalter muss ein Boolean sein',
   tierUnsupported: (title: string) => `${title} unterstützt diese Denkstufe nicht`,
   effortString: 'Der Denkaufwand muss ein nicht leerer String sein',

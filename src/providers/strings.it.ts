@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: 'La configurazione del modello deve essere un oggetto',
-  modelRequired: 'Il nome del modello non può essere vuoto',
+  modelString: 'Il nome del modello deve essere una stringa',
   thinkingBoolean: "L'interruttore del ragionamento deve essere un booleano",
   tierUnsupported: (title: string) => `${title} non supporta questo livello di ragionamento`,
   effortString: 'Lo sforzo di ragionamento deve essere una stringa non vuota',

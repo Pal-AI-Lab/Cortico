@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: '모델 설정은 객체여야 합니다',
-  modelRequired: '모델 이름은 비워 둘 수 없습니다',
+  modelString: '모델 이름은 문자열이어야 합니다',
   thinkingBoolean: '추론 사용 여부는 불리언이어야 합니다',
   tierUnsupported: (title: string) => `${title}은(는) 이 추론 등급을 지원하지 않습니다`,
   effortString: '추론 강도는 비어 있지 않은 문자열이어야 합니다',

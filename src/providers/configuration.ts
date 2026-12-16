@@ -15,7 +15,8 @@ export function validateSpec(
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error(S.profileObject);
   const spec = value as ModelSpec;
-  if (typeof spec.model !== 'string' || !spec.model.trim()) throw new Error(S.modelRequired);
+  // an empty model is saved and leaves the endpoint needing setup
+  if (typeof spec.model !== 'string') throw new Error(S.modelString);
   if (typeof spec.thinking !== 'boolean') throw new Error(S.thinkingBoolean);
   if (module.reasoningTiers.length) {
     if (
@@ -40,7 +41,7 @@ export function validateSpec(
   }
   if (spec.contextWindow !== undefined && spec.maxTokens !== undefined && spec.contextWindow <= spec.maxTokens)
     throw new Error(S.contextWindowAboveOutput(spec.contextWindow, spec.maxTokens));
-  module.validateModel?.(entry, spec);
+  if (spec.model.trim()) module.validateModel?.(entry, spec);
   return structuredClone({
     ...spec,
     model: spec.model.trim(),

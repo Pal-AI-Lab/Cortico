@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: 'モデル設定はオブジェクトである必要があります',
-  modelRequired: 'モデル名を空にすることはできません',
+  modelString: 'モデル名は文字列である必要があります',
   thinkingBoolean: '推論のオン／オフはブール値である必要があります',
   tierUnsupported: (title: string) => `${title} はこの推論階層に対応していません`,
   effortString: '推論の強さは空でない文字列である必要があります',

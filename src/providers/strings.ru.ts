@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: 'Конфигурация модели должна быть объектом',
-  modelRequired: 'Имя модели не может быть пустым',
+  modelString: 'Имя модели должно быть строкой',
   thinkingBoolean: 'Переключатель рассуждения должен быть логическим значением',
   tierUnsupported: (title: string) => `${title} не поддерживает этот уровень рассуждения`,
   effortString: 'Глубина рассуждения должна быть непустой строкой',
