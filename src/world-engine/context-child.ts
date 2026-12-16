@@ -8,8 +8,12 @@ import type { WorldContext, WorldSection } from '../world.ts';
 import { runEngine } from './child.ts';
 import type { ContextEngineInit } from './ipc.ts';
 
-export function runContextEngine<S extends WorldSection>(create: (ctx: WorldContext<S>) => World): void {
-  runEngine<S, ContextEngineInit<S>, World, null>({
+/** `state` 给出随状态上报的 World 自有数据,代理一侧经 `ContextEngineProxy` 的 `state` 读;不给就不上报。 */
+export function runContextEngine<S extends WorldSection, W extends World = World, State = null>(
+  create: (ctx: WorldContext<S>) => W,
+  state?: (world: W) => State,
+): void {
+  runEngine<S, ContextEngineInit<S>, W, State | null>({
     create: (init, services) => create({
       id: init.id,
       cfg: init.cfg,
@@ -24,7 +28,7 @@ export function runContextEngine<S extends WorldSection>(create: (ctx: WorldCont
       persist: (patch) => services.persist(patch as Record<string, unknown>),
       restart: () => services.restart(),
     }),
-    state: () => null,
+    state: (world) => (state ? state(world) : null),
     statusLanguages: LANGUAGES,
   });
 }

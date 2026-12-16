@@ -26,7 +26,8 @@ export interface ContextEngineProxyOptions<S extends WorldSection> {
   acceptsMimes?: readonly string[];
 }
 
-export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, ContextEngineInit<S>, null> {
+/** `State` 是子进程入口随状态上报的 World 自有数据(`runContextEngine` 的第二个参数),子类经 `this.state` 读。 */
+export class ContextEngineProxy<S extends WorldSection, State = null> extends EngineProxy<S, ContextEngineInit<S>, State> {
   readonly id: string;
 
   protected readonly label: string;
@@ -40,7 +41,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
 
   private readonly ctx: WorldContext<S>;
   /** 不启动的实例:只读它的声明。 */
-  private readonly shell: World;
+  protected readonly shell: World;
   /** 子进程没起时接到主进程实例上的面板推送连接。 */
   private readonly shellSockets = new Set<WorldStreamSocket>();
 
