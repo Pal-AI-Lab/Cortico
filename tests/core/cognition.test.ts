@@ -119,32 +119,28 @@ afterEach(async () => {
   live = null;
 });
 
-describe('认知请求的正文预览', () => {
-  it('仅转发 Persona 选定的正文，每轮重新开始，最终结果仍来自 fork', async () => {
+describe('Persona 观察 fork 的正文预览', () => {
+  it('在工具执行前收到首轮正文，第二轮重新开始，推理和工具参数不进入预览', async () => {
     const events: unknown[] = [];
-    live = await rig({
-      async request(req, ctx) {
-        const text = await live!.api.spawnFork({
-          id: cognitionDecl.id, tools: ctx.tools,
-          messages: records([{ role: 'user', content: req.brief }]),
-          onPreview: req.brief === '公开' ? req.onPreview : undefined,
-        });
-        events.push('settled');
-        return { text };
-      },
+    live = await rig();
+    const tool = makeTool('lookup', () => {
+      events.push('tool');
+      return 'found';
     });
     live.llm.script({
       ...textReply('第一轮'), reasoning_content: '内部推理',
-      tool_calls: [{ id: 'call', type: 'function', function: { name: 'mc_goal', arguments: '{"key":"value"}' } }],
-    }, textReply('完成'), textReply('内部'));
-    const host = live.host().cognition!;
-    const onPreview = (event: unknown) => { events.push(event); };
-    await expect(host.request({ brief: '公开', tools: ['mc_goal'], onPreview })).resolves.toEqual({ text: '完成' });
-    await expect(host.request({ brief: '私有', onPreview })).resolves.toEqual({ text: '内部' });
+      tool_calls: [{ id: 'call', type: 'function', function: { name: tool.name, arguments: '{"key":"value"}' } }],
+    }, textReply('完成'));
+    const result = await live.api.spawnFork({
+      id: cognitionDecl.id, tools: [tool],
+      messages: records([{ role: 'user', content: '开始' }]),
+      onPreview(event) { events.push(event); },
+    });
+    expect(result).toBe('完成');
     expect(events).toEqual([
       { kind: 'reset' }, { kind: 'delta', text: '第一轮' },
+      'tool',
       { kind: 'reset' }, { kind: 'delta', text: '完成' },
-      'settled', 'settled',
     ]);
   });
 

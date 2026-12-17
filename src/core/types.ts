@@ -678,8 +678,6 @@ export interface CognitionRequest {
    * 缺省为空；Persona 仍可自行提供 Memory 等自有工具。
    */
   tools?: string[];
-  /** Persona 选择可公开的内容并显式转发。 */
-  onPreview?: (event: TextPreview) => void;
   /** 供 Persona 参考的任务规模；不强制执行。 */
   hint?: {
     /** 建议的工具循环轮数。 */

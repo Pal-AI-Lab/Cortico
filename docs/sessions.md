@@ -53,8 +53,8 @@ Persona 可在 `ForkOptions.onPreview` 同步接收 `{ kind: 'reset' }` 和
 工具参数与推理增量不进入预览。接收器抛错时，fork 停止推送并继续生成。
 断流、重试或下一轮工具调用都可能使已显示的正文失效，最终结果以 fork 返回值为准。
 
-World 可通过 `CognitionRequest.onPreview` 提供接收器。Persona 判断哪些轮次的正文可以公开，
-显式转发给请求方。请求结束或 World 租约失效后停止转发。
+接收器只在 Persona 所在进程内调用。World 的认知请求仍只返回最终结果。
+Persona 自行发起单轮模型请求时可用 `CoreApi.llm.respond` 的 `onEvent` 观察原始事件。
 
 ## fork
 
