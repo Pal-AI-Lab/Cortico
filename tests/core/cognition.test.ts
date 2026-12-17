@@ -251,6 +251,33 @@ describe('认知外包 · 工具白名单(core 的机械校验)', () => {
 });
 
 describe('认知外包 · 并发记账与用量归账', () => {
+  it('两个 World 共享 Persona 时各自计数，失败只释放发起方的请求', async () => {
+    const seen: Array<[string, number]> = [];
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    live = await rig({
+      async request(req, ctx) {
+        seen.push([ctx.worldId, ctx.running]);
+        if (req.brief === 'hold') await wait;
+        if (req.brief === 'fail') throw new Error('failed');
+        return { text: 'ok' };
+      },
+    });
+    const a = live.host().cognition!;
+    const b = live.otherHost().cognition!;
+    const held = a.request({ brief: 'hold' });
+    try {
+      await expect(b.request({ brief: 'fail' })).resolves.toEqual({ error: 'failed' });
+      await expect(b.request({ brief: 'retry' })).resolves.toEqual({ text: 'ok' });
+      await expect(a.request({ brief: 'overlap' })).resolves.toEqual({ text: 'ok' });
+    } finally {
+      release();
+    }
+    await held;
+    await a.request({ brief: 'next' });
+    expect(seen).toEqual([['mc', 1], ['other', 1], ['other', 1], ['mc', 2], ['mc', 1]]);
+  });
+
   it("Persona 可读取在途请求数，Core 不限制并发", async () => {
     const seen: number[] = [];
     let release!: () => void;
