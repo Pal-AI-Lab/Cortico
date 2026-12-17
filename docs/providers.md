@@ -36,10 +36,15 @@ provider 模块不预设任何模型名;端点
 
 ## WebUI
 
-模型供应商页列出共享端点,一次编辑其中一条。选中一条不改变 `activeProvider`,「设为当前」只写
-当前部署的那一项。字段改动随手暂存在浏览器,切走再回来接着编,「放弃更改」丢掉暂存;保存时整条端点
+模型供应商页列出共享端点,一次编辑其中一条。选中一条不改变 `activeProvider`,卡片右上角的「设为当前」只写
+当前部署的那一项。这个角标一次只显示一种状态,优先级依次是:有问题(端点不可用,或被另一个正在运行的部署使用;
+悬停显示原因,点开卡片)、草稿、当前、可设为当前。选了它但没在运行的部署不算问题,运行起来后才会显示。
+卡片悬停时出现复制和删除;新卡片排在最前,保存后卡片留在原来的位置。
+
+字段改动随手暂存在浏览器,切走再回来接着编,「放弃更改」丢掉暂存;保存时整条端点
 一次写入配置与密钥;暂存不进共享配置,API Key 不写入浏览器。保存带上读取时的 revision,配置或密钥
-已被别处改过就返回 409,重新加载后再保存。复制端点只在新端点有密钥变量且与来源同名时复制 `.env`,没有密钥变量的端点(已登录账号的令牌)不复制。改名连带目录和部署根内各部署的 `activeProvider` 引用一起改;
+已被别处改过就返回 409。暂存记着开始编辑时的配置:只有密钥或账号变了时编辑页换上新 revision 重试,配置也变了
+才问操作员是否覆盖。复制端点只在新端点有密钥变量且与来源同名时复制 `.env`,没有密钥变量的端点(已登录账号的令牌)不复制。改名连带目录和部署根内各部署的 `activeProvider` 引用一起改;
 还被引用的端点不能删。`kind` 保存后不可更改。
 
 编辑页的段落顺序由模块声明:模块在 `webUi()` 的 `panels` 里把编辑页自带的
@@ -50,29 +55,29 @@ provider 模块不预设任何模型名;端点
 每个段落可折叠,面板声明的 `defaultOpen` 是初始状态,省略时展开;操作员折叠或展开后,浏览器按段落 id
 记住,所有端点共用。`connectionBlocks` 里计价与协议默认收起。
 
-模块也可以在 `webUi()` 的返回值里写 `layout`(`webui/types.ts` 的 `ConnectionLayoutGroup`),
+模块也可以在 `webUi()` 的返回值里写 `layout`(`ConnectionLayoutGroup`,定义在 `web/shared/webui-protocol.ts`,
+`webui/types.ts` 转出),
 自己定字段放在哪:有哪些组、组名(WebUI 语言)、每组依次放哪些条目。条目是框架字段
 (`CONNECTION_FIELDS`:`baseUrl`、`key`、`secret`、`multimodal`、`model`、`reasoning`、
-`serviceTier`、`temperature`、`maxTokens`、`contextWindow`、`pricing`)、模块自己的字段
+`serviceTier`、`temperature`、`maxTokens`、`contextWindow`、`maxRetryAfterMs`、`pricing`)、模块自己的字段
 (`{ option: 'protocol' }` 即 `options.protocol`)、模块自己的面板(`panels` 里的 id)或组内小标题。
 没放进 layout 的框架字段不显示,也不是保存的必需项:没有地址的端点保存时取模块的 `defaultBaseUrl`。
-`/api/provider-modules` 把 layout 随模块列出,认不出的条目去掉。Cortico 自带的 WebUI 不读 layout,
-照 `panels` 画。
+`/api/provider-modules` 把 layout 随模块列出,认不出的条目去掉。WebUI 的编辑页按 layout 画。
 
-没写 layout 的模块按 `panels` 里的编辑页块解释,每块代表一组字段(`webui/config.ts` 的 `BLOCK_FIELDS`):
+没写 layout 的模块按 `panels` 里的编辑页块解释,每块代表一组字段(`BLOCK_FIELDS`,同在 `webui-protocol.ts`):
 
 | 块 | 字段 |
 |---|---|
 | `connection-endpoint` | 地址、Key |
 | `connection-model` | 模型、推理、服务档位、接受图片、温度、最大输出、上下文上限 |
 | `connection-pricing` | 报价 |
-| `connection-protocol` | 密钥环境变量名、模块自己的协议字段 |
+| `connection-protocol` | 密钥环境变量名、重试等待上限、模块自己的协议字段 |
 
 `connectionBlocks` 给的标题是建议,编辑器可以用自己的。
 面板的 `setConfig` 同样只进暂存;运行时启停、安装与拉取模型要求端点已保存。「测试连接」与
 「获取模型列表」按编辑页当前内容(含刚输入的 API Key)发请求,不写盘,不参与可用性判断。
 连接测试与正式生成一样使用流式请求；响应中的错误或流提前中断会报告为失败。
-取到的模型(`ProviderInstance.listModels()` 的返回项;没带 `contextWindow` 的项用 `ProviderInstance.contextWindow(id)` 补上;llamacpp 端点不补,它的列表只带已探测过的窗口)进入模型选单,标签取 `displayName`,缺省用 id;
+取到的模型(`ProviderInstance.listModels()` 的返回项;没带 `contextWindow` 的项用 `ProviderInstance.contextWindow(id)` 补上;llamacpp 端点不补,它的列表只带已探测过的窗口)成为模型输入框的候选,标签取 `displayName`,缺省用 id;
 选一项等同手填它的 id:该项的 `contextWindow` 填进上下文上限,`inputImages` 设定图像开关,
 `maxOutputTokens` 只显示,不改最大输出。列表外的 id 照样可以手填。
 

@@ -5,6 +5,7 @@
  */
 import { icon } from './icons.ts';
 import { S as UI } from './strings.ts';
+import type { WebUi } from '../../shared/client-panel.ts';
 
 export interface ProblemPopover { show(anchor: Element, text: string): void; hide(): void }
 
@@ -63,4 +64,50 @@ export function problemPopover(doc: Document, signal: AbortSignal): ProblemPopov
       target.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 290, easing: 'ease-out' });
     },
   };
+}
+
+/**
+ * The error of an operation a control started: in the popover beside the control while it shows on
+ * screen, otherwise as a toast. A new error replaces the last.
+ */
+export function actionProblem(ui: Pick<WebUi, 'toast'>, doc: Document, signal: AbortSignal): (anchor: Element | null | undefined, text: string) => void {
+  const popup = problemPopover(doc, signal);
+  let notification: { dispose(): void } | undefined;
+  signal.addEventListener('abort', () => notification?.dispose(), { once: true });
+  return (anchor, text) => {
+    if (signal.aborted) return;
+    notification?.dispose(); notification = undefined;
+    const rect = anchor?.getBoundingClientRect();
+    const scroller = anchor ? scrollerOf(anchor)?.getBoundingClientRect() : null;
+    if (problemAnchorVisible(anchor) && rect && rect.bottom > Math.max(0, scroller?.top ?? 0)
+      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text);
+    else { popup.hide(); notification = ui.toast(text, 'bad'); }
+  };
+}
+
+/** A control can stay mounted while its page, drawer or disclosure is hidden. */
+function problemAnchorVisible(anchor: Element | null | undefined): anchor is Element {
+  if (!anchor?.isConnected || anchor.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  const win = anchor.ownerDocument.defaultView!;
+  for (let node: Element | null = anchor; node; node = node.parentElement) {
+    const style = win.getComputedStyle(node);
+    if ((node as HTMLElement).inert) return false;
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (node instanceof win.HTMLDetailsElement && !node.open && !node.querySelector('summary')?.contains(anchor)) return false;
+  }
+  return true;
+}
+
+/** A failed read, shown where its list would be, with a button that reads again; a retry never repeats a change. */
+export function listProblem(doc: Document, text: string, label: string, retry: () => Promise<unknown>): HTMLElement {
+  const box = doc.createElement('div'); box.className = 'list-problem'; box.setAttribute('role', 'status');
+  const message = doc.createElement('span'); message.textContent = text;
+  const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try { await retry(); }
+    catch (error) { message.textContent = error instanceof Error ? error.message : String(error); }
+    finally { button.disabled = false; }
+  });
+  box.append(message, button); return box;
 }

@@ -10,6 +10,9 @@ export interface Editing {
   name: string;
   entry: Detail['entry'];
   revision?: string;
+  /** The saved entry the edit started from: a save refused because the revision moved retries when the
+   * saved entry is still this one (the key changed, not the fields), and asks otherwise. */
+  base?: Detail['entry'];
   secretValue: string;
   raw: Record<string, string>;
 }
