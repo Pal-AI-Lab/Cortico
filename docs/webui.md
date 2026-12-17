@@ -105,6 +105,7 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `invokeBinary` 调用本面板的数据接口,`stream` 订阅推送。通过 `interval` / `timeout` / `frame` / `own`
 登记的资源在卸载时释放;`memo` 按页面和面板隔离本地状态,`guardLeave` 检查是否允许离开,
 `pickPath` 打开本机路径选择器,`setConfig` 写配置组,`mountSlot` 挂本页声明到某插槽的面板,
+端点编辑页里的面板还有 `saveConnection`(像操作员按「保存」那样保存正在编辑的端点),
 `ui` 提供界面组件(`sheet`、`table`、
 `log`、`toast`、`confirm`、`drawer`、`lightbox`、`promptInput`…)。面板不碰 `document.body`,不直连
 `/api/`,不用裸定时器。

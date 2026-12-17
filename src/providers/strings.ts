@@ -12,7 +12,7 @@ import { text as ru } from './strings.ru.ts';
 /** Validation errors that reach the WebUI as `{ error }` from the provider settings. */
 const zh = {
   profileObject: '模型配置必须是对象',
-  modelRequired: '模型名不能为空',
+  modelString: '模型名必须是字符串',
   thinkingBoolean: '推理开关必须是布尔值',
   tierUnsupported: (title: string) => `${title} 不支持该推理档位`,
   effortString: '推理强度必须是非空字符串',
@@ -42,13 +42,17 @@ const zh = {
   tiersObject: '服务档报价必须是对象',
   tierNameRequired: '服务档名不能为空',
   tierRules: '服务档报价需要规则对象',
-  timeWindowsUnsupported: '分时段价目由 provider 扩展在模块价目里声明,端点价目不接受 timeWindows',
+  windowsArray: 'timeWindows 必须是数组',
+  windowClock: '时段的起止时间要写成 HH:MM',
+  windowTimezone: '时段的时区不是有效的 IANA 时区名',
+  windowWeekdays: '时段的星期几要写成 1 到 7 的整数',
+  windowDates: '时段的排除日期要写成 YYYY-MM-DD',
   noModel: '未选模型',
   noSecret: (name: string) => `缺少密钥 ${name}`,
 };
 export const en: typeof zh = {
   profileObject: 'Model configuration must be an object',
-  modelRequired: 'Model name cannot be empty',
+  modelString: 'Model name must be a string',
   thinkingBoolean: 'Reasoning switch must be a boolean',
   tierUnsupported: (title: string) => `${title} does not support this reasoning tier`,
   effortString: 'Reasoning effort must be a non-empty string',
@@ -79,7 +83,11 @@ export const en: typeof zh = {
   tiersObject: 'Service tier pricing must be an object',
   tierNameRequired: 'Service tier name cannot be empty',
   tierRules: 'Service tier pricing needs a rules object',
-  timeWindowsUnsupported: 'Time-of-day pricing is declared by a provider extension in its module quote; endpoint pricing does not accept timeWindows',
+  windowsArray: 'timeWindows must be an array',
+  windowClock: "A time window's start and end are written HH:MM",
+  windowTimezone: "A time window's timezone is not a valid IANA zone name",
+  windowWeekdays: "A time window's weekdays are integers from 1 to 7",
+  windowDates: "A time window's excluded dates are written YYYY-MM-DD",
   noModel: 'No model selected',
   noSecret: (name: string) => `Missing secret ${name}`,
 };

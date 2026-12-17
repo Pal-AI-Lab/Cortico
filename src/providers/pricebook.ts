@@ -2,14 +2,13 @@ import { createHash } from 'node:crypto';
 import type { Request } from '../protocol/open-responses/index.ts';
 import type { LLMProviderEntry } from '../core/types.ts';
 import type { Language } from '../core/language.ts';
-import type { PriceSnapshot, PriceRule, PriceTable, PriceWindow } from '../core/generation.ts';
+import { clockMinutes, isCalendarDate, type PriceSnapshot, type PriceRule, type PriceTable, type PriceWindow } from '../core/generation.ts';
 import { text } from './strings.ts';
 
 export interface PriceDefinition extends PriceTable {
   models: string[];
   currency: string;
   basis: 'marginal' | 'equivalent';
-  /** A module declares its own time-of-day windows; `validatePrices` does not take them from an endpoint. */
   timeWindows?: PriceWindow[];
   source: string;
 }
@@ -29,7 +28,7 @@ export function quotePrices(entry: LLMProviderEntry, request: Request, at: Quote
   return [...byBasis.values()].map(definition => snapshotPrice(definition, at));
 }
 
-/** External configuration boundary for module-owned rate definitions. `language` picks the message wording. */
+/** External configuration boundary for an endpoint's own pricing. `language` picks the message wording. */
 export function validatePrices(value: unknown, language: Language = 'zh'): PriceDefinition[] {
   const S = text(language);
   if (!Array.isArray(value)) throw new Error(S.pricingArray);
@@ -54,13 +53,8 @@ export function validatePrices(value: unknown, language: Language = 'zh'): Price
       return { from: band.from, rules: rules(band.rules) };
     });
   };
-  return value.map(raw => {
-    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.models) || !raw.models.length || raw.models.some((model: unknown) => typeof model !== 'string' || !model.trim())) throw new Error(S.modelsRequired);
-    if (typeof raw.currency !== 'string' || !raw.currency.trim()) throw new Error(S.currencyRequired);
-    if (raw.basis !== 'marginal' && raw.basis !== 'equivalent') throw new Error(S.basisValue);
-    if (typeof raw.source !== 'string' || !raw.source.trim()) throw new Error(S.sourceRequired);
-    if (raw.timeWindows !== undefined) throw new Error(S.timeWindowsUnsupported);
-    const tiers: PriceDefinition['serviceTiers'] = {};
+  const table = (raw: any): PriceTable => {
+    const tiers: NonNullable<PriceTable['serviceTiers']> = {};
     if (raw.serviceTiers !== undefined) {
       if (!raw.serviceTiers || typeof raw.serviceTiers !== 'object' || Array.isArray(raw.serviceTiers)) throw new Error(S.tiersObject);
       for (const [tier, data] of Object.entries(raw.serviceTiers) as [string, any][]) {
@@ -69,7 +63,29 @@ export function validatePrices(value: unknown, language: Language = 'zh'): Price
         tiers[tier] = { rules: rules(data.rules), ...(data.inputBands ? { inputBands: bands(data.inputBands) } : {}) };
       }
     }
-    return { models: [...raw.models], currency: raw.currency.trim(), basis: raw.basis, source: raw.source.trim(), rules: rules(raw.rules),
-      ...(raw.inputBands ? { inputBands: bands(raw.inputBands) } : {}), ...(raw.serviceTiers ? { serviceTiers: tiers } : {}) };
+    return { rules: rules(raw.rules), ...(raw.inputBands ? { inputBands: bands(raw.inputBands) } : {}), ...(raw.serviceTiers ? { serviceTiers: tiers } : {}) };
+  };
+  const windows = (raw: unknown): PriceWindow[] => {
+    if (!Array.isArray(raw)) throw new Error(S.windowsArray);
+    return raw.map(window => {
+      if (!window || typeof window !== 'object' || typeof window.from !== 'string' || typeof window.to !== 'string'
+        || clockMinutes(window.from) === null || clockMinutes(window.to) === null) throw new Error(S.windowClock);
+      try { if (typeof window.timezone !== 'string') throw new Error(); new Intl.DateTimeFormat('en', { timeZone: window.timezone }); }
+      catch { throw new Error(S.windowTimezone); }
+      if (window.weekdays !== undefined && (!Array.isArray(window.weekdays) || !window.weekdays.length
+        || window.weekdays.some((day: unknown) => !Number.isInteger(day) || (day as number) < 1 || (day as number) > 7))) throw new Error(S.windowWeekdays);
+      if (window.exceptDates !== undefined && (!Array.isArray(window.exceptDates)
+        || window.exceptDates.some((date: unknown) => typeof date !== 'string' || !isCalendarDate(date)))) throw new Error(S.windowDates);
+      return { from: window.from, to: window.to, timezone: window.timezone, ...(window.weekdays ? { weekdays: [...window.weekdays] } : {}),
+        ...(window.exceptDates ? { exceptDates: [...window.exceptDates] } : {}), ...table(window) };
+    });
+  };
+  return value.map(raw => {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.models) || !raw.models.length || raw.models.some((model: unknown) => typeof model !== 'string' || !model.trim())) throw new Error(S.modelsRequired);
+    if (typeof raw.currency !== 'string' || !raw.currency.trim()) throw new Error(S.currencyRequired);
+    if (raw.basis !== 'marginal' && raw.basis !== 'equivalent') throw new Error(S.basisValue);
+    if (typeof raw.source !== 'string' || !raw.source.trim()) throw new Error(S.sourceRequired);
+    return { models: [...raw.models], currency: raw.currency.trim(), basis: raw.basis, source: raw.source.trim(), ...table(raw),
+      ...(raw.timeWindows !== undefined ? { timeWindows: windows(raw.timeWindows) } : {}) };
   });
 }

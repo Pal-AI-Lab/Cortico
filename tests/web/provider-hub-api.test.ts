@@ -26,7 +26,7 @@ it('connection APIs reject partial and stale saves, preserve protocol objects an
     const post = (path: string, body: unknown) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const entry = { kind: 'openai-responses-compat', baseUrl: 'https://example.invalid', spec: { model: 'test-model', thinking: false }, options: { extraHeaders: { 'X-Test': 'value' }, extraBody: { store: false } } };
     expect(((await (await fetch(base + '/api/providers')).json()) as ReturnType<ProviderHub['list']>).providers).toEqual([]);
-    const invalid = await post('/api/providers', { name: 'Alpha', entry: { ...entry, spec: undefined } });
+    const invalid = await post('/api/providers', { name: 'Alpha', entry: { ...entry, baseUrl: 'not a url' } });
     expect(invalid.status).toBe(400);
     expect(existsSync(join(root, 'Alpha'))).toBe(false);
     const created = await post('/api/providers', { name: 'Alpha', entry });

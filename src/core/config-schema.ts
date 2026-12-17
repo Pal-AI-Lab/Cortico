@@ -21,6 +21,8 @@ export interface ConfigProperty {
   maximum?: number;
   multipleOf?: number;
   enum?: string[];
+  /** 未设置时实际生效的取值,界面用它显示没设过的项;不会写进配置 */
+  default?: string | number | boolean;
   /** 2 元数组的元素声明 */
   items?: { type: 'integer' | 'number'; minimum?: number; maximum?: number };
   minItems?: number;

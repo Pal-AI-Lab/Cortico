@@ -17,6 +17,7 @@ import { connectionGroup } from './config.ts';
 import { instanceIsRunning } from '../../core/instance-lock.ts';
 import { CORE_DEFAULTS } from '../../core/config.ts';
 import { text } from './strings.ts';
+import { readLayout } from './layout.ts';
 
 function hubError(message: (S: ReturnType<typeof text>) => string, status?: number): LocalizedError {
   return new LocalizedError((language) => message(text(language)), status);
@@ -64,13 +65,17 @@ export class ProviderHub {
     if (typeof disk.activeProvider === 'string') this.config.activeProvider = disk.activeProvider;
   }
   moduleList(language: Language) {
-    return this.modules.map(module => ({ id: module.id, title: module.localize?.(language)?.title ?? module.title,
+    return this.modules.map(module => this.moduleInfo(module, language));
+  }
+  private moduleInfo(module: ProviderModule, language: Language) {
+    const sections = this.sections(module.id, language);
+    return { id: module.id, title: module.localize?.(language)?.title ?? module.title,
       description: module.localize?.(language)?.description ?? module.description ?? module.title, defaultBaseUrl: module.defaultBaseUrl ?? '',
       reasoningTiers: module.localize?.(language)?.reasoningTiers ?? module.reasoningTiers,
       effortSuggestions: module.effortSuggestions ?? [], serviceTiers: module.localize?.(language)?.serviceTiers ?? module.serviceTiers,
       temperatureNote: module.localize?.(language)?.temperatureNote ?? module.temperatureNote,
-      sections: this.sections(module.id, language),
-    }));
+      sections, layout: readLayout(this.settings.layout(module.id, language), sections).layout,
+    };
   }
   private moduleTitle(kind: string, language: Language): string {
     const module = this.modules.find(m => m.id === kind);
@@ -124,6 +129,15 @@ export class ProviderHub {
       config: this.groups(name, entry, language),
       quotes: entry.spec ? [{ model: entry.spec.model, quotes: this.quotes(entry) }] : [],
     };
+  }
+  /** The module's own rates for a draft entry's model, before the entry's `pricing` overrides them. */
+  defaultPrices(draft: LLMProviderEntry) {
+    if (!draft || typeof draft !== 'object' || typeof draft.kind !== 'string') throw hubError(S => S.bodyRequired);
+    const module = this.modules.find(module => module.id === draft.kind);
+    if (!module) throw hubError(S => S.moduleMissing);
+    const model = draft.spec?.model ?? '';
+    const at = { startedAt: new Date().toISOString(), requestedServiceTier: draft.serviceTier ?? null };
+    return { prices: (module.prices?.(draft, { model }, at) ?? []).filter(definition => definition.models.includes('*') || definition.models.includes(model)) };
   }
   private quotes(entry: LLMProviderEntry) {
     const module = this.modules.find(module => module.id === entry.kind);
@@ -203,7 +217,8 @@ export class ProviderHub {
       const module = this.modules.find(m => m.id === input.entry.kind);
       if (!module) throw hubError(S => S.moduleMissing);
       const requested = withTypedSecret(name, structuredClone(input.entry), input.secretValue);
-      if (!requested.spec?.model) throw hubError(S => S.modelMissing);
+      // a module that leaves the address out of its layout supplies it
+      if (!requested.baseUrl && module.defaultBaseUrl) requested.baseUrl = module.defaultBaseUrl;
       const entry = validateEntry(module, requested, language);
       const prefix = `providers.${name}.`;
       for (const group of this.groups(name, entry, language)) {
@@ -276,19 +291,27 @@ export class ProviderHub {
       if (name !== previous) this.activated(name);
     });
   }
-  delete(name: string, revision: string): void {
+  /** The module's `onDelete` runs before the endpoint's directory is removed; its failure does not stop the deletion. */
+  async delete(name: string, revision: string): Promise<void> {
+    const entry = this.locked(() => this.deletable(name, revision));
+    await this.modules.find(m => m.id === entry.kind)?.onDelete?.(name, entry, this.path(name)).catch(() => {});
     this.locked(() => {
-      if (!this.config.providers[name]) throw hubError(S => S.unknownInstance, 404);
-      this.checkRevision(name, revision);
-      const refs = this.references(name);
-      if (this.config.activeProvider === name || refs.length)
-        throw hubError(S => refs.length ? S.inUse(refs.map(file => dirname(file).split(/[\\/]/).at(-1)).join(', ')) : S.deleteActive, 409);
+      this.deletable(name, revision);
       const tomb = join(this.root, `.deleted-${randomUUID()}`);
       renameSync(this.path(name), tomb);
       this.registry.invalidate(name);
       delete this.config.providers[name];
       rmSync(tomb, { recursive: true, force: true });
     });
+  }
+  private deletable(name: string, revision: string): LLMProviderEntry {
+    const entry = this.config.providers[name];
+    if (!entry) throw hubError(S => S.unknownInstance, 404);
+    this.checkRevision(name, revision);
+    const refs = this.references(name);
+    if (this.config.activeProvider === name || refs.length)
+      throw hubError(S => refs.length ? S.inUse(refs.map(file => dirname(file).split(/[\\/]/).at(-1)).join(', ')) : S.deleteActive, 409);
+    return entry;
   }
   /**
    * Probe (`test`) or list models (`models`). Without `draft`, the saved endpoint's instance answers.
@@ -323,7 +346,7 @@ export class ProviderHub {
       // llamacpp 的 contextWindow(id) 按模型向服务发 /props 探测;它的列表已带探测过的窗口。
       return { models: entry.kind === 'llamacpp' ? models : withContextWindows(instance, models) };
     }
-    if (!entry.spec) throw hubError(S => S.modelMissing);
+    if (!entry.spec?.model) throw hubError(S => S.modelMissing);
     return this.settings.probeClient(registry.bind(name), entry.spec, language);
   }
 }
