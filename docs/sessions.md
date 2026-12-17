@@ -48,9 +48,14 @@ Cormini 一系的默认:64000 / 0.85 / 1/3;控制台页上下文圈的分母与�
 
 ## fork
 
-`ForkOptions { id, messages, tools?, stopWhen?, wrapUpHint?, capNote?, nudge? }` 创建临时 session，
+`ForkOptions { id, messages, signal?, tools?, stopWhen?, wrapUpHint?, capNote?, nudge? }` 创建临时 session，
 运行独立的工具循环。World 发起的认知任务（cognition）及 Persona 的梦、潜意识任务使用此接口。
 Core 记录并发数，WebUI「运行诊断 → 会话统计」显示各 session 的用量。
+
+Persona 可以用 `ForkOptions.signal` 取消一次 fork。信号只在本进程传递。
+fork 将信号交给模型和当前工具，等待在途调用结束，记录已返回的用量，跳过后续工具与补充轮，
+以信号的 reason 拒绝。已提交的外部操作无法撤销。只需单轮生成时，
+Persona 可以直接给 `CoreApi.llm.respond` 传 `signal`。
 
 ## 持久化
 

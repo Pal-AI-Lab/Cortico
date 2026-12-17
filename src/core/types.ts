@@ -494,6 +494,8 @@ export interface ForkOptions {
   id: string;
   /** 完整的初始上下文，由 Persona 构造。 */
   messages: ContextRecord[];
+  /** 取消当前生成和后续派发。已启动的工具通过 ctx.signal 协作退出。 */
+  signal?: AbortSignal;
   tools?: ToolDef[];
   /** 每次工具执行后检查；返回 true 时结束循环。 */
   stopWhen?: () => boolean;

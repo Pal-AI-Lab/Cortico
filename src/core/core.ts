@@ -339,6 +339,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
    * 记录并发数与用量；并发限制由 Persona 决定。
    */
   async spawnFork(opts: ForkOptions): Promise<string> {
+    opts.signal?.throwIfAborted();
     const decl = this.sessionDecls.get(opts.id);
     if (!decl) throw new Error(`未声明的session: ${opts.id}`);
     let observedMessages = opts.messages;
@@ -357,6 +358,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
         softRounds: decl.rounds().soft,
         log: this.log.child(`fork.${decl.id}`),
         blobs: { intern: (inputs) => this.internBlobs(inputs) },
+        signal: opts.signal,
         stopWhen: opts.stopWhen,
         wrapUpHint: opts.wrapUpHint,
         capNote: opts.capNote,

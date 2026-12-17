@@ -26,6 +26,7 @@ import {
   makeTmpDir,
   makeTool,
   textReply,
+  toolReply,
   sleep,
 } from './helpers.ts';
 
@@ -247,6 +248,39 @@ describe('认知外包 · 工具白名单(core 的机械校验)', () => {
     const theirs = await live.otherHost().cognition!.request({ brief: '别家的', tools: ['mc_goal'] });
     expect(mine).toEqual({ text: 'ok' });
     expect(theirs).toHaveProperty('error');
+  });
+});
+
+describe('Persona 取消 fork', () => {
+  it('第二轮等待首字时只撤回指定实例，同一声明的另一个 fork 正常完成', async () => {
+    live = await rig();
+    const { api, llm } = live;
+    const controller = new AbortController();
+    let entered!: () => void;
+    const secondRound = new Promise<void>(resolve => { entered = resolve; });
+    const chat = llm.chat.bind(llm);
+    llm.chat = async (...args) => {
+      if (llm.calls.length === 1) {
+        llm.blockUntilAbort = true;
+        entered();
+      }
+      return chat(...args);
+    };
+    const id = cognitionDecl.id;
+    const tool = makeTool('lookup', 'found');
+    llm.script(toolReply([{ name: tool.name }]), textReply('独立结果'));
+    const first = api.spawnFork({
+      id, tools: [tool], signal: controller.signal,
+      messages: records([{ role: 'user', content: '查询' }]),
+    });
+    await secondRound;
+    const other = api.spawnFork({ id, messages: records([{ role: 'user', content: '独立任务' }]) });
+    expect(api.sessionInfo(id).running).toBe(2);
+    controller.abort();
+    await expect(first).rejects.toBe(controller.signal.reason);
+    await expect(other).resolves.toBe('独立结果');
+    expect(api.sessionInfo(id).running).toBe(0);
+    expect(llm.calls[1].messages.some(m => m.role === 'tool' && m.content?.includes('found'))).toBe(true);
   });
 });
 

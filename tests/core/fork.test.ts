@@ -45,6 +45,43 @@ function toolTexts(seen: ChatMessage[][]): string[] {
   return last.filter((m) => m.role === 'tool').map((m) => m.content);
 }
 
+describe('fork 取消', () => {
+  it('已取消的请求不启动推理', async () => {
+    const llm = new ScriptedLLM(0);
+    const signal = AbortSignal.abort();
+    await expect(runForkLoop({
+      id: 'probe', llm, spec: SPEC, messages: [], tools: [], maxRounds: 1, log: nullLogger(), signal,
+    })).rejects.toBe(signal.reason);
+    expect(llm.round).toBe(0);
+  });
+
+  it('工具收到取消信号后等待回执，跳过后续工具与补充轮', async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const calls: string[] = [];
+    const llm = new ScriptedLLM(1);
+    const chat = llm.chat.bind(llm);
+    llm.chat = async (...args) => {
+      const reply = await chat(...args);
+      const first = reply.message.tool_calls?.[0];
+      if (first) reply.message.tool_calls!.push({ ...first, id: 'c2' });
+      return reply;
+    };
+    const tool: ToolDef = { ...touch, handler: async (_, ctx) => {
+      controller.abort();
+      await Promise.resolve();
+      calls.push(ctx.signal?.aborted ? 'cancelled' : 'active');
+      return 'done';
+    } };
+    await expect(runForkLoop({
+      id: 'probe', llm, spec: SPEC, messages: [], tools: [tool], maxRounds: 2, log: nullLogger(), signal,
+      nudge: { when: () => true, message: 'continue' },
+    })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toEqual(['cancelled']);
+    expect(llm.round).toBe(1);
+  });
+});
+
 describe('runForkLoop 回合契约', () => {
   it("收尾提醒出现在声明的 soft 轮", async () => {
     const llm = new ScriptedLLM(10);
