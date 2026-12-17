@@ -79,6 +79,12 @@ export interface WebUiPanelContext {
   setConfig(groupId: string, values: Record<string, ConfigValue>): Promise<string>;
 
   /**
+   * 端点编辑页挂的面板才有：保存正在编辑的端点，像操作员按了「保存」。成功为 true，之后编辑页按存下的
+   * 端点重画，本面板随之卸载重挂；校验不过或保存失败为 false，错误由编辑页指给操作员。
+   */
+  saveConnection?(): Promise<boolean>;
+
+  /**
    * 本面板的推送通道对应服务端 WebUiPageContribution.stream。连接中断后退避重连，unmount 同时终止连接与重连；已有推送的数据不另行轮询。
    */
   stream(handlers: WebUiStreamHandlers): WebUiStreamHandle;
