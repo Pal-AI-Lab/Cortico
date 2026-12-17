@@ -16,33 +16,8 @@ import { S } from './strings.ts';
 /** 连续输入的请求去抖间隔。 */
 const SAVE_DEBOUNCE_MS = 400;
 
-/** 一条属性的声明。字段与 `src/core/config-schema.ts` 的 `ConfigProperty` 同形。 */
-export interface ConfigProperty {
-  type?: string;
-  title?: string;
-  description?: string;
-  minimum?: number;
-  maximum?: number;
-  multipleOf?: number;
-  enum?: string[];
-  items?: { type?: string; minimum?: number; maximum?: number };
-  nullable?: boolean;
-  'x-scale'?: number;
-  'x-suffix'?: string;
-  'x-hot'?: boolean;
-  /** 打开或修改后会降低安全性;标题用警示色。 */
-  'x-warning'?: boolean;
-  'x-options'?: string;
-  'x-path'?: {
-    kind: 'file' | 'directory';
-    extensions?: string[];
-    recommendedDir?: string;
-  };
-  'x-download'?: {
-    href: string;
-    label?: string;
-  };
-}
+export type { ConfigProperty } from '../../../../core/config-schema.ts';
+import type { ConfigProperty } from '../../../../core/config-schema.ts';
 
 type OptionItem = { value: string; label: string };
 
@@ -320,7 +295,7 @@ export function configField(
   const itemType = prop.items?.type;
   if (prop.type === 'array' && (itemType === 'integer' || itemType === 'number')) {
     const scale = prop['x-scale'] || 1;
-    const spec = prop.items || {};
+    const spec: { minimum?: number; maximum?: number } = prop.items ?? {};
     const mk = (): HTMLInputElement => {
       const inp = ui.input({ type: 'number', onChange: changed });
       if (spec.minimum != null) inp.min = String(spec.minimum / scale);
