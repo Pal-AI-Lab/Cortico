@@ -1,20 +1,9 @@
 import type { ConfigGroup } from '../../core/config-schema.ts';
 import type { LLMProviderEntry } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
-import type { ConnectionEditorBlock, WebUiPanelDecl } from '../../web/shared/webui-protocol.ts';
+import type { WebUiPanelDecl } from '../../web/shared/webui-protocol.ts';
 import { text } from './strings.ts';
-import type { ConnectionField } from './types.ts';
-
-/**
- * The fields each editor block stands for, for a module without a layout. The protocol block also
- * holds the module's own request fields.
- */
-export const BLOCK_FIELDS: Record<ConnectionEditorBlock, readonly ConnectionField[]> = {
-  'connection-endpoint': ['baseUrl', 'key'],
-  'connection-model': ['model', 'reasoning', 'serviceTier', 'multimodal', 'temperature', 'maxTokens', 'contextWindow'],
-  'connection-pricing': ['pricing'],
-  'connection-protocol': ['secret'],
-};
+export { BLOCK_FIELDS } from '../../web/shared/webui-protocol.ts';
 
 /**
  * The editor's own sections with suggested wording. A module lists them among its panels,

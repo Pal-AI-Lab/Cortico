@@ -777,7 +777,8 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders();
     expect($$('h1', root)).toHaveLength(1);
     expect($('.provider-market', root).hidden).toBe(true);
-    expect(calls.some((call: Any) => call.url.startsWith('/api/extensions'))).toBe(false);
+    // the market loads with the page, so Settings knows when installs wait for a restart
+    expect(calls.some((call: Any) => call.url.startsWith('/api/extensions'))).toBe(true);
     await navigate(ctx, 'market');
     const market = $('.provider-market', root);
     expect($('.provider-settings', root).hidden).toBe(true);
@@ -800,18 +801,21 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders({ extensions: true, restart: true, supervised: true });
     await navigate(ctx, 'market');
     const market = $('.provider-market', root);
-    expect($('.extension-restart', market).hidden).toBe(false);
+    // the restart control waits in the provider editor under the type, not in the market
+    const restart = () => $('.provider-settings .connection-restart .extension-restart', root);
+    expect($('.extension-restart', market)).toBeNull();
+    expect(restart().hidden).toBe(false);
     const card = $('.extension-market-card', market);
     expect(card.textContent).toContain('gamma-prov');
     $('.extension-get', card).click(); await flush();
     expect($('.extension-detail').textContent).toContain('2.0.0');
     const drawer = $('.extension-detail');
-    button(drawer, '删除扩展').click(); await flush(); answer(false); await flush();
+    $('.extension-erase', drawer).click(); await flush(); answer(false); await flush();
     expect($('.extension-market-card', market)).not.toBeNull();
-    button(drawer, '删除扩展').click(); await flush(); answer(true); await flush();
+    $('.extension-erase', drawer).click(); await flush(); answer(true); await flush();
     expect($('.extension-market-card', market)).toBeNull();
     expect($('.extension-detail')).toBeNull();
-    expect($('.extension-restart', market).hidden).toBe(false);
+    expect(restart().hidden).toBe(false);
   });
   it('installs a provider from a catalog card and shows it under the installed filter', async () => {
     const hit = { ...HITS.hits[0], kind: 'provider', name: 'found-provider' };
@@ -825,7 +829,7 @@ describe('provider page tabs', () => {
     button($('.world-catalog-installation', market), '已安装').click(); await flush();
     expect($$('.extension-market-card', market)).toHaveLength(1);
     expect($('.extension-get', market).getAttribute('aria-label')).toBe('已安装');
-    expect($('.extension-restart', market).hidden).toBe(false);
+    expect($('.provider-settings .connection-restart .extension-restart', root).hidden).toBe(false);
   });
   it('restores the catalog scroll when search finishes while Settings is visible', async () => {
     stub(); const fetch = globalThis.fetch; let finish: Any;

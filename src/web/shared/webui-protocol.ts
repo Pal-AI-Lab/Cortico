@@ -69,6 +69,43 @@ export function isConnectionEditorBlock(name: unknown): name is ConnectionEditor
   return (CONNECTION_EDITOR_BLOCKS as readonly unknown[]).includes(name);
 }
 
+/**
+ * The endpoint fields the framework stores, by the names a layout places them under: `key` is the
+ * key's value (written to the endpoint's `.env`), `secret` the name of the variable holding it,
+ * `model`, `reasoning` (`thinking` with `reasoningEffort`), `temperature`, `maxTokens` and
+ * `contextWindow` live in `spec`; `maxRetryAfterMs` is the longest wait a retry honours.
+ */
+export const CONNECTION_FIELDS = ['baseUrl', 'key', 'secret', 'multimodal', 'model', 'reasoning', 'serviceTier', 'temperature', 'maxTokens', 'contextWindow', 'maxRetryAfterMs', 'pricing'] as const;
+export type ConnectionField = (typeof CONNECTION_FIELDS)[number];
+
+/**
+ * The fields each editor block stands for, for a module without a layout. The protocol block also
+ * holds the module's own request fields.
+ */
+export const BLOCK_FIELDS: Record<ConnectionEditorBlock, readonly ConnectionField[]> = {
+  'connection-endpoint': ['baseUrl', 'key'],
+  'connection-model': ['model', 'reasoning', 'serviceTier', 'multimodal', 'temperature', 'maxTokens', 'contextWindow'],
+  'connection-pricing': ['pricing'],
+  'connection-protocol': ['secret', 'maxRetryAfterMs'],
+};
+
+/**
+ * One entry of a layout group: a framework field, one of the module's own fields (the path under
+ * `options.`, as its `config()` declares it), one of its panels (by id, from `panels`), or a heading
+ * over the entries that follow it in the group.
+ */
+export type ConnectionLayoutItem = { field: ConnectionField } | { option: string } | { panel: string } | { caption: string };
+
+/** One group of the endpoint editor, its title in the WebUI language. */
+export interface ConnectionLayoutGroup {
+  /** Unique in the layout, `[a-z0-9-]`; the editor remembers a group's folding by it. */
+  id: string;
+  title: string;
+  /** Folded at first when false; open when left out. */
+  defaultOpen?: boolean;
+  items: readonly ConnectionLayoutItem[];
+}
+
 /** 构建脚本与服务端注册表共用的目录到 page id 映射。 */
 export function pageIdFor(kind: ContributingKind, name: string): string {
   return `${kind}:${name}`;
