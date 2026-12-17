@@ -6,6 +6,16 @@
 本例让两个请求各自创建一次临时 fork，用同一条 session 声明统计用量。
 两个请求独立结束，摘要没有操作工具。
 
+## 单轮生成与工具循环
+
+只需单轮无工具推理时，Persona 可以直接使用已有的模型客户端。例如，
+`api.llm.respond(request, { signal, onEvent })` 允许调用方撤回生成并观察流事件。
+信号和回调由 Persona 在本进程创建。进程间只传请求数据与最终结果。
+World 无法通过这次调用直接中断模型或接收中间事件。
+
+下面两个请求都使用已声明的 fork，便于查看同一声明下的在途实例数。
+其中一个请求允许使用工具，工具回执与后续轮次交由 Core 管理。
+
 ## Persona 侧
 
 在 `declareSessions()` 中注册临时 session，令 `persistent` 和 `receivesEvents` 均为

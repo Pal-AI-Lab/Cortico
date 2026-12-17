@@ -1,3 +1,4 @@
+import { responseRequest } from '../../src/protocol/open-responses/context-helpers.ts';
 import { records } from './fixture-protocol.ts';
 /**
  * 认知请求的工具归属、开关、并发统计与用量契约。
@@ -277,6 +278,29 @@ describe('认知外包 · 并发记账与用量归账', () => {
     await Promise.all([a, b]);
     await live.host().cognition!.request({ brief: '第三件' });
     expect(seen).toEqual([1, 2, 1]);
+  });
+
+  it('Persona 直接发出单轮请求时可在本地观察正文并独立撤回另一次生成', async () => {
+    live = await rig();
+    const { api, llm } = live;
+    const controller = new AbortController();
+    const request = responseRequest(activeSpec(makeCfg()), records([{ role: 'user', content: '摘要' }]));
+    llm.blockUntilAbort = true;
+    const held = api.llm.respond(request, { signal: controller.signal });
+    const text: string[] = [];
+    llm.script(textReply('完成'));
+    try {
+      await api.llm.respond(request, {
+        onEvent(event) {
+          if (event.type === 'response.output_text.delta') text.push(event.delta);
+        },
+      });
+      expect(text.join('')).toBe('完成');
+      expect(api.sessionInfo(cognitionDecl.id).running).toBe(0);
+    } finally {
+      controller.abort();
+      await expect(held).rejects.toMatchObject({ attempts: [{ outcome: 'aborted' }] });
+    }
   });
 
   it('同一 World 的操作可先于只读任务完成，两次 fork 的输入与工具独立', async () => {
