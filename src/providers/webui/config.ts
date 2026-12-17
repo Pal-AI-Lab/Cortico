@@ -1,10 +1,9 @@
 import type { ConfigGroup } from '../../core/config-schema.ts';
 import type { LLMProviderEntry } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
-import type { WebUiPanelDecl } from '../../web/shared/webui-protocol.ts';
+import type { ConnectionEditorBlock, WebUiPanelDecl } from '../../web/shared/webui-protocol.ts';
 import { text } from './strings.ts';
 import type { ConnectionField } from './types.ts';
-import type { ConnectionEditorBlock } from '../../web/shared/webui-protocol.ts';
 
 /**
  * The fields each editor block stands for, for a module without a layout. The protocol block also

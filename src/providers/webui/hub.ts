@@ -65,14 +65,17 @@ export class ProviderHub {
     if (typeof disk.activeProvider === 'string') this.config.activeProvider = disk.activeProvider;
   }
   moduleList(language: Language) {
-    return this.modules.map(module => ({ id: module.id, title: module.localize?.(language)?.title ?? module.title,
+    return this.modules.map(module => this.moduleInfo(module, language));
+  }
+  private moduleInfo(module: ProviderModule, language: Language) {
+    const sections = this.sections(module.id, language);
+    return { id: module.id, title: module.localize?.(language)?.title ?? module.title,
       description: module.localize?.(language)?.description ?? module.description ?? module.title, defaultBaseUrl: module.defaultBaseUrl ?? '',
       reasoningTiers: module.localize?.(language)?.reasoningTiers ?? module.reasoningTiers,
       effortSuggestions: module.effortSuggestions ?? [], serviceTiers: module.localize?.(language)?.serviceTiers ?? module.serviceTiers,
       temperatureNote: module.localize?.(language)?.temperatureNote ?? module.temperatureNote,
-      sections: this.sections(module.id, language),
-      ...layoutOf(this.settings.layout(module.id, language), this.sections(module.id, language)),
-    }));
+      sections, ...layoutOf(this.settings.layout(module.id, language), sections),
+    };
   }
   private moduleTitle(kind: string, language: Language): string {
     const module = this.modules.find(m => m.id === kind);
@@ -350,8 +353,8 @@ export class ProviderHub {
 
 /**
  * The module's layout as the browser gets it: groups and entries of the shapes `ConnectionLayoutItem`
- * names, panels among the page's own. An entry of another shape is left out; a module whose layout is
- * not a list has none.
+ * names, panels among the page's own. An entry of another shape, or a group whose id came before, is left
+ * out; a module whose layout is not a list has none.
  */
 function layoutOf(layout: unknown, panels: ReadonlyArray<{ id: string; builtin?: string }>): { layout?: ConnectionLayoutGroup[] } {
   if (!Array.isArray(layout)) return {};
@@ -364,7 +367,10 @@ function layoutOf(layout: unknown, panels: ReadonlyArray<{ id: string; builtin?:
       : text(value.option) ? { option: value.option }
       : text(value.panel) && own.has(value.panel) ? { panel: value.panel }
       : text(value.caption) ? { caption: value.caption } : null;
-  return { layout: layout.filter((group: any) => group && /^[a-z0-9-]+$/.test(group.id) && text(group.title) && Array.isArray(group.items)).map((group: any) => ({
+  const ids = new Set<string>();
+  // a group id the layout already used is left out with its group: the editor keys folding by it
+  const group = (value: any) => value && /^[a-z0-9-]+$/.test(value.id) && text(value.title) && Array.isArray(value.items) && !ids.has(value.id) && !!ids.add(value.id);
+  return { layout: layout.filter(group).map((group: any) => ({
     id: group.id, title: group.title, ...(typeof group.defaultOpen === 'boolean' ? { defaultOpen: group.defaultOpen } : {}),
     items: group.items.map(item).filter((value: ConnectionLayoutItem | null): value is ConnectionLayoutItem => value !== null),
   })) };

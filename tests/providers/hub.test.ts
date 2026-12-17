@@ -309,6 +309,10 @@ it('module list carries a module layout in its own order, leaving out entries it
     { id: 'link', title: 'Link', items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }, { field: 'nowhere' }] },
     { id: 'more', title: 'More', defaultOpen: false, items: [{ caption: 'Sampling' }, { field: 'temperature' }, { panel: 'probe' }, { panel: 'absent' }] },
     { id: 'Bad Id', title: 'Dropped', items: [] },
+    { id: 'link', title: 'Again', items: [{ field: 'model' }] },
+    // a group left out does not take its id from a later one
+    { id: 'tail', title: '', items: [] },
+    { id: 'tail', title: 'Tail', items: [{ field: 'contextWindow' }] },
   ];
   const module = { ...providerModule(entry.kind), id: 'fixture-laid-out', title: 'Fixture',
     webUi: () => ({ panels: [{ id: 'probe', title: 'Probe' }], layout }) } as never;
@@ -318,6 +322,7 @@ it('module list carries a module layout in its own order, leaving out entries it
   expect(hub.moduleList('en')[0]!.layout).toEqual([
     { id: 'link', title: 'Link', items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] },
     { id: 'more', title: 'More', defaultOpen: false, items: [{ caption: 'Sampling' }, { field: 'temperature' }, { panel: 'probe' }] },
+    { id: 'tail', title: 'Tail', items: [{ field: 'contextWindow' }] },
   ]);
   // the page itself carries no layout
   expect(settings.sources()[0]!.contribute('en')).not.toHaveProperty('layout');
