@@ -17,7 +17,7 @@ import { connectionGroup } from './config.ts';
 import { instanceIsRunning } from '../../core/instance-lock.ts';
 import { CORE_DEFAULTS } from '../../core/config.ts';
 import { text } from './strings.ts';
-import { CONNECTION_FIELDS, type ConnectionLayoutGroup, type ConnectionLayoutItem } from './types.ts';
+import { readLayout } from './layout.ts';
 
 function hubError(message: (S: ReturnType<typeof text>) => string, status?: number): LocalizedError {
   return new LocalizedError((language) => message(text(language)), status);
@@ -74,7 +74,7 @@ export class ProviderHub {
       reasoningTiers: module.localize?.(language)?.reasoningTiers ?? module.reasoningTiers,
       effortSuggestions: module.effortSuggestions ?? [], serviceTiers: module.localize?.(language)?.serviceTiers ?? module.serviceTiers,
       temperatureNote: module.localize?.(language)?.temperatureNote ?? module.temperatureNote,
-      sections, ...layoutOf(this.settings.layout(module.id, language), sections),
+      sections, layout: readLayout(this.settings.layout(module.id, language), sections).layout,
     };
   }
   private moduleTitle(kind: string, language: Language): string {
@@ -349,31 +349,6 @@ export class ProviderHub {
     if (!entry.spec?.model) throw hubError(S => S.modelMissing);
     return this.settings.probeClient(registry.bind(name), entry.spec, language);
   }
-}
-
-/**
- * The module's layout as the browser gets it: groups and entries of the shapes `ConnectionLayoutItem`
- * names, panels among the page's own. An entry of another shape, or a group whose id came before, is left
- * out; a module whose layout is not a list has none.
- */
-function layoutOf(layout: unknown, panels: ReadonlyArray<{ id: string; builtin?: string }>): { layout?: ConnectionLayoutGroup[] } {
-  if (!Array.isArray(layout)) return {};
-  const fields = new Set<string>(CONNECTION_FIELDS);
-  const own = new Set(panels.filter(panel => !panel.builtin).map(panel => panel.id));
-  const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
-  const item = (value: any): ConnectionLayoutItem | null =>
-    !value || typeof value !== 'object' ? null
-      : fields.has(value.field) ? { field: value.field }
-      : text(value.option) ? { option: value.option }
-      : text(value.panel) && own.has(value.panel) ? { panel: value.panel }
-      : text(value.caption) ? { caption: value.caption } : null;
-  const ids = new Set<string>();
-  // a group id the layout already used is left out with its group: the editor keys folding by it
-  const group = (value: any) => value && /^[a-z0-9-]+$/.test(value.id) && text(value.title) && Array.isArray(value.items) && !ids.has(value.id) && !!ids.add(value.id);
-  return { layout: layout.filter(group).map((group: any) => ({
-    id: group.id, title: group.title, ...(typeof group.defaultOpen === 'boolean' ? { defaultOpen: group.defaultOpen } : {}),
-    items: group.items.map(item).filter((value: ConnectionLayoutItem | null): value is ConnectionLayoutItem => value !== null),
-  })) };
 }
 
 /** A typed key with no variable name declared is stored under the name derived from the endpoint name. */

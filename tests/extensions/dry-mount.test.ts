@@ -168,6 +168,37 @@ describe("Provider 构造检查", () => {
     }
   });
 
+  it('layout 里放不下的条目和组逐条给出警告,不算失败;没放的框架字段不提', () => {
+    const webUi = () => ({
+      panels: [{ id: 'account', title: '账号' }],
+      layout: [
+        { id: 'connection', title: '连接', items: [{ field: 'modle' }, { panel: 'login' }, { panel: 'account' }, { field: 'model' }, 'model'] },
+        { id: 'Advanced', title: '高级', items: [] },
+        { id: 'connection', title: '又一个', items: [] },
+      ],
+    }) as never;
+    const report = dryMountProvider(module({ webUi }), { scratchDir, hasWebUiClient: true });
+    expect(report.failures).toEqual([]);
+    const warnings = report.warnings.join('\n');
+    expect(warnings).toContain('"modle" is not a framework field');
+    expect(warnings).toContain('panel "login" is not among webUi().panels');
+    expect(warnings).toContain('"model" is none of');
+    expect(warnings).toContain('layout group 2 "Advanced" needs an id of [a-z0-9-]');
+    expect(warnings).toContain('layout group 3 "connection" repeats an id');
+    expect(report.warnings).toHaveLength(5);
+  });
+
+  it('layout 引用 config() 没声明的选项是警告,声明了就不提', () => {
+    const group: ConfigGroup = {
+      id: 'llm.fixture.check.options', owner: 'provider:fixture',
+      schema: { type: 'object', title: '夹具', properties: { 'providers.check.options.protocol': { type: 'string', title: '协议' } } },
+    };
+    const webUi = () => ({ layout: [{ id: 'connection', title: '连接', items: [{ option: 'protocol' }, { option: 'region' }] }] });
+    const warnings = dryMountProvider(module({ config: () => [group], webUi }), { scratchDir }).warnings.join('\n');
+    expect(warnings).toContain('option "region" is not declared');
+    expect(warnings).not.toContain('option "protocol"');
+  });
+
   it('实例没有 client.respond() 是失败', () => {
     const report = dryMountProvider(module({ create: () => ({}) as never }), { scratchDir });
     expect(report.failures.join('\n')).toContain('client.respond()');
