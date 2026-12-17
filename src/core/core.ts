@@ -361,6 +361,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
         wrapUpHint: opts.wrapUpHint,
         capNote: opts.capNote,
         nudge: opts.nudge,
+        onPreview: opts.onPreview,
         track,
         observeMessages: (messages) => {
           observedMessages = messages;

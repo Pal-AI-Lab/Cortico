@@ -1,4 +1,4 @@
-import type { BlobInput, BlobRef, Logger, ModelSpec, ToolCallContext, ToolDef } from './types.ts';
+import type { BlobInput, BlobRef, ForkOptions, Logger, ModelSpec, ToolCallContext, ToolDef } from './types.ts';
 import type { SessionHandle } from './sessions.ts';
 import { withBlobLines } from './blobs.ts';
 import { message, functionResult, responseRecords, type ContextRecord } from '../protocol/open-responses/context.ts';
@@ -28,6 +28,7 @@ export interface ForkLoopOptions {
   wrapUpHint?: string;
   capNote?: string;
   nudge?: { when: (lastContent: string) => boolean; message: string };
+  onPreview?: ForkOptions['onPreview'];
   track?: SessionHandle;
   observeMessages?: (messages: ContextRecord[]) => void;
 }
@@ -42,6 +43,7 @@ export async function runForkLoop(opts: ForkLoopOptions): Promise<string> {
   const schemas = tools.map(({ name, description, parameters }) => ({ name, description, parameters }));
   const wrapUpAt = Math.min(Math.max(1, opts.softRounds ?? maxRounds - 1), Math.max(1, maxRounds - 1));
   const wrapUpHint = opts.wrapUpHint ?? 'Wrap up: give your conclusion next round, no more tool calls.';
+  let preview = opts.onPreview;
   let lastContent = '';
   const runRound = async (round: number): Promise<'done' | 'continue'> => {
     let draft = new ResponseAccumulator();
@@ -53,6 +55,15 @@ export async function runForkLoop(opts: ForkLoopOptions): Promise<string> {
         onEvent: event => {
           if (event.type === 'response.created') draft = new ResponseAccumulator();
           draft.accept(event);
+          if (preview) {
+            try {
+              if (event.type === 'response.created') preview({ kind: 'reset' });
+              if (event.type === 'response.output_text.delta') preview({ kind: 'delta', text: event.delta });
+            } catch (err) {
+              preview = undefined;
+              log.warn('正文预览接收器出错，停止推送', { err });
+            }
+          }
           const snapshot = draft.snapshot();
           if (snapshot) {
             observed.splice(settledLength, observed.length - settledLength, ...snapshot.output.map(item => ({ version: 2 as const, item, context: { responseId: snapshot.id } })));

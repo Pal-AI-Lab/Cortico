@@ -119,6 +119,60 @@ afterEach(async () => {
   live = null;
 });
 
+describe('Persona 观察 fork 的正文预览', () => {
+  it('在工具执行前收到首轮正文，第二轮重新开始，推理和工具参数不进入预览', async () => {
+    const events: unknown[] = [];
+    live = await rig();
+    const tool = makeTool('lookup', () => {
+      events.push('tool');
+      return 'found';
+    });
+    live.llm.script({
+      ...textReply('第一轮'), reasoning_content: '内部推理',
+      tool_calls: [{ id: 'call', type: 'function', function: { name: tool.name, arguments: '{"key":"value"}' } }],
+    }, textReply('完成'));
+    const result = await live.api.spawnFork({
+      id: cognitionDecl.id, tools: [tool],
+      messages: records([{ role: 'user', content: '开始' }]),
+      onPreview(event) { events.push(event); },
+    });
+    expect(result).toBe('完成');
+    expect(events).toEqual([
+      { kind: 'reset' }, { kind: 'delta', text: '第一轮' },
+      'tool',
+      { kind: 'reset' }, { kind: 'delta', text: '完成' },
+    ]);
+  });
+
+  it('预览接收器抛错不触发重试，也不改变最终结果', async () => {
+    live = await rig();
+    live.llm.script(textReply('完成'));
+    const seen: string[] = [];
+    const result = await live.api.spawnFork({
+      id: cognitionDecl.id, messages: records([{ role: 'user', content: '开始' }]),
+      onPreview(event) {
+        seen.push(event.kind);
+        throw new Error('closed');
+      },
+    });
+    expect(result).toBe('完成');
+    expect(seen).toEqual(['reset']);
+    expect(live.llm.calls).toHaveLength(1);
+  });
+
+  it('断流前可见的增量不会把失败改为成功', async () => {
+    live = await rig();
+    live.llm.emitBeforeThrow = [{ type: 'content', text: '片段' }];
+    live.llm.throwNext = new Error('interrupted');
+    const events: unknown[] = [];
+    await expect(live.api.spawnFork({
+      id: cognitionDecl.id, messages: records([{ role: 'user', content: '开始' }]),
+      onPreview(event) { events.push(event); },
+    })).rejects.toThrow('interrupted');
+    expect(events).toEqual([{ kind: 'reset' }, { kind: 'delta', text: '片段' }]);
+  });
+});
+
 describe('认知外包 · 注入与开关', () => {
   it("Persona 未提供实现时 WorldHost.cognition 为 undefined", async () => {
     live = await rig();
