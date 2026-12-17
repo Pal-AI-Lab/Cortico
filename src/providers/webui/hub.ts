@@ -17,6 +17,7 @@ import { connectionGroup } from './config.ts';
 import { instanceIsRunning } from '../../core/instance-lock.ts';
 import { CORE_DEFAULTS } from '../../core/config.ts';
 import { text } from './strings.ts';
+import { CONNECTION_FIELDS, type ConnectionLayoutGroup, type ConnectionLayoutItem } from './types.ts';
 
 function hubError(message: (S: ReturnType<typeof text>) => string, status?: number): LocalizedError {
   return new LocalizedError((language) => message(text(language)), status);
@@ -70,6 +71,7 @@ export class ProviderHub {
       effortSuggestions: module.effortSuggestions ?? [], serviceTiers: module.localize?.(language)?.serviceTiers ?? module.serviceTiers,
       temperatureNote: module.localize?.(language)?.temperatureNote ?? module.temperatureNote,
       sections: this.sections(module.id, language),
+      ...layoutOf(this.settings.layout(module.id, language), this.sections(module.id, language)),
     }));
   }
   private moduleTitle(kind: string, language: Language): string {
@@ -212,6 +214,8 @@ export class ProviderHub {
       const module = this.modules.find(m => m.id === input.entry.kind);
       if (!module) throw hubError(S => S.moduleMissing);
       const requested = withTypedSecret(name, structuredClone(input.entry), input.secretValue);
+      // a module that leaves the address out of its layout supplies it
+      if (!requested.baseUrl && module.defaultBaseUrl) requested.baseUrl = module.defaultBaseUrl;
       const entry = validateEntry(module, requested, language);
       const prefix = `providers.${name}.`;
       for (const group of this.groups(name, entry, language)) {
@@ -342,6 +346,28 @@ export class ProviderHub {
     if (!entry.spec?.model) throw hubError(S => S.modelMissing);
     return this.settings.probeClient(registry.bind(name), entry.spec, language);
   }
+}
+
+/**
+ * The module's layout as the browser gets it: groups and entries of the shapes `ConnectionLayoutItem`
+ * names, panels among the page's own. An entry of another shape is left out; a module whose layout is
+ * not a list has none.
+ */
+function layoutOf(layout: unknown, panels: ReadonlyArray<{ id: string; builtin?: string }>): { layout?: ConnectionLayoutGroup[] } {
+  if (!Array.isArray(layout)) return {};
+  const fields = new Set<string>(CONNECTION_FIELDS);
+  const own = new Set(panels.filter(panel => !panel.builtin).map(panel => panel.id));
+  const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
+  const item = (value: any): ConnectionLayoutItem | null =>
+    !value || typeof value !== 'object' ? null
+      : fields.has(value.field) ? { field: value.field }
+      : text(value.option) ? { option: value.option }
+      : text(value.panel) && own.has(value.panel) ? { panel: value.panel }
+      : text(value.caption) ? { caption: value.caption } : null;
+  return { layout: layout.filter((group: any) => group && /^[a-z0-9-]+$/.test(group.id) && text(group.title) && Array.isArray(group.items)).map((group: any) => ({
+    id: group.id, title: group.title, ...(typeof group.defaultOpen === 'boolean' ? { defaultOpen: group.defaultOpen } : {}),
+    items: group.items.map(item).filter((value: ConnectionLayoutItem | null): value is ConnectionLayoutItem => value !== null),
+  })) };
 }
 
 /** A typed key with no variable name declared is stored under the name derived from the endpoint name. */

@@ -302,4 +302,29 @@ it('module list carries the editor sections of each module in its declared order
     const declared = settings.sources().find(source => source.id === `llm:${module.id}`)!.contribute('en')!.panels!;
     expect(module.sections.map(section => section.defaultOpen)).toEqual(declared.map(panel => panel.defaultOpen));
   }
+  expect(hub.moduleList('en').every(module => module.layout === undefined)).toBe(true);
+});
+it('module list carries a module layout in its own order, leaving out entries it cannot place', () => {
+  const layout = [
+    { id: 'link', title: 'Link', items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }, { field: 'nowhere' }] },
+    { id: 'more', title: 'More', defaultOpen: false, items: [{ caption: 'Sampling' }, { field: 'temperature' }, { panel: 'probe' }, { panel: 'absent' }] },
+    { id: 'Bad Id', title: 'Dropped', items: [] },
+  ];
+  const module = { ...providerModule(entry.kind), id: 'fixture-laid-out', title: 'Fixture',
+    webUi: () => ({ panels: [{ id: 'probe', title: 'Probe' }], layout }) } as never;
+  const { cfg, registry, file, root } = fixture();
+  const settings = new ProviderSettings(cfg, registry, file, root, [module]);
+  const hub = new ProviderHub(cfg, registry, settings, file, root, [module]);
+  expect(hub.moduleList('en')[0]!.layout).toEqual([
+    { id: 'link', title: 'Link', items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] },
+    { id: 'more', title: 'More', defaultOpen: false, items: [{ caption: 'Sampling' }, { field: 'temperature' }, { panel: 'probe' }] },
+  ]);
+  // the page itself carries no layout
+  expect(settings.sources()[0]!.contribute('en')).not.toHaveProperty('layout');
+});
+it('fills a missing address from the module default when saving', () => {
+  const module = { ...providerModule(entry.kind), id: 'fixture-addressed', title: 'Fixture', defaultBaseUrl: 'https://default.test/v1' };
+  const { cfg, registry, settings, file, root } = fixture();
+  const hub = new ProviderHub(cfg, registry, settings, file, root, [module]);
+  expect(hub.save(null, { name: 'Plan', entry: { ...entry, kind: module.id, baseUrl: '' } }, 'en').entry.baseUrl).toBe('https://default.test/v1');
 });

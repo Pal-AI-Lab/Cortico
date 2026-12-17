@@ -3,10 +3,24 @@ import type { LLMProviderEntry } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
 import type { WebUiPanelDecl } from '../../web/shared/webui-protocol.ts';
 import { text } from './strings.ts';
+import type { ConnectionField } from './types.ts';
+import type { ConnectionEditorBlock } from '../../web/shared/webui-protocol.ts';
 
 /**
- * The editor's own sections with their default wording. A module lists them among its panels,
- * in the order its workflow wants, and may override title and description.
+ * The fields each editor block stands for, for a module without a layout. The protocol block also
+ * holds the module's own request fields.
+ */
+export const BLOCK_FIELDS: Record<ConnectionEditorBlock, readonly ConnectionField[]> = {
+  'connection-endpoint': ['baseUrl', 'key'],
+  'connection-model': ['model', 'reasoning', 'serviceTier', 'multimodal', 'temperature', 'maxTokens', 'contextWindow'],
+  'connection-pricing': ['pricing'],
+  'connection-protocol': ['secret'],
+};
+
+/**
+ * The editor's own sections with suggested wording. A module lists them among its panels,
+ * in the order its workflow wants, and may override title and description; an editor may use
+ * titles of its own.
  */
 export function connectionBlocks(language: Language): Record<'endpoint' | 'model' | 'pricing' | 'protocol', WebUiPanelDecl> {
   const S = text(language);
