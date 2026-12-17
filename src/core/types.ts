@@ -668,8 +668,6 @@ export interface PushOptions {
  * Core 校验请求工具、转交请求方身份并统计并发数。World 自带模型的调用不经过此接口。
  */
 export interface CognitionRequest {
-  /** 撤回本次请求。Persona 可将信号传给 spawnFork。 */
-  signal?: AbortSignal;
   /** 任务说明；不指定身份、模型或执行预算。 */
   brief: string;
   /**

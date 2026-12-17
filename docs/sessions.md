@@ -52,10 +52,10 @@ Cormini 一系的默认:64000 / 0.85 / 1/3;控制台页上下文圈的分母与�
 运行独立的工具循环。World 发起的认知任务（cognition）及 Persona 的梦、潜意识任务使用此接口。
 Core 记录并发数，WebUI「运行诊断 → 会话统计」显示各 session 的用量。
 
-World 可用 `CognitionRequest.signal` 撤回一次请求。已撤回的请求不会进入 Persona。
-处理期间撤回时，Core 等待 Persona 退出，向 World 返回 `{ error: 'cognition request cancelled' }`。
-Persona 可以把信号传给 `spawnFork`。fork 将信号交给模型和工具，等待在途调用结束并记录用量，
-跳过后续派发，以信号的 reason 拒绝。已提交的外部操作无法撤销。
+Persona 可以用 `ForkOptions.signal` 取消一次 fork。信号只在本进程传递。
+fork 将信号交给模型和当前工具，等待在途调用结束，记录已返回的用量，跳过后续工具与补充轮，
+以信号的 reason 拒绝。已提交的外部操作无法撤销。只需单轮生成时，
+Persona 可以直接给 `CoreApi.llm.respond` 传 `signal`。
 
 ## 持久化
 

@@ -26,6 +26,7 @@ import {
   makeTmpDir,
   makeTool,
   textReply,
+  toolReply,
   sleep,
 } from './helpers.ts';
 
@@ -250,48 +251,36 @@ describe('认知外包 · 工具白名单(core 的机械校验)', () => {
   });
 });
 
-describe('认知请求的取消边界', () => {
-  it('入队前取消的请求不交给 Persona，忽略取消的实现也不能返回过期正文', async () => {
+describe('Persona 取消 fork', () => {
+  it('第二轮等待首字时只撤回指定实例，同一声明的另一个 fork 正常完成', async () => {
+    live = await rig();
+    const { api, llm } = live;
     const controller = new AbortController();
-    const seen: string[] = [];
-    live = await rig({
-      async request(req) {
-        seen.push(req.brief);
-        controller.abort();
-        return { text: '旧结果' };
-      },
+    let entered!: () => void;
+    const secondRound = new Promise<void>(resolve => { entered = resolve; });
+    const chat = llm.chat.bind(llm);
+    llm.chat = async (...args) => {
+      if (llm.calls.length === 1) {
+        llm.blockUntilAbort = true;
+        entered();
+      }
+      return chat(...args);
+    };
+    const id = cognitionDecl.id;
+    const tool = makeTool('lookup', 'found');
+    llm.script(toolReply([{ name: tool.name }]), textReply('独立结果'));
+    const first = api.spawnFork({
+      id, tools: [tool], signal: controller.signal,
+      messages: records([{ role: 'user', content: '查询' }]),
     });
-    const host = live.host().cognition!;
-    await expect(host.request({ brief: 'A', signal: controller.signal })).resolves.toHaveProperty('error');
-    await expect(host.request({ brief: 'B', signal: controller.signal })).resolves.toHaveProperty('error');
-    expect(seen).toEqual(['A']);
-  });
-
-  it('同一声明下只取消等待首个增量的 fork，两个计数均在退出时恢复', async () => {
-    const counts: number[] = [];
-    live = await rig({
-      async request(req, ctx) {
-        counts.push(ctx.running);
-        const text = await live!.api.spawnFork({
-          id: cognitionDecl.id, messages: records([{ role: 'user', content: req.brief }]),
-          signal: req.signal,
-        });
-        return { text };
-      },
-    });
-    const host = live.host().cognition!;
-    const controller = new AbortController();
-    live.llm.blockUntilAbort = true;
-    live.llm.script(textReply('B'), textReply('C'));
-    const first = host.request({ brief: 'A', signal: controller.signal });
-    const second = host.request({ brief: 'B' });
-    expect(live.api.sessionInfo(cognitionDecl.id).running).toBe(2);
+    await secondRound;
+    const other = api.spawnFork({ id, messages: records([{ role: 'user', content: '独立任务' }]) });
+    expect(api.sessionInfo(id).running).toBe(2);
     controller.abort();
-    await expect(first).resolves.toEqual({ error: 'cognition request cancelled' });
-    await expect(second).resolves.toEqual({ text: 'B' });
-    expect(live.api.sessionInfo(cognitionDecl.id).running).toBe(0);
-    await expect(host.request({ brief: 'C' })).resolves.toEqual({ text: 'C' });
-    expect(counts).toEqual([1, 2, 1]);
+    await expect(first).rejects.toBe(controller.signal.reason);
+    await expect(other).resolves.toBe('独立结果');
+    expect(api.sessionInfo(id).running).toBe(0);
+    expect(llm.calls[1].messages.some(m => m.role === 'tool' && m.content?.includes('found'))).toBe(true);
   });
 });
 

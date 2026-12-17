@@ -387,8 +387,6 @@ export class Core<C extends CoreConfig = CoreConfig> {
     return {
       request: async (req: CognitionRequest): Promise<CognitionResult> => {
         if (!active()) return { error: HOST_LIFECYCLE_ENDED };
-        const cancelled = { error: 'cognition request cancelled' };
-        if (req?.signal?.aborted) return cancelled;
         const brief = typeof req?.brief === 'string' ? req.brief.trim() : '';
         if (!brief) return { error: 'cognition request has no brief: the World must state what to think about' };
         const own = new Set(mod.tools().map((t) => t.name));
@@ -406,10 +404,8 @@ export class Core<C extends CoreConfig = CoreConfig> {
         const running = (this.cognitionRunning.get(mod.id) ?? 0) + 1;
         this.cognitionRunning.set(mod.id, running);
         try {
-          const result = await impl.request({ ...req, brief }, { worldId: mod.id, tools, running });
-          return req.signal?.aborted ? cancelled : result;
+          return await impl.request({ ...req, brief }, { worldId: mod.id, tools, running });
         } catch (e) {
-          if (req.signal?.aborted) return cancelled;
           // Persona 异常转换为请求错误，返回 World。
           log.warn('认知请求受理失败', { err: e });
           return { error: e instanceof Error ? e.message : String(e) };
