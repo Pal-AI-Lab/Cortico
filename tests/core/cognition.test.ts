@@ -1,3 +1,4 @@
+import { responseRequest } from '../../src/protocol/open-responses/context-helpers.ts';
 import { records } from './fixture-protocol.ts';
 /**
  * 认知请求的工具归属、开关、并发统计与用量契约。
@@ -277,6 +278,75 @@ describe('认知外包 · 并发记账与用量归账', () => {
     await Promise.all([a, b]);
     await live.host().cognition!.request({ brief: '第三件' });
     expect(seen).toEqual([1, 2, 1]);
+  });
+
+  it('Persona 直接发出单轮请求时可在本地观察正文并独立撤回另一次生成', async () => {
+    live = await rig();
+    const { api, llm } = live;
+    const controller = new AbortController();
+    const request = responseRequest(activeSpec(makeCfg()), records([{ role: 'user', content: '摘要' }]));
+    llm.blockUntilAbort = true;
+    const held = api.llm.respond(request, { signal: controller.signal });
+    const text: string[] = [];
+    llm.script(textReply('完成'));
+    try {
+      await api.llm.respond(request, {
+        onEvent(event) {
+          if (event.type === 'response.output_text.delta') text.push(event.delta);
+        },
+      });
+      expect(text.join('')).toBe('完成');
+      expect(api.sessionInfo(cognitionDecl.id).running).toBe(0);
+    } finally {
+      controller.abort();
+      await expect(held).rejects.toMatchObject({ attempts: [{ outcome: 'aborted' }] });
+    }
+  });
+
+  it('同一 World 的操作可先于只读任务完成，两次 fork 的输入与工具独立', async () => {
+    live = await rig({
+      async request(req, ctx) {
+        const text = await live!.api.spawnFork({
+          id: cognitionDecl.id,
+          messages: records([{ role: 'user', content: req.brief }]),
+          tools: ctx.tools,
+        });
+        return { text };
+      },
+    });
+    const { llm, api } = live;
+    const host = live.host().cognition!;
+    let release!: () => void;
+    let entered!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const chat = llm.chat.bind(llm);
+    llm.chat = async (...args) => {
+      const result = await chat(...args);
+      if (result.message.content === '摘要') {
+        entered();
+        await hold;
+      }
+      return result;
+    };
+    llm.script(textReply('摘要'), textReply('选择'));
+    const summary = host.request({ brief: '总结公开记录' });
+    try {
+      await started;
+      const choice = host.request({ brief: '检查候选项', tools: ['mc_goal'] });
+      expect(api.sessionInfo(cognitionDecl.id).running).toBe(2);
+      await expect(choice).resolves.toEqual({ text: '选择' });
+      expect(api.sessionInfo(cognitionDecl.id).running).toBe(1);
+      const [background, foreground] = llm.calls;
+      expect(background.messages.map(m => m.content)).toEqual(['总结公开记录']);
+      expect(background.tools ?? []).toEqual([]);
+      expect(foreground.messages.map(m => m.content)).toEqual(['检查候选项']);
+      expect(foreground.tools?.map(t => t.name)).toEqual(['mc_goal']);
+    } finally {
+      release();
+    }
+    await expect(summary).resolves.toEqual({ text: '摘要' });
+    expect(api.sessionInfo(cognitionDecl.id).running).toBe(0);
   });
 
   it('人格实现走 spawnFork:工具装进 fork,用量归到它自己的声明上', async () => {
