@@ -27,6 +27,7 @@ import type {
   ExtensionRisk,
   GithubDeviceCode,
   MarketArticleBlock,
+  MarketCategory,
   MarketFeed,
   MarketShelf,
   MarketShelfStyle,
@@ -110,6 +111,8 @@ interface RulesFile {
   schema: number;
   official: { maintainers: string[]; githubOwners: string[] };
   tags: Record<string, { style?: MarketTag['style']; label: IndexText; hint: IndexText }>;
+  /** 市场的类别，按显示顺序:带其中任一个标签的包就在这个类别里 */
+  categories?: Record<string, { tags: string[]; label: IndexText; hint: IndexText }>;
   certified?: string[];
   newDays?: number;
   blocked?: { packages?: Record<string, IndexText>; publishers?: Record<string, IndexText> };
@@ -530,6 +533,7 @@ export class ExtensionMarket {
       hits,
       index: {
         tags: this.vocabulary(rules, language),
+        categories: this.categories(rules, language),
         ...(rules.newDays !== undefined ? { newDays: rules.newDays } : {}),
         window: stats.window,
         ...(stale ? { stale } : {}),
@@ -788,6 +792,15 @@ export class ExtensionMarket {
     return Object.fromEntries(Object.entries(rules.tags).map(([id, tag]) => [id, {
       label: pick(language, tag.label), hint: pick(language, tag.hint), ...(tag.style ? { style: tag.style } : {}),
     }]));
+  }
+
+  /** 类别按语言取好名字与说明;`all`、`other` 是客户端自己的，格式不对的跳过。 */
+  private categories(rules: RulesFile, language: Language): MarketCategory[] {
+    return Object.entries(rules.categories ?? {}).flatMap(([id, c]) => {
+      const tags = strings(c?.tags);
+      if (id === 'all' || id === 'other' || !tags.length || !c.label || !c.hint) return [];
+      return [{ id, label: pick(language, c.label), hint: pick(language, c.hint), tags }];
+    });
   }
 
   private readJsonFile<T>(name: string): T | null {

@@ -119,6 +119,11 @@ const RULES = {
     plain: { label: bi('普通', 'Plain'), hint: bi('普通说明', 'Plain hint') },
     red: { style: 'warning', label: { ...bi('红', 'Red'), ja: '赤' }, hint: { ...bi('红说明', 'Red hint'), ja: '赤の説明' } },
   },
+  categories: {
+    games: { tags: ['plain'], label: { ...bi('游戏', 'Games'), ja: 'ゲーム' }, hint: bi('一起玩', 'Play') },
+    other: { tags: ['plain'], label: bi('客户端的', 'Client'), hint: bi('', '') },
+    broken: { label: bi('坏', 'Broken'), hint: bi('', '') },
+  },
   certified: ['cortico-world-a'],
   newDays: 14,
   blocked: { packages: { 'cortico-world-bad': bi('恶意代码', 'Malicious code') }, publishers: { villain: bi('冒名', 'Impersonation') } },
@@ -214,10 +219,13 @@ describe('市场列表', () => {
       supersededBy: 'cortico-world-a2', rating: { up: 3, down: 1, comments: 2, discussion: 'https://github.com/Pal-AI-Lab/cortico-extensions/discussions/7' },
     });
     expect(hits[1]).toMatchObject({ description: '', installed: false });
-    expect(index).toEqual({ tags: { blue: { label: 'Blue', hint: 'Blue hint', style: 'official' }, plain: { label: 'Plain', hint: 'Plain hint' }, red: { label: 'Red', hint: 'Red hint', style: 'warning' } }, newDays: 14, window: WINDOW });
+    expect(index).toEqual({ tags: { blue: { label: 'Blue', hint: 'Blue hint', style: 'official' }, plain: { label: 'Plain', hint: 'Plain hint' }, red: { label: 'Red', hint: 'Red hint', style: 'warning' } },
+      categories: [{ id: 'games', label: 'Games', hint: 'Play', tags: ['plain'] }], newDays: 14, window: WINDOW });
     expect((await market.list('world', search, NONE, 'zh')).hits[0]).toMatchObject({ displayName: '甲', description: '读甲。' });
     expect((await market.list('world', search, NONE, 'zh-Hant')).hits[0]).toMatchObject({ displayName: 'A' });
     expect((await market.list('world', search, NONE, 'ja')).index.tags.red).toEqual({ label: '赤', hint: '赤の説明', style: 'warning' });
+    // 类别按语言取名字;`other` 是客户端自己的，没有标签的读不出，都跳过
+    expect((await market.list('world', search, NONE, 'ja')).index.categories).toEqual([{ id: 'games', label: 'ゲーム', hint: 'Play', tags: ['plain'] }]);
     expect((await market.list('provider', search, NONE, 'en')).hits.map((h) => h.name)).toEqual(['cortico-provider-p']);
     expect(market.blocked('cortico-world-bad', 'zh')).toBe('恶意代码');
   });

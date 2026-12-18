@@ -361,10 +361,20 @@ export interface MarketTag {
   style?: 'official' | 'notice' | 'warning';
 }
 
+/** 市场的一个类别：带 `tags` 里任一个标签的包在这个类别里。名称与说明按请求语言。 */
+export interface MarketCategory {
+  id: string;
+  label: string;
+  hint: string;
+  tags: string[];
+}
+
 /** 搜索回应里的官方索引;读不到时 `tags` 为空,`error` 是原因。 */
 export interface MarketIndex {
   /** 按词表顺序 */
   tags: Record<string, MarketTag>;
+  /** 按显示顺序;读不到索引时缺席 */
+  categories?: MarketCategory[];
   /** 「新品」算首次发布后多少天 */
   newDays?: number;
   error?: string;

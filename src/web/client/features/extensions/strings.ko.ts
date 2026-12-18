@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   addToLibrary: "내 World에 추가",
   filterSidebar: "필터",
   catalogCategory: "카테고리",
-  catalogCategories: {"all": "전체", "chat": "채팅·소셜", "game": "게임 플레이", "streaming": "방송", "companion": "네 곁에", "media": "음성·영상", "creative": "예술 창작", "web": "인터넷 서핑", "computer": "컴퓨터·앱", "diagnostics": "진단·관리", "other": "기타"},
+  catalogCategories: {"all": "전체", "other": "기타"},
   tagGroups: {"badges": "추천", "series": "시리즈", "cautions": "주의 사항"},
   manual: '수동 설치',
   refresh: '↻ 새로 고침',

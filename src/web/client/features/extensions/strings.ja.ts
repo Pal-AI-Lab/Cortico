@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   addToLibrary: "自分の World に追加",
   filterSidebar: "絞り込み",
   catalogCategory: "カテゴリ",
-  catalogCategories: {"all": "すべて", "chat": "チャット・SNS", "game": "ゲームプレイ", "streaming": "配信", "companion": "そばにいる", "media": "音声・動画", "creative": "アート制作", "web": "ネットサーフィン", "computer": "PC・アプリ", "diagnostics": "診断・保守", "other": "その他"},
+  catalogCategories: {"all": "すべて", "other": "その他"},
   tagGroups: {"badges": "おすすめ", "series": "シリーズ", "cautions": "注意事項"},
   manual: '手動インストール',
   refresh: '↻ 更新',
