@@ -456,7 +456,8 @@ export class ExtensionMarket {
   private readonly log: Logger;
   private readonly fetch: typeof fetch;
   /** 最近一次读到的一代与读到的时间;来自网络或缓存文件 */
-  private current: { generation: Generation; atMs: number } | null = null;
+  /** 当前用的一代;`stale` 是最近一次读失败的原因，失败后续用的这段时间里每个请求都带上它 */
+  private current: { generation: Generation; atMs: number; stale?: unknown } | null = null;
   /** 正在读的那一次,同时来的请求共用 */
   private reading: Promise<{ generation: Generation; stale?: unknown }> | null = null;
   /** 帖子标题(包名) → 节点 id 与网址 */
@@ -813,7 +814,7 @@ export class ExtensionMarket {
   }
 
   /** 缓存文件里的一代;没有或格式不认识时 null。 */
-  private cached(): { generation: Generation; atMs: number } | null {
+  private cached(): { generation: Generation; atMs: number; stale?: unknown } | null {
     try {
       const generation = this.readJsonFile<Generation>(GENERATION_CACHE_FILE);
       if (generation?.pointer.schema !== SCHEMA) return null;
@@ -827,7 +828,7 @@ export class ExtensionMarket {
    */
   private load(language?: 'zh' | 'en'): Promise<{ generation: Generation; stale?: unknown }> {
     const kept = this.current ??= this.cached();
-    if (kept && Date.now() - kept.atMs < POINTER_CACHE_MS) return Promise.resolve({ generation: kept.generation });
+    if (kept && Date.now() - kept.atMs < POINTER_CACHE_MS) return Promise.resolve({ generation: kept.generation, ...(kept.stale === undefined ? {} : { stale: kept.stale }) });
     return this.reading ??= (async () => {
       try {
         const generation = await this.fetchGeneration(kept?.generation, language);
@@ -838,8 +839,8 @@ export class ExtensionMarket {
       } catch (err) {
         if (!kept) throw err;
         this.log.warn('扩展市场数据读取失败,用上次读到的', { error: err instanceof Error ? err.message : String(err) });
-        // 失败也续一段时间,免得每个请求都等一次超时
-        this.current = { generation: kept.generation, atMs: Date.now() };
+        // 失败也续一段时间,免得每个请求都等一次超时;这段时间里的请求都带着这次的原因
+        this.current = { generation: kept.generation, atMs: Date.now(), stale: err };
         return { generation: kept.generation, stale: err };
       } finally {
         this.reading = null;

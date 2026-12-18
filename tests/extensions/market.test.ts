@@ -332,6 +332,8 @@ describe('市场列表', () => {
     expect(hits.map((h) => h.name)).toEqual(['cortico-world-a', '@scope/cortico-world-x']);
     expect(index.stale).toContain('pal-ai-lab.github.io: fetch failed');
     expect(index.error).toBeUndefined();
+    // 失败后续用缓存的这段时间里，后面的请求也带着原因，不会看起来像新数据
+    expect((await offline.list('world', npmSearch(), NONE, 'en')).index.stale).toContain('pal-ai-lab.github.io: fetch failed');
   });
 
   it('格式版本不认识时当作读不到;配了源时读它,空串恢复 GitHub Pages', async () => {
