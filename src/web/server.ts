@@ -186,8 +186,10 @@ export interface ExtensionInfo {
   state: 'loaded' | 'failed' | 'pending-restart' | 'removed' | 'idle';
   /** 本机 package.json 里的详情字段(显示名、许可证、链接、依赖…),与 npm 包文档同形 */
   metadata?: Partial<ExtensionPackageDetail>;
-  /** package.json 的 author,只取名字 */
+  /** 第一作者的名字(`authors[0]`) */
   author?: string;
+  /** package.json 的 `author` 与 `contributors`,按名字去重;名字照作者写的,不拆 */
+  authors?: ExtensionAuthor[];
   /** 随框架提供,不能卸载;`name` 形如 `builtin:<kind>:<id>`,不是 npm 包名 */
   builtin?: boolean;
   /** 代码所在目录;内建条目是框架检出,已装包缺席(在扩展目录下) */
@@ -219,10 +221,12 @@ export interface ExtensionSearchHit {
   license?: string;
   keywords?: string[];
   /**
-   * npm 的下载量,所有版本合计。`month` 是近 30 天,`week` 是近 7 天,`total` 是往前逐年累加到某年为 0 为止。
-   * 统计截至 UTC 昨天;npm 下载统计没答上来的项缺席。
+   * npm 的下载量,所有版本合计,统计截至 UTC 昨天。`month` 是近 30 天,`week` 是近 7 天,`total` 是近一年;
+   * `recent` 与 `previous` 是榜单统计窗口(`MarketIndex.window`)的最近一段与再往前一段。没答上来的项缺席。
    */
-  downloads: { total?: number; month?: number; week?: number };
+  downloads: { total?: number; month?: number; week?: number; recent?: number; previous?: number };
+  /** 第一次发布的时间 */
+  created?: string;
   /** npm 上依赖这个包的包数 */
   dependents: number;
   links: { npm?: string; repository?: string; homepage?: string };
@@ -235,12 +239,14 @@ export interface ExtensionSearchHit {
   author?: string;
   /** package.json 的 `os` */
   os?: string[];
-  /** 图标与截图在索引仓里的 raw 地址 */
+  /** 图标与截图的地址(`GET /api/extensions/market-file`) */
   icon?: string;
   screenshots?: string[];
+  /** 截图下载完之前垫的底色(`#rrggbb`,整张的平均色),与 `screenshots` 一一对应,没有的是空串 */
+  screenshotColors?: string[];
   summary?: ExtensionSummary;
-  /** 写了更新说明的版本号与完整更新日志的地址;正文在包详情里 */
-  changelog?: { versions: string[]; url?: string };
+  /** 当前版本写了更新说明;正文在包详情的 `changelog` 里 */
+  notes?: boolean;
   /** 标签 id:作者声明的、keywords 里的普通标签、粘住的警示标签与官方加的,减去官方删的 */
   tags?: string[];
   /** 官方对这个包的说明,按请求语言 */
@@ -283,6 +289,69 @@ export interface ExtensionDescribe {
   prompts?: Array<{ key: string; title: string; role?: 'envPrompt' | 'prefix'; content: string }>;
 }
 
+/** 包的一位作者。 */
+export interface ExtensionAuthor {
+  name: string;
+  url?: string;
+}
+
+/** 安装前要提醒的:警示标签(名称与说明按请求语言)、官方说明与拉黑原因。 */
+export interface ExtensionRisk {
+  warnings: Array<{ id: string; label: string; hint: string }>;
+  note?: string;
+  blocked?: string;
+}
+
+/** 一段文字里的一截;`href` 是外部链接(https),编辑合并前审过。 */
+export interface MarketTextRun { text: string; href?: string }
+
+/**
+ * 文章的一块。`image` 是稿子自带的配图;`steps` 带序号、`list` 不带;`facts` 是活动的要点(时间、参与方式、奖励)。
+ * 带链接的文字另给 `runs`(连起来就是 `text`);列表项带链接时给 `itemRuns`(与 `items` 一一对应)。
+ */
+export type MarketArticleBlock =
+  | { kind: 'lede' | 'h' | 'p' | 'quote'; text: string; runs?: MarketTextRun[] }
+  | { kind: 'image'; src: string; caption?: string; color?: string }
+  | { kind: 'steps' | 'list'; items: string[]; itemRuns?: MarketTextRun[][] }
+  | { kind: 'facts'; items: Array<{ label: string; value: string }> };
+
+/** 一排包的样式:两行小条、大卡片、带名次的三行小条。 */
+export type MarketShelfStyle = 'lockups' | 'tiles' | 'ranked';
+
+/** 所有货架都可以有的:换掉默认标题的 `title` / `subtitle`,与底色 `tint`(`#rrggbb`,页面按主题调深浅)。 */
+export interface MarketShelfLook { title?: string; subtitle?: string; tint?: string }
+
+/**
+ * 页面上头图之后的一个货架,按布局的顺序排,同一种可以出现多次。内容从哪来:
+ * `happening` 是开发者的稿子加自动的版本更新(`kinds` 只取其中几种);`collection` 是编辑挑的包;
+ * `packages` 按条件现挑(都带 `tags`、只要认证或官方的、按哪个榜单排、几个);`chart` 是榜单。
+ */
+export type MarketShelf =
+  | ({ type: 'happening'; kinds?: Array<'story' | 'event' | 'update'> } & MarketShelfLook)
+  | ({ type: 'collection'; id: string; title: string; subtitle: string; packages: string[]; style: MarketShelfStyle } & MarketShelfLook)
+  | ({ type: 'chart'; chart: 'hot' | 'rising' | 'new' | 'rated'; style: MarketShelfStyle } & MarketShelfLook)
+  | ({ type: 'packages'; title: string; style: MarketShelfStyle; query: { tags?: string[]; certified?: boolean; official?: boolean; sort?: 'hot' | 'rising' | 'new' | 'rated'; limit?: number } } & MarketShelfLook);
+
+/** 市场的一个媒体文件:缓存目录里的文件,或存不进缓存时下载到的内容。 */
+export type MarketFile = { type: string } & ({ file: string } | { body: Buffer });
+
+/** 不挂扩展的稿子的署名:名字与头像(本机地址)。 */
+export interface MarketPostAuthor { name: string; avatar: string }
+
+/** 发现页的编辑内容,文字已按请求语言取好。引用的包不在市场列表里时,页面不显示那一项。 */
+export interface MarketFeed {
+  /**
+   * 头图轮播:每张连着一篇文章;`poster` 是封面图,`video` 是可选的 AV1 视频。挂扩展的有 `package`,不挂的有 `author`。
+   * 页面每次随机排、最多显示 10 张;一张都没有时用内置的兜底头图。
+   */
+  heroes: Array<{ id: string; package?: string; author?: MarketPostAuthor; eyebrow?: string; title: string; subtitle: string; poster: string; posterColors?: string[]; video?: string; article: MarketArticleBlock[] }>;
+  /** 「正在发生」里的稿子,新的在前:介绍(`story`)或活动(`event`);`starts` / `ends` 是 UTC 的上线与下架时间;`cover` 是封面图 */
+  stories: Array<{ id: string; package?: string; author?: MarketPostAuthor; kind: 'story' | 'event'; title: string; body: string; starts?: string; ends?: string; cover: string; coverColors?: string[]; article: MarketArticleBlock[] }>;
+  collections: Array<{ id: string; title: string; subtitle: string; packages: string[] }>;
+  /** 页面(`discover`、以后的 `category:<id>`)→ 货架;没有布局时缺席,页面用自己的默认顺序 */
+  pages?: Record<string, MarketShelf[]>;
+}
+
 /** 官方索引词表里的一个标签,名称与悬停说明按请求语言;没有 `style` 的是普通标签。 */
 export interface MarketTag {
   label: string;
@@ -297,11 +366,13 @@ export interface MarketIndex {
   /** 「新品」算首次发布后多少天 */
   newDays?: number;
   error?: string;
-  /** 这次没读到 `index.json` 或 `catalog.json`、用的是上次读到的那份时,这次读取失败的原因 */
+  /** 这次没读到市场数据、用的是上次读到的那一代时,这次读取失败的原因 */
   stale?: string;
+  /** 下载量 `recent` / `previous` 的统计窗口,UTC 日期,含两端 */
+  window?: { from: string; to: string; previousFrom: string; previousTo: string };
 }
 
-/** 读官方索引用的源:`configured` 是扩展页配的,没配时 null;`base` 是先问的那一处。 */
+/** 读市场数据用的源:`configured` 是扩展页配的,没配时 null;`base` 是实际读的那一处。 */
 export interface MarketIndexBase {
   configured: string | null;
   base: string;
@@ -410,6 +481,8 @@ export interface ExtensionPackageDetail {
   describe?: ExtensionDescribe;
   /** 版本号 → 这一版的更新说明(Markdown) */
   changelog?: Record<string, string>;
+  /** 完整更新日志的地址 */
+  changelogUrl?: string;
 }
 
 /** 装 npm 上的包(可带版本或 dist-tag),或本机一个含 package.json 的目录。 */
@@ -419,8 +492,10 @@ export type ExtensionInstallTarget = { name: string; version?: string } | { path
 export interface WebAppExtensionDeps {
   list(language: Language): { dir: string; platform?: NodeJS.Platform; extensions: ExtensionInfo[] };
   updates(language: Language): Promise<ExtensionUpdateResult>;
-  /** 该类关键字下 npm 上的全部包;不给 kind = world(`cortico-world`)。 */
+  /** 该类关键字下 npm 上的全部包;不给 kind = world(`cortico-world`)。市场数据读不到时退回用它。 */
   search(kind?: 'world' | 'provider' | 'bot'): Promise<ExtensionSearchHit[]>;
+  /** 已装扩展的包名 */
+  installedNames?(): string[];
   /** 最近一次这一类的搜索翻到了上限,结果可能不全。 */
   searchPartial?(kind?: 'world' | 'provider' | 'bot'): boolean;
   /** 搜索用的 registry 地址。 */
@@ -452,10 +527,18 @@ export interface WebAppExtensionDeps {
  * 要账号的操作没登录时抛 428、包还没有讨论帖时抛 409 的 LocalizedError。
  */
 export interface WebAppMarketDeps {
-  /** 索引合进搜索结果并滤掉拉黑的包;索引读不到时结果原样返回,原因在 `index.error`。 */
-  merge(search: Promise<ExtensionSearchHit[]>, language: Language): Promise<{ hits: ExtensionSearchHit[]; index: MarketIndex }>;
-  /** 索引里这个包的自描述与更新日志合进包详情;读不到时详情原样返回。 */
+  /**
+   * 市场列表:这一类的包,滤掉拉黑的。市场数据从没读到过时改用 `npmSearch`,原因在 `index.error`,`npm` 为 true。
+   */
+  list(kind: 'world' | 'provider' | 'bot', npmSearch: () => Promise<ExtensionSearchHit[]>, installed: ReadonlySet<string>, language: Language): Promise<{ hits: ExtensionSearchHit[]; index: MarketIndex; npm?: boolean }>;
+  /** 市场数据里这个包的多语言文字、自描述与更新日志合进包详情;读不到时详情原样返回。 */
   mergePackage(name: string, detail: Promise<ExtensionPackageDetail>, language: Language): Promise<ExtensionPackageDetail>;
+  /** 安装前要提醒的风险;市场数据从没读到过时 null。 */
+  risk(name: string, language: Language): Promise<ExtensionRisk | null>;
+  /** 发现页的编辑内容 */
+  feed(language: Language): Promise<MarketFeed>;
+  /** 市场的媒体文件(`a/<哈希>.<扩展名>`);源上没有时 null,路径不合格式时抛 400 的 LocalizedError。 */
+  file(path: string): Promise<MarketFile | null>;
   /** 已装包被拉黑时的原因 */
   blocked(name: string, language: Language): string | undefined;
   indexBase(): MarketIndexBase;
@@ -2026,9 +2109,11 @@ export class WebApp {
         return;
       }
       try {
-        const search = src.search(kind);
-        const result = this.deps.market ? await this.deps.market.merge(search, this.languageOf(req)) : { hits: await search };
-        res.json({ ...result, partial: src.searchPartial?.(kind) ?? false, registry: await src.npmRegistry?.() });
+        const market = this.deps.market;
+        const result = market
+          ? await market.list(kind ?? 'world', () => src.search(kind), new Set(src.installedNames?.() ?? []), this.languageOf(req))
+          : { hits: await src.search(kind), npm: true };
+        res.json({ ...result, partial: result.npm ? src.searchPartial?.(kind) ?? false : false, registry: await src.npmRegistry?.() });
       } catch (err) {
         res.status(502).json({ error: serverText(this.languageOf(req)).npmSearchFailed(this.errorText(err, req)) });
       }
@@ -2085,10 +2170,7 @@ export class WebApp {
       if (!name) { res.status(400).json({ error: serverText(this.languageOf(req)).missingPackage }); return; }
       const icon = src.icon(name);
       if (!icon) { res.status(404).end(); return; }
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      if (icon.type === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-      res.type(icon.type).sendFile(icon.file, { cacheControl: false });
+      sendImage(res, icon, 'no-cache');
     }));
 
     app.post('/api/extensions/check', express.json(), wrap(async (req, res) => {
@@ -2104,7 +2186,11 @@ export class WebApp {
       if (!target) { res.status(400).json({ error: serverText(this.languageOf(req)).missingPackageOrPath }); return; }
       if (kind !== undefined && kind !== 'world' && kind !== 'provider' && kind !== 'bot') { res.status(400).json({ error: serverText(this.languageOf(req)).badKind(String(kind)) }); return; }
       try {
-        res.json(await src.check(target, kind, this.languageOf(req)));
+        const language = this.languageOf(req);
+        const checked = await src.check(target, kind, language);
+        // 风险按包名查,本机目录装的也查;市场数据读不到时不带,页面照常放行
+        const risk = await this.deps.market?.risk(checked.name, language);
+        res.json({ ...checked, ...(risk ? { risk } : {}) });
       } catch (err) {
         res.status(400).json({ error: this.errorText(err, req) });
       }
@@ -2159,6 +2245,19 @@ export class WebApp {
         res.status(err instanceof LocalizedError ? err.status : 502).json({ error: this.errorText(err, req) });
       }
     });
+    app.get('/api/extensions/feed', marketRoute((market, req) => market.feed(this.languageOf(req))));
+    // 媒体按内容哈希命名,地址不变内容就不变,浏览器可以一直缓存
+    app.get('/api/extensions/market-file', wrap(async (req, res) => {
+      const market = this.deps.market;
+      if (!market) { res.status(503).json({ error: serverText(this.languageOf(req)).extensionsUnavailable }); return; }
+      try {
+        const found = await market.file(strParam(req.query.path) ?? '');
+        if (!found) { res.status(404).end(); return; }
+        sendImage(res, found, 'public, max-age=31536000, immutable');
+      } catch (err) {
+        res.status(err instanceof LocalizedError ? err.status : 502).json({ error: this.errorText(err, req) });
+      }
+    }));
     app.get('/api/extensions/index-base', marketRoute((market) => market.indexBase()));
     app.post('/api/extensions/index-base', express.json(), marketRoute((market, req) => {
       const indexBase = (req.body as { indexBase?: unknown } | undefined)?.indexBase;
@@ -2526,4 +2625,17 @@ export class WebApp {
 
     return app;
   }
+}
+
+/**
+ * 发一个本机的图片或视频文件(扩展图标、市场媒体):按类型回 Content-Type、不让浏览器猜类型;SVG 加沙箱 CSP,
+ * 直接打开它时里面的脚本也跑不了。
+ */
+function sendImage(res: express.Response, file: MarketFile, cacheControl: string): void {
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (file.type === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  res.type(file.type);
+  if ('body' in file) res.send(file.body);
+  else res.sendFile(file.file, { cacheControl: false });
 }
