@@ -164,7 +164,9 @@ type Locale = { displayName?: string; description?: string };
 interface FeedFile {
   schema: number;
   posts?: unknown[];
-  collections?: unknown[];
+  /** 页面用到的货架,id → 货架(连同它们的 fallback) */
+  shelves?: Record<string, unknown>;
+  /** `pages` 是各页从上到下的货架 id */
   layout?: { heroes?: unknown[]; pages?: Record<string, unknown> };
 }
 
@@ -319,8 +321,8 @@ const isChart = (v: unknown): v is (typeof CHART_KINDS)[number] => (CHART_KINDS 
 
 const HAPPENING_KINDS = ['story', 'event', 'update'] as const;
 
-/** 布局里的一个货架;认不出类型、引用的合集不在或缺字段时 null,调用方再试它的 `fallback`。 */
-function readShelf(raw: unknown, collections: MarketFeed['collections'], language: Language): MarketShelf | null {
+/** `shelves` 里的一个货架;认不出类型或缺字段时 null,调用方再试它的 `fallback`(另一个货架的 id)。 */
+function readShelf(id: string, raw: unknown, language: Language): MarketShelf | null {
   const s = raw as Record<string, unknown>;
   if (!s || typeof s !== 'object') return null;
   const text = (v: unknown) => { const t = v as IndexText | undefined; return t?.zh && t.en ? pick(language, t) : undefined; };
@@ -331,22 +333,22 @@ function readShelf(raw: unknown, collections: MarketFeed['collections'], languag
   switch (s.type) {
     case 'happening': {
       const kinds = strings(s.kinds).filter((k): k is (typeof HAPPENING_KINDS)[number] => (HAPPENING_KINDS as readonly string[]).includes(k));
-      return { type: 'happening', ...(kinds.length ? { kinds } : {}), ...look };
+      return { id, type: 'happening', ...(kinds.length ? { kinds } : {}), ...look };
     }
     case 'collection': {
-      const c = collections.find((x) => x.id === s.id);
-      return c ? { type: 'collection', ...c, style: style('lockups'), ...look } : null;
+      const packages = strings(s.packages);
+      return title && packages.length ? { id, type: 'collection', style: style('lockups'), ...look, title, packages } : null;
     }
     case 'chart':
-      return isChart(s.chart) ? { type: 'chart', chart: s.chart, style: style('ranked'), ...look } : null;
+      return isChart(s.chart) ? { id, type: 'chart', chart: s.chart, style: style('ranked'), ...look } : null;
     case 'packages': {
       const q = (s.query ?? {}) as Record<string, unknown>;
       if (!title) return null;
       const tags = strings(q.tags);
       return {
-        type: 'packages', style: style('lockups'), ...look, title,
+        id, type: 'packages', style: style('lockups'), ...look, title,
         query: {
-          ...(tags.length ? { tags } : {}), ...(q.certified === true ? { certified: true } : {}), ...(q.official === true ? { official: true } : {}),
+          ...(typeof q.category === 'string' && q.category ? { category: q.category } : {}), ...(tags.length ? { tags } : {}), ...(q.certified === true ? { certified: true } : {}), ...(q.official === true ? { official: true } : {}),
           ...(isChart(q.sort) ? { sort: q.sort } : {}), ...(Number.isInteger(q.limit) ? { limit: Math.min(30, Math.max(3, q.limit as number)) } : {}),
         },
       };
@@ -584,7 +586,7 @@ export class ExtensionMarket {
   /**
    * 发现页的编辑内容,文字按请求语言取好,媒体换成 `GET /api/extensions/market-file` 的地址。
    * 布局里排进头图的稿子进 `heroes`,其余进 `stories`。不在上线时间里的稿子不给:用的可能是断网时缓存里的旧一代。
-   * `pages` 是各页的货架,合集按 id 填好内容。一代都没读到过时抛错。
+   * `pages` 是各页的货架:布局只列货架 id,这里换成 `shelves` 里的货架(读不出时换成它的 fallback)。一代都没读到过时抛错。
    */
   async feed(language: Language, now = new Date()): Promise<MarketFeed> {
     const { feed } = (await this.load()).generation;
@@ -599,18 +601,15 @@ export class ExtensionMarket {
         this.log.warn('扩展市场的一篇稿子读不出,跳过', { error: err instanceof Error ? err.message : String(err) });
       }
     }
-    const collections: MarketFeed['collections'] = [];
-    for (const raw of feed.collections ?? []) {
-      const c = raw as { id?: unknown; title?: IndexText; subtitle?: IndexText; packages?: unknown };
-      if (typeof c?.id !== 'string' || !c.title || !Array.isArray(c.packages)) continue;
-      collections.push({ id: c.id, title: pick(language, c.title) ?? '', subtitle: c.subtitle ? pick(language, c.subtitle) ?? '' : '', packages: c.packages.filter((n): n is string => typeof n === 'string') });
-    }
+    const shelves = feed.shelves && typeof feed.shelves === 'object' ? feed.shelves : {};
+    const raw = (id: unknown) => (typeof id === 'string' && Object.hasOwn(shelves, id) ? shelves[id] : undefined);
+    const shelf = (id: unknown) => (typeof id === 'string' && raw(id) !== undefined ? readShelf(id, raw(id), language) : null);
     const heroIds = (feed.layout?.heroes ?? []).filter((id): id is string => typeof id === 'string' && posts.has(id));
     const heroSet = new Set(heroIds);
     const pages: Record<string, MarketShelf[]> = {};
-    for (const [page, shelves] of Object.entries(feed.layout?.pages ?? {})) {
-      if (!Array.isArray(shelves)) continue;
-      pages[page] = shelves.map((s) => readShelf(s, collections, language) ?? readShelf((s as { fallback?: unknown })?.fallback, collections, language))
+    for (const [page, ids] of Object.entries(feed.layout?.pages ?? {})) {
+      if (!Array.isArray(ids)) continue;
+      pages[page] = ids.map((id) => shelf(id) ?? shelf((raw(id) as { fallback?: unknown } | undefined)?.fallback))
         .filter((s): s is MarketShelf => !!s);
     }
     return {
@@ -619,7 +618,6 @@ export class ExtensionMarket {
         return { id, ...(p.author ? { author: p.author } : { package: p.package }), ...(p.eyebrow ? { eyebrow: p.eyebrow } : {}), title: p.title, subtitle: p.body, poster: p.cover, ...(p.coverColors ? { posterColors: p.coverColors } : {}), ...(p.video ? { video: p.video } : {}), article: p.article };
       }),
       stories: [...posts.values()].filter((p) => !heroSet.has(p.id)).map(({ video: _video, eyebrow: _eyebrow, ...story }) => story),
-      collections,
       ...(feed.layout?.pages ? { pages } : {}),
     };
   }

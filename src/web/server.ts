@@ -325,15 +325,15 @@ export type MarketShelfStyle = 'lockups' | 'tiles' | 'ranked';
 export interface MarketShelfLook { title?: string; subtitle?: string; tint?: string; color?: string }
 
 /**
- * 页面上头图之后的一个货架,按布局的顺序排,同一种可以出现多次。内容从哪来:
+ * 页面上的一个货架,按布局的顺序排。货架在索引里定义一次(`id`),发现页与各类别页都可以放同一个。内容从哪来:
  * `happening` 是开发者的稿子加自动的版本更新(`kinds` 只取其中几种);`collection` 是编辑挑的包;
- * `packages` 按条件现挑(都带 `tags`、只要认证或官方的、按哪个榜单排、几个);`chart` 是榜单。
+ * `packages` 按条件现挑(某个类别的、都带 `tags`、只要认证或官方的、按哪个榜单排、几个);`chart` 是榜单。
  */
-export type MarketShelf =
+export type MarketShelf = { id: string } & (
   | ({ type: 'happening'; kinds?: Array<'story' | 'event' | 'update'> } & MarketShelfLook)
-  | ({ type: 'collection'; id: string; title: string; subtitle: string; packages: string[]; style: MarketShelfStyle } & MarketShelfLook)
+  | ({ type: 'collection'; title: string; packages: string[]; style: MarketShelfStyle } & MarketShelfLook)
   | ({ type: 'chart'; chart: 'hot' | 'rising' | 'new' | 'rated'; style: MarketShelfStyle } & MarketShelfLook)
-  | ({ type: 'packages'; title: string; style: MarketShelfStyle; query: { tags?: string[]; certified?: boolean; official?: boolean; sort?: 'hot' | 'rising' | 'new' | 'rated'; limit?: number } } & MarketShelfLook);
+  | ({ type: 'packages'; title: string; style: MarketShelfStyle; query: { category?: string; tags?: string[]; certified?: boolean; official?: boolean; sort?: 'hot' | 'rising' | 'new' | 'rated'; limit?: number } } & MarketShelfLook));
 
 /** 市场的一个媒体文件:缓存目录里的文件,或存不进缓存时下载到的内容。 */
 export type MarketFile = { type: string } & ({ file: string } | { body: Buffer });
@@ -350,8 +350,7 @@ export interface MarketFeed {
   heroes: Array<{ id: string; package?: string; author?: MarketPostAuthor; eyebrow?: string; title: string; subtitle: string; poster: string; posterColors?: string[]; video?: string; article: MarketArticleBlock[] }>;
   /** 「正在发生」里的稿子,新的在前:介绍(`story`)或活动(`event`);`starts` / `ends` 是 UTC 的上线与下架时间;`cover` 是封面图 */
   stories: Array<{ id: string; package?: string; author?: MarketPostAuthor; kind: 'story' | 'event'; title: string; body: string; starts?: string; ends?: string; cover: string; coverColors?: string[]; article: MarketArticleBlock[] }>;
-  collections: Array<{ id: string; title: string; subtitle: string; packages: string[] }>;
-  /** 页面(`discover`、以后的 `category:<id>`)→ 货架;没有布局时缺席,页面用自己的默认顺序 */
+  /** 页面(`discover`、`category:<类别 id>`)→ 货架;没有布局时缺席,页面用自己的默认货架 */
   pages?: Record<string, MarketShelf[]>;
 }
 

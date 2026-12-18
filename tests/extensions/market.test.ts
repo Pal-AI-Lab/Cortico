@@ -169,10 +169,14 @@ const FEED = {
     { id: 'hero-a', package: 'cortico-world-a', kind: 'story', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z', coverColors: ['#111111', '#222222', '#333333', '#444444'], cover: 'a/1111111111111111.webp', video: 'a/2222222222222222.webm',
       text: { zh: postText('zh', { eyebrow: '推荐' }), en: postText('en', { eyebrow: 'Pick' }) } },
   ],
-  collections: [{ id: 'set', title: bi('合集', 'Set'), subtitle: bi('副', 'Sub'), packages: ['cortico-world-a'] }],
+  shelves: {
+    now: { type: 'happening' },
+    set: { type: 'collection', title: bi('合集', 'Set'), subtitle: bi('副', 'Sub'), style: 'tiles', packages: ['cortico-world-a'] },
+    hot: { type: 'chart', chart: 'hot' },
+  },
   layout: {
     heroes: ['hero-a', 'missing'],
-    pages: { discover: [{ type: 'happening' }, { type: 'collection', id: 'set', style: 'tiles' }, { type: 'chart', chart: 'hot' }] },
+    pages: { discover: ['now', 'set', 'hot'], 'category:game': ['set'] },
   },
 };
 
@@ -364,7 +368,7 @@ describe('安装前的风险', () => {
 });
 
 describe('编辑内容与媒体', () => {
-  it('文字按请求语言取,媒体换成本机地址;排进头图的稿子不再进「正在发生」,布局里的合集填好内容', async () => {
+  it('文字按请求语言取,媒体换成本机地址;排进头图的稿子不再进「正在发生」,各页的货架 id 换成货架,同一个货架可以在好几页', async () => {
     const github = fakeGithub();
     publish(github.raw);
     const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
@@ -374,8 +378,10 @@ describe('编辑内容与媒体', () => {
         poster: file('1111111111111111'), posterColors: ['#111111', '#222222', '#333333', '#444444'], video: file('2222222222222222', 'webm'),
         article: [{ kind: 'lede', text: 'Lede' }, { kind: 'image', src: file('3333333333333333'), caption: 'Figure', color: '#334455' }, { kind: 'steps', items: ['One'] }, { kind: 'list', items: ['Dot'] }, { kind: 'facts', items: [{ label: 'Price', value: 'Free' }] }] }],
       stories: [{ id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', title: 'Event', body: 'Body', cover: file('4444444444444444'), article: [{ kind: 'p', text: 'Para' }] }],
-      collections: [{ id: 'set', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'] }],
-      pages: { discover: [{ type: 'happening' }, { type: 'collection', id: 'set', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }, { type: 'chart', chart: 'hot', style: 'ranked' }] },
+      pages: {
+        discover: [{ id: 'now', type: 'happening' }, { id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }, { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' }],
+        'category:game': [{ id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }],
+      },
     });
     expect((await market.feed('zh-Hant')).stories[0]).toMatchObject({ title: '活动', body: '正文' });
   });
@@ -391,18 +397,22 @@ describe('编辑内容与媒体', () => {
         { id: 'poll', package: 'cortico-world-a', kind: 'poll', starts: '2026-12-11', cover: 'a/5555555555555555.webp',
           text: { zh: { title: '投票', summary: '选', article: [{ kind: 'video', src: 'a/x.webm' }, { kind: 'p', text: '段' }, { kind: 'p' }] }, en: { title: 'Poll', summary: 'Pick', article: [{ kind: 'p', text: 'Para' }] } } },
       ],
+      shelves: {
+        ...FEED.shelves,
+        spotlight: { type: 'spotlight', package: 'cortico-world-a', fallback: 'set' },
+        carousel: { type: 'carousel' },
+        games: { type: 'packages', title: bi('游戏', 'Games'), query: { category: 'game', tags: ['game'], sort: 'rising', limit: 99, near: 'me' } },
+        empty: { type: 'collection', title: bi('空', 'Empty'), packages: [], fallback: 'rated' },
+        rated: { type: 'chart', chart: 'rated' },
+        events: { type: 'happening', kinds: ['event', 'poll'], title: bi('活动', 'Events'), tint: '#3F7CFF', color: '#2457D6' },
+        odd: { type: 'chart', chart: 'hot', tint: 'red', color: 'blue', subtitle: { zh: '只有中文' } },
+        newest: { type: 'chart', chart: 'new' },
+      },
       layout: {
         heroes: ['hero-a'],
         pages: {
-          discover: [
-            { type: 'spotlight', package: 'cortico-world-a', fallback: { type: 'collection', id: 'set' } },
-            { type: 'carousel' },
-            { type: 'packages', title: bi('游戏', 'Games'), query: { tags: ['game'], sort: 'rising', limit: 99, near: 'me' } },
-            { type: 'collection', id: 'gone', fallback: { type: 'chart', chart: 'rated' } },
-            { type: 'happening', kinds: ['event', 'poll'], title: bi('活动', 'Events'), tint: '#3F7CFF', color: '#2457D6' },
-            { type: 'chart', chart: 'hot', tint: 'red', color: 'blue', subtitle: { zh: '只有中文' } },
-          ],
-          'category:game': [{ type: 'chart', chart: 'new' }],
+          discover: ['spotlight', 'carousel', 'games', 'empty', 'events', 'odd', 'missing', 42, 'constructor'],
+          'category:game': ['newest'],
         },
       },
     };
@@ -413,13 +423,13 @@ describe('编辑内容与媒体', () => {
     expect((await new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch }).feed('zh')).stories[1]!.article).toEqual([{ kind: 'p', text: '段' }]);
     expect(feed.pages).toEqual({
       discover: [
-        { type: 'collection', id: 'set', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'lockups' },
-        { type: 'packages', title: 'Games', style: 'lockups', query: { tags: ['game'], sort: 'rising', limit: 30 } },
-        { type: 'chart', chart: 'rated', style: 'ranked' },
-        { type: 'happening', kinds: ['event'], title: 'Events', tint: '#3f7cff', color: '#2457d6' },
-        { type: 'chart', chart: 'hot', style: 'ranked' },
+        { id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' },
+        { id: 'games', type: 'packages', title: 'Games', style: 'lockups', query: { category: 'game', tags: ['game'], sort: 'rising', limit: 30 } },
+        { id: 'rated', type: 'chart', chart: 'rated', style: 'ranked' },
+        { id: 'events', type: 'happening', kinds: ['event'], title: 'Events', tint: '#3f7cff', color: '#2457d6' },
+        { id: 'odd', type: 'chart', chart: 'hot', style: 'ranked' },
       ],
-      'category:game': [{ type: 'chart', chart: 'new', style: 'ranked' }],
+      'category:game': [{ id: 'newest', type: 'chart', chart: 'new', style: 'ranked' }],
     });
   });
 
