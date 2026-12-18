@@ -318,8 +318,11 @@ export type MarketArticleBlock =
 /** 一排包的样式:两行小条、大卡片、带名次的三行小条。 */
 export type MarketShelfStyle = 'lockups' | 'tiles' | 'ranked';
 
-/** 所有货架都可以有的:换掉默认标题的 `title` / `subtitle`,与底色 `tint`(`#rrggbb`,页面按主题调深浅)。 */
-export interface MarketShelfLook { title?: string; subtitle?: string; tint?: string }
+/**
+ * 所有货架都可以有的:换掉默认标题的 `title` / `subtitle`,底色 `tint`(`#rrggbb`,页面按主题调深浅),
+ * 标题与「查看全部」的文字颜色 `color`(`#rrggbb`,原样用;不给时标题带一点底色、「查看全部」是主题色)。
+ */
+export interface MarketShelfLook { title?: string; subtitle?: string; tint?: string; color?: string }
 
 /**
  * 页面上头图之后的一个货架,按布局的顺序排,同一种可以出现多次。内容从哪来:

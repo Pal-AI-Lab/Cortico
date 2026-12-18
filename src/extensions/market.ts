@@ -325,8 +325,8 @@ function readShelf(raw: unknown, collections: MarketFeed['collections'], languag
   if (!s || typeof s !== 'object') return null;
   const text = (v: unknown) => { const t = v as IndexText | undefined; return t?.zh && t.en ? pick(language, t) : undefined; };
   const title = text(s.title), subtitle = text(s.subtitle);
-  const tint = color(s.tint);
-  const look = { ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}), ...(tint ? { tint } : {}) };
+  const tint = color(s.tint), ink = color(s.color);
+  const look = { ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}), ...(tint ? { tint } : {}), ...(ink ? { color: ink } : {}) };
   const style = (fallback: MarketShelfStyle) => (SHELF_STYLES.includes(s.style as MarketShelfStyle) ? s.style as MarketShelfStyle : fallback);
   switch (s.type) {
     case 'happening': {
