@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebApp, type ExtensionInstallTarget } from '../../src/web/server.ts';
+import { COMMENTS_PAGE_SIZE } from '../../src/extensions/market.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import { LocalizedError } from '../../src/core/language.ts';
 import { FakeStore } from './fakes.ts';
@@ -88,7 +89,7 @@ beforeAll(async () => {
       login: async () => ({ userCode: 'C', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }),
       logout: () => {},
       vote: async () => { throw new LocalizedError(() => '需要先登录 GitHub。', 428); },
-      comments: async () => ({ comments: [], total: 0 }),
+      comments: async () => ({ comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE }),
       comment: async () => { throw new LocalizedError(() => '讨论帖还没开', 409); },
     },
     log: nullLogger(),
@@ -204,7 +205,7 @@ describe('扩展市场', () => {
     expect((await post('/api/extensions/vote', { name: 'hit', vote: 'sideways' })).status).toBe(400);
     expect((await post('/api/extensions/comments', { name: 'hit', body: 'x' })).status).toBe(409);
     expect((await post('/api/extensions/comments', { name: 'hit', body: '  ' })).status).toBe(400);
-    expect((await get('/api/extensions/comments?name=hit')).body).toEqual({ comments: [], total: 0 });
+    expect((await get('/api/extensions/comments?name=hit')).body).toEqual({ comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE });
   });
 });
 
