@@ -1483,8 +1483,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
-      // 记着的类别(上次会话的)索引里没有了时回到全部
-      for (const owner of categories) if (!catalogCategoryIds(marketIndex.categories).includes(states[owner].catalogCategory)) states[owner].catalogCategory = 'all';
+      // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
+      if (!catalogCategoryIds(marketIndex.categories).includes(state.catalogCategory)) state.catalogCategory = 'all';
       message(owner, 'market', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); restoreScroll(); }
     } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) { renderMarket(); restoreScroll(); } } }
   }
