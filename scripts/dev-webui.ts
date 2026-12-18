@@ -43,6 +43,7 @@ import type { AgentAnnouncementState, BilibiliOverlayDesign, VideoQueueState } f
 import { PromptRevisionConflict, WebApp, type ExtensionComment, type ExtensionDescribe, type ExtensionInfo, type ExtensionRating, type ExtensionSearchHit, type MarketTag, type OwnedStoragePart, type ToolOwner, type WebAppMarketDeps } from '../src/web/server.ts';
 import { EXTENSION_API_VERSIONS, parseExtensionManifest } from '../src/extensions/manifest.ts';
 import { PREVIOUS_CONTRACT_VERSIONS } from '../src/extensions/previous-contract.ts';
+import { COMMENTS_PAGE_SIZE } from '../src/extensions/market.ts';
 import { pageIdFor } from '../src/web/shared/webui-protocol.ts';
 import { deriveWebUiPageSources, ioPageContribution } from '../src/bot.ts';
 import { WorldAssembly } from '../src/world.ts';
@@ -1395,8 +1396,8 @@ const devMarket: WebAppMarketDeps = {
   },
   comments: async (name, cursor) => {
     const all = devComments.get(name) ?? [];
-    const from = Number(cursor ?? 0);
-    return { comments: all.slice(from, from + 5), total: all.length, ...(from + 5 < all.length ? { next: String(from + 5) } : {}), ...(all.length ? { discussion: devRating(name).discussion } : {}) };
+    const from = Number(cursor ?? 0), end = from + COMMENTS_PAGE_SIZE;
+    return { comments: all.slice(from, end), total: all.length, pageSize: COMMENTS_PAGE_SIZE, ...(end < all.length ? { next: String(end) } : {}), ...(all.length ? { discussion: devRating(name).discussion } : {}) };
   },
   comment: async (name, body, replyTo) => {
     if (!devGithubLogin) throw devLoginRequired();

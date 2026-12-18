@@ -54,8 +54,8 @@ const RAW_CACHE_MS = 5 * 60_000;
  */
 const RAW_TIMEOUT_MS = 3000;
 const API_TIMEOUT_MS = 5000;
-/** WebUI 评论区一次显示 5 条。 */
-const COMMENTS_PAGE_SIZE = 5;
+/** 评论一页最多几条顶层评论;每页都随 `pageSize` 回给前端,前端拿它和 `total` 算出一共几页。 */
+export const COMMENTS_PAGE_SIZE = 5;
 /** GitHub GraphQL 一页最多 100 条:每条评论的回复只取前 100 条,评分的评论数只数前 100 条评论下的回复。 */
 const GRAPHQL_PAGE_MAX = 100;
 
@@ -419,7 +419,7 @@ export class ExtensionMarket {
     this.checkName(name);
     if (!this.token()) return this.snapshotPage(name, cursor);
     const found = await this.findDiscussion(name);
-    if (!found) return { comments: [], total: 0 };
+    if (!found) return { comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE };
     const data = await this.graphql<{ node: { url: string; comments: {
       totalCount: number;
       pageInfo: { hasPreviousPage: boolean; startCursor: string | null };
@@ -436,6 +436,7 @@ export class ExtensionMarket {
     return {
       comments,
       total: page.totalCount,
+      pageSize: COMMENTS_PAGE_SIZE,
       ...(page.pageInfo.hasPreviousPage && page.pageInfo.startCursor ? { next: page.pageInfo.startCursor } : {}),
       discussion: data.node.url,
     };
@@ -572,13 +573,14 @@ export class ExtensionMarket {
   private async snapshotPage(name: string, cursor: string | undefined): Promise<ExtensionCommentPage> {
     if (cursor !== undefined && !/^\d+$/.test(cursor)) throw marketError((t) => t.badCursor(cursor), 400);
     const { value } = await this.raw(`comments/${fileName(name)}.json`);
-    if (!value) return { comments: [], total: 0 };
+    if (!value) return { comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE };
     const snapshot = this.checkSchema(value as CommentsSnapshot, `comments/${fileName(name)}.json`);
     const from = Number(cursor ?? 0);
     const end = from + COMMENTS_PAGE_SIZE;
     return {
       comments: snapshot.comments.slice(from, end),
       total: snapshot.comments.length,
+      pageSize: COMMENTS_PAGE_SIZE,
       ...(end < snapshot.comments.length ? { next: String(end) } : {}),
       discussion: snapshot.discussion,
     };

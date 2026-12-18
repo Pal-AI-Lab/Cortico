@@ -334,6 +334,11 @@ export interface ExtensionCommentPage {
   comments: ExtensionComment[];
   /** 顶层评论数 */
   total: number;
+  /**
+   * 一页最多几条顶层评论:一共 `ceil(total / pageSize)` 页。登录后实时读时被管理员隐藏的评论计入 `total` 但不列出,
+   * 那一页就少几条,页数不变。
+   */
+  pageSize: number;
   next?: string;
   /** 讨论帖网址;包还没有讨论帖时缺席 */
   discussion?: string;

@@ -137,7 +137,7 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
 | `POST /api/extensions/github/login` | | `{ userCode, verificationUri, expiresIn, interval }`;服务端在后台等授权,登上后上一行有账号 |
 | `POST /api/extensions/github/logout` | | `{ ok: true }` |
 | `POST /api/extensions/vote` | `{ name, vote: "up" \| "down" \| null }` | `{ up, down, comments, discussion?, mine? }`,投完后的实时数 |
-| `GET /api/extensions/comments?name=&cursor=` | | `{ comments: [{ id, author, avatar?, body, createdAt, replies? }], total, next?, discussion? }` |
+| `GET /api/extensions/comments?name=&cursor=` | | `{ comments: [{ id, author, avatar?, body, createdAt, replies? }], total, pageSize, next?, discussion? }`,一共 `ceil(total / pageSize)` 页 |
 | `POST /api/extensions/comments` | `{ name, body, replyTo? }` | 新发的那条评论 |
 
 - 令牌存在扩展目录的 `github-token.json`(`.gitignore` 单列了这个文件名),不过期。退出只删这个文件,GitHub 上的授权由用户在
