@@ -1,6 +1,7 @@
 /**
  * `pnpm check:extension` 的最后两段:按索引仓 index.json 的词表核对 `cortico.tags`,以及发布前清单与向官方提
- * 扩展申请的纯文本格式。词表与扩展市场同样经 `fetchIndexFile` 读,读不到或 `schema` 不认识时跳过标签核对。
+ * 扩展申请的纯文本格式。词表经 `fetchIndexFile` 读索引仓 main 上的 index.json(扩展市场读的是 GitHub Pages 上的 v2 数据,
+ * 不走这里),读不到或 `schema` 不认识时跳过标签核对。
  * 这两段只提示,不计入失败;读者是作者和作者的 coding agent,所以只有英文。
  * 标签规则与申请格式以索引仓的 DESIGN.md、TAGS.md 为准。
  */
