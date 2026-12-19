@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
+  CandidateProjection,
   CandidatePushSpec,
   DeferredEventSpec,
   EventEnvelope,
@@ -56,7 +57,7 @@ class FakeHost implements WorldHost {
       gateText: spec.gateText,
       value: spec.value,
       project: spec.project,
-    }]);
+    }]) as readonly CandidateProjection[]; // 直播间的投影是同步的
     for (const projection of projections) {
       const { blobs: _blobs, ...projected } = projection.event;
       const full: EventEnvelope = {
@@ -165,7 +166,7 @@ class BatchCandidateHost extends FakeHost {
       value: spec.value,
       project,
     }));
-    for (const projection of project(sourceCandidates)) {
+    for (const projection of project(sourceCandidates) as readonly CandidateProjection[]) {
       const sources = projection.candidateIndexes.flatMap((index) => this.pending[index].archived);
       const { blobs: _blobs, ...projected } = projection.event;
       const full: EventEnvelope = {

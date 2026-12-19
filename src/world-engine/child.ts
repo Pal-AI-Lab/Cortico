@@ -7,27 +7,41 @@ import { createIpcLogger } from '../core/ipc-logger.ts';
 import { withAnchors } from '../core/log-context.ts';
 import type { Language } from '../core/language.ts';
 import type {
-  DeferredRendered, EventEnvelope, EventStoreReader, Logger, StoragePart, ToolOutcome, World, WorldHost,
+  AsyncEventStoreReader, CandidateProjector, DeferredRendered, EventEnvelope, EventStoreReader, Logger, StoragePart,
+  ToolOutcome, World, WorldHost,
 } from '../core/types.ts';
-import type {
-  ChildToMain, CognitionReply, EngineInit, EngineRequest, EngineStatusDecl, HostRequest, IpcToolOutcome,
-  MainToChild, StorageStat,
+import {
+  blobsToIpc, withIpcBlobs,
+  type ChildToMain, type CognitionReply, type EngineInit, type EngineRequest, type EngineStatusDecl, type FactRead,
+  type HostRequest, type IpcProjection, type IpcToolOutcome, type IpcToolReply, type MainToChild,
+  type ModelFactsSnapshot, type ShutdownChecks, type StorageStat,
 } from './ipc.ts';
 
-const HOST_RPC_TIMEOUT_MS = 10_000;
 /** 认知请求的 RPC 超时为 16 分钟。 */
 const COGNITION_RPC_TIMEOUT_MS = 16 * 60_000;
 const STATUS_INTERVAL_MS = 1000;
 
+/** World 在子进程里够得到的、要经主进程办的几件事。 */
+export interface EngineServices {
+  /** 代理声明过的密钥的现值;没声明的名字抛错。 */
+  secret(name: string): string;
+  storeSecret(name: string, value: string): void;
+  /** 写回配置段:先改子进程这份,再交主进程落盘。 */
+  persist(patch: Record<string, unknown>): void;
+  restart(): Promise<void>;
+}
+
 export interface EngineOptions<S, Init extends EngineInit<S>, W extends World, State> {
   /** 按 init 创建 World;`init.cfg` 是此后随配置推送原地更新的那个对象。 */
-  create(init: Init): W;
+  create(init: Init, services: EngineServices): W;
   /** 随状态一起上报给代理的 World 自有数据。 */
   state(world: W): State;
   /** 上报灯、徽标、链接时算哪几种界面语言。 */
   statusLanguages: readonly Language[];
   /** 未捕获异常后等 `stop()` 的期限,到期强制退出;缺省一直等。 */
   fatalStopMs?: number;
+  /** 推事件、推候选、取走待投事件等主进程回执的期限;缺省一直等。 */
+  hostCallMs?: number;
 }
 
 /** 同步 Core 接口不能经异步 IPC 调用，使用时抛错。 */
@@ -47,12 +61,12 @@ const store: EventStoreReader = {
 function toolOutcomeOverIpc(out: string | ToolOutcome): string | IpcToolOutcome {
   if (typeof out === 'string') return out;
   if (!out.blobs) return { text: out.text, ...(out.failed ? { failed: out.failed } : {}) };
-  return {
-    ...out,
-    blobs: out.blobs.map((b) => ('bytes' in b
-      ? { b64: Buffer.from(b.bytes).toString('base64'), mime: b.mime, fallbackText: b.fallbackText, ...(b.name ? { name: b.name } : {}) }
-      : b)),
-  };
+  return { ...out, blobs: blobsToIpc(out.blobs) };
+}
+
+function factValue<T>(read: FactRead<T>): T {
+  if ('error' in read) throw new Error(read.error);
+  return read.value;
 }
 
 function applyCfg(target: Record<string, unknown>, next: Record<string, unknown>): void {
@@ -97,16 +111,19 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
   const log: Logger = createIpcLogger((note) => send({ t: 'note', note }), '');
 
   let nextHostReqId = 1;
-  const pendingHost = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const pendingHost = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> | null }>();
 
-  function hostRpc(req: HostRequest, timeoutMs = HOST_RPC_TIMEOUT_MS): Promise<unknown> {
+  /** `timeoutMs` 为 null 时不设期限。 */
+  function hostRpc(req: HostRequest, timeoutMs: number | null = options.hostCallMs ?? null): Promise<unknown> {
     const id = nextHostReqId++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pendingHost.delete(id);
-        reject(new Error(`主进程 ${timeoutMs / 1000}s 未回执宿主调用(${req.kind})`));
-      }, timeoutMs);
-      timer.unref?.();
+      const timer = timeoutMs === null
+        ? null
+        : setTimeout(() => {
+            pendingHost.delete(id);
+            reject(new Error(`主进程 ${timeoutMs / 1000}s 未回执宿主调用(${req.kind})`));
+          }, timeoutMs);
+      timer?.unref?.();
       pendingHost.set(id, { resolve, reject, timer });
       send({ t: 'hreq', id, req });
     });
@@ -133,8 +150,43 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     },
   };
 
+  /** 投影函数留在子进程;主进程按登记号来调。 */
+  const projectorIds = new Map<CandidateProjector, number>();
+  const projectors = new Map<number, CandidateProjector>();
+  function projectorId(project: CandidateProjector): number {
+    let id = projectorIds.get(project);
+    if (id === undefined) {
+      id = projectorIds.size + 1;
+      projectorIds.set(project, id);
+      projectors.set(id, project);
+    }
+    return id;
+  }
+
+  /** 读事件库和附件不设期限:一次查询可以读回整段历史,进程内时也没有期限。 */
+  const storeCall = (method: keyof EventStoreReader) => (...args: unknown[]) => hostRpc({ kind: 'store', method, args }, null);
+  const storeAsync = {
+    get: async (cursor: number) => (await storeCall('get')(cursor)) ?? undefined,
+    latestCursor: storeCall('latestCursor'),
+    range: storeCall('range'),
+    around: storeCall('around'),
+    grep: storeCall('grep'),
+  } as AsyncEventStoreReader;
+
+  let facts: ModelFactsSnapshot | null = null;
+  const currentFacts = (): ModelFactsSnapshot => facts ?? unavailable('modelFacts');
+
   const host: WorldHost = {
-    pushEvent: (e, opts) => hostRpc({ kind: 'push', evt: e as Parameters<typeof host.pushEvent>[0] & { blobs?: undefined }, opts }) as Promise<EventEnvelope>,
+    pushEvent: (e, opts) => hostRpc({ kind: 'push', evt: withIpcBlobs(e), opts }) as Promise<EventEnvelope>,
+    pushCandidate: (spec, opts) => hostRpc({
+      kind: 'push-candidate',
+      projector: projectorId(spec.project),
+      sourceEvents: spec.sourceEvents.map((event) => withIpcBlobs(event)),
+      gateText: spec.gateText,
+      value: spec.value,
+      ...(spec.origin ? { origin: spec.origin } : {}),
+      ...(opts?.trigger ? { trigger: opts.trigger } : {}),
+    }) as Promise<readonly EventEnvelope[]>,
     pushDeferred: (e, opts) => {
       deferredRenders.set(e.type, textRender(e.render));
       send({
@@ -150,13 +202,23 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       });
     },
     store,
+    storeAsync,
     drainPendingEvents: () => hostRpc({ kind: 'drain' }) as Promise<EventEnvelope[]>,
+    /** 读主进程最近推来的快照;没声明给子进程的 MIME 问了抛错。 */
     modelFacts: {
-      model: () => unavailable('modelFacts.model'),
-      accepts: () => unavailable('modelFacts.accepts'),
-      contextWindow: () => unavailable('modelFacts.contextWindow'),
+      model: () => factValue(currentFacts().model),
+      accepts: (mime) => {
+        const read = currentFacts().accepts[mime];
+        if (!read) throw new Error(`MIME ${mime} 没有声明给引擎子进程`);
+        return factValue(read);
+      },
+      contextWindow: () => factValue(currentFacts().contextWindow) ?? undefined,
     },
     blob: () => unavailable('blob'),
+    blobAsync: async (handle) => {
+      const blob = (await hostRpc({ kind: 'blob', handle }, null)) as { b64: string; mime: string } | null;
+      return blob ? { bytes: Buffer.from(blob.b64, 'base64'), mime: blob.mime } : null;
+    },
     reportUsage: (usage, opts) => send({ t: 'note', note: { kind: 'usage', usage, opts } }),
     /** 能力随配置消息更新。 */
     get cognition(): WorldHost['cognition'] {
@@ -167,6 +229,33 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
 
   let mod: W | null = null;
   let cfg: S | null = null;
+  let secrets: Record<string, string> = {};
+
+  const services: EngineServices = {
+    secret: (name) => {
+      const value = secrets[name];
+      if (value === undefined) throw new Error(`密钥 ${name} 没有声明给引擎子进程`);
+      return value;
+    },
+    storeSecret: (name, value) => {
+      secrets[name] = value;
+      send({ t: 'note', note: { kind: 'store-secret', name, value } });
+    },
+    persist: (patch) => {
+      if (cfg) applyCfg(cfg as unknown as Record<string, unknown>, patch);
+      send({ t: 'note', note: { kind: 'persist', patch } });
+    },
+    restart: async () => {
+      await hostRpc({ kind: 'restart' }, null);
+    },
+  };
+  function shutdownChecks(world: W): ShutdownChecks | null {
+    if (!world.shutdownVerification) return null;
+    const checks: ShutdownChecks = {};
+    for (const language of options.statusLanguages) checks[language] = world.shutdownVerification(language);
+    return checks;
+  }
+
   let statusTimer: ReturnType<typeof setInterval> | null = null;
   let lastStatus = '';
 
@@ -174,16 +263,16 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     if (!mod) return;
     const world = mod;
     const decl: Partial<Record<Language, EngineStatusDecl>> = {};
-    let storage: StoragePart[] = [];
-    options.statusLanguages.forEach((language, index) => {
+    const storage: Partial<Record<Language, StorageStat[]>> = {};
+    for (const language of options.statusLanguages) {
       const ui = world.webUi?.(language) ?? {};
       decl[language] = { lamps: ui.lamps, badges: ui.badges, links: ui.links };
-      if (index === 0) storage = ui.storage ?? [];
-    });
+      storage[language] = storageStats(ui.storage ?? []);
+    }
     const note = {
       kind: 'status' as const,
       decl,
-      storage: storageStats(storage),
+      storage,
       state: options.state(world),
     };
     const key = JSON.stringify(note);
@@ -196,7 +285,9 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     if (req.kind === 'init') {
       if (mod) throw new Error('已经 init 过了');
       cfg = req.init.cfg;
-      mod = options.create(req.init);
+      secrets = { ...req.init.secrets };
+      facts = req.init.facts ?? null;
+      mod = options.create(req.init, services);
       await mod.start(host);
       statusTimer = setInterval(pushStatus, STATUS_INTERVAL_MS);
       statusTimer.unref?.();
@@ -205,10 +296,15 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     if (req.kind === 'shutdown') {
       if (statusTimer) clearInterval(statusTimer);
       statusTimer = null;
-      await mod?.stop();
+      const world = mod;
       mod = null;
-      setImmediate(() => process.exit(0));
-      return null;
+      // stop() 抛错时回执带着它的消息,进程照样退出。
+      try {
+        await world?.stop();
+        return world ? shutdownChecks(world) : null;
+      } finally {
+        setImmediate(() => process.exit(0));
+      }
     }
     if (req.kind === 'render-deferred') {
       /** 渲染失败返回 null。 */
@@ -216,19 +312,28 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       return render ? await render() : null;
     }
     if (!mod) throw new Error('引擎还没 init');
+    if (req.kind === 'env-prompt-vars') return mod.envPromptVars();
+    if (req.kind === 'project') {
+      const project = projectors.get(req.projector);
+      if (!project) throw new Error(`未登记的投影函数 ${req.projector}`);
+      const projections = await project(req.candidates.map((candidate) => ({ ...candidate, project })));
+      return projections.map((projection): IpcProjection => ({ ...projection, event: withIpcBlobs(projection.event) }));
+    }
     if (req.kind === 'tool') {
       const tool = mod.tools().find((t) => t.name === req.name);
       if (!tool) throw new Error(`未知工具「${req.name}」`);
+      const queued: EventEnvelope[] = [];
       const out = await withAnchors({ sess: req.role, ...(req.callId ? { call: req.callId } : {}), ...(req.round !== null ? { round: req.round } : {}) }, () => tool.handler(req.args, {
         role: req.role,
         log,
+        queueExternalEvents: (events) => { queued.push(...events); },
         ...(req.callId ? { callId: req.callId } : {}),
         ...(req.round !== null ? { round: req.round } : {}),
       }));
-      return toolOutcomeOverIpc(out);
+      return { out: toolOutcomeOverIpc(out), ...(queued.length ? { queued } : {}) } satisfies IpcToolReply;
     }
     if (req.kind === 'storage-clear') {
-      const part = (mod.webUi?.().storage ?? []).find((p) => p.key === req.key);
+      const part = (mod.webUi?.(req.language).storage ?? []).find((p) => p.key === req.key);
       if (!part) throw new Error(`未知存储部分: ${req.key}`);
       return part.clear();
     }
@@ -252,7 +357,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       const p = pendingHost.get(msg.id);
       if (!p) return;
       pendingHost.delete(msg.id);
-      clearTimeout(p.timer);
+      if (p.timer) clearTimeout(p.timer);
       if (msg.ok) p.resolve(msg.value);
       else p.reject(new Error(msg.error ?? '宿主调用失败'));
       return;
@@ -260,6 +365,18 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     const cast = msg.cast;
     if (cast.kind === 'caps') {
       cognitionOn = cast.cognition;
+      return;
+    }
+    if (cast.kind === 'secrets') {
+      secrets = { ...cast.secrets };
+      return;
+    }
+    if (cast.kind === 'model-facts') {
+      facts = cast.facts;
+      return;
+    }
+    if (cast.kind === 'turn-ended') {
+      mod?.onTurnEnded?.(cast.context);
       return;
     }
     if (cast.kind === 'config' && cfg) {
