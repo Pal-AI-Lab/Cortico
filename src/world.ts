@@ -1,5 +1,5 @@
 /**
- * 按 WorldDefinition 构造实例，依据 worlds.<id>.enabled 挂载，并提供运行时激活、停用和重启。
+ * 按 WorldDefinition 构造实例，依据 worlds.<id>.enabled 挂载，并提供运行时激活、停用、重启，以及定义的追加和卸载。
  * 挂载状态与启动状态分开，实际启动由 Core 管理。定义实例在停用和重启时重新构造；
  * 预建实例重启时复用原对象。名称、标签与缺失原因来自定义或 bot 声明。
  */
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type {
   CoreConfig, DescribeText, EventDescribe, ToolDescribe, ToolSpec, World, WorldLifecycleEvent,
 } from './core/types.ts';
-import type { LoadedConfig } from './core/config.ts';
+import { deepMerge, type LoadedConfig } from './core/config.ts';
 import type { WorldFailure } from './core/core.ts';
 import type { BotDefinition } from './bot.ts';
 import { readJsonObject, updateJsonObject, writeSecretFile } from './config-file.ts';
@@ -208,6 +208,10 @@ export class WorldAssembly {
   readonly mounted: World[] = [];
   readonly slots: WorldSlot[] = [];
   private readonly removedDefinitions = new Set<string>();
+  /** 启动时给的定义与 addDefinition 追加的。 */
+  private readonly worlds: WorldDefinition<WorldSection>[];
+  /** bot 声明过的 World id。 */
+  private readonly declared = new Set<string>();
   /** 尚未卸载的全部定义，构造失败的也在内。 */
   get definitions(): readonly WorldDefinition<WorldSection>[] { return this.worlds.filter((def) => !this.removedDefinitions.has(def.id)); }
   readonly missing: MissingWorld[] = [];
@@ -218,53 +222,23 @@ export class WorldAssembly {
 
   constructor(
     private readonly loaded: LoadedConfig<CoreConfig>,
-    private readonly worlds: readonly WorldDefinition<WorldSection>[],
+    worlds: readonly WorldDefinition<WorldSection>[],
     declares: readonly WorldDeclaration[],
   ) {
     this.cfgPath = join(loaded.rootDir, 'config.json');
-    const declared = new Set<string>();
+    this.worlds = [...worlds];
+    const { declared } = this;
     for (const decl of declares) declared.add(typeof decl === 'string' ? decl : decl.id);
     const defined = new Set(worlds.map((m) => m.id));
     for (const def of worlds) {
       const section = this.section(def);
-      let instance: World;
-      try {
-        instance = def.create(this.context(def));
-      } catch (error) {
-        // 单个定义构造失败记入 missing，继续构造其他 World。
-        const detail = error instanceof Error ? error.message : String(error);
-        this.missing.push({
-          id: def.id,
-          label: def.label,
-          declared: declared.has(def.id),
-          reason: (language) => text(language).constructFailed(detail),
-        });
-        continue;
-      }
-      // Core 按实例 id 归属工具与事件,装配层按定义 id 找槽位,两者须一致。
-      if (instance.id !== def.id) {
-        const instanceId = String(instance.id);
-        this.missing.push({
-          id: def.id,
-          label: def.label,
-          declared: declared.has(def.id),
-          reason: (language) => text(language).instanceIdMismatch(instanceId, def.id),
-        });
-        continue;
-      }
-      const clash = section.enabled ? this.toolClash(instance, this.mounted) : null;
+      const slot = this.slotFor(def);
+      if (!slot) continue;
+      const clash = section.enabled ? this.toolClash(slot.instance, this.mounted) : null;
       if (clash) {
         this.missing.push({ id: def.id, label: def.label, declared: declared.has(def.id), reason: clash });
         continue;
       }
-      const slot: WorldSlot = {
-        id: def.id,
-        label: def.label,
-        declared: declared.has(def.id),
-        definition: def,
-        instance,
-        mounted: false,
-      };
       this.slots.push(slot);
       if (section.enabled) {
         slot.mounted = true;
@@ -437,6 +411,58 @@ export class WorldAssembly {
       if (missing >= 0) this.missing.splice(missing, 1);
       return result;
     });
+  }
+
+  /**
+   * 登记进程启动后加载的定义,与它的激活、停用、卸载按 ID 排队。配置段里缺的键按定义默认值补上,
+   * `enabled` 缺省取 bot 是否声明过这个 World;构造失败与构造函数一样记入 missing。
+   * `enabled` 为 true 时随即激活:激活被拒时 `enabled` 写回 false,理由记在槽位上。
+   * 已有同 id 的预建实例时只登记定义。
+   */
+  addDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh'): Promise<void> {
+    return this.queued(def.id, async () => {
+      const sections = ((this.loaded.config as unknown as { worlds?: Record<string, WorldSection> }).worlds ??= {});
+      const section = deepMerge({ ...def.defaults(), enabled: this.declared.has(def.id) }, sections[def.id]);
+      if (this.removedDefinitions.delete(def.id)) this.worlds.splice(this.worlds.findIndex((entry) => entry.id === def.id), 1);
+      this.worlds.push(def);
+      const declaredOnly = this.missing.findIndex((entry) => entry.id === def.id);
+      if (declaredOnly >= 0) this.missing.splice(declaredOnly, 1);
+      if (this.slots.some((entry) => entry.id === def.id)) return;
+      sections[def.id] = section;
+      const slot = this.slotFor(def);
+      if (!slot) return;
+      this.slots.push(slot);
+      if (!section.enabled) return;
+      try {
+        await this.activateNow(def.id, language);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        this.persist(def.id, { enabled: false });
+        slot.failure = () => detail;
+      }
+    });
+  }
+
+  /**
+   * 构造定义的实例,给出未挂载的槽位;`create()` 抛错或实例 id 与定义 id 不符时记入 missing,返回 null。
+   * Core 按实例 id 归属工具与事件,装配层按定义 id 找槽位,两者须一致。
+   */
+  private slotFor(def: WorldDefinition<WorldSection>): WorldSlot | null {
+    const declared = this.declared.has(def.id);
+    let instance: World;
+    try {
+      instance = def.create(this.context(def));
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.missing.push({ id: def.id, label: def.label, declared, reason: (language) => text(language).constructFailed(detail) });
+      return null;
+    }
+    if (instance.id !== def.id) {
+      const instanceId = String(instance.id);
+      this.missing.push({ id: def.id, label: def.label, declared, reason: (language) => text(language).instanceIdMismatch(instanceId, def.id) });
+      return null;
+    }
+    return { id: def.id, label: def.label, declared, definition: def, instance, mounted: false };
   }
 
   private queued<T>(id: string, op: () => Promise<T>): Promise<T> {
