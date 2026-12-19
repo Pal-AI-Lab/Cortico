@@ -28,6 +28,7 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
     candidateIndexes: candidates.map((_, index) => index),
     event: { type: 'probe.picked', text: `[picked:${where()}:${(candidates[0].value as { n: number }).n}]` },
   }];
+  const bornWith = ctx.cfg.greeting;
   return {
     id: ctx.id,
     envPromptVars: () => ({ 'probe.where': where() }),
@@ -46,6 +47,8 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
         return 'asked';
       }),
       tool('probe_undeclared_secret', async () => ctx.secret('PROBE_OTHER')),
+      // 构造时定下的声明:主进程实例和子进程里的实例各按自己创建时的配置决定有没有这条。
+      ...(bornWith === 'extra-tool' ? [tool('probe_extra', async () => where())] : []),
       tool('probe_facts', async () => {
         const facts = host!.modelFacts;
         return `${facts.model()}:${facts.accepts(PROBE_MIME)}:${facts.contextWindow()}`;
@@ -83,8 +86,8 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
         key: 'probe',
         label: 'probe',
         kind: 'memory' as const,
-        stat: () => where(),
-        clear: async () => `cleared:${where()}`,
+        stat: () => `${where()}:${language}`,
+        clear: async () => `cleared:${where()}:${language}`,
       }],
     }),
     onTurnEnded: () => { turns += 1; },
