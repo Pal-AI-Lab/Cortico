@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (removeDefinition), src/extensions/manifest.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
+<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
 
 # 扩展
 
@@ -10,7 +10,8 @@ provider 仅包含参考 bot 所需的实现;其他平台或模型通信协议�
 扩展目录默认是检出根下的 `extensions/`;设了环境变量 `CORTICO_EXTENSIONS_DIR` 就是它指的目录,本页说的
 `extensions/` 都换成那里,程序装在只读位置时(比如 macOS 的 `.app`)由应用这样设。
 
-安装会向 `extensions/package.json` 添加依赖,重启进程后加载。支持以下方式:
+安装会向 `extensions/package.json` 添加依赖。经 WebUI 或 `POST /api/extensions/install` 装上的 World 包,本进程没加载过的装完即加载
+(见下面「装完即加载」);其余的包重启进程后加载。支持以下方式:
 
 - WebUI「扩展」页(路由 `extensions/<kind>`):从 npm 上带 `cortico-world` / `cortico-provider` /
   `cortico-bot` 关键字的包里装,或手动填 npm 包名(可带 `@` 精确版本或 dist-tag)、选本机目录。
@@ -42,6 +43,22 @@ World 已挂载,供应商被已配置的供应实例引用,bot 包是这份部�
 清单还回 `platform`(服务端的 `process.platform`),包详情回 package.json 的 `os`:市场按 `os` 标出平台,本机不在其中时禁用安装并写明原因。
 `extensions/` 整个目录不进版本控制,是部署状态。
 
+### 装完即加载
+
+Node 的 ESM 模块缓存不替换已经 import 的代码,同一个包在一个进程里只加载一次。`POST /api/extensions/install` 在
+`pnpm add` 之后加载这次新进 dependencies 的包,条件是两条都满足:
+
+- manifest 的 `kind` 是 `world`。provider 包和 bot 包重启进程后加载。
+- 本进程没加载过它:包名在本进程没有加载记录,且 `node_modules/<包>` 链到的真实目录没被本进程 import 过。
+  启动时在磁盘上的包、本进程卸载过的包、此前加载失败的包都有记录,换版本或卸载后重装标为「待重启」;
+  本机目录换一个包名装回来,真实目录没变,也标为「待重启」。
+
+加载走启动时的检查(manifest、契约版本、默认导出、World id 不与现有 World 重复),被拒的包记为加载失败,原因写在清单的
+`reason`。通过的 World 登记进本进程的装配:配置段 `worlds.<id>` 里缺的键按定义默认值补上,`enabled` 缺省取 bot 是否声明过它;
+`enabled` 为 true 的随即激活,激活被拒时 `enabled` 写回 false,理由随 `/api/worlds` 里这个 World 的 `reason` 给出。面板的 js、css 同时读进内存。
+回应 `{ ok, result, restartRequired }` 的 `restartRequired` 为 false 表示这次装上的包已在本进程加载。
+命令行 `pnpm add` 装的包不经这条路,重启进程后加载。
+
 ## 卸载
 
 `enabled` 的条目卸载时回 409,报错按类型说明怎么解除:World 先停用(隐藏不算停用),供应商先删除引用它的供应实例,
@@ -52,7 +69,7 @@ World 卸载成功后从本进程的装配里撤下,配置组、配置候选值�
 写成 `false`,其他配置和 Memory 保留。包没删掉时 `enabled` 恢复原样,原来没有这个键就删掉。
 本进程卸载过的包重新装回后标为待重启,重启后手动激活。供应商在删包之前就从本进程撤下,见 [providers.md](providers.md)。
 
-`extensions/world-owners.json` 记录每个 World ID 由哪个包取得:加载成功且通过 ID 冲突检查时写入,包后来导入失败也保留,
+`extensions/world-owners.json` 记录每个 World ID 由哪个包取得:加载成功且通过 ID 冲突检查时写入(启动时与装完即加载时),包后来导入失败也保留,
 卸载据此清掉那个 World 的 `enabled`。内建 World 的 ID 不记;另一个包取得同一 ID 时改记它。没有记录的包,
 卸载不改任何 `worlds.<id>`。文件读不出时按空表处理并重写,写不进只记警告。
 
