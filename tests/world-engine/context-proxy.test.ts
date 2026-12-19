@@ -4,12 +4,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import type { ToolCallContext, ToolOutcome } from '../../src/core/types.ts';
+import type { EventEnvelope, ToolCallContext, ToolOutcome } from '../../src/core/types.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import type { WorldContext } from '../../src/world.ts';
 import { ContextEngineProxy } from '../../src/world-engine/context-proxy.ts';
 import { FakeHost } from '../helpers/fake-host.ts';
-import { createProbeWorld, PROBE_SECRET, type ProbeSection } from '../fixtures/world-engine/probe-world.ts';
+import { createProbeWorld, PROBE_MIME, PROBE_SECRET, type ProbeSection } from '../fixtures/world-engine/probe-world.ts';
 
 const ENTRY = fileURLToPath(new URL('../fixtures/world-engine/probe-child.ts', import.meta.url));
 const toolCtx: ToolCallContext = { role: 'main', log: nullLogger() };
@@ -37,10 +37,10 @@ function setup() {
     restart: async () => { restarts += 1; },
   };
   const proxy = new ContextEngineProxy({
-    ctx, create: createProbeWorld, entry: ENTRY, label: 'Probe', secretNames: [PROBE_SECRET],
+    ctx, create: createProbeWorld, entry: ENTRY, label: 'Probe', secretNames: [PROBE_SECRET], acceptsMimes: [PROBE_MIME],
   });
-  const call = async (name: string): Promise<string | ToolOutcome> =>
-    proxy.tools().find((t) => t.name === name)!.handler({}, toolCtx);
+  const call = async (name: string, callCtx: ToolCallContext = toolCtx): Promise<string | ToolOutcome> =>
+    proxy.tools().find((t) => t.name === name)!.handler({}, callCtx);
   return { proxy, cfg, secrets, persisted, restarts: () => restarts, call };
 }
 
@@ -115,6 +115,42 @@ describe('ContextEngineProxy', () => {
   it('工具在子进程里抛的错原样抛出;读没声明给子进程的密钥名就是这样报错', async () => {
     const { call } = await started();
     await expect(call('probe_undeclared_secret')).rejects.toThrow('PROBE_OTHER');
+  });
+
+  it('模型事实读主进程宿主的现值;没声明的 MIME 不在其列', async () => {
+    const { call } = await started();
+    expect(await call('probe_facts')).toBe('test:false:128000');
+  });
+
+  it('工具执行期间交出的事件回到主进程这次调用的 queueExternalEvents', async () => {
+    const { call } = await started();
+    const queued: EventEnvelope[] = [];
+    expect(await call('probe_queue', { ...toolCtx, queueExternalEvents: (events) => { queued.push(...events); } })).toBe('queued');
+    expect(queued.map((e) => e.type)).toEqual(['probe.queued']);
+  });
+
+  it('一轮结束的通知到达子进程里的实例', async () => {
+    const { proxy, call } = await started();
+    proxy.onTurnEnded!();
+    proxy.onTurnEnded!();
+    expect(await call('probe_turns')).toBe('2');
+  });
+
+  it('子进程里 World 的 stop() 抛的错由代理的 stop() 抛出,子进程照样退出', async () => {
+    const s = setup();
+    s.cfg.greeting = 'stop-fails';
+    await s.proxy.start(new FakeHost());
+    await expect(s.proxy.stop()).rejects.toThrow('probe stop failed');
+    await s.proxy.start(new FakeHost());
+    stop = async () => { await s.proxy.stop().catch(() => {}); };
+  });
+
+  it('关机核验:停止后读子进程停止时给的结果,没启动过时读主进程实例', async () => {
+    const s = setup();
+    expect(s.proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=0');
+    await s.proxy.start(new FakeHost());
+    await s.proxy.stop();
+    expect(s.proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=1');
   });
 
   it('子进程不在时工具回失败回执,不抛错', async () => {
