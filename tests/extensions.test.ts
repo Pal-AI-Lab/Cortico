@@ -159,7 +159,7 @@ describe('ExtensionManager', () => {
 
   it('install:合法包名 → pnpm add name@version,在 extensions/ 里跑;首次先造 package.json 与 pnpm-workspace.yaml', async () => {
     const { mgr, runs } = manager();
-    const msg = await mgr.install({ name: '@acme/cortico-world-x', version: '^1.2.0' });
+    const { output: msg } = await mgr.install({ name: '@acme/cortico-world-x', version: '^1.2.0' });
     expect(runs).toEqual([{ args: ['add', '@acme/cortico-world-x@^1.2.0', '--config.strict-dep-builds=false'], cwd: join(root, 'extensions') }]);
     expect(JSON.parse(readFileSync(join(root, 'extensions/package.json'), 'utf8'))).toMatchObject({ private: true, dependencies: {} });
     expect(existsSync(join(root, 'extensions/pnpm-workspace.yaml'))).toBe(true);
@@ -216,7 +216,7 @@ describe('ExtensionManager', () => {
     ].join('\n');
     writeFileSync(workspaceFile, workspace('set this to true or false'));
     const { mgr, runs } = manager();
-    const msg = await mgr.install({ name: 'cortico-world-native' }, 'en');
+    const { output: msg } = await mgr.install({ name: 'cortico-world-native' }, 'en');
     expect(runs.map((r) => r.args)).toEqual([
       ['add', 'cortico-world-native', '--config.strict-dep-builds=false'],
       ['rebuild', 'native-dep'],
@@ -229,7 +229,7 @@ describe('ExtensionManager', () => {
     installFake('cortico-world-native', { pkg: { dependencies: { 'native-dep': '^2.0.0' } } });
     writeFileSync(join(root, 'extensions/node_modules/.modules.yaml'), JSON.stringify({ ignoredBuilds: ['native-dep@2.0.1', '@scope/deep@1.0.0'] }));
     const { mgr, runs } = manager();
-    const msg = await mgr.install({ name: 'cortico-world-native' }, 'en');
+    const { output: msg } = await mgr.install({ name: 'cortico-world-native' }, 'en');
     expect(runs.map((r) => r.args)).toEqual([
       ['add', 'cortico-world-native', '--config.strict-dep-builds=false'],
       ['rebuild', 'native-dep'],

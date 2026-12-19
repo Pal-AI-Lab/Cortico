@@ -64,7 +64,7 @@ const extensionDeps = (assets: readonly ExtensionWebUiAsset[]): WebAppExtensionD
   search: async () => [],
   packageInfo: async () => { throw new Error('这个用例不取包详情'); },
   webUiAssets: () => assets,
-  install: async () => '',
+  install: async () => ({ output: '', restartRequired: true }),
   uninstall: async () => '',
 });
 
@@ -167,11 +167,12 @@ describe('扩展产物的 URL 分配', () => {
   it('分配不出合法 /assets/ 路径的产物被拒,并记一条 error', () => {
     const errors: string[] = [];
     const log = { error: (msg: string) => { errors.push(msg); } } as unknown as Logger;
-    const assets = new WebUiAssets(emptyDist, log, [
+    const listed = [
       { pageId: 'world:noname', packageName: '@', version: VERSION, jsFile: join(pkgDist, 'webui.js'), jsBytes: Buffer.from(JS_BODY) },
       { pageId: 'world:nover', packageName: PKG, version: '', jsFile: join(pkgDist, 'webui.js'), jsBytes: Buffer.from(JS_BODY) },
       { pageId: 'world:ok', packageName: PKG, version: VERSION, jsFile: join(pkgDist, 'webui.js'), jsBytes: Buffer.from(JS_BODY) },
-    ]);
+    ];
+    const assets = new WebUiAssets(emptyDist, log, () => listed);
     expect(assets.forPage('world:noname')).toBeUndefined();
     expect(assets.forPage('world:nover')).toBeUndefined();
     expect(assets.forPage('world:ok')).toEqual({ js: extensionAssetUrl(PKG, VERSION, 'webui.js') });

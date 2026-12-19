@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `擴充功能實際類型為 ${kind}，請切換到對應分類。`,
   manifestUnusable: "擴充功能宣告無法使用。",
   installed: (spec) => `已安裝 ${spec}。重新啟動程序後載入。`,
+  installedLoaded: (spec, id) => `已安裝 ${spec}。World ${id} 已載入。`,
+  installedNotLoaded: (spec, reason) => `已安裝 ${spec}。載入失敗: ${reason}`,
   notInstalled: (name) => `沒有安裝這個套件: ${name}`,
   worldInUse: "這個 World 正在執行，停用後才能解除安裝。",
   providerInUse: "還有供應實例在用這個供應商，刪除這些實例後才能解除安裝。",
