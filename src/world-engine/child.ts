@@ -19,9 +19,19 @@ const HOST_RPC_TIMEOUT_MS = 10_000;
 const COGNITION_RPC_TIMEOUT_MS = 16 * 60_000;
 const STATUS_INTERVAL_MS = 1000;
 
+/** World 在子进程里够得到的、要经主进程办的几件事。 */
+export interface EngineServices {
+  /** 代理声明过的密钥的现值;没声明的名字抛错。 */
+  secret(name: string): string;
+  storeSecret(name: string, value: string): void;
+  /** 写回配置段:先改子进程这份,再交主进程落盘。 */
+  persist(patch: Record<string, unknown>): void;
+  restart(): Promise<void>;
+}
+
 export interface EngineOptions<S, Init extends EngineInit<S>, W extends World, State> {
   /** 按 init 创建 World;`init.cfg` 是此后随配置推送原地更新的那个对象。 */
-  create(init: Init): W;
+  create(init: Init, services: EngineServices): W;
   /** 随状态一起上报给代理的 World 自有数据。 */
   state(world: W): State;
   /** 上报灯、徽标、链接时算哪几种界面语言。 */
@@ -97,16 +107,19 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
   const log: Logger = createIpcLogger((note) => send({ t: 'note', note }), '');
 
   let nextHostReqId = 1;
-  const pendingHost = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const pendingHost = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> | null }>();
 
-  function hostRpc(req: HostRequest, timeoutMs = HOST_RPC_TIMEOUT_MS): Promise<unknown> {
+  /** `timeoutMs` 为 null 时不设期限。 */
+  function hostRpc(req: HostRequest, timeoutMs: number | null = HOST_RPC_TIMEOUT_MS): Promise<unknown> {
     const id = nextHostReqId++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pendingHost.delete(id);
-        reject(new Error(`主进程 ${timeoutMs / 1000}s 未回执宿主调用(${req.kind})`));
-      }, timeoutMs);
-      timer.unref?.();
+      const timer = timeoutMs === null
+        ? null
+        : setTimeout(() => {
+            pendingHost.delete(id);
+            reject(new Error(`主进程 ${timeoutMs / 1000}s 未回执宿主调用(${req.kind})`));
+          }, timeoutMs);
+      timer?.unref?.();
       pendingHost.set(id, { resolve, reject, timer });
       send({ t: 'hreq', id, req });
     });
@@ -167,6 +180,26 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
 
   let mod: W | null = null;
   let cfg: S | null = null;
+  let secrets: Record<string, string> = {};
+
+  const services: EngineServices = {
+    secret: (name) => {
+      const value = secrets[name];
+      if (value === undefined) throw new Error(`密钥 ${name} 没有声明给引擎子进程`);
+      return value;
+    },
+    storeSecret: (name, value) => {
+      secrets[name] = value;
+      send({ t: 'note', note: { kind: 'store-secret', name, value } });
+    },
+    persist: (patch) => {
+      if (cfg) applyCfg(cfg as unknown as Record<string, unknown>, patch);
+      send({ t: 'note', note: { kind: 'persist', patch } });
+    },
+    restart: async () => {
+      await hostRpc({ kind: 'restart' }, null);
+    },
+  };
   let statusTimer: ReturnType<typeof setInterval> | null = null;
   let lastStatus = '';
 
@@ -196,7 +229,8 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     if (req.kind === 'init') {
       if (mod) throw new Error('已经 init 过了');
       cfg = req.init.cfg;
-      mod = options.create(req.init);
+      secrets = { ...req.init.secrets };
+      mod = options.create(req.init, services);
       await mod.start(host);
       statusTimer = setInterval(pushStatus, STATUS_INTERVAL_MS);
       statusTimer.unref?.();
@@ -216,6 +250,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       return render ? await render() : null;
     }
     if (!mod) throw new Error('引擎还没 init');
+    if (req.kind === 'env-prompt-vars') return mod.envPromptVars();
     if (req.kind === 'tool') {
       const tool = mod.tools().find((t) => t.name === req.name);
       if (!tool) throw new Error(`未知工具「${req.name}」`);
@@ -252,7 +287,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       const p = pendingHost.get(msg.id);
       if (!p) return;
       pendingHost.delete(msg.id);
-      clearTimeout(p.timer);
+      if (p.timer) clearTimeout(p.timer);
       if (msg.ok) p.resolve(msg.value);
       else p.reject(new Error(msg.error ?? '宿主调用失败'));
       return;
@@ -260,6 +295,10 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     const cast = msg.cast;
     if (cast.kind === 'caps') {
       cognitionOn = cast.cognition;
+      return;
+    }
+    if (cast.kind === 'secrets') {
+      secrets = { ...cast.secrets };
       return;
     }
     if (cast.kind === 'config' && cfg) {

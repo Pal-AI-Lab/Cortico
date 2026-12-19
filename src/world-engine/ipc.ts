@@ -15,6 +15,19 @@ import type { Language } from '../core/language.ts';
 /** 构造子进程 World 的一次性参数;World 在此之上加自己的字段。 */
 export interface EngineInit<S> {
   cfg: S;
+  /** 代理声明了密钥名时由它填:子进程 World 读得到的密钥的现值。 */
+  secrets?: Record<string, string>;
+}
+
+/** 按 `WorldContext` 创建 World 时的初始化参数:装配句柄里能过进程的那些字段。 */
+export interface ContextEngineInit<S> extends EngineInit<S> {
+  id: string;
+  timezone: string;
+  botName: string;
+  botDir: string;
+  packageDir: string;
+  dataDir: string;
+  repoRoot: string;
 }
 
 /** 主 → 子:要回执的请求 */
@@ -30,6 +43,7 @@ export type EngineRequest<Init> =
   | { kind: 'storage-clear'; key: string }
   /** 投递时调用子进程登记的渲染回调；null 表示不生成事件正文。 */
   | { kind: 'render-deferred'; type: string }
+  | { kind: 'env-prompt-vars' }
   | { kind: 'shutdown' };
 
 /**
@@ -50,7 +64,9 @@ export type EngineCast<S> =
   /** x-hot 配置快照(整段替换值,不换对象身份) */
   | { kind: 'config'; cfg: S }
   /** 主进程可选宿主能力的当前状态；子进程据此提供或移除对应句柄。 */
-  | { kind: 'caps'; cognition: boolean };
+  | { kind: 'caps'; cognition: boolean }
+  /** 密钥现值,整表替换。 */
+  | { kind: 'secrets'; secrets: Record<string, string> };
 
 /** StoragePart 的可序列化描述(stat 现值随状态推送,clear 走请求) */
 export interface StorageStat {
@@ -86,7 +102,10 @@ export type EngineNote<State> =
       decl: Partial<Record<Language, EngineStatusDecl>>;
       storage: StorageStat[];
       state: State;
-    };
+    }
+  | { kind: 'store-secret'; name: string; value: string }
+  /** 子进程 World 写回配置段的补丁;子进程已先改了自己那份。 */
+  | { kind: 'persist'; patch: Record<string, unknown> };
 
 /** 子进程调用宿主并等待结果。跨进程 drain 仅支持读取本 World 来源的事件。 */
 export type HostRequest =
@@ -100,7 +119,9 @@ export type HostRequest =
    * 主进程按 World 声明的工具名校验 req.tools。
    * 宿主能力不可用时，error 由代理的 `cognitionAbsent()` 给出。
    */
-  | { kind: 'cognition'; req: CognitionRequest };
+  | { kind: 'cognition'; req: CognitionRequest }
+  /** 让装配层重启这个 World;子进程会在这次调用回执之前被停掉。 */
+  | { kind: 'restart' };
 
 /** host.cognition.request 的跨进程返回值。 */
 export type CognitionReply = CognitionResult;
