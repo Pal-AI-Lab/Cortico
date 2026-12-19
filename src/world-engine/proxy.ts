@@ -51,6 +51,9 @@ function ipcToolOutcome(out: string | IpcToolOutcome): string | ToolOutcome {
   };
 }
 
+/** 子进程回执里的失败:请求到了子进程,是那边的代码抛的错。 */
+export class EngineRemoteError extends Error {}
+
 function waitExit(child: ChildProcess, timeoutMs: number): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
@@ -67,6 +70,16 @@ export interface EngineProxyOptions<S> {
   /** `worlds.<id>` 的活引用;每秒比对一次,变了整段发给子进程。 */
   cfg: S;
   timezone?: string;
+  /** 子进程 World 读写的密钥。名字要事先声明;现值随配置一起比对,变了整表发给子进程。 */
+  secrets?: {
+    names: readonly string[];
+    read(name: string): string;
+    store(name: string, value: string): void;
+  };
+  /** 子进程 World 写回配置段。 */
+  persist?(patch: Record<string, unknown>): void;
+  /** 子进程 World 请求装配层重启自己。 */
+  restart?(): Promise<void>;
 }
 
 export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefined> implements World {
@@ -92,6 +105,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   private declCache: Partial<Record<Language, EngineStatusDecl>> = {};
   private storageCache: StorageStat[] = [];
   private lastConfigJson = '';
+  private lastSecretsJson = '';
   private lastCaps: boolean | null = null;
   private configTimer: ReturnType<typeof setInterval> | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
@@ -134,10 +148,13 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     return this.storageCache.find((s) => s.key === key)?.stat;
   }
 
-  /** 按声明生成工具表:调用转给子进程,子进程不可用时回 `unavailable` 给出的回执。 */
+  /**
+   * 按声明生成工具表:调用转给子进程。没拿到工具回执时回 `failed` 给出的回执;`thrown` 为 true
+   * 表示工具在子进程里抛了错,否则是子进程不可用或超时。
+   */
   protected proxiedTools(
     decls: ReadonlyArray<Omit<ToolDef, 'handler'>>,
-    unavailable: (name: string, message: string) => string | ToolOutcome,
+    failed: (name: string, message: string, thrown: boolean) => string | ToolOutcome,
   ): ToolDef[] {
     return decls.map((decl) => ({
       ...decl,
@@ -152,7 +169,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
             this.timeouts.toolMs,
           )) as string | IpcToolOutcome);
         } catch (err) {
-          return unavailable(decl.name, err instanceof Error ? err.message : String(err));
+          return failed(decl.name, err instanceof Error ? err.message : String(err), err instanceof EngineRemoteError);
         }
       },
     }));
@@ -235,8 +252,11 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     child.on('exit', (code) => this.onExit(child, code));
     child.on('error', (err) => this.host?.log.error(`${this.label} 引擎子进程出错`, { err: String(err) }));
     this.lastConfigJson = JSON.stringify(this.engineOptions.cfg);
+    const secrets = this.readSecrets();
+    this.lastSecretsJson = JSON.stringify(secrets);
+    const init = this.init(JSON.parse(this.lastConfigJson) as S);
     await this.rpc(
-      { kind: 'init', init: this.init(JSON.parse(this.lastConfigJson) as S) },
+      { kind: 'init', init: secrets ? { ...init, secrets } : init },
       this.timeouts.initMs,
     ).catch(async (err: unknown) => {
       if (this.child === child) await this.retireChild(child);
@@ -299,7 +319,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
       this.pending.delete(msg.id);
       if (p.timer) clearTimeout(p.timer);
       if (msg.ok) p.resolve(msg.value);
-      else p.reject(new Error(msg.error ?? '子进程报错'));
+      else p.reject(new EngineRemoteError(msg.error ?? '子进程报错'));
       return;
     }
     if (msg.t === 'hreq') {
@@ -325,6 +345,10 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
         value = port
           ? await port.request(req.req)
           : { error: this.cognitionAbsent() };
+      } else if (req.kind === 'restart') {
+        const restart = this.engineOptions.restart;
+        if (!restart) throw new Error('这个代理没有接重启');
+        await restart();
       }
       child?.send({ t: 'hrep', id, ok: true, value });
     } catch (err) {
@@ -371,6 +395,12 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
         this.storageCache = note.storage;
         this.state = note.state;
         return;
+      case 'store-secret':
+        this.engineOptions.secrets?.store(note.name, note.value);
+        return;
+      case 'persist':
+        this.engineOptions.persist?.(note.patch);
+        return;
     }
   }
 
@@ -397,10 +427,21 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     child.send({ t: 'cast', cast });
   }
 
-  /** 每秒采样并推送配置。 */
-  private pushConfigIfChanged(): void {
+  private readSecrets(): Record<string, string> | null {
+    const secrets = this.engineOptions.secrets;
+    return secrets ? Object.fromEntries(secrets.names.map((name) => [name, secrets.read(name)])) : null;
+  }
+
+  /** 每秒采样并推送配置与密钥。 */
+  protected pushConfigIfChanged(): void {
     if (!this.ready) return;
     this.pushCapsIfChanged();
+    const secrets = this.readSecrets();
+    const secretsJson = JSON.stringify(secrets);
+    if (secrets && secretsJson !== this.lastSecretsJson) {
+      this.lastSecretsJson = secretsJson;
+      this.cast({ kind: 'secrets', secrets });
+    }
     const json = JSON.stringify(this.engineOptions.cfg);
     if (json === this.lastConfigJson) return;
     this.lastConfigJson = json;

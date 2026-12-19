@@ -1,0 +1,127 @@
+/**
+ * ContextEngineProxy ↔ 引擎子进程的集成测试:真的 fork 子进程(fixtures 里的 probe World),
+ * 探针的每个应答都带着它落在哪个实例上、读到了什么。
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import type { ToolCallContext, ToolOutcome } from '../../src/core/types.ts';
+import { nullLogger } from '../../src/core/util.ts';
+import type { WorldContext } from '../../src/world.ts';
+import { ContextEngineProxy } from '../../src/world-engine/context-proxy.ts';
+import { FakeHost } from '../helpers/fake-host.ts';
+import { createProbeWorld, PROBE_SECRET, type ProbeSection } from '../fixtures/world-engine/probe-world.ts';
+
+const ENTRY = fileURLToPath(new URL('../fixtures/world-engine/probe-child.ts', import.meta.url));
+const toolCtx: ToolCallContext = { role: 'main', log: nullLogger() };
+
+function setup() {
+  const cfg: ProbeSection = { enabled: true, greeting: 'hi', count: 1 };
+  const secrets: Record<string, string> = { [PROBE_SECRET]: 'k1' };
+  const persisted: Array<Record<string, unknown>> = [];
+  let restarts = 0;
+  const ctx: WorldContext<ProbeSection> = {
+    id: 'probe',
+    cfg,
+    timezone: 'Asia/Shanghai',
+    botName: 'bot',
+    botDir: '.',
+    packageDir: '.',
+    dataDir: '.',
+    repoRoot: '.',
+    secret: (name) => secrets[name] ?? '',
+    storeSecret: (name, value) => { secrets[name] = value; },
+    persist: (patch) => {
+      persisted.push(patch as Record<string, unknown>);
+      Object.assign(cfg, patch);
+    },
+    restart: async () => { restarts += 1; },
+  };
+  const proxy = new ContextEngineProxy({
+    ctx, create: createProbeWorld, entry: ENTRY, label: 'Probe', secretNames: [PROBE_SECRET],
+  });
+  const call = async (name: string): Promise<string | ToolOutcome> =>
+    proxy.tools().find((t) => t.name === name)!.handler({}, toolCtx);
+  return { proxy, cfg, secrets, persisted, restarts: () => restarts, call };
+}
+
+describe('ContextEngineProxy', () => {
+  let stop: (() => Promise<void>) | null = null;
+  afterEach(async () => {
+    await stop?.();
+    stop = null;
+  });
+
+  async function started() {
+    const s = setup();
+    await s.proxy.start(new FakeHost());
+    stop = () => s.proxy.stop();
+    return s;
+  }
+
+  it('没启动时声明、面板、存储和环境提示词变量都由主进程实例应答', async () => {
+    const { proxy } = setup();
+    const ui = proxy.webUi('en');
+    expect(ui.lamps?.[0]).toMatchObject({ state: 'offline', hint: 'en' });
+    expect(await ui.invoke!('p', 'state', [])).toBe('idle:state:en');
+    expect(ui.storage![0].stat()).toBe('idle');
+    expect(await ui.storage![0].clear()).toBe('cleared:idle');
+    expect(await proxy.envPromptVars()).toEqual({ 'probe.where': 'idle' });
+    expect(proxy.tools().map((t) => t.name)).toContain('probe_read');
+  });
+
+  it('启动后工具、面板、存储清除和环境提示词变量由子进程里的实例应答', async () => {
+    const { proxy, call } = await started();
+    expect(await call('probe_read')).toBe('started:hi:k1');
+    const ui = proxy.webUi('en');
+    expect(await ui.invoke!('p', 'state', [])).toBe('started:state:en');
+    expect(await ui.storage![0].clear()).toBe('cleared:started');
+    expect(await proxy.envPromptVars()).toEqual({ 'probe.where': 'started' });
+  });
+
+  it('灯和存储占用读子进程报的状态,按请求的界面语言取', async () => {
+    const { proxy } = await started();
+    await vi.waitFor(() => {
+      expect(proxy.webUi('ja').lamps?.[0]).toMatchObject({ state: 'online', hint: 'ja' });
+    }, { timeout: 5000 });
+    expect(proxy.webUi('ja').storage![0].stat()).toBe('started');
+  });
+
+  it('主进程改了配置和密钥,下一次工具调用就读到', async () => {
+    const { cfg, secrets, call } = await started();
+    cfg.greeting = 'yo';
+    secrets[PROBE_SECRET] = 'k2';
+    expect(await call('probe_read')).toBe('started:yo:k2');
+  });
+
+  it('子进程写回配置:自己那份当场可见,补丁到达主进程的 persist', async () => {
+    const { persisted, cfg, call } = await started();
+    expect(await call('probe_persist')).toBe('2');
+    await vi.waitFor(() => expect(persisted).toEqual([{ count: 2 }]));
+    expect(cfg.count).toBe(2);
+  });
+
+  it('子进程存密钥:自己当场读到,值到达主进程的 storeSecret', async () => {
+    const { secrets, call } = await started();
+    expect(await call('probe_store_secret')).toBe('from-engine');
+    await vi.waitFor(() => expect(secrets[PROBE_SECRET]).toBe('from-engine'));
+  });
+
+  it('子进程请求重启到达装配句柄的 restart', async () => {
+    const { restarts, call } = await started();
+    expect(await call('probe_restart')).toBe('asked');
+    await vi.waitFor(() => expect(restarts()).toBe(1));
+  });
+
+  it('工具在子进程里抛的错原样抛出;读没声明给子进程的密钥名就是这样报错', async () => {
+    const { call } = await started();
+    await expect(call('probe_undeclared_secret')).rejects.toThrow('PROBE_OTHER');
+  });
+
+  it('子进程不在时工具回失败回执,不抛错', async () => {
+    const { proxy, call } = await started();
+    await proxy.stop();
+    const out = await call('probe_read') as ToolOutcome;
+    expect(out.failed).toBe(true);
+    expect(out.text).toContain('probe_read');
+  });
+});
