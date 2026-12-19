@@ -146,8 +146,6 @@ interface ListEntry {
   screenshots?: string[];
   screenshotColors?: unknown;
   summary?: ExtensionSummary;
-  /** 当前版本写了更新说明 */
-  notes?: boolean;
   /** 详情文件 `d/<文件名>.<哈希>.json` 的哈希 */
   detail: string;
 }
@@ -322,7 +320,8 @@ const SHELF_STYLES: readonly MarketShelfStyle[] = ['lockups', 'tiles', 'ranked']
 const CHART_KINDS = ['hot', 'rising', 'new', 'rated'] as const;
 const isChart = (v: unknown): v is (typeof CHART_KINDS)[number] => (CHART_KINDS as readonly unknown[]).includes(v);
 
-const HAPPENING_KINDS = ['story', 'event', 'update'] as const;
+/** 「正在发生」只放开发者走 PR 投的稿子:介绍与活动。不自动生成条目。 */
+const HAPPENING_KINDS = ['story', 'event'] as const;
 
 /** `shelves` 里的一个货架;认不出类型或缺字段时 null,调用方再试它的 `fallback`(另一个货架的 id)。 */
 function readShelf(id: string, raw: unknown, language: Language): MarketShelf | null {
@@ -518,7 +517,6 @@ export class ExtensionMarket {
           ...(p.screenshots?.length && Array.isArray(p.screenshotColors) && p.screenshotColors.length === p.screenshots.length
             ? { screenshotColors: p.screenshotColors.map((c) => color(c) ?? '') } : {}),
           ...(p.summary ? { summary: p.summary } : {}),
-          ...(p.notes ? { notes: true } : {}),
           ...(p.tags?.length ? { tags: p.tags } : {}),
           ...(override?.note ? { note: pick(language, override.note) } : {}),
           ...(rules.certified?.includes(p.name) ? { certified: true } : {}),

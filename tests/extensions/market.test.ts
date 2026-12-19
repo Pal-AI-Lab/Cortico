@@ -215,7 +215,7 @@ describe('市场列表', () => {
       author: 'Author', authors: [{ name: 'Author' }, { name: 'Helper' }], os: ['win32'],
       icon: '/api/extensions/market-file?path=a%2F0123456789abcdef.webp', screenshots: ['/api/extensions/market-file?path=a%2Ffedcba9876543210.webp'],
       screenshotColors: ['#112233'],
-      summary: { tools: 2, events: 1 }, notes: true, tags: ['plain', 'red', 'blue'], note: 'Official note', certified: true, official: true, isNew: true,
+      summary: { tools: 2, events: 1 }, tags: ['plain', 'red', 'blue'], note: 'Official note', certified: true, official: true, isNew: true,
       supersededBy: 'cortico-world-a2', rating: { up: 3, down: 1, comments: 2, discussion: 'https://github.com/Pal-AI-Lab/cortico-extensions/discussions/7' },
     });
     expect(hits[1]).toMatchObject({ description: '', installed: false });
@@ -412,7 +412,7 @@ describe('编辑内容与媒体', () => {
         games: { type: 'packages', title: bi('游戏', 'Games'), query: { category: 'game', tags: ['game'], sort: 'rising', limit: 99, near: 'me' } },
         empty: { type: 'collection', title: bi('空', 'Empty'), packages: [], fallback: 'rated' },
         rated: { type: 'chart', chart: 'rated' },
-        events: { type: 'happening', kinds: ['event', 'poll'], title: bi('活动', 'Events'), tint: '#3F7CFF', color: '#2457D6' },
+        events: { type: 'happening', kinds: ['event', 'update', 'poll'], title: bi('活动', 'Events'), tint: '#3F7CFF', color: '#2457D6' },
         odd: { type: 'chart', chart: 'hot', tint: 'red', color: 'blue', subtitle: { zh: '只有中文' } },
         newest: { type: 'chart', chart: 'new' },
       },

@@ -245,8 +245,6 @@ export interface ExtensionSearchHit {
   /** 截图下载完之前垫的底色(`#rrggbb`,整张的平均色),与 `screenshots` 一一对应,没有的是空串 */
   screenshotColors?: string[];
   summary?: ExtensionSummary;
-  /** 当前版本写了更新说明;正文在包详情的 `changelog` 里 */
-  notes?: boolean;
   /** 标签 id:作者声明的、keywords 里的普通标签、粘住的警示标签与官方加的,减去官方删的 */
   tags?: string[];
   /** 官方对这个包的说明,按请求语言 */
@@ -326,11 +324,11 @@ export interface MarketShelfLook { title?: string; subtitle?: string; tint?: str
 
 /**
  * 页面上的一个货架,按布局的顺序排。货架在索引里定义一次(`id`),发现页与各类别页都可以放同一个。内容从哪来:
- * `happening` 是开发者的稿子加自动的版本更新(`kinds` 只取其中几种);`collection` 是编辑挑的包;
+ * `happening` 是开发者走 PR 投的稿子,不自动生成(`kinds` 只取介绍或活动);`collection` 是编辑挑的包;
  * `packages` 按条件现挑(某个类别的、都带 `tags`、只要认证或官方的、按哪个榜单排、几个);`chart` 是榜单。
  */
 export type MarketShelf = { id: string } & (
-  | ({ type: 'happening'; kinds?: Array<'story' | 'event' | 'update'> } & MarketShelfLook)
+  | ({ type: 'happening'; kinds?: Array<'story' | 'event'> } & MarketShelfLook)
   | ({ type: 'collection'; title: string; packages: string[]; style: MarketShelfStyle } & MarketShelfLook)
   | ({ type: 'chart'; chart: 'hot' | 'rising' | 'new' | 'rated'; style: MarketShelfStyle } & MarketShelfLook)
   | ({ type: 'packages'; title: string; style: MarketShelfStyle; query: { category?: string; tags?: string[]; certified?: boolean; official?: boolean; sort?: 'hot' | 'rising' | 'new' | 'rated'; limit?: number } } & MarketShelfLook));

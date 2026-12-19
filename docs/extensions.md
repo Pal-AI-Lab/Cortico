@@ -108,7 +108,7 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
 `generated`),每条结果按市场数据补字段:
 
 - 拉黑的包与拉黑的发布者发的包不出现在结果里;已装的照常列出,`/api/extensions` 里那一条带 `blocked`(原因)。
-- `tags`、`official`、`isNew`、`os`、`summary`(能力摘要)、`notes`(当前版本写了更新说明)、`authors` 由 Action 算好;
+- `tags`、`official`、`isNew`、`os`、`summary`(能力摘要)、`authors` 由 Action 算好;
   `certified`、`note`、`supersededBy` 来自 `rules.json`;`downloads`(含榜单用的 `recent`、`previous`)与 `rating`
   来自统计文件。
 - `icon`、`screenshots` 与发现页的图片换成 `GET /api/extensions/market-file?path=a/<哈希>.<扩展名>`:服务端先看缓存,
