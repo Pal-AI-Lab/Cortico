@@ -22,6 +22,8 @@ export interface ContextEngineProxyOptions<S extends WorldSection> {
   label: string;
   /** 这个 World 经 `ctx.secret` 读的密钥名。 */
   secretNames?: readonly string[];
+  /** 这个 World 经 `host.modelFacts.accepts` 问的 MIME。 */
+  acceptsMimes?: readonly string[];
 }
 
 export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, ContextEngineInit<S>, null> {
@@ -29,6 +31,12 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
 
   protected readonly label: string;
   protected readonly entry: string;
+
+  protected readonly surfaceStopErrors = true;
+
+  /** World 有这两个成员时才挂上,Core 按成员在不在决定调不调。 */
+  onTurnEnded?: World['onTurnEnded'];
+  shutdownVerification?: World['shutdownVerification'];
 
   private readonly ctx: WorldContext<S>;
   /** 不启动的实例:只读它的声明。 */
@@ -42,6 +50,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
       ...(options.secretNames
         ? { secrets: { names: options.secretNames, read: (name) => ctx.secret(name), store: (name, value) => ctx.storeSecret(name, value) } }
         : {}),
+      ...(options.acceptsMimes ? { acceptsMimes: options.acceptsMimes } : {}),
       persist: (patch) => ctx.persist(patch as Parameters<typeof ctx.persist>[0]),
       restart: () => ctx.restart(),
     });
@@ -49,7 +58,13 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
     this.id = ctx.id;
     this.label = options.label;
     this.entry = options.entry;
-    this.shell = options.create(ctx);
+    const shell = options.create(ctx);
+    this.shell = shell;
+    if (shell.onTurnEnded) this.onTurnEnded = (context) => this.castTurnEnded(context);
+    if (shell.shutdownVerification) {
+      // 停过之后读子进程停止时给的结果;还没启动过时读主进程实例。
+      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? shell.shutdownVerification!(language);
+    }
   }
 
   protected init(cfg: S): ContextEngineInit<S> {

@@ -1,5 +1,5 @@
 /** 引擎代理测试用的 World:每个成员的应答都带着它是在哪个实例上、读到了什么。 */
-import type { World } from '../../../src/core/types.ts';
+import type { CandidateProjector, ToolCallContext, World, WorldHost } from '../../../src/core/types.ts';
 import type { WorldContext, WorldSection } from '../../../src/world.ts';
 
 export interface ProbeSection extends WorldSection {
@@ -8,17 +8,26 @@ export interface ProbeSection extends WorldSection {
 }
 
 export const PROBE_SECRET = 'PROBE_KEY';
+export const PROBE_MIME = 'image/png';
 
 export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
   let started = false;
+  let starts = 0;
+  let turns = 0;
+  let host: WorldHost | null = null;
   const where = (): string => (started ? 'started' : 'idle');
-  const tool = (name: string, handler: () => Promise<string>) => ({
+  const tool = (name: string, handler: (toolCtx: ToolCallContext) => Promise<string>) => ({
     name,
     description: name,
     parameters: { type: 'object' as const, properties: {} },
     tags: [],
-    handler,
+    handler: (_args: Record<string, unknown>, toolCtx: ToolCallContext) => handler(toolCtx),
   });
+  const ts = '2026-08-27T21:00:00+08:00';
+  const project: CandidateProjector = (candidates) => [{
+    candidateIndexes: candidates.map((_, index) => index),
+    event: { type: 'probe.picked', text: `[picked:${where()}:${(candidates[0].value as { n: number }).n}]` },
+  }];
   return {
     id: ctx.id,
     envPromptVars: () => ({ 'probe.where': where() }),
@@ -37,6 +46,34 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
         return 'asked';
       }),
       tool('probe_undeclared_secret', async () => ctx.secret('PROBE_OTHER')),
+      tool('probe_facts', async () => {
+        const facts = host!.modelFacts;
+        return `${facts.model()}:${facts.accepts(PROBE_MIME)}:${facts.contextWindow()}`;
+      }),
+      tool('probe_turns', async () => String(turns)),
+      tool('probe_queue', async (toolCtx) => {
+        toolCtx.queueExternalEvents?.([{ cursor: 7, ts, type: 'probe.queued', source: ctx.id, origin: 'external', text: 'queued' }]);
+        return 'queued';
+      }),
+      tool('probe_blob_event', async () => {
+        const event = await host!.pushEvent({
+          type: 'probe.pic', ts, source: ctx.id, text: 'pic',
+          blobs: [{ bytes: Uint8Array.of(1, 2, 3), mime: PROBE_MIME, fallbackText: 'pic' }],
+        });
+        const blob = await host!.blobAsync!(event.blobs![0].handle);
+        const stored = await host!.storeAsync!.get(event.cursor);
+        const missing = await host!.storeAsync!.get(event.cursor + 1000);
+        return `${[...blob!.bytes].join(',')}:${blob!.mime}:${stored!.text === event.text}:${missing === undefined}`;
+      }),
+      tool('probe_candidate', async () => {
+        await host!.pushCandidate!({
+          sourceEvents: [{ type: 'probe.raw', ts, text: 'raw' }],
+          gateText: 'raw',
+          value: { n: 7 },
+          project,
+        }, { trigger: 'flush' });
+        return 'pushed';
+      }),
     ],
     webUi: (language = 'zh') => ({
       label: 'Probe',
@@ -50,7 +87,18 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
         clear: async () => `cleared:${where()}`,
       }],
     }),
-    start: async () => { started = true; },
-    stop: async () => { started = false; },
+    onTurnEnded: () => { turns += 1; },
+    shutdownVerification: (language) => [{
+      key: 'probe', label: 'probe', status: 'verified-ended', detail: `${language}:starts=${starts}`, manualAction: '',
+    }],
+    start: async (h) => {
+      host = h;
+      started = true;
+      starts += 1;
+    },
+    stop: async () => {
+      started = false;
+      if (ctx.cfg.greeting === 'stop-fails') throw new Error('probe stop failed');
+    },
   };
 }

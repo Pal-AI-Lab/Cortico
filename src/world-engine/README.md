@@ -22,7 +22,7 @@ Owner: `src/world-engine/proxy.ts`, `src/world-engine/child.ts`, `src/world-engi
 
 - 导出一个 `create(ctx: WorldContext)` 工厂。
 - `engine-child.ts` 只有一句 `runContextEngine(create)`。
-- `definition.ts` 的 `create` 返回 `new ContextEngineProxy({ ctx, create, entry, label, secretNames })`;`secretNames` 列出它经 `ctx.secret` 读的全部密钥名,没列的名字在子进程里读会抛错。
+- `definition.ts` 的 `create` 返回 `new ContextEngineProxy({ ctx, create, entry, label, secretNames, acceptsMimes })`;`secretNames` 列出它经 `ctx.secret` 读的全部密钥名,`acceptsMimes` 列出它经 `host.modelFacts.accepts` 问的全部 MIME,没列的在子进程里读会抛错。
 
 子进程没起(World 未启用)时,面板调用、存储和环境提示词变量落在主进程那个实例上;起来之后转给子进程。
 
@@ -36,13 +36,16 @@ Owner: `src/world-engine/proxy.ts`, `src/world-engine/child.ts`, `src/world-engi
 
 ## 哪些过进程,哪些不过
 
-- 主 → 子的请求:init、工具调用、面板调用、存储清除、延迟事件渲染、环境提示词变量、关机。
-- 主 → 子的单向消息:配置与声明过的密钥(代理每秒比对,变了整份发过去,面板调用前也会先发;`ContextEngineProxy` 在工具调用和读环境提示词变量前也先发)、可选宿主能力的现状。
-- 子 → 主的请求:`pushEvent`、取走本 World 来源的待投事件、认知请求、重启这个 World。
+- 主 → 子的请求:init、工具调用、面板调用、存储清除、延迟事件渲染、候选投影、环境提示词变量、关机(回执带停止之后的关机核验结果)。
+- 主 → 子的单向消息:配置、声明过的密钥、模型事实(代理每秒比对,变了整份发过去,面板调用前也会先发;`ContextEngineProxy` 在工具调用和读环境提示词变量前也先发)、可选宿主能力的现状、一轮结束的通知。
+- 子 → 主的请求:`pushEvent` 与 `pushCandidate`(附件转成 base64)、`storeAsync` 的查询、`blobAsync`、取走本 World 来源的待投事件、认知请求、重启这个 World。
 - 子 → 主的单向消息:日志、用量、延迟事件的登记、状态、存密钥、写回配置段(子进程先改自己那份)。
+- 工具执行期间经 `ctx.queueExternalEvents` 交出的事件随工具回执回到主进程。
+- `pushCandidate` 的投影函数留在子进程,主进程给 Core 的是一个返回 Promise 的替身,投递时去子进程调;同一个函数始终对应同一个替身,Core 的分组不变。
 - 工具在子进程里抛的错,`ContextEngineProxy` 原样抛给 Core;子进程不可用时回一条失败回执。
 - 状态每秒算一次,有变化才发:`webUi()` 的灯、徽标、链接(每种上报语言一份)、存储占用,以及 World 的自有数据。代理的 `statusDecl(language)`、`storageStat(key)`、`state` 读的是最近一次的状态。
-- 子进程里的 `WorldHost` 不提供 `store`、`modelFacts`、`blob` 和 `pushCandidate`;`pushEvent` 不带附件;`webUi().stream` 不转给子进程。用到它们的 World 现在不能放进子进程。
+- 子进程里的 `WorldHost` 不提供同步的 `store` 和 `blob`(用 `storeAsync`、`blobAsync`),也不提供 `withdrawPending`、`promotePending`、`llmStalls`;`modelFacts` 读的是主进程最近推来的快照。钩子里只有 `onTurnEnded` 转给子进程,`outputTap`、`onRunPhase`、`onEventsSettled`、`onHandoffEnded` 不转;延迟事件的 `render` 只带回正文,不带附件;`webUi().stream` 的面板推送连接不转给子进程。用到这些的 World 现在不能放进子进程。
+- `ctx.persist` 在子进程里是通知:主进程写配置文件失败时,子进程里的调用方收不到这个错。
 
 ## 期限
 
