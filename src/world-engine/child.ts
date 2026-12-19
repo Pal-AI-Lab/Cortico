@@ -17,7 +17,6 @@ import {
   type ModelFactsSnapshot, type ShutdownChecks, type StorageStat,
 } from './ipc.ts';
 
-const HOST_RPC_TIMEOUT_MS = 10_000;
 /** 认知请求的 RPC 超时为 16 分钟。 */
 const COGNITION_RPC_TIMEOUT_MS = 16 * 60_000;
 const STATUS_INTERVAL_MS = 1000;
@@ -41,6 +40,8 @@ export interface EngineOptions<S, Init extends EngineInit<S>, W extends World, S
   statusLanguages: readonly Language[];
   /** 未捕获异常后等 `stop()` 的期限,到期强制退出;缺省一直等。 */
   fatalStopMs?: number;
+  /** 推事件、推候选、取走待投事件等主进程回执的期限;缺省一直等。 */
+  hostCallMs?: number;
 }
 
 /** 同步 Core 接口不能经异步 IPC 调用，使用时抛错。 */
@@ -113,7 +114,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
   const pendingHost = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> | null }>();
 
   /** `timeoutMs` 为 null 时不设期限。 */
-  function hostRpc(req: HostRequest, timeoutMs: number | null = HOST_RPC_TIMEOUT_MS): Promise<unknown> {
+  function hostRpc(req: HostRequest, timeoutMs: number | null = options.hostCallMs ?? null): Promise<unknown> {
     const id = nextHostReqId++;
     return new Promise((resolve, reject) => {
       const timer = timeoutMs === null
@@ -262,16 +263,16 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     if (!mod) return;
     const world = mod;
     const decl: Partial<Record<Language, EngineStatusDecl>> = {};
-    let storage: StoragePart[] = [];
-    options.statusLanguages.forEach((language, index) => {
+    const storage: Partial<Record<Language, StorageStat[]>> = {};
+    for (const language of options.statusLanguages) {
       const ui = world.webUi?.(language) ?? {};
       decl[language] = { lamps: ui.lamps, badges: ui.badges, links: ui.links };
-      if (index === 0) storage = ui.storage ?? [];
-    });
+      storage[language] = storageStats(ui.storage ?? []);
+    }
     const note = {
       kind: 'status' as const,
       decl,
-      storage: storageStats(storage),
+      storage,
       state: options.state(world),
     };
     const key = JSON.stringify(note);
@@ -332,7 +333,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       return { out: toolOutcomeOverIpc(out), ...(queued.length ? { queued } : {}) } satisfies IpcToolReply;
     }
     if (req.kind === 'storage-clear') {
-      const part = (mod.webUi?.().storage ?? []).find((p) => p.key === req.key);
+      const part = (mod.webUi?.(req.language).storage ?? []).find((p) => p.key === req.key);
       if (!part) throw new Error(`未知存储部分: ${req.key}`);
       return part.clear();
     }

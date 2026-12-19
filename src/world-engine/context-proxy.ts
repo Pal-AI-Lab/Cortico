@@ -14,7 +14,7 @@ import type { ContextEngineInit } from './ipc.ts';
 
 export interface ContextEngineProxyOptions<S extends WorldSection> {
   ctx: WorldContext<S>;
-  /** 两个进程各调一次;构造不能有副作用,和未启用的 World 也会被构造是同一条要求。 */
+  /** 主进程和子进程都用它造实例;主进程那个不启动,子进程每次起来时重造一次。 */
   create(ctx: WorldContext<S>): World;
   /** 子进程入口文件的路径;那个文件用同一个工厂调 `runContextEngine`。 */
   entry: string;
@@ -39,8 +39,9 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
   shutdownVerification?: World['shutdownVerification'];
 
   private readonly ctx: WorldContext<S>;
+  private readonly create: (ctx: WorldContext<S>) => World;
   /** 不启动的实例:只读它的声明。 */
-  private readonly shell: World;
+  private shell: World;
 
   constructor(options: ContextEngineProxyOptions<S>) {
     const { ctx } = options;
@@ -58,13 +59,22 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
     this.id = ctx.id;
     this.label = options.label;
     this.entry = options.entry;
+    this.create = options.create;
     const shell = options.create(ctx);
     this.shell = shell;
     if (shell.onTurnEnded) this.onTurnEnded = (context) => this.castTurnEnded(context);
     if (shell.shutdownVerification) {
       // 停过之后读子进程停止时给的结果;还没启动过时读主进程实例。
-      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? shell.shutdownVerification!(language);
+      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? this.shell.shutdownVerification!(language);
     }
+  }
+
+  /**
+   * 主进程实例随子进程每次起来重建:它和子进程里那个按同一份配置和密钥创建,构造时定下的声明
+   * (工具表、存储)才和子进程对得上。
+   */
+  protected onReady(): void {
+    this.shell = this.create(this.ctx);
   }
 
   protected init(cfg: S): ContextEngineInit<S> {
@@ -128,7 +138,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
         : {}),
       ...(storage
         ? {
-            storage: storage.map(({ stat, clear, ...decl }) => this.storagePart(decl, { stat, clear })),
+            storage: storage.map(({ stat, clear, ...decl }) => this.storagePart(decl, language, { stat, clear })),
           }
         : {}),
     };

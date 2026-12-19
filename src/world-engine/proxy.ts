@@ -113,7 +113,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   private nextReqId = 1;
   private readonly pending = new Map<number, PendingRpc>();
   private declCache: Partial<Record<Language, EngineStatusDecl>> = {};
-  private storageCache: StorageStat[] = [];
+  private storageCache: Partial<Record<Language, StorageStat[]>> = {};
   private lastConfigJson = '';
   private lastSecretsJson = '';
   private lastFactsJson = '';
@@ -139,6 +139,9 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   /** 子进程意外退出、已排好重启时调用;World 在这里决定要不要告诉模型。 */
   protected onCrash(): void {}
 
+  /** 子进程完成初始化时调用,首次启动和崩溃后重启都算。 */
+  protected onReady(): void {}
+
   /** 为 true 时,子进程里 World 的 `stop()` 抛的错由代理的 `stop()` 再抛出,Core 记为这个 World 停止失败。 */
   protected readonly surfaceStopErrors: boolean = false;
 
@@ -162,9 +165,10 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     return this.declCache[language] ?? this.declCache[baseLanguage(language)];
   }
 
-  /** 子进程报上来的存储占用;没报过时为 undefined。 */
-  protected storageStat(key: string): string | undefined {
-    return this.storageCache.find((s) => s.key === key)?.stat;
+  /** 子进程按这种界面语言报上来的存储占用;没报过时为 undefined。 */
+  protected storageStat(key: string, language: Language): string | undefined {
+    const stats = this.storageCache[language] ?? this.storageCache[baseLanguage(language)];
+    return stats?.find((s) => s.key === key)?.stat;
   }
 
   /**
@@ -214,21 +218,22 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   }
 
   /** 子进程在线时经它清除存储;启动中拒绝。子进程没起时返回 null,由调用方自己处理。 */
-  protected async clearStorage(key: string): Promise<string | null> {
+  protected async clearStorage(key: string, language: Language): Promise<string | null> {
     if (!this.child?.connected) return null;
     if (!this.ready) throw new Error('引擎子进程正在启动,稍后再清');
-    return String(await this.rpc({ kind: 'storage-clear', key }, this.timeouts.toolMs));
+    return String(await this.rpc({ kind: 'storage-clear', key, language }, this.timeouts.toolMs));
   }
 
   /** 给一份存储声明配上 `stat` 与 `clear`:子进程在线时读它报的占用、经它清除,否则用 `offline`。 */
   protected storagePart(
     decl: Omit<StoragePart, 'stat' | 'clear'>,
+    language: Language,
     offline: { stat(): string; clear(): string | Promise<string> },
   ): StoragePart {
     return {
       ...decl,
-      stat: () => this.storageStat(decl.key) ?? offline.stat(),
-      clear: async () => (await this.clearStorage(decl.key)) ?? offline.clear(),
+      stat: () => this.storageStat(decl.key, language) ?? offline.stat(),
+      clear: async () => (await this.clearStorage(decl.key, language)) ?? offline.clear(),
     };
   }
 
@@ -305,6 +310,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     this.ready = true;
     this.lastCaps = null;
     this.pushCapsIfChanged();
+    this.onReady();
     this.host?.log.info(`${this.label} 引擎子进程已就绪 pid=${child.pid}`);
   }
 
@@ -312,7 +318,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     this.child = null;
     this.ready = false;
     this.declCache = {};
-    this.storageCache = [];
+    this.storageCache = {};
     this.state = null;
     this.projectors.clear();
     for (const [, p] of this.pending) {
