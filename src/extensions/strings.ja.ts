@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `この拡張機能の実際の種類は ${kind} です。対応するカテゴリーに切り替えてください。`,
   manifestUnusable: "拡張機能の宣言を利用できません。",
   installed: (spec) => `${spec} をインストールしました。プロセスの再起動後に読み込まれます。`,
+  installedLoaded: (spec, id) => `${spec} をインストールしました。World ${id} を読み込みました。`,
+  installedNotLoaded: (spec, reason) => `${spec} をインストールしました。読み込みに失敗しました: ${reason}`,
   notInstalled: (name) => `このパッケージはインストールされていません: ${name}`,
   worldInUse: "この World は実行中です。無効にしてからアンインストールしてください。",
   providerInUse: "このプロバイダーを使うプロバイダーインスタンスが残っています。削除してからアンインストールしてください。",

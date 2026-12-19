@@ -888,7 +888,7 @@ export function deriveWebUiPageSources(
 export function createBot<C extends CoreConfig>(
   loaded: LoadedConfig<C>,
   definition: BotDefinition<C>,
-  /** 启动时加载的扩展集；未提供时不显示扩展页。扩展 bot 的包内模板只读。 */
+  /** 启动时加载的扩展集，启动后加载的 World 包由扩展管理并进去；未提供时不显示扩展页。扩展 bot 的包内模板只读。 */
   opts: { extensions?: ExtensionSet } = {},
 ): Bot<C> {
   const cfg = loaded.config;
@@ -974,6 +974,8 @@ export function createBot<C extends CoreConfig>(
       (id) => Object.values(loaded.config.providers).some((entry) => entry.kind === id)),
     removeWorld: (id, remove) => assembly.removeDefinition(id, remove),
     removeProvider: (id, remove) => providerHub.removeModule(id, remove),
+    addWorld: (world, language) => assembly.addDefinition(world, language),
+    takenWorldIds: () => assembly.definitions.map((world) => world.id),
   }) : undefined;
 
   /** WebUI 与启动器共用一次关机操作，重复调用返回同一 Promise。 */

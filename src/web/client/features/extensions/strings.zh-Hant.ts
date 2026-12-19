@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: '重新啟動處理程序？',
   restartNoLoopTitle: '需要手動啟動',
-  restartConfirmBody: '擴充只在處理程序啟動時載入，新裝、更新或刪除的擴充要重新啟動後才生效。\n重新啟動會打斷正在進行的回覆，各 World 的連線會中斷並重新連線。工作階段、Memory 和設定都會保留。',
+  restartConfirmBody: '更新或刪除的擴充，以及還沒載入的新裝擴充，重新啟動處理程序後生效。\n重新啟動會打斷正在進行的回覆，各 World 的連線會中斷並重新連線。工作階段、Memory 和設定都會保留。',
   restartNoLoopBody: '處理程序將結束，需要手動重新啟動。繼續？',
   stepIncomplete: '未完成',
   doneRestartSupervised: '已結束，等待重新啟動',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: '安裝此版本',
   localVersionNote: '本機連結不能切換 npm 版本。',
   versionConfirmTitle: '安裝此版本？',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未安裝'} → ${target}\n將修改共用安裝套件，使用它的其他 Bot 也會受到影響。重新啟動處理程序後生效。設定和 Memory 保留。`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未安裝'} → ${target}\n將修改共用安裝套件，使用它的其他 Bot 也會受到影響。${current === null ? '' : '重新啟動處理程序後生效。'}設定和 Memory 保留。`,
   linkNames: { npm: 'npm 套件頁面', repository: '原始碼儲存庫', homepage: '專案首頁', bugs: '問題回報' },
   install: '安裝',
   alreadyInstalled: '已安裝',
