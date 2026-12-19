@@ -22,6 +22,7 @@ import type {
 } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
 import { asyncBlobOf, asyncStoreOf } from '../../core/host-async.ts';
+import type { WorldContext } from '../../world.ts';
 import { fileURLToPath } from 'node:url';
 import { nowIso, shortTime, nullLogger, SYSTEM_TIMEZONE } from '../../core/util.ts';
 import {
@@ -50,9 +51,10 @@ import {
   type OneBotGroupMessage,
   type Segment,
 } from './normalize.ts';
-import { VISION_DEFAULTS, type VisionConfig, type VisionService } from './vision.ts';
+import { VISION_DEFAULTS, VisionService, type VisionConfig } from './vision.ts';
+import { OpenRouterVLMClient } from './vlm.ts';
 import { downloadImageBytes } from './image-download.ts';
-import { qqConfigGroup, type QQRosterEntry } from './config.ts';
+import { qqConfigGroup, QQ_SECRETS, type QQConfigSection, type QQRosterEntry } from './config.ts';
 import { text } from './strings.ts';
 
 export type { Conv } from './conversation.ts';
@@ -84,6 +86,12 @@ const PTT_TEXT_RETRY_DEADLINE_MS = PTT_TEXT_PROTOCOL_WAIT_MS;
 
 /** 第一次重取前的等待,之后每次翻倍:请求回得快时,时限内在 1、3、7、15s 各重取一次。 */
 const PTT_TEXT_RETRY_FIRST_DELAY_MS = 1_000;
+
+/** 问主模型收不收图时用的 MIME。 */
+const IMAGE_MIME = 'image/png';
+
+/** 本 World 经 `host.modelFacts.accepts` 问的全部 MIME;代理按它把模型事实声明给引擎子进程。 */
+export const QQ_ACCEPTS_MIMES: readonly string[] = [IMAGE_MIME];
 
 type QQText = ReturnType<typeof text>;
 
@@ -242,6 +250,60 @@ export const QQ_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   VIEW_IMAGE_DECL,
 ];
 
+/** 主进程的代理与引擎子进程都用它创建实例。 */
+export function createQQWorld(ctx: WorldContext<QQConfigSection>): QQWorld {
+  const { cfg } = ctx;
+  // 辅助视觉依赖开关与密钥;没有它时,主模型收图则由 QQWorld 自己下载图片附件。
+  const openrouterKey = ctx.secret(QQ_SECRETS.vision);
+  const vision = cfg.vision.enabled && openrouterKey
+    ? new VisionService({
+        vlm: new OpenRouterVLMClient(openrouterKey, {
+          baseUrl: cfg.vision.baseUrl,
+          model: cfg.vision.model,
+          maxTokens: cfg.vision.maxTokens,
+          timeoutMs: cfg.vision.timeoutMs,
+        }),
+        cfg: cfg.vision,
+        dataDir: ctx.dataDir,
+        timezone: ctx.timezone,
+      })
+    : undefined;
+  const world = new QQWorld(
+    {
+      wsUrl: cfg.wsUrl,
+      groups: enabledRosterIds(cfg.groups),
+      privates: enabledRosterIds(cfg.privates),
+      token: cfg.token,
+      timezone: ctx.timezone,
+    },
+    {
+      vision,
+      imageCapture: cfg.vision,
+      gate: {
+        enabled: () => cfg.enabled,
+        wsUrl: () => cfg.wsUrl,
+        tokenSet: () => !!cfg.token,
+        roster: () => ({ groups: cfg.groups, privates: cfg.privates }),
+        setRoster: (groups, privates) => {
+          // The running World receives only enabled entries; the full roster is persisted.
+          world.setWatched(enabledRosterIds(groups), enabledRosterIds(privates));
+          ctx.persist({ groups, privates });
+          const gOn = groups.filter((e) => e.enabled).length;
+          const pOn = privates.filter((e) => e.enabled).length;
+          return `监听名单已更新:群${groups.length}个(启用${gOn})、私聊${privates.length}个(启用${pOn}),已写回config.json`;
+        },
+        setEnabled: (enabled) => ctx.persist({ enabled }),
+        setConnection: (wsUrl, token) => {
+          // 空串 = 保持原 token 不动
+          ctx.persist(token === '' ? { wsUrl } : { wsUrl, token });
+        },
+        restart: () => ctx.restart(),
+      },
+    },
+  );
+  return world;
+}
+
 export class QQWorld implements World {
   readonly id = 'qq';
 
@@ -253,7 +315,7 @@ export class QQWorld implements World {
   private log: Logger = nullLogger();
   /** 无辅助视觉时,主模型收图才在正文保留图片URL并下载原图。 */
   private readonly imagePolicy: ImageRenderPolicy = (data) =>
-    makeImagePolicy(!!this.vision || (this.host?.modelFacts.accepts('image/png') ?? false))(data);
+    makeImagePolicy(!!this.vision || (this.host?.modelFacts.accepts(IMAGE_MIME) ?? false))(data);
 
   /** 外挂视觉(注入=auxVLM生效);null=无,一切保持[图片]占位现状 */
   private readonly vision?: VisionService;
@@ -675,7 +737,6 @@ export class QQWorld implements World {
     return read;
   }
 
-
   async start(host: WorldHost): Promise<void> {
     this.host = host;
     this.log = host.log;
@@ -803,7 +864,7 @@ export class QQWorld implements World {
     const displayName = msg.sender?.card || msg.sender?.nickname || senderKey;
     this.nameByUserId.set(senderKey, displayName);
 
-    const imageDownloads = this.vision || !host.modelFacts.accepts('image/png')
+    const imageDownloads = this.vision || !host.modelFacts.accepts(IMAGE_MIME)
       ? []
       : incomingImageUrls(msg).map((url, index) => ({
           index,
