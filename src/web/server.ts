@@ -300,18 +300,29 @@ export interface ExtensionRisk {
   blocked?: string;
 }
 
-/** 一段文字里的一截;`href` 是外部链接(https),编辑合并前审过。 */
-export interface MarketTextRun { text: string; href?: string }
+/**
+ * 一段文字里的一截:`href` 是外部链接(https,编辑合并前审过);`strong`、`em`、`del`、`code` 是加粗、斜体、删除线、行内代码;
+ * 文字里的 "\n" 是作者写的换行。
+ */
+export interface MarketTextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true }
+
+/** 列表的一项:`runs` 是第一段,`blocks` 是后面的段落与嵌套的列表;`checked` 是任务列表的勾。 */
+export interface MarketListItem { runs: MarketTextRun[]; checked?: boolean; blocks?: MarketArticleBlock[] }
 
 /**
- * 文章的一块。`image` 是稿子自带的配图;`steps` 带序号、`list` 不带;`facts` 是活动的要点(时间、参与方式、奖励)。
- * 带链接的文字另给 `runs`(连起来就是 `text`);列表项带链接时给 `itemRuns`(与 `items` 一一对应)。
+ * 文章的一块,由索引仓从作者的 Markdown 解析出来(scripts/markdown.mjs)。`lede` 是导语;`h` 的 `level` 是 2、3、4;
+ * `steps` 是有序列表(`start` 是第一项的序号)、`list` 是无序列表;`table` 的 `head` 是表头,`align` 是各列的对齐;
+ * `image` 是稿子自带的配图;`rule` 是分割线;`quote` 里面还是块。
  */
 export type MarketArticleBlock =
-  | { kind: 'lede' | 'h' | 'p' | 'quote'; text: string; runs?: MarketTextRun[] }
+  | { kind: 'lede' | 'p'; runs: MarketTextRun[] }
+  | { kind: 'h'; level: 2 | 3 | 4; runs: MarketTextRun[] }
+  | { kind: 'quote'; blocks: MarketArticleBlock[] }
+  | { kind: 'list'; items: MarketListItem[] }
+  | { kind: 'steps'; start?: number; items: MarketListItem[] }
+  | { kind: 'table'; head?: MarketTextRun[][]; align?: Array<'left' | 'center' | 'right' | null>; rows: MarketTextRun[][][] }
   | { kind: 'image'; src: string; caption?: string; color?: string }
-  | { kind: 'steps' | 'list'; items: string[]; itemRuns?: MarketTextRun[][] }
-  | { kind: 'facts'; items: Array<{ label: string; value: string }> };
+  | { kind: 'rule' };
 
 /** 一排包的样式:两行小条、大卡片、带名次的三行小条。 */
 export type MarketShelfStyle = 'lockups' | 'tiles' | 'ranked';
@@ -343,11 +354,12 @@ export interface MarketPostAuthor { name: string; avatar: string }
 export interface MarketFeed {
   /**
    * 头图轮播:每张连着一篇文章;`poster` 是封面图,`video` 是可选的 AV1 视频。挂扩展的有 `package`,不挂的有 `author`。
+   * `eyebrow` 是编辑挂的眉题类型(`guide`、`new`……,页面按语言换成文字;认不出或没有时显示 `kind`),文章里也显示同一个。
    * 页面每次随机排、最多显示 10 张;一张都没有时用内置的兜底头图。
    */
-  heroes: Array<{ id: string; package?: string; author?: MarketPostAuthor; eyebrow?: string; title: string; subtitle: string; poster: string; posterColors?: string[]; video?: string; article: MarketArticleBlock[] }>;
+  heroes: Array<{ id: string; package?: string; author?: MarketPostAuthor; kind: 'story' | 'event'; eyebrow?: string; title: string; subtitle: string; starts?: string; ends?: string; poster: string; posterColors?: string[]; video?: string; article: MarketArticleBlock[] }>;
   /** 「正在发生」里的稿子,新的在前:介绍(`story`)或活动(`event`);`starts` / `ends` 是 UTC 的上线与下架时间;`cover` 是封面图 */
-  stories: Array<{ id: string; package?: string; author?: MarketPostAuthor; kind: 'story' | 'event'; title: string; body: string; starts?: string; ends?: string; cover: string; coverColors?: string[]; article: MarketArticleBlock[] }>;
+  stories: Array<{ id: string; package?: string; author?: MarketPostAuthor; kind: 'story' | 'event'; eyebrow?: string; title: string; body: string; starts?: string; ends?: string; cover: string; coverColors?: string[]; article: MarketArticleBlock[] }>;
   /** 页面(`discover`、`category:<类别 id>`)→ 货架;没有布局时缺席,页面用自己的默认货架 */
   pages?: Record<string, MarketShelf[]>;
 }

@@ -160,19 +160,20 @@ const TEXT = {
 const postText = (lang: 'zh' | 'en', extra: Record<string, unknown> = {}) => ({
   title: lang === 'zh' ? '甲' : 'A', summary: lang === 'zh' ? '读甲' : 'Reads A', ...extra,
   article: [
-    { kind: 'lede', text: lang === 'zh' ? '开头' : 'Lede' },
+    { kind: 'lede', runs: [{ text: lang === 'zh' ? '开头' : 'Lede' }] },
     { kind: 'image', src: 'a/3333333333333333.webp', caption: 'Figure', color: '#334455' },
-    { kind: 'steps', items: ['One'] }, { kind: 'list', items: ['Dot'] },
-    { kind: 'facts', items: [{ label: 'Price', value: 'Free' }] },
+    { kind: 'steps', start: 3, items: [{ runs: [{ text: 'One' }] }] }, { kind: 'list', items: [{ runs: [{ text: 'Dot' }], checked: true }] },
+    { kind: 'table', head: [[{ text: 'Item' }], [{ text: 'Price' }]], align: [null, 'right'], rows: [[[{ text: 'A' }], [{ text: 'Free' }]]] },
+    { kind: 'rule' },
   ],
 });
 const FEED = {
   schema: 2,
   posts: [
     { id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', coverColors: ['#111111', 'red'], cover: 'a/4444444444444444.webp',
-      text: { zh: { title: '活动', summary: '正文', article: [{ kind: 'p', text: '段' }] }, en: { title: 'Event', summary: 'Body', article: [{ kind: 'p', text: 'Para' }] } } },
-    { id: 'hero-a', package: 'cortico-world-a', kind: 'story', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z', coverColors: ['#111111', '#222222', '#333333', '#444444'], cover: 'a/1111111111111111.webp', video: 'a/2222222222222222.webm',
-      text: { zh: postText('zh', { eyebrow: '推荐' }), en: postText('en', { eyebrow: 'Pick' }) } },
+      text: { zh: { title: '活动', summary: '正文', article: [{ kind: 'p', runs: [{ text: '段' }] }] }, en: { title: 'Event', summary: 'Body', article: [{ kind: 'p', runs: [{ text: 'Para' }] }] } } },
+    { id: 'hero-a', package: 'cortico-world-a', kind: 'story', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z', coverColors: ['#111111', '#222222', '#333333', '#444444'], cover: 'a/1111111111111111.webp', video: 'a/2222222222222222.webm', eyebrow: 'guide',
+      text: { zh: postText('zh'), en: postText('en') } },
   ],
   shelves: {
     now: { type: 'happening' },
@@ -382,10 +383,15 @@ describe('编辑内容与媒体', () => {
     const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
     const file = (hash: string, ext = 'webp') => `/api/extensions/market-file?path=a%2F${hash}.${ext}`;
     expect(await market.feed('en')).toEqual({
-      heroes: [{ id: 'hero-a', package: 'cortico-world-a', eyebrow: 'Pick', title: 'A', subtitle: 'Reads A',
+      heroes: [{ id: 'hero-a', package: 'cortico-world-a', kind: 'story', eyebrow: 'guide', title: 'A', subtitle: 'Reads A', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z',
         poster: file('1111111111111111'), posterColors: ['#111111', '#222222', '#333333', '#444444'], video: file('2222222222222222', 'webm'),
-        article: [{ kind: 'lede', text: 'Lede' }, { kind: 'image', src: file('3333333333333333'), caption: 'Figure', color: '#334455' }, { kind: 'steps', items: ['One'] }, { kind: 'list', items: ['Dot'] }, { kind: 'facts', items: [{ label: 'Price', value: 'Free' }] }] }],
-      stories: [{ id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', title: 'Event', body: 'Body', cover: file('4444444444444444'), article: [{ kind: 'p', text: 'Para' }] }],
+        article: [
+          { kind: 'lede', runs: [{ text: 'Lede' }] }, { kind: 'image', src: file('3333333333333333'), caption: 'Figure', color: '#334455' },
+          { kind: 'steps', start: 3, items: [{ runs: [{ text: 'One' }] }] }, { kind: 'list', items: [{ runs: [{ text: 'Dot' }], checked: true }] },
+          { kind: 'table', head: [[{ text: 'Item' }], [{ text: 'Price' }]], align: [null, 'right'], rows: [[[{ text: 'A' }], [{ text: 'Free' }]]] },
+          { kind: 'rule' },
+        ] }],
+      stories: [{ id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', title: 'Event', body: 'Body', cover: file('4444444444444444'), article: [{ kind: 'p', runs: [{ text: 'Para' }] }] }],
       pages: {
         discover: [{ id: 'now', type: 'happening' }, { id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }, { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' }],
         'category:game': [{ id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }],
@@ -403,7 +409,7 @@ describe('编辑内容与媒体', () => {
         ...FEED.posts.map((p) => ({ ...p, mood: 'new field' })),
         { id: 'broken', package: 'cortico-world-a' },
         { id: 'poll', package: 'cortico-world-a', kind: 'poll', starts: '2026-12-11', cover: 'a/5555555555555555.webp',
-          text: { zh: { title: '投票', summary: '选', article: [{ kind: 'video', src: 'a/x.webm' }, { kind: 'p', text: '段' }, { kind: 'p' }] }, en: { title: 'Poll', summary: 'Pick', article: [{ kind: 'p', text: 'Para' }] } } },
+          text: { zh: { title: '投票', summary: '选', article: [{ kind: 'video', src: 'a/x.webm' }, { kind: 'p', runs: [{ text: '段' }] }, { kind: 'p' }] }, en: { title: 'Poll', summary: 'Pick', article: [{ kind: 'p', runs: [{ text: 'Para' }] }] } } },
       ],
       shelves: {
         ...FEED.shelves,
@@ -427,8 +433,8 @@ describe('编辑内容与媒体', () => {
     publish(github.raw, GEN, LIST, future);
     const feed = await new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch }).feed('en');
     expect(feed.stories.map((s) => [s.id, s.kind])).toEqual([['event-a', 'event'], ['poll', 'story']]);
-    expect(feed.stories[1]!.article).toEqual([{ kind: 'p', text: 'Para' }]);
-    expect((await new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch }).feed('zh')).stories[1]!.article).toEqual([{ kind: 'p', text: '段' }]);
+    expect(feed.stories[1]!.article).toEqual([{ kind: 'p', runs: [{ text: 'Para' }] }]);
+    expect((await new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch }).feed('zh')).stories[1]!.article).toEqual([{ kind: 'p', runs: [{ text: '段' }] }]);
     expect(feed.pages).toEqual({
       discover: [
         { id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' },
@@ -458,13 +464,16 @@ describe('编辑内容与媒体', () => {
     expect(later.stories).toEqual([]);
   });
 
-  it('不挂扩展的稿子带作者名与头像、没有 package;缺作者时只丢那一篇;链接按 runs 给,不是 https 或对不上 text 时只给纯文字', async () => {
+  it('不挂扩展的稿子带作者名与头像、没有 package;缺作者时只丢那一篇;正文里不是 https 的链接只留文字,读不出的块跳过,引用与列表可以嵌套', async () => {
     const github = fakeGithub();
     const article = [
-      { kind: 'p', text: 'See docs now', runs: [{ text: 'See ' }, { text: 'docs', href: 'https://example.com/d' }, { text: ' now' }] },
-      { kind: 'p', text: 'Bad', runs: [{ text: 'Bad', href: 'http://example.com' }] },
-      { kind: 'quote', text: 'Mismatch', runs: [{ text: 'Other' }] },
-      { kind: 'list', items: ['One', 'Two'], itemRuns: [[{ text: 'One', href: 'https://example.com/1' }], [{ text: 'Two' }]] },
+      { kind: 'p', runs: [{ text: 'See ' }, { text: 'docs', href: 'https://example.com/d', strong: true }, { text: ' now\nnext', em: true, del: true, code: true }] },
+      { kind: 'p', runs: [{ text: 'Bad', href: 'http://example.com' }] },
+      { kind: 'p', text: 'Old shape' },
+      { kind: 'quote', blocks: [{ kind: 'quote', blocks: [{ kind: 'p', runs: [{ text: 'Deep' }] }] }, { kind: 'video' }] },
+      { kind: 'list', items: [{ runs: [{ text: 'One', href: 'https://example.com/1' }], blocks: [{ kind: 'steps', items: [{ runs: [{ text: 'Sub' }] }] }] }, { runs: [{ text: 'Two' }] }] },
+      { kind: 'list', items: [{ runs: [{ text: 'Fine' }] }, 'not an item'] },
+      { kind: 'h', level: 9, runs: [{ text: 'Heading' }] },
     ];
     const text = (title: string) => ({ title, summary: 'S', article });
     publish(github.raw, GEN, LIST, {
@@ -484,9 +493,10 @@ describe('编辑内容与媒体', () => {
     expect(hero.author).toEqual({ name: 'Market team', avatar: '/api/extensions/market-file?path=a%2F6666666666666666.webp' });
     expect(hero.article).toEqual([
       article[0],
-      { kind: 'p', text: 'Bad', runs: [{ text: 'Bad' }] },
-      { kind: 'quote', text: 'Mismatch' },
-      article[3],
+      { kind: 'p', runs: [{ text: 'Bad' }] },
+      { kind: 'quote', blocks: [{ kind: 'quote', blocks: [{ kind: 'p', runs: [{ text: 'Deep' }] }] }] },
+      article[4],
+      { kind: 'h', level: 2, runs: [{ text: 'Heading' }] },
     ]);
   });
 

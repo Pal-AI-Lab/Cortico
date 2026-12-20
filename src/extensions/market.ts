@@ -32,6 +32,7 @@ import type {
   MarketShelf,
   MarketShelfStyle,
   MarketTextRun,
+  MarketListItem,
   MarketIndex,
   MarketFile,
   MarketIndexBase,
@@ -182,7 +183,9 @@ interface FeedPost {
   ends?: string;
   cover: string;
   video?: string;
-  text: LanguageTable<{ title: string; summary: string; eyebrow?: string; article: unknown[] }>;
+  /** 编辑挂的眉题类型 */
+  eyebrow?: string;
+  text: LanguageTable<{ title: string; summary: string; article: unknown[] }>;
 }
 
 /**
@@ -254,8 +257,8 @@ const colorGrid = (v: unknown): string[] | undefined => {
 };
 /** 媒体文件经本机服务端取(`ExtensionMarket.file`):换源、缓存都在服务端,页面只认这一个地址。 */
 const mediaUrl = (path: string) => `/api/extensions/market-file?path=${encodeURIComponent(path)}`;
-/** 稿子取好语言后的样子;`video` 与 `eyebrow` 只给头图用。 */
-type MarketFeedPost = MarketFeed['stories'][number] & { video?: string; eyebrow?: string };
+/** 稿子取好语言后的样子;`video` 只给头图用。 */
+type MarketFeedPost = MarketFeed['stories'][number] & { video?: string };
 
 /** feed.json 里的一篇稿子按语言取好;缺必需的字段时 null。 */
 function readPost(p: FeedPost, language: Language): MarketFeedPost | null {
@@ -274,44 +277,87 @@ function readPost(p: FeedPost, language: Language): MarketFeedPost | null {
     cover: mediaUrl(p.cover),
     ...(coverColors ? { coverColors } : {}),
     ...(typeof p.video === 'string' ? { video: mediaUrl(p.video) } : {}),
-    ...(typeof t.eyebrow === 'string' && t.eyebrow ? { eyebrow: t.eyebrow } : {}),
-    article: (Array.isArray(t.article) ? t.article : []).map(readBlock).filter((b): b is MarketArticleBlock => !!b),
+    ...(typeof p.eyebrow === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(p.eyebrow) ? { eyebrow: p.eyebrow } : {}),
+    article: readBlocks(t.article, 0),
   };
 }
 
-/** 带链接的一段文字;读不出、连起来和 `text` 对不上或链接不是 https 时 undefined(只显示纯文字)。 */
-function readRuns(raw: unknown, text: string): MarketTextRun[] | undefined {
+/** 引用与列表最多套几层;再深的不显示。 */
+const MAX_BLOCK_DEPTH = 8;
+const ALIGNS = ['left', 'center', 'right'] as const;
+
+/** 一段文字的各截;有一截读不出时整段不显示(undefined)。链接只认 https,别的去掉链接留文字。 */
+function readRuns(raw: unknown): MarketTextRun[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  const runs = raw.filter((r): r is { text: string; href?: unknown } => typeof r?.text === 'string')
-    .map((r) => (typeof r.href === 'string' && /^https:\/\//.test(r.href) ? { text: r.text, href: r.href } : { text: r.text }));
-  return runs.length === raw.length && runs.map((r) => r.text).join('') === text ? runs : undefined;
+  const out: MarketTextRun[] = [];
+  for (const r of raw) {
+    if (!isItem(r) || typeof r.text !== 'string') return undefined;
+    out.push({
+      text: r.text,
+      ...(typeof r.href === 'string' && /^https:\/\//.test(r.href) ? { href: r.href } : {}),
+      ...(r.strong === true ? { strong: true as const } : {}), ...(r.em === true ? { em: true as const } : {}),
+      ...(r.del === true ? { del: true as const } : {}), ...(r.code === true ? { code: true as const } : {}),
+    });
+  }
+  return out;
+}
+
+/** 一串块;认不出或缺字段的那一块跳过。 */
+function readBlocks(raw: unknown, depth: number): MarketArticleBlock[] {
+  if (!Array.isArray(raw) || depth > MAX_BLOCK_DEPTH) return [];
+  return raw.map((b) => readBlock(b, depth)).filter((b): b is MarketArticleBlock => !!b);
+}
+
+/** 列表的一项;读不出时 null(整个列表不显示,序号会对不上)。 */
+function readItem(raw: unknown, depth: number): MarketListItem | null {
+  if (!isItem(raw)) return null;
+  const runs = readRuns(raw.runs);
+  if (!runs) return null;
+  const blocks = readBlocks(raw.blocks, depth + 1);
+  return { runs, ...(typeof raw.checked === 'boolean' ? { checked: raw.checked } : {}), ...(blocks.length ? { blocks } : {}) };
 }
 
 /** 文章的一块;认不出或缺字段时 null(这一块不显示)。 */
-function readBlock(raw: unknown): MarketArticleBlock | null {
-  const b = raw as Record<string, unknown>;
-  switch (b?.kind) {
-    case 'lede': case 'h': case 'p': case 'quote': {
-      if (typeof b.text !== 'string') return null;
-      const runs = readRuns(b.runs, b.text);
-      return { kind: b.kind, text: b.text, ...(runs ? { runs } : {}) };
+function readBlock(raw: unknown, depth: number): MarketArticleBlock | null {
+  if (!isItem(raw)) return null;
+  const b = raw;
+  switch (b.kind) {
+    case 'lede': case 'p': {
+      const runs = readRuns(b.runs);
+      return runs ? { kind: b.kind, runs } : null;
+    }
+    case 'h': {
+      const runs = readRuns(b.runs);
+      const level = b.level === 3 || b.level === 4 ? b.level : 2;
+      return runs ? { kind: 'h', level, runs } : null;
+    }
+    case 'quote': {
+      const blocks = readBlocks(b.blocks, depth + 1);
+      return blocks.length ? { kind: 'quote', blocks } : null;
+    }
+    case 'list': case 'steps': {
+      if (!Array.isArray(b.items)) return null;
+      const list = b.items.map((item) => readItem(item, depth));
+      if (list.some((item) => !item)) return null;
+      const items = list as MarketListItem[];
+      if (b.kind === 'list') return { kind: 'list', items };
+      const start = Number.isSafeInteger(b.start) && (b.start as number) >= 0 ? b.start as number : undefined;
+      return { kind: 'steps', ...(start !== undefined && start !== 1 ? { start } : {}), items };
+    }
+    case 'table': {
+      const row = (r: unknown) => (Array.isArray(r) ? r.map(readRuns) : null);
+      const head = b.head === undefined ? undefined : row(b.head);
+      const rows = Array.isArray(b.rows) ? b.rows.map(row) : null;
+      if (!rows || head === null || head?.some((c) => !c) || rows.some((r) => !r || r.some((c) => !c))) return null;
+      const align = Array.isArray(b.align) ? b.align.map((a) => (ALIGNS as readonly unknown[]).includes(a) ? a as (typeof ALIGNS)[number] : null) : undefined;
+      return { kind: 'table', ...(head ? { head: head as MarketTextRun[][] } : {}), ...(align ? { align } : {}), rows: rows as MarketTextRun[][][] };
     }
     case 'image': {
       if (typeof b.src !== 'string') return null;
       const tint = color(b.color);
       return { kind: 'image', src: mediaUrl(b.src), ...(typeof b.caption === 'string' ? { caption: b.caption } : {}), ...(tint ? { color: tint } : {}) };
     }
-    case 'steps': case 'list': {
-      // 有一项不是文字时整块不显示(序号会对不上)
-      const items = strings(b.items);
-      if (!Array.isArray(b.items) || items.length !== b.items.length) return null;
-      const itemRuns = Array.isArray(b.itemRuns) && b.itemRuns.length === items.length ? items.map((text, i) => readRuns((b.itemRuns as unknown[])[i], text) ?? [{ text }]) : undefined;
-      return { kind: b.kind, items, ...(itemRuns ? { itemRuns } : {}) };
-    }
-    case 'facts': {
-      const items = Array.isArray(b.items) ? b.items.filter((f): f is { label: string; value: string } => typeof f?.label === 'string' && typeof f?.value === 'string') : null;
-      return items ? { kind: 'facts', items: items.map((f) => ({ label: f.label, value: f.value })) } : null;
-    }
+    case 'rule': return { kind: 'rule' };
     default: return null;
   }
 }
@@ -617,9 +663,13 @@ export class ExtensionMarket {
     return {
       heroes: heroIds.map((id) => {
         const p = posts.get(id)!;
-        return { id, ...(p.author ? { author: p.author } : { package: p.package }), ...(p.eyebrow ? { eyebrow: p.eyebrow } : {}), title: p.title, subtitle: p.body, poster: p.cover, ...(p.coverColors ? { posterColors: p.coverColors } : {}), ...(p.video ? { video: p.video } : {}), article: p.article };
+        return {
+          id, ...(p.author ? { author: p.author } : { package: p.package }), kind: p.kind, ...(p.eyebrow ? { eyebrow: p.eyebrow } : {}),
+          title: p.title, subtitle: p.body, ...(p.starts ? { starts: p.starts } : {}), ...(p.ends ? { ends: p.ends } : {}),
+          poster: p.cover, ...(p.coverColors ? { posterColors: p.coverColors } : {}), ...(p.video ? { video: p.video } : {}), article: p.article,
+        };
       }),
-      stories: [...posts.values()].filter((p) => !heroSet.has(p.id)).map(({ video: _video, eyebrow: _eyebrow, ...story }) => story),
+      stories: [...posts.values()].filter((p) => !heroSet.has(p.id)).map(({ video: _video, ...story }) => story),
       ...(feed.layout?.pages ? { pages } : {}),
     };
   }
