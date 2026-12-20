@@ -33,6 +33,7 @@ import type {
   MarketShelfStyle,
   MarketTextRun,
   MarketListItem,
+  MarketMathNode,
   MarketIndex,
   MarketFile,
   MarketIndexBase,
@@ -292,15 +293,71 @@ function readRuns(raw: unknown): MarketTextRun[] | undefined {
   const out: MarketTextRun[] = [];
   for (const r of raw) {
     if (!isItem(r) || typeof r.text !== 'string') return undefined;
+    // 公式读不出时只丢公式，页面显示 TeX 源码
+    const math = r.math === undefined ? undefined : readMath(r.math);
     out.push({
       text: r.text,
       ...(typeof r.href === 'string' && /^https:\/\//.test(r.href) ? { href: r.href } : {}),
       ...(r.strong === true ? { strong: true as const } : {}), ...(r.em === true ? { em: true as const } : {}),
       ...(r.del === true ? { del: true as const } : {}), ...(r.code === true ? { code: true as const } : {}),
       ...(Number.isInteger(r.note) && (r.note as number) >= 1 && (r.note as number) <= 99 ? { note: r.note as number } : {}),
+      ...(math ? { math } : {}),
     });
   }
   return out;
+}
+
+// 公式的 MathML 树:和索引仓 scripts/math.mjs 同一份白名单。认不出的元素让整个公式不给(页面显示 TeX 源码),
+// 认不出的属性、类名与样式去掉;样式的值里不许有括号、引号与 url,读不到外面的东西。
+const MATH_ELEMENTS = new Set([
+  'math', 'mrow', 'mi', 'mn', 'mo', 'ms', 'mtext', 'mspace', 'msup', 'msub', 'msubsup', 'mfrac', 'msqrt', 'mroot',
+  'mover', 'munder', 'munderover', 'mmultiscripts', 'mprescripts', 'none', 'mtable', 'mtr', 'mtd', 'mstyle',
+  'mpadded', 'mphantom', 'menclose', 'merror', 'semantics', 'mlabeledtr',
+]);
+const MATH_ATTRIBUTES = new Set([
+  'display', 'displaystyle', 'scriptlevel', 'mathvariant', 'mathcolor', 'mathbackground', 'form', 'fence', 'separator',
+  'stretchy', 'symmetric', 'largeop', 'movablelimits', 'accent', 'accentunder', 'lspace', 'rspace', 'minsize', 'maxsize',
+  'linethickness', 'width', 'height', 'depth', 'voffset', 'notation', 'columnalign', 'rowalign', 'columnspacing',
+  'rowspacing', 'columnlines', 'rowlines', 'frame', 'framespacing', 'rowspan', 'columnspan', 'upstrike', 'class', 'style',
+]);
+const MATH_CLASS = /^(?:tml-[a-z0-9-]+|chr-[a-z-]+|wbk-[a-z-]+|ff-[a-z-]+|mathcal|mathscr|menclose|upstrike|downstrike|sout|longdiv-(?:top|arc)|phasor-(?:bottom|angle)|circle-pad|textcircle|actuarial|special-fraction)$/;
+const MATH_STYLES = new Set([
+  'color', 'background-color', 'padding', 'padding-left', 'padding-right', 'padding-top', 'padding-bottom', 'border',
+  'border-top', 'border-bottom', 'border-left', 'border-right', 'border-width', 'border-style', 'border-color', 'width',
+  'height', 'margin-left', 'margin-right', 'math-depth', 'display', 'text-align', 'vertical-align',
+]);
+const MATH_VALUE = /^[-#a-zA-Z0-9.% ]{0,64}$/;
+const MATH_LIMITS = { nodes: 3000, depth: 40 };
+
+function readMath(raw: unknown): MarketMathNode | undefined {
+  const count = { n: 0 };
+  const node = (v: unknown, depth: number): MarketMathNode | string | undefined => {
+    if (typeof v === 'string') return v.length <= 200 ? v : undefined;
+    if (!isItem(v) || typeof v.t !== 'string' || !MATH_ELEMENTS.has(v.t) || ++count.n > MATH_LIMITS.nodes || depth > MATH_LIMITS.depth) return undefined;
+    const a: Record<string, string> = {};
+    if (isItem(v.a)) {
+      for (const [k, value] of Object.entries(v.a)) {
+        if (!MATH_ATTRIBUTES.has(k) || typeof value !== 'string') continue;
+        if (k === 'class') { const cls = value.split(/\s+/).filter((c) => MATH_CLASS.test(c)); if (cls.length) a.class = cls.join(' '); continue; }
+        if (k === 'style') {
+          const style = value.split(';').map((d) => d.split(':').map((x) => x.trim()))
+            .filter(([prop, val, ...rest]) => !rest.length && prop && MATH_STYLES.has(prop.toLowerCase()) && val && MATH_VALUE.test(val))
+            .map(([prop, val]) => `${prop!.toLowerCase()}:${val}`).join(';');
+          if (style) a.style = style;
+          continue;
+        }
+        if (MATH_VALUE.test(value)) a[k] = value;
+      }
+    }
+    const c: Array<MarketMathNode | string> = [];
+    if (v.c !== undefined) {
+      if (!Array.isArray(v.c)) return undefined;
+      for (const child of v.c) { const kept = node(child, depth + 1); if (kept === undefined) return undefined; c.push(kept); }
+    }
+    return { t: v.t, ...(Object.keys(a).length ? { a } : {}), ...(c.length ? { c } : {}) };
+  };
+  const root = node(raw, 0);
+  return typeof root === 'object' && root.t === 'math' ? root : undefined;
 }
 
 /** 一串块;认不出或缺字段的那一块跳过。 */
@@ -359,6 +416,10 @@ function readBlock(raw: unknown, depth: number): MarketArticleBlock | null {
       return { kind: 'image', src: mediaUrl(b.src), ...(typeof b.caption === 'string' ? { caption: b.caption } : {}), ...(tint ? { color: tint } : {}) };
     }
     case 'rule': return { kind: 'rule' };
+    case 'math': {
+      const math = readMath(b.math);
+      return math && typeof b.tex === 'string' ? { kind: 'math', tex: b.tex, math } : null;
+    }
     case 'notes': {
       // 脚注只在最外层;一条读不出就整块不给,免得序号对不上
       if (depth > 0 || !Array.isArray(b.items) || !b.items.length) return null;

@@ -304,8 +304,14 @@ export interface ExtensionRisk {
  * 一段文字里的一截:`href` 是外部链接(https,编辑合并前审过);`strong`、`em`、`del`、`code` 是加粗、斜体、删除线、行内代码;
  * 文字里的 "\n" 是作者写的换行。
  */
-/** 一截文字;`note` 是脚注标注的序号(文字就是这个数),对应文末 `notes` 的第几条。 */
-export interface MarketTextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true; note?: number }
+/**
+ * 公式的 MathML 树(索引仓发布时用 Temml 从 TeX 转好):`t` 是元素名,`a` 是属性,`c` 是子节点或文字。根是 `math`。
+ * 元素、属性、类名与样式都是白名单上的(Core 读时再查一遍),页面照着建 MathML 元素，浏览器自己画。
+ */
+export interface MarketMathNode { t: string; a?: Record<string, string>; c?: Array<MarketMathNode | string> }
+
+/** 一截文字;`note` 是脚注标注的序号(文字就是这个数),对应文末 `notes` 的第几条;`math` 是行内公式(文字是 TeX 源码)。 */
+export interface MarketTextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true; note?: number; math?: MarketMathNode }
 
 /** 列表的一项:`runs` 是第一段,`blocks` 是后面的段落与嵌套的列表;`checked` 是任务列表的勾。 */
 export interface MarketListItem { runs: MarketTextRun[]; checked?: boolean; blocks?: MarketArticleBlock[] }
@@ -313,7 +319,7 @@ export interface MarketListItem { runs: MarketTextRun[]; checked?: boolean; bloc
 /**
  * 文章的一块,由索引仓从作者的 Markdown 解析出来(scripts/markdown.mjs)。`lede` 是导语;`h` 的 `level` 是 2、3、4;
  * `steps` 是有序列表(`start` 是第一项的序号)、`list` 是无序列表;`table` 的 `head` 是表头,`align` 是各列的对齐;
- * `image` 是稿子自带的配图;`rule` 是分割线;`notes` 是放在最后的脚注;`quote` 里面还是块。
+ * `image` 是稿子自带的配图;`rule` 是分割线;`math` 是独占一段的公式;`notes` 是放在最后的脚注;`quote` 里面还是块。
  */
 export type MarketArticleBlock =
   | { kind: 'lede' | 'p'; runs: MarketTextRun[] }
@@ -324,6 +330,7 @@ export type MarketArticleBlock =
   | { kind: 'table'; head?: MarketTextRun[][]; align?: Array<'left' | 'center' | 'right' | null>; rows: MarketTextRun[][][] }
   | { kind: 'image'; src: string; caption?: string; color?: string }
   | { kind: 'rule' }
+  | { kind: 'math'; tex: string; math: MarketMathNode }
   | { kind: 'notes'; items: Array<{ runs: MarketTextRun[] }> };
 
 /** 一排包的样式:两行小条、大卡片、带名次的三行小条。 */
