@@ -1114,7 +1114,8 @@ describe('World library and catalog', () => {
     expect($$('.world-catalog .extension-market-card', root)).toHaveLength(2);
   });
   it('groups the catalog by function tags and lists the remaining tags under their group', async () => {
-    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' }, experimental: { label: '实验性', style: 'notice' } } };
+    const categories = [{ id: 'chat', label: '聊天与社交', hint: '', tags: ['im', 'qq'] }, { id: 'game', label: '玩游戏', hint: '', tags: ['game'] }, { id: 'streaming', label: '直播间', hint: '', tags: ['streaming'] }];
+    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' }, experimental: { label: '实验性', style: 'notice' } }, categories };
     const hits = [{ ...HITS.hits[0], tags: ['im', 'experimental'] }, { ...HITS.hits[1], tags: ['game'] }];
     const { root } = await openWorlds({ hits: { hits, index } });
     const category = (id: Any) => $(`.world-catalog-categories [data-category="${id}"]`, root);

@@ -10,7 +10,7 @@ export const S: Partial<typeof en> = {
   addToLibrary: "Добавить в «Мои World»",
   filterSidebar: "Фильтры",
   catalogCategory: "Категории",
-  catalogCategories: {"all": "Все", "chat": "Чаты и общение", "game": "Играть", "streaming": "Стримы", "companion": "Рядом с тобой", "media": "Голос и видео", "creative": "Искусство", "web": "Сёрфинг в сети", "computer": "Компьютер и приложения", "diagnostics": "Диагностика и обслуживание", "other": "Другое"},
+  catalogCategories: {"all": "Все", "other": "Другое"},
   tagGroups: {"badges": "Избранное", "series": "Серии", "cautions": "Предупреждения"},
   manual: 'Ручная установка',
   refresh: '↻ Обновить',
