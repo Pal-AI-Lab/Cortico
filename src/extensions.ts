@@ -650,6 +650,8 @@ interface RegistryPackument {
   versions?: Record<string, ExtensionPackageJson & {
     license?: string;
     deprecated?: string;
+    /** npm 首次走 staged publishing 时自动占位的版本(`0.0.0-stage`)带这个字段 */
+    stub?: unknown;
     engines?: Record<string, string>;
     os?: string[];
     maintainers?: Array<{ username?: string; name?: string }>;
@@ -981,6 +983,8 @@ export class ExtensionManager {
   /** 搜索与安装用的 registry 地址，见 `registry()`。 */
   npmRegistry(): Promise<string> { return this.registry(); }
 
+  installedNames(): string[] { return readInstalled(this.dir).map((p) => p.name); }
+
   async search(kind: ExtensionKind = 'world'): Promise<ExtensionSearchHit[]> {
     this.partialSearch.set(kind, false);
     const keyword = EXTENSION_KEYWORDS[kind];
@@ -1097,6 +1101,8 @@ export class ExtensionManager {
   async packageInfo(name: string, version?: string, language: Language = 'zh'): Promise<ExtensionPackageDetail> {
     if (!PACKAGE_NAME.test(name)) throw extensionError((t) => t.badPackageName(name));
     const doc = (await this.fetchJson(`${await this.registry()}/${name.replace('/', '%2F')}`)) as RegistryPackument;
+    // staged publishing 的占位版本不是作者发的,装上也用不了:版本史、版本数与按版本号取都不认它
+    for (const [v, manifest] of Object.entries(doc.versions ?? {})) if (manifest.stub !== undefined) delete doc.versions![v];
     const latest = version ? doc['dist-tags']?.[version] ?? version : doc['dist-tags']?.latest;
     const v = latest ? doc.versions?.[latest] : undefined;
     if (!latest || !v) throw extensionError((t) => t.registryNoVersion(name, version ?? 'latest'), 502);

@@ -1,30 +1,23 @@
 /**
- * World catalog categories. Each groups the market index's function tags it names; a package
- * belongs to every category one of its tags falls in, and to `other` when it has none of them.
+ * World catalog categories. The market index defines them (`categories` in `index.json`, served by Core in the
+ * search response, in display order); each groups the function tags it names. A package belongs to every category
+ * one of its tags falls in, and to `other` when it has none of them. `all` and `other` are the client's own.
  */
-export const CATALOG_CATEGORIES = {
-  chat: ['im', 'qq'], // arch-allow: 市场索引的功能标签名
-  game: ['game'],
-  streaming: ['streaming'],
-  companion: ['companion', 'memory'],
-  media: ['voice', 'video'],
-  creative: ['creative'],
-  web: ['internet', 'browser'],
-  computer: ['computer-use', 'apps', 'real-world'],
-  diagnostics: ['diagnostics'],
-} as const satisfies Record<string, readonly string[]>;
+export interface CatalogCategoryEntry { id: string; label: string; hint: string; tags: readonly string[] }
 
-export type CatalogCategory = 'all' | keyof typeof CATALOG_CATEGORIES | 'other';
-export const CATALOG_CATEGORY_IDS: readonly CatalogCategory[] = ['all', ...Object.keys(CATALOG_CATEGORIES) as (keyof typeof CATALOG_CATEGORIES)[], 'other'];
+/** `all`, a category id from the index, or `other`. */
+export type CatalogCategory = string;
 
-const FUNCTION_TAGS: ReadonlySet<string> = new Set(Object.values(CATALOG_CATEGORIES).flat());
+/** Every category the catalog offers, in order: `all`, the index's, `other`. */
+export const catalogCategoryIds = (list: readonly CatalogCategoryEntry[] = []): CatalogCategory[] => ['all', ...list.map(entry => entry.id), 'other'];
 
 /** Function tags pick the category, so the tag filters beneath it leave them out. */
-export const isFunctionTag = (id: string): boolean => FUNCTION_TAGS.has(id);
+export const isFunctionTag = (list: readonly CatalogCategoryEntry[] = [], id: string): boolean => list.some(entry => entry.tags.includes(id));
 
-export function inCatalogCategory(tags: readonly string[] | undefined, category: CatalogCategory): boolean {
+/** A category the index does not define (any more) holds nothing. */
+export function inCatalogCategory(list: readonly CatalogCategoryEntry[] = [], tags: readonly string[] | undefined, category: CatalogCategory): boolean {
   if (category === 'all') return true;
-  if (category === 'other') return !(tags ?? []).some(isFunctionTag);
-  const members: readonly string[] = CATALOG_CATEGORIES[category];
+  if (category === 'other') return !(tags ?? []).some(id => isFunctionTag(list, id));
+  const members = list.find(entry => entry.id === category)?.tags ?? [];
   return (tags ?? []).some(id => members.includes(id));
 }
