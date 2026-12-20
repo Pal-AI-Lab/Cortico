@@ -160,11 +160,13 @@ const TEXT = {
 const postText = (lang: 'zh' | 'en', extra: Record<string, unknown> = {}) => ({
   title: lang === 'zh' ? '甲' : 'A', summary: lang === 'zh' ? '读甲' : 'Reads A', ...extra,
   article: [
-    { kind: 'lede', runs: [{ text: lang === 'zh' ? '开头' : 'Lede' }] },
+    { kind: 'lede', runs: [{ text: lang === 'zh' ? '开头' : 'Lede' }, { text: '1', note: 1 }, { text: 'x', note: 0 }] },
     { kind: 'image', src: 'a/3333333333333333.webp', caption: 'Figure', color: '#334455' },
     { kind: 'steps', start: 3, items: [{ runs: [{ text: 'One' }] }] }, { kind: 'list', items: [{ runs: [{ text: 'Dot' }], checked: true }] },
     { kind: 'table', head: [[{ text: 'Item' }], [{ text: 'Price' }]], align: [null, 'right'], rows: [[[{ text: 'A' }], [{ text: 'Free' }]]] },
     { kind: 'rule' },
+    { kind: 'notes', items: [{ runs: [{ text: 'Note', href: 'https://example.com' }] }] },
+    { kind: 'quote', blocks: [{ kind: 'notes', items: [{ runs: [{ text: 'Nested' }] }] }] },
   ],
 });
 const FEED = {
@@ -386,10 +388,10 @@ describe('编辑内容与媒体', () => {
       heroes: [{ id: 'hero-a', package: 'cortico-world-a', kind: 'story', eyebrow: 'guide', title: 'A', subtitle: 'Reads A', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z',
         poster: file('1111111111111111'), posterColors: ['#111111', '#222222', '#333333', '#444444'], video: file('2222222222222222', 'webm'),
         article: [
-          { kind: 'lede', runs: [{ text: 'Lede' }] }, { kind: 'image', src: file('3333333333333333'), caption: 'Figure', color: '#334455' },
+          { kind: 'lede', runs: [{ text: 'Lede' }, { text: '1', note: 1 }, { text: 'x' }] }, { kind: 'image', src: file('3333333333333333'), caption: 'Figure', color: '#334455' },
           { kind: 'steps', start: 3, items: [{ runs: [{ text: 'One' }] }] }, { kind: 'list', items: [{ runs: [{ text: 'Dot' }], checked: true }] },
           { kind: 'table', head: [[{ text: 'Item' }], [{ text: 'Price' }]], align: [null, 'right'], rows: [[[{ text: 'A' }], [{ text: 'Free' }]]] },
-          { kind: 'rule' },
+          { kind: 'rule' }, { kind: 'notes', items: [{ runs: [{ text: 'Note', href: 'https://example.com' }] }] },
         ] }],
       stories: [{ id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', title: 'Event', body: 'Body', cover: file('4444444444444444'), article: [{ kind: 'p', runs: [{ text: 'Para' }] }] }],
       pages: {

@@ -297,6 +297,7 @@ function readRuns(raw: unknown): MarketTextRun[] | undefined {
       ...(typeof r.href === 'string' && /^https:\/\//.test(r.href) ? { href: r.href } : {}),
       ...(r.strong === true ? { strong: true as const } : {}), ...(r.em === true ? { em: true as const } : {}),
       ...(r.del === true ? { del: true as const } : {}), ...(r.code === true ? { code: true as const } : {}),
+      ...(Number.isInteger(r.note) && (r.note as number) >= 1 && (r.note as number) <= 99 ? { note: r.note as number } : {}),
     });
   }
   return out;
@@ -358,6 +359,12 @@ function readBlock(raw: unknown, depth: number): MarketArticleBlock | null {
       return { kind: 'image', src: mediaUrl(b.src), ...(typeof b.caption === 'string' ? { caption: b.caption } : {}), ...(tint ? { color: tint } : {}) };
     }
     case 'rule': return { kind: 'rule' };
+    case 'notes': {
+      // 脚注只在最外层;一条读不出就整块不给,免得序号对不上
+      if (depth > 0 || !Array.isArray(b.items) || !b.items.length) return null;
+      const items = b.items.map((item) => (isItem(item) ? readRuns(item.runs) : undefined));
+      return items.every((runs) => runs?.length) ? { kind: 'notes', items: items.map((runs) => ({ runs: runs! })) } : null;
+    }
     default: return null;
   }
 }
