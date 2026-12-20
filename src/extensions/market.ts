@@ -573,8 +573,7 @@ export class ExtensionMarket {
   private readonly dir: string;
   private readonly log: Logger;
   private readonly fetch: typeof fetch;
-  /** 最近一次读到的一代与读到的时间;来自网络或缓存文件 */
-  /** 当前用的一代;`stale` 是最近一次读失败的原因，失败后续用的这段时间里每个请求都带上它 */
+  /** 当前用的一代(来自网络或缓存文件)与读到的时间;`stale` 是最近一次读失败的原因，失败后续用的这段时间里每个请求都带上它 */
   private current: { generation: Generation; atMs: number; stale?: unknown } | null = null;
   /** 正在读的那一次,同时来的请求共用 */
   private reading: Promise<{ generation: Generation; stale?: unknown }> | null = null;
