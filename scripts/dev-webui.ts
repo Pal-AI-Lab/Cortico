@@ -1382,7 +1382,7 @@ const devMarket: WebAppMarketDeps = {
   risk: async (name) => name === 'cortico-world-shell-sandbox'
     ? { warnings: [{ id: 'unsafe', label: devMarketTags.unsafe!.label, hint: devMarketTags.unsafe!.hint }], note: '能运行任意命令。(dev 假数据)' }
     : { warnings: [] },
-  feed: async () => ({ heroes: [], stories: [], collections: [] }),
+  feed: async () => ({ heroes: [], stories: [] }),
   file: async () => null,
   blocked: () => undefined,
   indexBase: () => ({ configured: devIndexBase, base: devIndexBase ?? 'https://pal-ai-lab.github.io/cortico-extensions' }),
