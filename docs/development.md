@@ -23,7 +23,7 @@ Node 22+,pnpm 11(版本由 `package.json` 的 `packageManager` 指定)。规则�
 | `pnpm describe:extension <目录>` | 生成扩展包的 describe.json(见 [extensions.md](extensions.md)「自描述」) |
 | `pnpm audit:release` | 发布审计:部署资源、明文凭证、异常大文件 |
 | `pnpm publish:package` | 生成 npm 发布包 `dist/package`;`--pack` 出 tarball;`--publish` 发布,只由发布 workflow 执行 |
-| `pnpm publish:worlds [id…]` | 把内建 World 生成扩展包 `dist/worlds/cortico-world-<id>`,版本同框架;`--pack` / `--publish` 同上 |
+| `pnpm publish:worlds [id…]` | 把内建 World 生成扩展包 `dist/worlds/cortico-world-<id>`,版本同框架;`--pack` / `--publish` 同上,标了 `hold` 的只生成、不发布 |
 
 提交前必须通过 `pnpm test` 与 `pnpm run typecheck`;修改浏览器代码还需通过
 `pnpm typecheck:web` 与 `pnpm build:web`。bot 运行期间禁止构建其正在使用的 WebUI 文件。

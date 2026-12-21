@@ -4,13 +4,17 @@
  * `cortico/<src 下路径>`,面板打成 `dist/webui.js`(+ `.css`)。框架里已内建同 id 的 World 时,
  * 装上的包按 id 冲突不加载。
  *
+ * 扩展清单没有「最低框架版本」,契约版本不变时旧应用照样提示更新,包引用了它没有的框架文件就加载失败。
+ * `src/world-engine/` 是 v0.2.21 之后才有的:`bundleEngine` 的 World 把用到的引擎代码打进包里;
+ * 带 `hold` 的 World 照常生成，`--publish` 时跳过并列出原因。
+ *
  * 默认只生成目录;--pack 产出 tarball,--publish 发布。参数里列出 id 时只处理这几个。
  * `--version=<v>` 覆盖包版本，给两次框架发版之间单独重发某个 World 用(如 `0.2.8-0`:高于已发的 0.2.7,
  * 低于下一次框架发版的 0.2.8)。
  * 包名在 npm 上已有占位版本,版本号可能低于占位版,所以发布显式带 `--tag latest`。
  */
 import * as esbuild from 'esbuild';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -26,6 +30,10 @@ export interface WorldPackageSpec {
   keywords: string[];
   /** 接在包 README 末尾的说明。 */
   readmeNote?: string;
+  /** 把 World 用到的 `src/world-engine/` 文件打进包里，不从宿主取。 */
+  bundleEngine?: true;
+  /** 暂不发布的原因和恢复的条件;npm 上留着上一次发的版本。 */
+  hold?: string;
 }
 
 export const WORLD_PACKAGES: readonly WorldPackageSpec[] = [
@@ -33,6 +41,7 @@ export const WORLD_PACKAGES: readonly WorldPackageSpec[] = [
     id: 'minecraft',
     description: 'Cortico World: Minecraft Java Edition through a Mineflayer player — observation text, movement, building, combat and an observer client',
     keywords: ['minecraft', 'mineflayer'],
+    bundleEngine: true,
     // prismarine-viewer 运行时 require canvas,上游只把它列进 devDependencies。canvas 带构建脚本,
     // pnpm 11 遇到未批准的构建脚本整次安装失败,所以不进依赖。
     readmeNote: [
@@ -48,11 +57,15 @@ export const WORLD_PACKAGES: readonly WorldPackageSpec[] = [
     id: 'qq',
     description: 'Cortico World: QQ group and private chats through a OneBot v11 forward WebSocket, with a draft-and-confirm gate on replies',
     keywords: ['qq', 'onebot'],
+    hold: '留在 0.2.21:之后只有搬进引擎子进程的改动，新包在 v0.2.21 及更早的宿主上加载不了。'
+      + '下次有要发给用户的 QQ 改动时恢复:改成 bundleEngine,并把 core/host-async.ts 一起打进包。',
   },
   {
     id: 'bilibili',
     description: 'Cortico World: read-only Bilibili live room — danmaku, gifts, super chats and guard events, with a local transparent overlay',
     keywords: ['bilibili', 'live-streaming'],
+    hold: '留在 0.2.21:打包引擎代码也不行，v0.2.21 及更早的 Core 不等异步的候选投影，弹幕只归档、模型看不到。'
+      + '扩展清单能声明最低框架版本、市场据此拦下旧宿主之后恢复。',
   },
   {
     id: 'websearch',
@@ -67,6 +80,8 @@ const OUT_ROOT = join(REPO_ROOT, 'dist', 'worlds');
 const REPO_URL = 'https://github.com/Pal-AI-Lab/Cortico';
 /** 面板源码只进 bundle,不随包发。 */
 const WEBUI_DIR = 'webui';
+/** 引擎代码在 `src/` 下的目录，打进包后也叫这个名字。 */
+const ENGINE_DIR = 'world-engine';
 
 export const packageNameOf = (id: string): string => `cortico-world-${id}`;
 
@@ -99,16 +114,19 @@ function packageOf(spec: string): string {
   return spec.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] as string);
 }
 
-/** 读 `src/worlds/<id>/` 的 `.ts`,改写跳出目录的 import,并收集第三方包。 */
+/** 读 `src/worlds/<id>/` 的 `.ts`,改写跳出目录的 import,并收集第三方包;`bundleEngine` 时连同引用到的引擎代码。 */
 export function planWorldPackage(id: string): WorldPackagePlan {
+  const bundleEngine = WORLD_PACKAGES.find((s) => s.id === id)?.bundleEngine === true;
   const worldDir = join(SRC_DIR, 'worlds', id);
   const webUiDir = join(worldDir, WEBUI_DIR);
   const sources = new Map<string, string>();
   const externals = new Set<string>();
   const problems: string[] = [];
-  for (const file of walk(worldDir)) {
-    if (!file.endsWith('.ts') || file.startsWith(webUiDir + sep)) continue;
-    const rel = posix(relative(worldDir, file));
+  const files = walk(worldDir).filter((file) => file.endsWith('.ts') && !file.startsWith(webUiDir + sep));
+  const packagePath = (file: string): string => posix(relative(file.startsWith(join(SRC_DIR, ENGINE_DIR) + sep) ? SRC_DIR : worldDir, file));
+  // 引擎代码在读到引用它的文件时接在末尾
+  for (const file of files) {
+    const rel = packagePath(file);
     const text = readTextFile(file).replace(RELATIVE_RE, (whole, head: string, quote: string, spec: string) => {
       const target = resolve(dirname(file), spec);
       if (target.startsWith(worldDir + sep)) return whole;
@@ -117,6 +135,11 @@ export function planWorldPackage(id: string): WorldPackagePlan {
         return whole;
       }
       if (!existsSync(target)) problems.push(`${rel}: ${spec} 指向的文件不存在`);
+      else if (bundleEngine && target.startsWith(join(SRC_DIR, ENGINE_DIR) + sep)) {
+        if (!files.includes(target)) files.push(target);
+        const local = posix(relative(dirname(rel), packagePath(target)));
+        return `${head}${quote}${local.startsWith('.') ? local : `./${local}`}${quote}`;
+      }
       return `${head}${quote}${FRAMEWORK_SPECIFIER}/${posix(relative(SRC_DIR, target))}${quote}`;
     });
     for (const m of text.matchAll(BARE_RE)) {
@@ -144,11 +167,15 @@ function readme(spec: WorldPackageSpec, label: string): string {
   return `# ${name}
 
 Cortico World「${label}」,由 [Cortico](${REPO_URL}) 仓库 \`src/worlds/${id}/\` 生成,包版本就是生成时的框架版本。
-源码直接 import 框架内部模块,宿主的 Cortico 版本要与包版本相同。完整 Cortico 已内建这个 World,
+${spec.bundleEngine
+    ? '源码直接 import 框架内部模块，引擎子进程的代码带在包里。宿主的 Cortico 用同一版最稳妥，v0.2.21 也测过。'
+    : '源码直接 import 框架内部模块,宿主的 Cortico 版本要与包版本相同。'}完整 Cortico 已内建这个 World,
 装了也会因 id 冲突不加载;这个包给不带它的发行版用。
 
 Generated from \`src/worlds/${id}/\` of [Cortico](${REPO_URL}); the package version is the framework
-version it was generated from, and the host must run that same Cortico version. Full Cortico already
+version it was generated from${spec.bundleEngine
+    ? '. It carries the engine process code itself; the same Cortico version is the safest host, and v0.2.21 has been tested as well'
+    : ', and the host must run that same Cortico version'}. Full Cortico already
 ships this World built in; the package is for distributions that leave it out.
 
 \`\`\`bash
@@ -249,6 +276,13 @@ function npm(cwd: string, args: string[]): number {
   return res.status ?? 1;
 }
 
+/** 发布结果打在日志里;在 GitHub Actions 里还写进这次运行的摘要。 */
+function report(lines: readonly string[]): void {
+  console.log(lines.join('\n'));
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) appendFileSync(summary, `### World 包\n\n${lines.map((line) => `- ${line}`).join('\n')}\n`);
+}
+
 /** registry 上已有这个版本时为真;`npm view` 对不存在的版本输出为空或报 E404。 */
 function publishedVersion(name: string, version: string): boolean {
   const res = spawnSync('npm', ['view', `${name}@${version}`, 'version'], { encoding: 'utf8', shell: true });
@@ -267,22 +301,32 @@ async function main(): Promise<void> {
   const root = JSON.parse(readTextFile(join(REPO_ROOT, 'package.json'))) as RootPackageJson;
   if (version) root.version = version;
   const specs = WORLD_PACKAGES.filter((s) => ids.length === 0 || ids.includes(s.id));
-  const staged: { name: string; out: string }[] = [];
+  const staged: { name: string; out: string; hold?: string }[] = [];
   for (const spec of specs) {
     const out = await stageWorld(spec, root);
-    staged.push({ name: packageNameOf(spec.id), out });
+    staged.push({ name: packageNameOf(spec.id), out, ...(spec.hold ? { hold: spec.hold } : {}) });
     console.log(`${packageNameOf(spec.id)}@${root.version} → ${out}`);
   }
-  for (const { name, out } of staged) {
+  const results: string[] = [];
+  for (const { name, out, hold } of staged) {
     if (argv.includes('--pack') && npm(out, ['pack', '--pack-destination', OUT_ROOT]) !== 0) process.exit(1);
     if (!argv.includes('--publish')) continue;
-    // 重跑发布任务时跳过已发出的包
-    if (publishedVersion(name, root.version)) {
-      console.log(`${name}@${root.version} 已在 registry 上,跳过`);
+    if (hold) {
+      results.push(`${name}@${root.version} 没有发布。${hold}`);
       continue;
     }
-    if (npm(out, ['publish', '--access', 'public', '--tag', 'latest']) !== 0) process.exit(1);
+    // 重跑发布任务时跳过已发出的包
+    if (publishedVersion(name, root.version)) {
+      results.push(`${name}@${root.version} 已在 registry 上,跳过`);
+      continue;
+    }
+    if (npm(out, ['publish', '--access', 'public', '--tag', 'latest']) !== 0) {
+      report([...results, `${name}@${root.version} 发布失败`]);
+      process.exit(1);
+    }
+    results.push(`${name}@${root.version} 已发布`);
   }
+  if (results.length) report(results);
   if (!argv.includes('--pack') && !argv.includes('--publish')) console.log('加 --pack 产出 tarball,--publish 发布。');
 }
 
