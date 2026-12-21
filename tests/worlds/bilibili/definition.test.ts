@@ -1,4 +1,4 @@
-/** `BILIBILI.create` 造出的代理:真的 fork B 站直播间的引擎子进程。没配房间号,不联网。 */
+/** `BILIBILI.create` 造出的代理:真的 fork B 站直播间的引擎子进程。没配房间号,不联网;Overlay 关着,不占它的固定端口。 */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ describe('BILIBILI 定义(引擎子进程)', () => {
 
   const contextIn = (root: string): WorldContext<BilibiliConfigSection> => ({
     id: 'bilibili',
-    cfg: structuredClone(BILIBILI_DEFAULTS),
+    cfg: { ...structuredClone(BILIBILI_DEFAULTS), overlay: { ...structuredClone(BILIBILI_DEFAULTS.overlay), enabled: false } },
     timezone: 'Asia/Shanghai',
     botName: 'bot',
     botDir: root,
