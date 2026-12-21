@@ -426,6 +426,8 @@ const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restar
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export interface ExtensionWorkspace {
+  /** Reads only the installed packages when mounted; the catalog, updates and registry wait for the first `activate`. */
+  deferCatalog?: boolean;
   statusRoot: HTMLElement;
   restartRoot: HTMLElement;
   beforeReload(): void;
@@ -1567,13 +1569,30 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       // The control centres on the header; what goes under it (problems, removal, the version history)
       // hangs below it, outside the centring.
       const cta = ui.h('div', 'extension-detail-cta'), below = ui.h('div', 'extension-detail-cta-below');
-      // The market card's control, repainted with the cards: install, its progress, an update, installed.
+      // The market card's control, repainted with the cards: install, its progress, an update, installed;
+      // an installed bot or provider's delete sits to its right, the two centred together. A built-in
+      // one comes with the framework: it is only installed.
       if (!item?.builtin) {
         const isInstalled = () => installed.some(entry => entry.name === data.name && entry.state !== 'removed');
         const os = listed?.os ?? data.os, base = listed ?? { description: data.description ?? '', downloads: { month: 0 }, dependents: 0, links: {} };
         const blocked = !data.manifest || !!data.problems?.length || data.manifest.kind !== owner;
         const control = ui.h('div', 'extension-detail-control'), anchor: Anchor = () => control.querySelector('.extension-get');
-        const paint = () => control.replaceChildren(installControl({ ...base, name: data.name, version: data.version, os, installed: isInstalled() }, owner, { anchor, blocked }));
+        const eraseControl = () => {
+          const current = local && installed.find(entry => entry.name === local.name && entry.state !== 'removed');
+          if (owner === 'world' || !current || current.builtin) return [];
+          const erase = ui.h('button', 'extension-get extension-erase') as HTMLButtonElement; erase.type = 'button';
+          erase.setAttribute('aria-label', S.remove); attachHint(erase, S.remove); erase.append(icon(doc, 'trash'));
+          erase.disabled = busy.has(current.name);
+          erase.addEventListener('click', () => void (async () => {
+            erase.disabled = true;
+            try {
+              await remove(current.name, () => erase);
+              if (!installed.some(entry => entry.name === current.name && entry.state !== 'removed')) detailDrawer?.dispose();
+            } finally { erase.disabled = busy.has(current.name); }
+          })(), { signal });
+          return [erase];
+        };
+        const paint = () => control.replaceChildren(installControl({ ...base, name: data.name, version: data.version, os, installed: isInstalled() }, owner, { anchor, blocked }), ...eraseControl());
         paint(); detailControls.set(control, paint); cta.append(control);
         if (!isInstalled()) {
           for (const text of data.problems ?? []) below.append(ui.h('p', 'extension-cta-problem', text));
@@ -1581,18 +1600,6 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         }
       }
       if (owner === 'bot' && local && local.state !== 'removed') below.append(ui.h('p', 'extension-create-help', S.createBody), ui.h('pre', '', 'pnpm start --new'));
-      if (owner !== 'world' && local && local.state !== 'removed') {
-        const erase = ui.button(S.remove, { variant: 'danger', onClick: async () => {
-          erase.disabled = true;
-          try {
-            await remove(local.name, () => erase);
-            if (!installed.some(item => item.name === local.name && item.state !== 'removed')) detailDrawer?.dispose();
-          } finally { erase.disabled = !!local.builtin || busy.has(local.name); }
-        } });
-        erase.disabled = !!local.builtin || busy.has(local.name);
-        if (local.builtin) erase.title = S.builtinNote;
-        below.append(erase);
-      }
       if (listed?.supersededBy) {
         const next = listed.supersededBy, target = states[owner].hits.find(entry => entry.name === next);
         const [before, after] = S.supersededBy.split('{}');
@@ -1662,7 +1669,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         { k: S.fieldDownloads, v: hit ? downloadsText(hit) : '—' }, { k: S.fieldDependents, v: hit ? String(hit.dependents) : '—' },
       ];
       info.append(ui.kv(rows));
-      {
+      // a built-in extension comes with the framework and has no versions to choose
+      if (!item?.builtin) {
         const releases = ui.h('details', 'extension-releases'); releases.open = historyOpen;
         releases.append(ui.h('summary', '', S.fieldHistory));
         const history = ui.h('div', 'extension-history');
@@ -1911,12 +1919,16 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     for (const row of marketGrid.querySelectorAll<HTMLElement>('.extension-card .extension-tag-row')) if (!row.classList.contains('is-open')) foldTags(row);
   }); observer.observe(panel); lifecycle.add(() => observer.disconnect()); }
   render();
-  void load(); void checkUpdates(); void search(kind); void loadRegistry();
+  void load();
+  let catalogRead = false;
+  const readCatalog = () => { if (catalogRead) return; catalogRead = true; void checkUpdates(); void search(kind); void loadRegistry(); };
+  if (!workspace?.deferCatalog) readCatalog();
   try { const marker = win.sessionStorage.getItem(storageKey + ':restart'); if (marker) { showRestarting(true); if (!workspace) message(kind, 'management', S.reloadWait); watchRestart(JSON.parse(marker)); } } catch { /* Invalid recovery marker. */ }
   const activate = (until?: Promise<unknown>) => {
     const own = revealEnd = until;
     const over = () => { if (revealEnd === own) revealEnd = undefined; };
     if (own) void own.then(over, over);
+    readCatalog();
     restoreScroll(); renderInView(until);
   };
   return { details, remove, activate, restart };

@@ -17,16 +17,17 @@ const flush = async () => {
 const entry = { kind: 'sample', baseUrl: 'https://model.test', spec: { model: 'test-model', thinking: false } };
 const BLOCKS = { endpoint: { id: 'endpoint', title: '连接', builtin: 'connection-endpoint', defaultOpen: true }, model: { id: 'model', title: '模型与生成', builtin: 'connection-model', defaultOpen: true }, pricing: { id: 'pricing', title: '成本与计价', builtin: 'connection-pricing', defaultOpen: false }, protocol: { id: 'protocol', title: '高级协议', builtin: 'connection-protocol', defaultOpen: false } };
 const DEFAULT_SECTIONS = [BLOCKS.endpoint, BLOCKS.model, BLOCKS.pricing, BLOCKS.protocol];
-interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: string; secretConfigured?: string }
-async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = 'ready', secretConfigured = 'none' }: FixtureOptions = {}) {
+interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: { state: string; reason?: string }; secretConfigured?: string }
+async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = { state: 'ready' }, secretConfigured = 'none' }: FixtureOptions = {}) {
   const calls: Array<{ path: string; body: any }> = [];
-  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness: { state: 'ready' }, config: [], references: [] });
+  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness, config: [], references: [] });
   vi.stubGlobal('fetch', async (path: string, init: any) => {
     calls.push({ path, body: init.body ? JSON.parse(init.body) : null });
     let result: unknown = {};
-    if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness: { state: readiness }, revision: 'r1' })) };
+    if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness, revision: 'r1' })) };
     else if (path === '/api/provider-modules') result = [{ id: 'sample', title: 'Sample driver', description: 'A sample connection', defaultBaseUrl: entry.baseUrl, reasoningTiers: [], serviceTiers: [], sections }];
     else if (path === '/api/provider-modules/config') result = config;
+    else if (path === '/api/provider-modules/prices') result = { prices: [] };
     else if (/\/activate$/.test(path)) active = decodeURIComponent(path.split('/')[3]);
     else if (/\/delete$/.test(path)) names = names.filter(name => name !== decodeURIComponent(path.split('/')[3]));
     else if (/\/models$/.test(path)) result = { models };
@@ -40,6 +41,8 @@ async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sec
   const ctx = { root, ui, lifecycle, signal: lifecycle.signal, route: { segments: ['providers'] }, router: { route: { segments: ['providers'], query: {} }, navigate: () => {}, addLeaveDecision: () => ({ dispose() {} }), onChange: () => ({ dispose() {} }) }, onError: (error: unknown) => { throw error; }, capabilities: {} };
   await mountProviders(ctx); await flush(); return { root, calls, ctx };
 }
+/** A card's round mark: its mode and the reason or action it names. */
+const mark = (root: ParentNode, name: string) => { const el = root.querySelector(`[data-provider="${name}"] .connection-state`) as HTMLElement; return { mode: el.dataset.mode, label: el.getAttribute('aria-label') }; };
 afterEach(() => { lifecycles.splice(0).forEach(life => life.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); localStorage.clear(); });
 it('uses one connection navigation entry without provider lamps', () => { expect(providersFeature.route).toBe('providers'); expect(providersFeature.lampId).toBeUndefined(); });
 it('selection preserves active connection and card DOM', async () => {
@@ -55,7 +58,7 @@ it('activation leaves selected detail and unsaved input in place', async () => {
   const { root } = await fixture();
   const input = root.querySelector('[aria-label="供应商名称"]') as HTMLInputElement;
   input.value = 'Edited'; input.dispatchEvent(new Event('input'));
-  (root.querySelectorAll('.connection-card')[1].querySelector('.connection-activate') as HTMLButtonElement).click(); await flush();
+  (root.querySelectorAll('.connection-card')[1].querySelector('.connection-state[data-mode="connect"]') as HTMLButtonElement).click(); await flush();
   expect(root.querySelector('[aria-label="供应商名称"]')).toBe(input);
   expect(input.value).toBe('Edited');
   expect(root.querySelectorAll('.connection-card')[1].classList.contains('is-active')).toBe(true);
@@ -65,7 +68,7 @@ it('new drafts make no server mutation and cancel removes the card', async () =>
   expect(root.textContent).toContain('还没有模型供应商');
   (root.querySelector('.connection-create > button') as HTMLButtonElement).click(); await flush();
   expect(root.querySelectorAll('.connection-card')).toHaveLength(1);
-  expect(root.querySelector('.connection-status')?.textContent).toBe('✎ 草稿');
+  expect(root.querySelector('.connection-state')?.getAttribute('data-mode')).toBe('draft');
   expect(calls.filter(call => call.body && call.path !== '/api/provider-modules/config')).toHaveLength(0);
   ([...root.querySelectorAll('button')].find(button => button.textContent === '放弃更改') as HTMLButtonElement).click(); await flush();
   expect(root.querySelectorAll('.connection-card')).toHaveLength(0);
@@ -81,7 +84,7 @@ it('field editing is local and saved modules stay readonly', async () => {
 });
 it('the editor lays its sections out in the order the module declared', async () => {
   const { root } = await fixture(['Alpha'], 'Alpha', { sections: [BLOCKS.model, BLOCKS.protocol, BLOCKS.endpoint] });
-  expect([...root.querySelectorAll('.connection-flow .connection-step h3')].map(node => node.textContent)).toEqual(['模型与生成', '高级协议', '连接']);
+  expect([...root.querySelectorAll('.connection-flow .connection-step h3')].map(node => node.textContent)).toEqual(['模型', '高级设置', '连接']);
   expect(root.querySelector('.connection-identity [aria-label="供应商名称"]')).not.toBeNull();
 });
 it('missing active references are displayed without selecting a replacement as active', async () => {
@@ -95,7 +98,7 @@ it('edits persist as a browser draft on their own and restore after remount with
   const input = root.querySelector('[aria-label="API 地址"]') as HTMLInputElement;
   input.value = 'https://draft.test'; input.dispatchEvent(new Event('input')); await flush();
   expect(calls.some(call => call.path.endsWith('/save'))).toBe(false);
-  expect(root.querySelector('[data-provider="Alpha"] .connection-secondary')?.textContent).toBe('✎ 草稿');
+  expect(mark(root, 'Alpha')).toEqual({ mode: 'draft', label: '草稿' });
   ctx.lifecycle.dispose(); root.remove();
   const remounted = await fixture();
   expect((remounted.root.querySelector('[aria-label="API 地址"]') as HTMLInputElement).value).toBe('https://draft.test');
@@ -105,7 +108,7 @@ it('a form edited back to its saved state drops the draft', async () => {
   const input = root.querySelector('[aria-label="API 地址"]') as HTMLInputElement;
   input.value = 'https://draft.test'; input.dispatchEvent(new Event('input')); await flush();
   input.value = entry.baseUrl; input.dispatchEvent(new Event('input')); await flush();
-  expect(root.querySelector('[data-provider="Alpha"] .connection-secondary')?.textContent).toBe('');
+  expect(mark(root, 'Alpha').mode).toBe('current');
   expect(localStorage.length === 0 || !Object.values(localStorage).join('').includes('draft.test')).toBe(true);
 });
 it('switching away keeps the edits and shows them again on return', async () => {
@@ -124,7 +127,7 @@ it('uses the shared page heading and never persists API Keys in browser drafts',
   expect(root.querySelector('header.featureintro > h1.pagetitle')?.textContent).toBe('模型供应商');
   const key = root.querySelector('[aria-label="API Key"]') as HTMLInputElement;
   key.value = 'private-test-key'; key.dispatchEvent(new Event('input')); await flush();
-  expect(root.querySelector('[data-provider="Alpha"] .connection-secondary')?.textContent).toBe('✎ 草稿');
+  expect(mark(root, 'Alpha').mode).toBe('draft');
   expect(Object.values(localStorage).join('')).not.toContain('private-test-key');
 });
 it('a new draft keeps its card when the operator switches away', async () => {
@@ -141,7 +144,7 @@ it('a new draft keeps its card when the operator switches away', async () => {
 
 it('ordinary connection names do not inherit phantom browser drafts', async () => {
   const { root } = await fixture(['constructor']);
-  expect(root.querySelector('.connection-secondary')?.textContent).toBe('');
+  expect(mark(root, 'constructor').mode).toBe('current');
   expect(root.querySelector('[aria-label="供应商名称"]')?.getAttribute('aria-invalid')).not.toBe('true');
 });
 
@@ -165,12 +168,11 @@ it('deleting from a card asks in a dialog and carries the revision it listed', a
 
 it('cards carry no probe; the saved connection is tested from its detail form', async () => {
   const { root, calls } = await fixture();
-  expect(root.querySelector('.connection-card button:not(.connection-erase):not(.connection-activate)')).toBeNull();
+  expect(root.querySelector('.connection-card button:not(.connection-state):not(.connection-tool)')).toBeNull();
   ([...root.querySelectorAll('button')].find(button => button.textContent === '测试连接') as HTMLButtonElement).click(); await flush();
   expect(calls.some(call => call.path === '/api/providers/Alpha/test')).toBe(true);
-  expect(root.textContent).toContain('HTTP 200');
-  expect(root.textContent).toContain('probe-model');
-  expect(root.querySelector('.connection-test button + .msgline')?.textContent).toContain('HTTP 200');
+  // the result is a toast
+  expect(document.querySelector('.toast')?.textContent).toMatch(/HTTP 200.*probe-model/);
 });
 
 it('the editor probes and lists models on the unsaved form, key included, without saving', async () => {
@@ -187,30 +189,23 @@ it('the editor probes and lists models on the unsaved form, key included, withou
   expect(calls.some(call => call.path.endsWith('/save'))).toBe(false);
 });
 
-it('a fetched list shows its count; picking a model fills the model, context window and image switch, leaving max output to the operator', async () => {
+it('fetched models become the model field\'s suggestions; picking one fills the context window and images, leaving max output to the operator', async () => {
   const models = [{ id: 'alpha-mini', displayName: 'Alpha Mini', contextWindow: 32000, maxOutputTokens: 8000, inputImages: true }, { id: 'beta-text', inputImages: false }];
   const { root } = await fixture(['Alpha'], 'Alpha', { models });
-  const picker = root.querySelector('select[aria-label="模型列表"]') as HTMLSelectElement;
-  expect(picker.hidden).toBe(true);
-  ([...root.querySelectorAll('button')].find(button => button.textContent === '获取模型列表') as HTMLButtonElement).click(); await flush();
-  expect(root.querySelector('.connection-test button + select + .msgline')?.textContent).toBe('获取到 2 个模型。');
-  expect(picker.hidden).toBe(false);
-  expect([...picker.options].map(option => option.textContent)).toEqual(['—', 'Alpha Mini', 'beta-text']);
-  expect(picker.value).toBe('');
   const model = root.querySelector('[aria-label="模型"]') as HTMLInputElement;
-  const images = root.querySelector('[aria-label="接受图片"]') as HTMLInputElement;
-  picker.value = 'alpha-mini'; picker.dispatchEvent(new Event('change')); await flush();
-  expect(model.value).toBe('alpha-mini');
+  ([...root.querySelectorAll('button')].find(button => button.textContent === '获取模型列表') as HTMLButtonElement).click(); await flush();
+  const list = document.getElementById(model.getAttribute('list')!) as HTMLDataListElement;
+  expect([...list.options].map(option => [option.value, option.textContent])).toEqual([['alpha-mini', 'Alpha Mini'], ['beta-text', 'beta-text']]);
+  const images = root.querySelector('[aria-label="接受图片"]') as HTMLSelectElement;
+  model.value = 'alpha-mini'; model.dispatchEvent(new Event('input')); model.dispatchEvent(new Event('change')); await flush();
   expect((root.querySelector('[aria-label="上下文上限"]') as HTMLInputElement).value).toBe('32000');
-  expect(images.checked).toBe(true);
+  expect(images.value).toBe('true');
   expect((root.querySelector('[aria-label="最大输出 token"]') as HTMLInputElement).value).toBe('');
   expect(root.textContent).toContain('8000');
-  expect(root.querySelector('[data-provider="Alpha"] .connection-secondary')?.textContent).toBe('✎ 草稿');
-  picker.value = 'beta-text'; picker.dispatchEvent(new Event('change')); await flush();
-  expect(images.checked).toBe(false);
+  expect(mark(root, 'Alpha').mode).toBe('draft');
+  model.value = 'beta-text'; model.dispatchEvent(new Event('input')); model.dispatchEvent(new Event('change')); await flush();
+  expect(images.value).toBe('false');
   expect(root.textContent).not.toContain('8000');
-  model.value = 'unlisted-model'; model.dispatchEvent(new Event('input')); model.dispatchEvent(new Event('change')); await flush();
-  expect(picker.value).toBe('');
 });
 
 it('a saved connection offers discard only while the form differs from what is saved', async () => {
@@ -251,30 +246,32 @@ it('a new connection uses the declared initial section states and marks required
   const { root } = await fixture();
   (root.querySelector('.connection-create > button') as HTMLButtonElement).click(); await flush();
   expect(root.querySelector('.connection-flow')).toBeNull();
-  expect(root.querySelector('.connection-module-hint')?.textContent).toBe('请选择供应商类型。');
   const select = root.querySelector('select[aria-label="供应商类型"]') as HTMLSelectElement;
+  // the empty choice is a placeholder that cannot be chosen again
+  expect(select.options[0]!.disabled).toBe(true);
   select.value = 'sample'; select.dispatchEvent(new Event('change')); await flush();
   expect(root.querySelector('.connection-flow')).not.toBeNull();
-  expect(root.querySelector('.connection-module-hint')?.textContent).toBe('');
   const folds = [...root.querySelectorAll<HTMLDetailsElement>('.connection-flow > .connection-step > details')];
   expect(folds.map(section => section.open)).toEqual([true, true, false, false]);
-  expect(root.querySelector('.fieldlabel .required-mark')?.textContent).toContain('*');
-  expect(root.querySelector('[role="switch"][aria-label="接受图片"]')).not.toBeNull();
+  expect([...root.querySelectorAll('.fieldlabel')].map(label => label.textContent)).toEqual(expect.arrayContaining(['供应商类型 *', 'API 地址 *']));
+  expect((root.querySelector('select[aria-label="接受图片"]') as HTMLSelectElement).value).toBe('true');
 });
 
-it('hides the connect control for endpoints that are not ready or are used by a running deployment', async () => {
-  const unavailable = await fixture(['Alpha'], '', { readiness: 'needs-setup' });
-  expect((unavailable.root.querySelector('.connection-connect') as HTMLElement).hidden).toBe(true);
-  expect((unavailable.root.querySelector('.connection-status') as HTMLElement).dataset.tone).toBe('error');
+it('marks a card with one sign: a problem with its reason, another running bot among them; a stopped bot is not judged', async () => {
+  const unavailable = await fixture(['Alpha'], '', { readiness: { state: 'needs-setup', reason: '缺少 API Key。' } });
+  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置 · 缺少 API Key。' });
+  // the editor states it too
+  expect(unavailable.root.querySelector('.connection-actions')!.textContent).toContain('缺少 API Key。');
   unavailable.ctx.lifecycle.dispose(); unavailable.root.remove();
-  const occupied = await fixture(['Alpha'], '', { usage: [{ name: 'Other', running: true }] });
-  expect((occupied.root.querySelector('.connection-connect') as HTMLElement).hidden).toBe(true);
-  expect(occupied.root.querySelector('.connection-status')?.textContent).toContain('其他实例使用中：Other');
-  expect((occupied.root.querySelector('.connection-status') as HTMLElement).dataset.tone).toBe('active');
+  const occupied = await fixture(['Alpha'], 'Alpha', { usage: [{ name: 'Other', running: true }] });
+  expect(mark(occupied.root, 'Alpha')).toEqual({ mode: 'problem', label: '其他实例使用中：Other' });
+  // a problem mark opens the card instead of making it current
+  (occupied.root.querySelector('.connection-state') as HTMLButtonElement).click(); await flush();
+  expect(occupied.calls.some(call => call.path.endsWith('/activate'))).toBe(false);
   occupied.ctx.lifecycle.dispose(); occupied.root.remove();
-  const idle = await fixture(['Alpha'], '', { usage: [{ name: 'Other', running: false }] });
-  expect((idle.root.querySelector('.connection-connect') as HTMLElement).hidden).toBe(false);
-  expect(idle.root.querySelector('.connection-secondary')?.textContent).toBe('已被 Other 选用（未运行）');
+  const idle = await fixture(['Alpha', 'Beta'], 'Alpha', { usage: [{ name: 'Other', running: false }] });
+  expect(mark(idle.root, 'Alpha')).toEqual({ mode: 'current', label: '当前模型' });
+  expect(mark(idle.root, 'Beta')).toEqual({ mode: 'connect', label: '设为当前供应商' });
 });
 
 it('saved keys show a masked placeholder without staging a replacement secret', async () => {

@@ -17,7 +17,7 @@ export const text: Partial<typeof en> = {
   endpointPanelDescription: 'Die Adresse, auf der llama-server lauscht; ein verwalteter Prozess startet darauf.',
   runtimePanel: 'Laufzeitumgebung',
   runtimePanelDescription: 'Offizielle llama.cpp-Binärdateien herunterladen und installieren; den llama-server-Prozess starten und stoppen.',
-  modelsPanel: 'Modelle',
+  modelsPanel: 'Modelle von llama-server',
   modelsPanelDescription: 'Modelle, die llama-server kennt: im Cache, im lokalen Verzeichnis und im Download.',
   unknownPanel: 'Unbekanntes Panel',
   unknownMethod: 'Unbekannte Aktion',

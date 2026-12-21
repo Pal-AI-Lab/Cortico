@@ -17,7 +17,7 @@ export const text: Partial<typeof en> = {
   endpointPanelDescription: 'llama-server が待ち受けるアドレスです。管理下のプロセスはこのアドレスで起動します。',
   runtimePanel: 'ランタイム',
   runtimePanelDescription: 'llama.cpp 公式バイナリのダウンロードとインストール、llama-server プロセスの起動と停止。',
-  modelsPanel: 'モデル',
+  modelsPanel: 'llama-server のモデル',
   modelsPanelDescription: 'llama-server が認識しているモデル：キャッシュ内、ローカルディレクトリ内、ダウンロード中のもの。',
   unknownPanel: '不明なパネルです',
   unknownMethod: '不明な操作です',

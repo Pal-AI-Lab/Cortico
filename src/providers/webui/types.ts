@@ -1,36 +1,12 @@
 import type { LLMProviderEntry } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
 import type { ProviderInstance } from '../base.ts';
-import type { WebUiPageContribution } from '../../web/shared/webui-protocol.ts';
+import type { ConnectionLayoutGroup, WebUiPageContribution } from '../../web/shared/webui-protocol.ts';
+// the endpoint editor's fields and layout, which the browser reads too
+export { BLOCK_FIELDS, CONNECTION_FIELDS, type ConnectionField, type ConnectionLayoutGroup, type ConnectionLayoutItem } from '../../web/shared/webui-protocol.ts';
 
 /** Output token limit for the connectivity probe and module probes. */
 export const PROBE_MAX_OUTPUT_TOKENS = 256;
-
-/**
- * The endpoint fields the framework stores, by the names a layout places them under: `key` is the
- * key's value (written to the endpoint's `.env`), `secret` the name of the variable holding it,
- * `model`, `reasoning` (`thinking` with `reasoningEffort`), `temperature`, `maxTokens` and
- * `contextWindow` live in `spec`.
- */
-export const CONNECTION_FIELDS = ['baseUrl', 'key', 'secret', 'multimodal', 'model', 'reasoning', 'serviceTier', 'temperature', 'maxTokens', 'contextWindow', 'pricing'] as const;
-export type ConnectionField = (typeof CONNECTION_FIELDS)[number];
-
-/**
- * One entry of a layout group: a framework field, one of the module's own fields (the path under
- * `options.`, as its `config()` declares it), one of its panels (by id, from `panels`), or a heading
- * over the entries that follow it in the group.
- */
-export type ConnectionLayoutItem = { field: ConnectionField } | { option: string } | { panel: string } | { caption: string };
-
-/** One group of the endpoint editor, its title in the WebUI language. */
-export interface ConnectionLayoutGroup {
-  /** Unique in the layout, `[a-z0-9-]`; the editor remembers a group's folding by it. */
-  id: string;
-  title: string;
-  /** Folded at first when false; open when left out. */
-  defaultOpen?: boolean;
-  items: readonly ConnectionLayoutItem[];
-}
 
 /**
  * What a provider module adds to its WebUI page. `layout` places the endpoint's fields: the groups
