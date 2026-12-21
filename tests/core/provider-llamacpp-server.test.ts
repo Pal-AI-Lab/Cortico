@@ -1,8 +1,9 @@
 /** 使用提供 /health 的 Node 测试进程验证启动和停止；其他测试检查托管配置与状态。 */
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LlamaServerManager } from '../../src/providers/llamacpp/server.ts';
@@ -52,6 +53,7 @@ describe('LlamaServerManager', () => {
     expect(state.pid).toBeNull();
     expect(state.detail).toMatch(/外部启动/);
     expect((await manager.state('en')).detail).toMatch(/started externally/);
+    expect(await manager.stop()).toMatchObject({ reachable: true, pid: null });
   });
 
   it('运行时目录里没有可执行文件:error 态指出缺什么;baseUrl 没端口也是 error', async () => {
@@ -66,6 +68,88 @@ describe('LlamaServerManager', () => {
       cacheDir: join(dir, 'cache'), localModelsDir: join(dir, 'local'), launch, log: nullLogger(), fetchImpl: reachable(false),
     });
     expect((await bad.start()).detail).toMatch(/host\/port/);
+  });
+
+  it.each(['cleanup', 'ignore'])('托管进程声明收到 EOF 后退出，停止时等清理或强制回收 (%s)', async (mode) => {
+    const dir = tmp();
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const marker = join(dir, 'cleanup');
+    const script = `
+      const server = require('http').createServer((req, res) => {
+        if (req.url === '/arm') {
+          process.stdin.resume();
+          process.stdin.once('end', () => {
+            if (process.argv[1] === 'ignore') {
+              require('fs').writeFileSync(process.argv[2], 'ignored');
+              return;
+            }
+            server.close(() => setTimeout(() => require('fs').writeFileSync(process.argv[2], 'done'), 50));
+          });
+        }
+        res.end('ok');
+      }).listen(${port}, '127.0.0.1');
+    `;
+    const manager = new LlamaServerManager({
+      name: 'local', baseUrl, runtimeDir: dir, serverExe: 'llama-server.exe',
+      cacheDir: join(dir, 'cache'), localModelsDir: join(dir, 'local'), log: nullLogger(),
+      launch, commandOverride: { command: process.execPath, args: ['-e', script, mode, marker, '--exit-on-stdin-eof'] },
+      healthIntervalMs: 50,
+    });
+    cleanups.push(() => manager.stop());
+    await manager.start();
+    const deadline = Date.now() + 10_000;
+    while ((await manager.state()).phase === 'starting' && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    await (await fetch(baseUrl + '/arm')).text();
+    expect(await manager.stop()).toMatchObject({ phase: 'stopped', pid: null, reachable: false });
+    expect(readFileSync(marker, 'utf8')).toBe(mode === 'cleanup' ? 'done' : 'ignored');
+  });
+
+  it('强制结束没有生效时，停止在关机步骤的 3 秒内返回', async () => {
+    const dir = tmp();
+    const manager = new LlamaServerManager({
+      name: 'local', baseUrl: 'http://127.0.0.1:8090/v1', runtimeDir: dir, serverExe: 'llama-server.exe',
+      cacheDir: join(dir, 'cache'), localModelsDir: join(dir, 'local'), launch, log: nullLogger(), fetchImpl: reachable(false),
+      commandOverride: { command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)', '--', '--exit-on-stdin-eof'] },
+    });
+    await manager.start();
+    const { proc } = manager as unknown as { proc: ChildProcess };
+    const kill = proc.kill.bind(proc);
+    cleanups.push(async () => kill('SIGKILL'));
+    proc.kill = () => false;
+    const startedAt = Date.now();
+    await manager.shutdown();
+    expect(Date.now() - startedAt).toBeLessThan(4_000);
+    expect(proc.exitCode).toBeNull();
+  });
+
+  it('关机不等待健康探测，迟到的成功响应也不会把已停止的进程标为运行中', async () => {
+    const dir = tmp();
+    let respond!: (res: Response) => void;
+    const pending = new Promise<Response>((resolve) => { respond = resolve; });
+    let polling = false;
+    let inFlight!: () => void;
+    const started = new Promise<void>((resolve) => { inFlight = resolve; });
+    const manager = new LlamaServerManager({
+      name: 'local', baseUrl: 'http://127.0.0.1:8090/v1', runtimeDir: dir, serverExe: 'llama-server.exe',
+      cacheDir: join(dir, 'cache'), localModelsDir: join(dir, 'local'), launch, log: nullLogger(),
+      commandOverride: { command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] },
+      healthIntervalMs: 50,
+      fetchImpl: async () => {
+        if (!polling) return new Response(null, { status: 503 });
+        inFlight();
+        return pending;
+      },
+    });
+    cleanups.push(() => manager.shutdown());
+    await manager.start();
+    polling = true;
+    await started;
+    await manager.shutdown();
+    polling = false;
+    respond(new Response());
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(await manager.state()).toMatchObject({ phase: 'stopped', pid: null });
   });
 
   it('真起一个进程:health 通了转 running,stop 结束它', async () => {
