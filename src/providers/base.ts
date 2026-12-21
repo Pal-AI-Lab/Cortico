@@ -138,6 +138,7 @@ export interface ProviderModule {
   /**
    * The endpoint is being deleted; `stateDir` still holds its files. For releasing what lives outside
    * the directory, such as revoking a signed-in account's token. A rejection does not stop the deletion.
+   * Leaves the directory's `config.json` and `.env` as they are: the deletion is refused when they changed meanwhile.
    */
   onDelete?(name: string, entry: LLMProviderEntry, stateDir: string): Promise<void>;
   /**

@@ -230,6 +230,7 @@ export class ProviderHub {
         for (const [path, value] of Object.entries(result.values)) setByPath(entry as unknown as Record<string, unknown>, path.slice(prefix.length), value);
       }
       validateEntry(module, entry, language);
+      if (original && !entry.spec?.model && this.references(original).length) throw hubError(S => S.modelMissing);
       let copiedSecret: Buffer | null = null;
       let credentialSource = original;
       if (!original && input.copyFrom) {
