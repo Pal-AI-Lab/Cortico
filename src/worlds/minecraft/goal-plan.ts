@@ -145,16 +145,14 @@ export const GOAL_PLAN_SCHEMA = {
   type: 'array',
   minItems: 1,
   maxItems: GOAL_PLAN_MAX_STEPS,
-  description: '按执行顺序列里程碑。每步恰好给 verify 或 judgment；verify 数组按 AND 求值。',
+  description: '按执行顺序列里程碑。每步恰好给 verify 或 judgment。',
   items: {
     type: 'object',
     properties: {
       do: { type: 'string', description: '这一步要实施什么。' },
       verify: {
-        type: ['object', 'array'],
-        description: '一个机械旁证，或最多 8 个旁证组成的 AND 数组。',
-        properties: GOAL_PROBE_SCHEMA.properties,
-        required: ['source'],
+        type: 'array',
+        description: '单个旁证也放入数组。所有旁证都成立才通过。',
         items: GOAL_PROBE_SCHEMA,
         minItems: 1,
         maxItems: GOAL_PLAN_MAX_PROBES_PER_STEP,

@@ -89,10 +89,21 @@ describe('mc_goal plan 输入合同', () => {
     const planSchema = (add.properties as Record<string, Record<string, unknown>>).plan;
     const step = planSchema.items as Record<string, unknown>;
     const verify = (step.properties as Record<string, Record<string, unknown>>).verify;
-    expect(Object.keys(verify.properties as object)).toEqual(expect.arrayContaining([
+    expect(verify).toMatchObject({ type: 'array', items: { type: 'object', required: ['source'] } });
+    expect(verify).not.toHaveProperty('properties');
+    expect(verify).not.toHaveProperty('required');
+    const probe = verify.items as Record<string, unknown>;
+    expect(Object.keys(probe.properties as object)).toEqual(expect.arrayContaining([
       'source', 'at', 'is', 'item', 'type', 'count', 'key', 'loaded', 'matched',
       'region', 'dimension', 'field', 'equals',
     ]));
+  });
+
+  it('单个旁证写成数组与旧的单对象输入得到相同的计划', () => {
+    const probe = { source: 'inventory', item: 'oak_log', count: '>=8' };
+    const plan = parseGoalPlan([{ do: '收集原木', verify: [probe] }]);
+    expect(plan).not.toHaveProperty('error');
+    expect(parseGoalPlan([{ do: '收集原木', verify: probe }])).toEqual(plan);
   });
 
   it('每步恰有 verify 或 judgment，未知字段不会被静默丢掉', () => {

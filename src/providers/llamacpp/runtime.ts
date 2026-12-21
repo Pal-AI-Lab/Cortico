@@ -201,7 +201,7 @@ export class LlamaRuntime {
       const launch = this.launch(language);
       if (!launch) throw new Error(S.notManaged);
       if (this.current?.key !== launch.key) {
-        await this.current?.manager.stop();
+        await this.current?.manager.shutdown();
         this.current = { key: launch.key, manager: launch.manager() };
       }
       return this.current.manager.start(language);
@@ -210,5 +210,9 @@ export class LlamaRuntime {
 
   stop(language: Language = 'zh'): Promise<ServerState | undefined> {
     return this.schedule(async () => this.current?.manager.stop(language));
+  }
+
+  shutdown(): Promise<void> {
+    return this.schedule(async () => this.current?.manager.shutdown());
   }
 }

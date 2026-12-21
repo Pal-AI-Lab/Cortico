@@ -314,6 +314,11 @@ export function zhEntity(name: string): string {
   return ENTITIES[n] ?? zhName(n, 1);
 }
 
+/** 世界里的东西(方块或实体)的中文名。chicken、cod 这类与食品同 id 的按生物叫。 */
+export function zhThing(name: string): string {
+  return ENTITIES[name.replace(/^minecraft:/, '')] ?? zhName(name);
+}
+
 /**
  * 村民职业,下标即网络元数据 villagerProfession 的注册表序(1.20.6)。
  * 两点台架实锚:none=0、farmer=5;其余按原版注册表字母序推齐。
