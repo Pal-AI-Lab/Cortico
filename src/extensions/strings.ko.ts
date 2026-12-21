@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `이 확장의 실제 종류는 ${kind}입니다. 해당 분류로 바꾸세요.`,
   manifestUnusable: "확장 선언을 사용할 수 없습니다.",
   installed: (spec) => `${spec}을(를) 설치했습니다. 프로세스를 다시 시작하면 불러옵니다.`,
+  installedLoaded: (spec, id) => `${spec}을(를) 설치했습니다. World ${id}을(를) 불러왔습니다.`,
+  installedNotLoaded: (spec, reason) => `${spec}을(를) 설치했습니다. 불러오지 못했습니다: ${reason}`,
   notInstalled: (name) => `설치되지 않은 패키지입니다: ${name}`,
   worldInUse: "실행 중인 World입니다. 비활성화한 후 제거하세요.",
   providerInUse: "이 공급자를 사용하는 공급자 인스턴스가 남아 있습니다. 삭제한 후 제거하세요.",

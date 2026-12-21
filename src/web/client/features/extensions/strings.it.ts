@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: 'Riavviare il processo?',
   restartNoLoopTitle: 'Avvio manuale necessario',
-  restartConfirmBody: 'Le estensioni si caricano solo all’avvio del processo; quelle installate, aggiornate o rimosse hanno effetto dopo il riavvio.\nIl riavvio interrompe la risposta in corso, ogni World si disconnette e si riconnette. Sessioni, Memory e configurazione vengono mantenute.',
+  restartConfirmBody: 'Le estensioni aggiornate o rimosse, e quelle appena installate non ancora caricate, hanno effetto dopo il riavvio del processo.\nIl riavvio interrompe la risposta in corso, ogni World si disconnette e si riconnette. Sessioni, Memory e configurazione vengono mantenute.',
   restartNoLoopBody: 'Il processo terminerà e dovrà essere riavviato manualmente. Continuare?',
   stepIncomplete: 'incompleto',
   doneRestartSupervised: 'Terminato; in attesa del riavvio',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Installa questa versione',
   localVersionNote: 'I collegamenti locali non possono cambiare versione npm.',
   versionConfirmTitle: 'Installare questa versione?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Non installato'} → ${target}\nModifica il pacchetto condiviso e coinvolge gli altri bot che lo usano. Ha effetto dopo il riavvio. Configurazione e Memory vengono conservate.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Non installato'} → ${target}\nModifica il pacchetto condiviso e coinvolge gli altri bot che lo usano. ${current === null ? '' : 'Ha effetto dopo il riavvio. '}Configurazione e Memory vengono conservate.`,
   linkNames: { npm: 'Pacchetto npm', repository: 'Repository dei sorgenti', homepage: 'Home page del progetto', bugs: 'Segnala un problema' },
   install: 'Installa',
   alreadyInstalled: 'Installato',

@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: '프로세스를 재시작하시겠습니까?',
   restartNoLoopTitle: '수동 시작 필요',
-  restartConfirmBody: '확장은 프로세스가 시작될 때만 불러오므로 설치·업데이트·삭제한 확장은 재시작 후에 적용됩니다.\n재시작하면 진행 중인 답변이 중단되고 각 World가 연결을 끊었다가 다시 연결합니다. 세션, Memory, 설정은 유지됩니다.',
+  restartConfirmBody: '업데이트하거나 삭제한 확장, 그리고 설치했지만 아직 불러오지 않은 확장은 프로세스를 재시작한 뒤 적용됩니다.\n재시작하면 진행 중인 답변이 중단되고 각 World가 연결을 끊었다가 다시 연결합니다. 세션, Memory, 설정은 유지됩니다.',
   restartNoLoopBody: '프로세스가 종료되며 직접 다시 시작해야 합니다. 계속하시겠습니까?',
   stepIncomplete: '미완료',
   doneRestartSupervised: '종료됨, 다시 시작 대기 중',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: '이 버전 설치',
   localVersionNote: '로컬 링크는 npm 버전을 전환할 수 없습니다.',
   versionConfirmTitle: '이 버전을 설치하시겠습니까?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '설치 안 됨'} → ${target}\n공유 패키지가 바뀌므로 이를 쓰는 다른 봇도 영향을 받습니다. 재시작한 뒤 적용됩니다. 설정과 Memory는 유지됩니다.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '설치 안 됨'} → ${target}\n공유 패키지가 바뀌므로 이를 쓰는 다른 봇도 영향을 받습니다. ${current === null ? '' : '재시작한 뒤 적용됩니다. '}설정과 Memory는 유지됩니다.`,
   linkNames: { npm: 'npm 패키지 페이지', repository: '소스 저장소', homepage: '프로젝트 홈페이지', bugs: '문제 보고' },
   install: '설치',
   alreadyInstalled: '설치됨',
