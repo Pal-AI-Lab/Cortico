@@ -54,7 +54,8 @@ jobs:
       - name: Tests
         run: pnpm test
 
-      # 已发出的 World 包会跳过,放在框架之前,框架那一步失败后整个任务可以重跑
+      # 已发出的 World 包会跳过,放在框架之前,框架那一步失败后整个任务可以重跑。
+      # 脚本里标了 hold 的 World 不发;发了哪些、跳过哪些和原因写在这次运行的摘要里。
       - name: Publish built-in World packages
         run: pnpm run publish:worlds --publish
 

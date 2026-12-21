@@ -141,7 +141,7 @@ Cortico strictly separates concerns across four distinct layers:
 | Minecraft | `minecraft` | Mineflayer client for vanilla servers: game state observations and high-level autonomous action dispatch |
 | Web Search | `websearch` | Real-time web search through the Brave Search API or the DeepSeek Search API; either address can point at a compatible proxy |
 
-Each release also publishes `minecraft`, `qq`, `bilibili` and `websearch` to npm as `cortico-world-<id>` at the framework's version, for apps built on Cortico that do not bundle them. Where the framework already has a World with the same id, the installed package is not loaded.
+The `minecraft`, `qq`, `bilibili` and `websearch` Worlds are also on npm as `cortico-world-<id>`, for apps built on Cortico that do not bundle them. A release publishes them at the framework's version, except those `scripts/publish-worlds.ts` holds back, which stay at their last published version. Where the framework already has a World with the same id, the installed package is not loaded.
 
 ## Model Providers
 

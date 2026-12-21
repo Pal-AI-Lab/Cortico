@@ -141,7 +141,7 @@ Cortico 采用严格解耦的四层架构设计：
 | Minecraft | `minecraft` | 基于 Mineflayer 接入 Minecraft 原版服务器，实现文字环境观察与高层动作执行 |
 | 网页搜索 | `websearch` | 通过 Brave Search API 或 DeepSeek 搜索 API 检索实时网络信息;两家的地址都可换成兼容的代理 |
 
-每次发版还把 `minecraft`、`qq`、`bilibili`、`websearch` 以 `cortico-world-<id>` 发到 npm，版本与框架相同，供不内建这些 World 的应用安装。框架里已有同 id 的 World 时，装上的包不加载。
+`minecraft`、`qq`、`bilibili`、`websearch` 还以 `cortico-world-<id>` 发在 npm 上，供不内建这些 World 的应用安装。发版时按框架的版本号发布，`scripts/publish-worlds.ts` 里标了暂不发布的除外，它们留在上一次发的版本。框架里已有同 id 的 World 时，装上的包不加载。
 
 ## 模型端点
 
