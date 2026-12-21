@@ -29,8 +29,9 @@ Core 通过 `WorldHost` 向 World 提供以下能力:
 |---|---|
 | `pushEvent(e, opts?)` | 落库分配游标,按 `opts.trigger` 投递;不填 `origin` 即 `external` |
 | `pushDeferred(e, { trigger })` | 投递时生成正文;`render` 返回 null、抛错或超时时不存储、不投递 |
-| `pushCandidate?(spec, { trigger })` | 先归档原始事件,在投递时选择内容并生成正文;原始事件与投影事件的 `blobs` 同 `pushEvent` 落库 |
+| `pushCandidate?(spec, { trigger })` | 先归档原始事件,在投递时选择内容并生成正文;原始事件与投影事件的 `blobs` 同 `pushEvent` 落库。`project` 可以返回 Promise,期限同 `pushDeferred` 的 `render`,超时或抛错时这一组候选只保留归档 |
 | `store`、`drainPendingEvents(filter)` | 读事件库;消费待投递事件(一次性) |
+| `storeAsync?`、`blobAsync?(handle)` | `store`、`blob` 的异步形式,查询与结果相同。本体跑在引擎子进程里的 World 只有这两个可用 |
 | `withdrawPending?(cursor)` | 撤回本 World 一条未投递的事件;事件库追加撤回记录,重启不补投 |
 | `promotePending?(cursor, trigger)` | 让本 World 一条未投递的事件按 `flush`、`preempt` 或 `interrupt` 立即触发;暂停或闸门挡着时,放行后随整批投递,不打断 |
 | `modelFacts` | 当前端点的模型名、接受的 MIME 与上下文窗口，每次调用按当前端点读取;未选端点或端点未选模型时 `accepts` 为 false |
@@ -178,8 +179,8 @@ Minecraft 的 `PwsrTables` 管理目标、路标及蓝图的 realm 视图,空间
 | id | 是什么 |
 |---|---|
 | `console` | WebUI 里的对话通道,与 QQ 同层级的外部平台 |
-| `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门 |
-| `bilibili` | B 站直播间只读接入与本机 Overlay |
+| `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门;子进程 |
+| `bilibili` | B 站直播间只读接入与本机 Overlay;子进程 |
 | `minecraft` | mineflayer 客户端,观察 = 结构化文本、动作 = 异步执行器;子进程 |
 | `websearch` | 只有请求 / 响应工具,不产事件 |
 | `webui-fixture` | 开发 WebUI 与验收测试使用的 World |
@@ -191,5 +192,5 @@ Minecraft 的 `PwsrTables` 管理目标、路标及蓝图的 realm 视图,空间
 
 从 `WorldDefinition` 起:`defaults()` 定配置段,`create()` 返回实现 `World` 的实例;有自定义面板就加
 `webui/client.ts`;有环境描述就加 `ENV_PROMPT.md`。测试用 `tests/helpers/fake-host.ts` 的
-`FakeHost` 记录推送。放进仓库的在 `src/worlds/index.ts` 的 id 表里登记 id 与定义的导出名;放进仓库还是做成扩展,判据在
+`FakeHost` 记录推送。本体要跑在引擎子进程里的,见 [src/world-engine/README.md](../src/world-engine/README.md)。放进仓库的在 `src/worlds/index.ts` 的 id 表里登记 id 与定义的导出名;放进仓库还是做成扩展,判据在
 [CONTRIBUTING.md](../CONTRIBUTING.md)。

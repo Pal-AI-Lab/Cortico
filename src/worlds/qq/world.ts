@@ -10,6 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import type {
+  AsyncEventStoreReader,
   EventEnvelope,
   WorldWebUiDecl,
   World,
@@ -20,6 +21,8 @@ import type {
   BlobInput,
 } from '../../core/types.ts';
 import type { Language } from '../../core/language.ts';
+import { asyncBlobOf, asyncStoreOf } from '../../core/host-async.ts';
+import type { WorldContext } from '../../world.ts';
 import { fileURLToPath } from 'node:url';
 import { nowIso, shortTime, nullLogger, SYSTEM_TIMEZONE } from '../../core/util.ts';
 import {
@@ -48,9 +51,10 @@ import {
   type OneBotGroupMessage,
   type Segment,
 } from './normalize.ts';
-import { VISION_DEFAULTS, type VisionConfig, type VisionService } from './vision.ts';
+import { VISION_DEFAULTS, VisionService, type VisionConfig } from './vision.ts';
+import { OpenRouterVLMClient } from './vlm.ts';
 import { downloadImageBytes } from './image-download.ts';
-import { qqConfigGroup, type QQRosterEntry } from './config.ts';
+import { qqConfigGroup, QQ_SECRETS, type QQConfigSection, type QQRosterEntry } from './config.ts';
 import { text } from './strings.ts';
 
 export type { Conv } from './conversation.ts';
@@ -82,6 +86,12 @@ const PTT_TEXT_RETRY_DEADLINE_MS = PTT_TEXT_PROTOCOL_WAIT_MS;
 
 /** 第一次重取前的等待,之后每次翻倍:请求回得快时,时限内在 1、3、7、15s 各重取一次。 */
 const PTT_TEXT_RETRY_FIRST_DELAY_MS = 1_000;
+
+/** 问主模型收不收图时用的 MIME。 */
+const IMAGE_MIME = 'image/png';
+
+/** 本 World 经 `host.modelFacts.accepts` 问的全部 MIME;代理按它把模型事实声明给引擎子进程。 */
+export const QQ_ACCEPTS_MIMES: readonly string[] = [IMAGE_MIME];
 
 type QQText = ReturnType<typeof text>;
 
@@ -240,6 +250,60 @@ export const QQ_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   VIEW_IMAGE_DECL,
 ];
 
+/** 主进程的代理与引擎子进程都用它创建实例。 */
+export function createQQWorld(ctx: WorldContext<QQConfigSection>): QQWorld {
+  const { cfg } = ctx;
+  // 辅助视觉依赖开关与密钥;没有它时,主模型收图则由 QQWorld 自己下载图片附件。
+  const openrouterKey = ctx.secret(QQ_SECRETS.vision);
+  const vision = cfg.vision.enabled && openrouterKey
+    ? new VisionService({
+        vlm: new OpenRouterVLMClient(openrouterKey, {
+          baseUrl: cfg.vision.baseUrl,
+          model: cfg.vision.model,
+          maxTokens: cfg.vision.maxTokens,
+          timeoutMs: cfg.vision.timeoutMs,
+        }),
+        cfg: cfg.vision,
+        dataDir: ctx.dataDir,
+        timezone: ctx.timezone,
+      })
+    : undefined;
+  const world = new QQWorld(
+    {
+      wsUrl: cfg.wsUrl,
+      groups: enabledRosterIds(cfg.groups),
+      privates: enabledRosterIds(cfg.privates),
+      token: cfg.token,
+      timezone: ctx.timezone,
+    },
+    {
+      vision,
+      imageCapture: cfg.vision,
+      gate: {
+        enabled: () => cfg.enabled,
+        wsUrl: () => cfg.wsUrl,
+        tokenSet: () => !!cfg.token,
+        roster: () => ({ groups: cfg.groups, privates: cfg.privates }),
+        setRoster: (groups, privates) => {
+          // The running World receives only enabled entries; the full roster is persisted.
+          world.setWatched(enabledRosterIds(groups), enabledRosterIds(privates));
+          ctx.persist({ groups, privates });
+          const gOn = groups.filter((e) => e.enabled).length;
+          const pOn = privates.filter((e) => e.enabled).length;
+          return `监听名单已更新:群${groups.length}个(启用${gOn})、私聊${privates.length}个(启用${pOn}),已写回config.json`;
+        },
+        setEnabled: (enabled) => ctx.persist({ enabled }),
+        setConnection: (wsUrl, token) => {
+          // 空串 = 保持原 token 不动
+          ctx.persist(token === '' ? { wsUrl } : { wsUrl, token });
+        },
+        restart: () => ctx.restart(),
+      },
+    },
+  );
+  return world;
+}
+
 export class QQWorld implements World {
   readonly id = 'qq';
 
@@ -251,7 +315,7 @@ export class QQWorld implements World {
   private log: Logger = nullLogger();
   /** 无辅助视觉时,主模型收图才在正文保留图片URL并下载原图。 */
   private readonly imagePolicy: ImageRenderPolicy = (data) =>
-    makeImagePolicy(!!this.vision || (this.host?.modelFacts.accepts('image/png') ?? false))(data);
+    makeImagePolicy(!!this.vision || (this.host?.modelFacts.accepts(IMAGE_MIME) ?? false))(data);
 
   /** 外挂视觉(注入=auxVLM生效);null=无,一切保持[图片]占位现状 */
   private readonly vision?: VisionService;
@@ -272,6 +336,8 @@ export class QQWorld implements World {
   private convSummary = new Map<string, { kind: Conv['kind']; id: number; count: number; lastTs: string }>();
   private summarizedTotal = 0;
   private summarizedCursor = 0;
+  /** 汇总的增量读取一次只跑一个:重叠的面板调用不把同一段事件累加两遍。 */
+  private summaryRead: Promise<void> = Promise.resolve();
   /** QQ号 → 最近见到的显示名(撤回/入退群/私聊寻址渲染用;同样从store重建) */
   private nameByUserId = new Map<string, string>();
 
@@ -636,17 +702,17 @@ export class QQWorld implements World {
   private async invokeEvents(method: string, args: unknown[], t: QQText): Promise<unknown> {
     if (method === 'names') return this.convNames();
     if (method !== 'list') throw new Error(t.unknownMethod(`events.${method}`));
-    const store = this.host?.store;
-    if (!store) throw new Error(t.notStarted);
+    const host = this.host;
+    if (!host) throw new Error(t.notStarted);
+    const store = asyncStoreOf(host);
     const opts = (args[0] ?? {}) as { conv?: unknown; limit?: unknown };
-    for (const e of store.range({ source: this.id, fromCursor: this.summarizedCursor + 1 })) this.summarize(e);
-    this.summarizedCursor = store.latestCursor();
+    await this.summarizeNewEvents(store);
     const conversations = [...this.convSummary.values()].sort((a, b) => Date.parse(b.lastTs) - Date.parse(a.lastTs));
 
     const convRaw = typeof opts.conv === 'string' ? opts.conv.trim() : '';
     const conv = convRaw ? parseConversationAddress(convRaw) : null;
     const limit = Math.max(1, Math.min(2000, Number(opts.limit) || 300));
-    const events = convRaw && !conv ? [] : readLatest(store, { source: this.id }, conv, limit);
+    const events = convRaw && !conv ? [] : await readLatest(store, { source: this.id }, conv, limit);
     const lean = events.map((e) => ({
       cursor: e.cursor,
       type: e.type,
@@ -659,6 +725,17 @@ export class QQWorld implements World {
     return { conversations, events: lean, total: this.summarizedTotal };
   }
 
+  /** 把 summarizedCursor 之后的本 World 事件累加进会话汇总。先取上界再读,读的期间落库的事件留给下一次。 */
+  private summarizeNewEvents(store: AsyncEventStoreReader): Promise<void> {
+    const read = this.summaryRead.then(async () => {
+      const latest = await store.latestCursor();
+      const events = await store.range({ source: this.id, fromCursor: this.summarizedCursor + 1, toCursor: latest });
+      for (const e of events) this.summarize(e);
+      this.summarizedCursor = latest;
+    });
+    this.summaryRead = read.catch(() => undefined);
+    return read;
+  }
 
   async start(host: WorldHost): Promise<void> {
     this.host = host;
@@ -667,7 +744,7 @@ export class QQWorld implements World {
     this.vision?.setUsageSink((usage, model) =>
       host.reportUsage(usage, { model, label: 'QQWorld·辅助视觉' }),
     );
-    this.rebuildMaps();
+    await this.rebuildMaps();
 
     const driver = new OneBotDriver({
       wsUrl: this.cfg.wsUrl,
@@ -787,7 +864,7 @@ export class QQWorld implements World {
     const displayName = msg.sender?.card || msg.sender?.nickname || senderKey;
     this.nameByUserId.set(senderKey, displayName);
 
-    const imageDownloads = this.vision || !host.modelFacts.accepts('image/png')
+    const imageDownloads = this.vision || !host.modelFacts.accepts(IMAGE_MIME)
       ? []
       : incomingImageUrls(msg).map((url, index) => ({
           index,
@@ -1178,7 +1255,7 @@ export class QQWorld implements World {
    * NapCat目前会把私聊合并转发中bot自己的节点全部漏掉。事件库已经捕获了这些
    * qq.self消息；只在协议结果完全没有自身节点时，按同一私聊和紧邻时间补回。
    */
-  private recoverForwardSelfNodes(nodes: ForwardNode[]): ForwardNode[] {
+  private async recoverForwardSelfNodes(nodes: ForwardNode[]): Promise<ForwardNode[]> {
     const host = this.host;
     const selfId = this.driver?.identity?.selfId;
     if (!host || selfId === undefined || nodes.some((n) => n.userId === String(selfId))) {
@@ -1203,13 +1280,13 @@ export class QQWorld implements World {
     // 事件库按字符串比较 ts。UTC 偏移在 -12:00 到 +14:00 之间,同一时刻在不同偏移下的
     // 时间串最多差 26 小时;两端各放宽 26 小时只用来圈定要读的事件,时间判断由下面的 Date.parse 做。
     const offsetSpanMs = 26 * 3600_000;
-    return host.store
-      .range({
-        source: this.id,
-        senderKey: String(selfId),
-        fromTs: nowIso(this.timezone, new Date(from * 1000 - offsetSpanMs)),
-        toTs: nowIso(this.timezone, new Date(to * 1000 + offsetSpanMs)),
-      })
+    const selfEvents = await asyncStoreOf(host).range({
+      source: this.id,
+      senderKey: String(selfId),
+      fromTs: nowIso(this.timezone, new Date(from * 1000 - offsetSpanMs)),
+      toTs: nowIso(this.timezone, new Date(to * 1000 + offsetSpanMs)),
+    });
+    return selfEvents
       .filter(
         (event) =>
           event.type === 'qq.self' &&
@@ -1250,10 +1327,10 @@ export class QQWorld implements World {
     const driver = this.driver;
     if (!host || !driver) return;
     void driver.callApi('get_forward_msg', { id: resId, message_id: resId }).then(
-      (data) => {
+      async (data) => {
         const nodes = this.forwardMessages(data).map((m) => this.renderForwardNode(m));
         const collapsed = this.forwardIdentityCollapsed(nodes);
-        const recovered = this.recoverForwardSelfNodes(nodes);
+        const recovered = await this.recoverForwardSelfNodes(nodes);
         const lines = [...nodes, ...recovered]
           .map((node, order) => ({ node, order }))
           .sort((a, b) =>
@@ -1377,9 +1454,10 @@ export class QQWorld implements World {
   }
 
   /** 启动时从事件库meta重建 已记录消息索引、QQ号→称呼 映射 与 事件面板的会话汇总 */
-  private rebuildMaps(): void {
-    const host = this.host!;
-    const events = host.store.range({ source: this.id });
+  private async rebuildMaps(): Promise<void> {
+    const store = asyncStoreOf(this.host!);
+    const latest = await store.latestCursor();
+    const events = await store.range({ source: this.id, toCursor: latest });
     this.convSummary.clear();
     this.summarizedTotal = 0;
     for (const e of events) {
@@ -1398,7 +1476,7 @@ export class QQWorld implements World {
         this.nameByUserId.set(String(uid), name);
       }
     }
-    this.summarizedCursor = host.store.latestCursor();
+    this.summarizedCursor = latest;
     this.log.debug('映射重建完成', {
       messages: this.knownMessages.size,
       names: this.nameByUserId.size,
@@ -1614,7 +1692,7 @@ export class QQWorld implements World {
         let imageRef: string | undefined;
         let previewLine = '';
         if (imageArg) {
-          const got = host.blob(imageArg);
+          const got = await asyncBlobOf(host)(imageArg);
           if (!got) return `[send failed] no blob for ${imageArg}; use a log: handle from a [blob ...] line or a mem: handle from your workspace`;
           if (!got.mime.startsWith('image/')) return `[send failed] ${imageArg} is ${got.mime}, not an image`;
           imageRef = imageArg;
@@ -1627,7 +1705,7 @@ export class QQWorld implements World {
         // 语音:同样按句柄确认取得到,MIME 必须是音频
         let voiceRef: string | undefined;
         if (voiceArg) {
-          const got = host.blob(voiceArg);
+          const got = await asyncBlobOf(host)(voiceArg);
           if (!got) return `[send failed] no blob for ${voiceArg}; use a log: handle from a [blob ...] line or a mem: handle from your workspace`;
           if (!got.mime.startsWith('audio/')) return `[send failed] ${voiceArg} is ${got.mime}, not audio`;
           voiceRef = voiceArg;
@@ -1676,13 +1754,13 @@ export class QQWorld implements World {
             // 发送时才把字节取回来(草稿只记引用;取消的草稿一次都不读)
             let imageBytes: Uint8Array | undefined;
             if (draft.imageRef) {
-              const got = host.blob(draft.imageRef);
+              const got = await asyncBlobOf(host)(draft.imageRef);
               if (!got) return `[send failed] blob ${draft.imageRef} is gone (draft kept)`;
               imageBytes = got.bytes;
             }
             let voiceBytes: Uint8Array | undefined;
             if (draft.voiceRef) {
-              const got = host.blob(draft.voiceRef);
+              const got = await asyncBlobOf(host)(draft.voiceRef);
               if (!got) return `[send failed] blob ${draft.voiceRef} is gone (draft kept)`;
               voiceBytes = got.bytes;
             }

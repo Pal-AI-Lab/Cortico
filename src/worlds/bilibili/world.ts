@@ -38,7 +38,8 @@ import { projectOverlayEvent } from './overlay/project.ts';
 import { BilibiliOverlayServer, OverlayEditorConflictError } from './overlay/server.ts';
 import type { BilibiliOverlayConfig, OverlayAudienceEvent, VideoQueueState } from './overlay/types.ts';
 import { parseBvid, VideoQueueStore } from './overlay/video-queue.ts';
-import { BILIBILI_DEFAULTS, bilibiliConfigGroup } from './config.ts';
+import type { WorldContext } from '../../world.ts';
+import { BILIBILI_DEFAULTS, bilibiliConfigGroup, type BilibiliConfigSection } from './config.ts';
 import { text, type BilibiliText } from './strings.ts';
 
 const ENV_PROMPT_FILE = fileURLToPath(new URL('./ENV_PROMPT.md', import.meta.url));
@@ -250,6 +251,36 @@ export function bilibiliToolDecls(
       },
     },
   ];
+}
+
+/** 主进程的代理与引擎子进程都用它创建实例。 */
+export function createBilibiliWorld(ctx: WorldContext<BilibiliConfigSection>): BilibiliWorld {
+  const { cfg } = ctx;
+  return new BilibiliWorld({
+    roomId: cfg.roomId,
+    sessdata: cfg.sessdata,
+    onSessdata: (sessdata) => ctx.persist({ sessdata }),
+    giftFlushYuan: () => cfg.giftFlushYuan,
+    coalesceWindowMs: () => cfg.coalesceWindowMs,
+    coalesceMaxItems: () => cfg.coalesceMaxItems,
+    audienceOnlineRankOn: () => cfg.audienceOnlineRankOn,
+    audienceOnlineRankOff: () => cfg.audienceOnlineRankOff,
+    audienceReleaseHoldSec: () => cfg.audienceReleaseHoldSec,
+    audienceSignalFreshSec: () => cfg.audienceSignalFreshSec,
+    audienceActiveStaleHoldSec: () => cfg.audienceActiveStaleHoldSec,
+    audienceEventLineBudget: () => cfg.audienceEventLineBudget,
+    audienceEventTokenBudget: () => cfg.audienceEventTokenBudget,
+    audienceImportantShare: () => cfg.audienceImportantShare,
+    audienceLedgerFile: join(ctx.dataDir, 'bilibili-audience', 'ledger.json'),
+    overlay: cfg.overlay,
+    agentNoticeMaxChars: () => cfg.overlay.agentNoticeMaxChars,
+    agentNoticeFile: join(ctx.dataDir, 'bilibili-overlay', 'agent-notice.json'),
+    maxQueuedVideos: () => cfg.overlay.maxQueuedVideos,
+    videoQueueFile: join(ctx.dataDir, 'bilibili-overlay', 'video-queue.json'),
+    overlayAssetDir: join(ctx.dataDir, 'bilibili-overlay', 'assets'),
+    onOverlayConfig: (overlay) => ctx.persist({ overlay: { design: overlay.design } }),
+    timezone: ctx.timezone,
+  });
 }
 
 export class BilibiliWorld implements World {

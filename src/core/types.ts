@@ -113,10 +113,13 @@ export interface CandidateEventSpec {
   project: CandidateProjector;
 }
 
-/** 每批按来源和 project 函数分组调用一次，选择或合并候选。 */
+/**
+ * 每批按来源和 project 函数分组调用一次，选择或合并候选。可以返回 Promise:Core 在投递时等它,
+ * 期限与延迟渲染相同,超时或失败时这一组候选只保留归档。
+ */
 export type CandidateProjector = (
   candidates: readonly CandidateEventSpec[],
-) => readonly CandidateProjection[];
+) => readonly CandidateProjection[] | Promise<readonly CandidateProjection[]>;
 
 export interface CandidatePushSpec {
   /** 每条源事件单独归档。 */
@@ -175,6 +178,11 @@ export interface EventStoreReader {
   around(cursor: number, before: number, after: number): EventEnvelope[];
   grep(q: EventGrepQuery): EventGrepHit[];
 }
+
+/** `EventStoreReader` 的异步形式:同样的查询,结果经 Promise 返回。 */
+export type AsyncEventStoreReader = {
+  [K in keyof EventStoreReader]: (...args: Parameters<EventStoreReader[K]>) => Promise<ReturnType<EventStoreReader[K]>>;
+};
 
 export interface EventStore extends EventStoreReader {
   /** 保存事件并分配游标；不触发投递。 */
@@ -737,6 +745,10 @@ export interface WorldHost {
   ): Promise<readonly EventEnvelope[]>;
   store: EventStoreReader;
   /**
+   * `store` 的异步形式。World 本体跑在引擎子进程里时,宿主只提供这一种;未接入的宿主可省略。
+   */
+  storeAsync?: AsyncEventStoreReader;
+  /**
    * 按 filter 取走尚未投递的外部即时事件，保持原序且不等待。
    * 取走后不会在后续批次重复投递。
    */
@@ -759,6 +771,8 @@ export interface WorldHost {
    * 保存新附件须通过事件或工具回执的 blobs 字段。
    */
   blob(handle: string): { bytes: Uint8Array; mime: string } | null;
+  /** `blob` 的异步形式,与 `storeAsync` 同样的适用范围。 */
+  blobAsync?(handle: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   /**
    * 记录 World 自有模型的用量，写入 session 统计和 usage.jsonl。
    * 仅记录主动上报的用量；Core 不管理 World 自有模型的运行时。`label` 是 session 列表里的显示名,缺省为 World id。
