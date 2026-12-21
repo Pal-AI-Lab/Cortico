@@ -17,7 +17,7 @@ export const text: Partial<typeof en> = {
   endpointPanelDescription: 'llama-server가 수신하는 주소이며, 관리되는 프로세스는 이 주소로 시작됩니다.',
   runtimePanel: '런타임',
   runtimePanelDescription: 'llama.cpp 공식 바이너리 다운로드와 설치, llama-server 프로세스 시작과 중지.',
-  modelsPanel: '모델',
+  modelsPanel: 'llama-server 모델',
   modelsPanelDescription: 'llama-server가 아는 모델: 캐시에 있는 것, 로컬 디렉터리에 있는 것, 다운로드 중인 것.',
   unknownPanel: '알 수 없는 패널',
   unknownMethod: '알 수 없는 작업',

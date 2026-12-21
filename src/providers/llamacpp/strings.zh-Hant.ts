@@ -17,7 +17,7 @@ export const text: Partial<typeof en> = {
   endpointPanelDescription: 'llama-server 監聽的位址;託管的處理程序依它啟動。',
   runtimePanel: '執行階段',
   runtimePanelDescription: 'llama.cpp 官方二進位檔的下載、安裝與 llama-server 處理程序的啟停。',
-  modelsPanel: '模型',
+  modelsPanel: 'llama-server 的模型',
   modelsPanelDescription: 'llama-server 認得的模型:快取裡的、本機目錄裡的,以及正在下載的。',
   unknownPanel: '未知面板',
   unknownMethod: '未知操作',

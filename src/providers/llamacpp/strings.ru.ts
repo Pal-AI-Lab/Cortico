@@ -17,7 +17,7 @@ export const text: Partial<typeof en> = {
   endpointPanelDescription: 'Адрес, который слушает llama-server; управляемый процесс запускается на нём.',
   runtimePanel: 'Среда выполнения',
   runtimePanelDescription: 'Загрузка и установка официальных бинарных файлов llama.cpp; запуск и остановка процесса llama-server.',
-  modelsPanel: 'Модели',
+  modelsPanel: 'Модели llama-server',
   modelsPanelDescription: 'Модели, известные llama-server: в кэше, в локальной папке и скачиваемые.',
   unknownPanel: 'Неизвестная панель',
   unknownMethod: 'Неизвестное действие',

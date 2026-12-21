@@ -17,7 +17,7 @@ export const text: Partial<typeof en> = {
   endpointPanelDescription: "Adresse d'écoute de llama-server ; un processus géré démarre sur cette adresse.",
   runtimePanel: "Environnement d'exécution",
   runtimePanelDescription: 'Télécharger et installer les binaires officiels de llama.cpp ; démarrer et arrêter le processus llama-server.',
-  modelsPanel: 'Modèles',
+  modelsPanel: 'Modèles de llama-server',
   modelsPanelDescription: 'Modèles connus de llama-server : en cache, dans le répertoire local et en cours de téléchargement.',
   unknownPanel: 'Panneau inconnu',
   unknownMethod: 'Action inconnue',

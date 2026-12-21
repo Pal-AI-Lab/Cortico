@@ -51,7 +51,7 @@ provider 模块不预设任何模型名;端点
 四块(`connection-endpoint` 地址与密钥、`connection-model` 模型与生成、`connection-pricing` 计价、
 `connection-protocol` 协议,默认文案由 `connectionBlocks` 给)与自己的面板排成一列,标题与说明可改;
 一块都不声明的模块得到默认顺序,自家面板排在模型与计价之间。`openai-responses-compat` 是
-连接→模型→思维链→计价→协议,`llamacpp` 是服务地址→运行时→模型→模型与生成→计价→协议。
+连接→模型→思维链→计价→协议,`llamacpp` 是服务地址→运行时→llama-server 的模型→模型与生成→计价→协议。
 每个段落可折叠,面板声明的 `defaultOpen` 是初始状态,省略时展开;操作员折叠或展开后,浏览器按段落 id
 记住,所有端点共用。`connectionBlocks` 里计价与协议默认收起。
 
