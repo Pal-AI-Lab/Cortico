@@ -455,6 +455,19 @@ describe('ExtensionManager', () => {
     await expect(mgr.packageInfo('tagged', '9.9.9')).rejects.toThrow('9.9.9');
   });
 
+  it('packageInfo:staged publishing 的占位版本(带 stub)不进版本史与版本数，也不能按版本号取', async () => {
+    const version = (v: string) => ({ name: 'staged', version: v, type: 'module', cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } });
+    const { mgr } = manager({}, { packument: {
+      'dist-tags': { latest: '1.0.0' },
+      versions: { '0.0.0-stage': { ...version('0.0.0-stage'), stub: true }, '1.0.0': version('1.0.0') },
+      time: { '0.0.0-stage': '2026-01-01T00:00:00Z', '1.0.0': '2026-02-01T00:00:00Z' },
+    } });
+    const info = await mgr.packageInfo('staged');
+    expect(info.history.map((h) => h.version)).toEqual(['1.0.0']);
+    expect(info.versionCount).toBe(1);
+    await expect(mgr.packageInfo('staged', '0.0.0-stage')).rejects.toThrow('0.0.0-stage');
+  });
+
   it('packageInfo:发布历史超过六版时全部返回，排除已撤回的版本', async () => {
     const versions = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`1.0.${i}`, { name: 'example', version: `1.0.${i}`, type: 'module', cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } }]));
     const time = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`1.0.${i}`, `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`]));

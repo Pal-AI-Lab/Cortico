@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   addToLibrary: "Adicionar a Meus Worlds",
   filterSidebar: "Filtros",
   catalogCategory: "Categorias",
-  catalogCategories: {"all": "Tudo", "chat": "Chat e social", "game": "Jogar", "streaming": "Transmissão", "companion": "Ao seu lado", "media": "Voz e vídeo", "creative": "Criação artística", "web": "Navegar na internet", "computer": "Computador e apps", "diagnostics": "Diagnóstico e manutenção", "other": "Outros"},
+  catalogCategories: {"all": "Tudo", "other": "Outros"},
   tagGroups: {"badges": "Destaques", "series": "Séries", "cautions": "Avisos"},
   manual: 'Instalação manual',
   refresh: '↻ Atualizar',

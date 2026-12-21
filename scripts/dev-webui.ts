@@ -1317,15 +1317,14 @@ const devCatalog: Record<string, Partial<ExtensionSearchHit>> = {
     displayName: 'Discord', author: 'Acme Labs', icon: devSvg(64, 64, '#5865f2', 'D'),
     screenshots: [devSvg(320, 180, '#3b4252', '频道列表'), devSvg(320, 180, '#434c5e', '消息投递')],
     summary: { tools: 6, events: 9, toolTokens: 1820, envPromptTokens: 640 },
-    changelog: { versions: ['0.3.2', '0.3.1', '0.3.0'], url: 'https://github.com/acme/cortico-world-discord/blob/HEAD/CHANGELOG.md' },
   },
   'cortico-world-matrix': { displayName: 'Matrix', author: 'Kyoka', os: ['!darwin'], summary: { tools: 14, events: 2, toolTokens: 3150, envPromptTokens: 1420 } },
   'cortico-world-obs': { author: 'StreamKit', os: ['win32'], icon: devSvg(64, 64, '#302e31', 'OBS'), summary: { tools: 3, events: 0, toolTokens: 7230, envPromptTokens: 12600 } },
   'cortico-provider-example': { summary: { protocols: ['openai-chat'], auth: ['api-key', 'oauth'], input: ['text', 'image'], local: false } },
   'cortico-bot-example': { displayName: 'Example Bot', summary: { worlds: 3, memory: 'workspace' } },
 };
-/** packages/<包名>.json 里的自描述(已按语言取好)与更新日志正文。 */
-const devPackageFiles: Record<string, { describe?: ExtensionDescribe; changelog?: Record<string, string> }> = {
+/** 详情文件里的自描述(已按语言取好)与更新日志。 */
+const devPackageFiles: Record<string, { describe?: ExtensionDescribe; changelog?: Record<string, string>; changelogUrl?: string }> = {
   '@acme/cortico-world-discord': {
     describe: {
       tools: [
@@ -1344,6 +1343,7 @@ const devPackageFiles: Record<string, { describe?: ExtensionDescribe; changelog?
       '0.3.1': '- 新增 `discord_add_reaction`',
       '0.3.0': '### 语音\n\n- 可以加入与离开语音频道',
     },
+    changelogUrl: 'https://github.com/acme/cortico-world-discord/blob/HEAD/CHANGELOG.md',
   },
   'cortico-provider-example': {
     describe: { provider: { protocols: ['openai-chat'], auth: ['api-key', 'oauth'], local: false, input: ['text', 'image'] } },
@@ -1360,10 +1360,15 @@ const devMarket: WebAppMarketDeps = {
   mergePackage: async (name, detail) => {
     const info = await detail;
     const file = devPackageFiles[name];
-    return { ...info, ...(file?.describe && info.version === devSearchHits.find((h) => h.name === name)?.version ? { describe: file.describe } : {}), ...(file?.changelog ? { changelog: file.changelog } : {}) };
+    return {
+      ...info,
+      ...(file?.describe && info.version === devSearchHits.find((h) => h.name === name)?.version ? { describe: file.describe } : {}),
+      ...(file?.changelog ? { changelog: file.changelog } : {}),
+      ...(file?.changelogUrl ? { changelogUrl: file.changelogUrl } : {}),
+    };
   },
-  merge: async (search) => ({
-    hits: (await search).map((hit) => ({
+  list: async (_kind, npmSearch) => ({
+    hits: (await npmSearch()).map((hit) => ({
       ...hit,
       ...devCatalog[hit.name],
       tags: [...(hit.keywords ?? []).filter((k) => devMarketTags[k]), ...(hit.name === 'cortico-world-shell-sandbox' ? ['unsafe'] : []), ...(hit.name === 'cortico-world-weather' ? ['experimental'] : [])],
@@ -1374,8 +1379,13 @@ const devMarket: WebAppMarketDeps = {
     })),
     index: { tags: devMarketTags, newDays: 14 },
   }),
+  risk: async (name) => name === 'cortico-world-shell-sandbox'
+    ? { warnings: [{ id: 'unsafe', label: devMarketTags.unsafe!.label, hint: devMarketTags.unsafe!.hint }], note: '能运行任意命令。(dev 假数据)' }
+    : { warnings: [] },
+  feed: async () => ({ heroes: [], stories: [], collections: [] }),
+  file: async () => null,
   blocked: () => undefined,
-  indexBase: () => ({ configured: devIndexBase, base: devIndexBase ?? 'https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/main' }),
+  indexBase: () => ({ configured: devIndexBase, base: devIndexBase ?? 'https://pal-ai-lab.github.io/cortico-extensions' }),
   setIndexBase: (url) => {
     const value = url.trim().replace(/\/+$/, '');
     if (value && !/^https?:\/\/\S+$/i.test(value)) throw new LocalizedError(() => `索引源要填 http:// 或 https:// 开头的地址,现在是 ${value} (dev)`, 400);

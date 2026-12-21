@@ -84,45 +84,49 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
 
 ## 市场的官方索引
 
-扩展市场的标签、徽标(认证、官方、新品)、喜欢 / 不喜欢、评论、图标、截图、能力摘要、自描述与更新日志来自官方索引仓
-[Pal-AI-Lab/cortico-extensions](https://github.com/Pal-AI-Lab/cortico-extensions),文件格式以那里的 DESIGN.md 为准。
-`src/extensions/market.ts` 读索引仓 main 上的 `index.json`、`catalog.json`、`packages/<包名>.json` 与评论快照,
-每个文件依次问两处:
+扩展市场的列表、标签、徽标(认证、官方、新品)、下载统计、评分、图标、截图、发现页的编辑内容、自描述、更新日志与评论快照
+来自官方索引仓 [Pal-AI-Lab/cortico-extensions](https://github.com/Pal-AI-Lab/cortico-extensions)。索引仓的 Action 把它们
+生成成一个静态站点部署到 GitHub Pages,格式以那里的 DESIGN.md「v2 数据分发」为准。`src/extensions/market.ts` 读
+`<源>/v2/` 下的文件,源默认是 `https://pal-ai-lab.github.io/cortico-extensions`:
 
-1. 索引源:默认 `https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/main`,扩展市场「索引源」配了地址时换成它。
-   配的地址要与 raw 同样的目录结构(`<地址>/index.json`、`<地址>/catalog.json`、`<地址>/packages/<包名>.json`)。3 秒没回算失败。
-2. GitHub contents API `https://api.github.com/repos/Pal-AI-Lab/cortico-extensions/contents/<路径>?ref=main`
-   (`Accept: application/vnd.github.raw`)。扩展市场登录了 GitHub 时带上 `github-token.json` 的令牌(每小时 5000 次),
-   没登录时不带(每个 IP 每小时 60 次)。5 秒没回算失败。
+- `pointer.json` 指向当前的一代(`g/<代>/`)与统计文件(`s/stats.<哈希>.json`)。每 5 分钟重读一次,带 `?t=<时间>` 绕过
+  Pages 的 CDN 缓存;代和统计都没变时什么都不再读,只有统计变了只读统计文件。
+- 换代时并行读这一代的 `list.json`(包)、`rules.json`(标签词表、类别、官方账号、认证、新品天数、拉黑、官方覆盖、粘住名单)、
+  `feed.json`(稿子、货架、布局)、统计文件与界面语言那份 `text.<zh|en>.json`(显示名与简介;简体中文读 `zh`,其余读 `en`),
+  另一种语言用到时再读。Pages 刚换代、旧代的文件已经删了(404)时重读一次指针。
+- 详情 `d/<包名>.<哈希>.json`、评论快照 `c/<包名>.<哈希>.json` 与媒体 `a/<哈希>.<扩展名>` 按内容哈希命名,读到后核对哈希,
+  对不上(镜像回了错误页、被截断)当作读取失败,不存。
+- 每个文件 8 秒没回算失败;连不上、超时或回 404 以外的非 2xx 时抛错,写出主机与原因。
 
-连不上、超时、回 404 以外的非 2xx(含额度用完时的 403 / 429)或正文不是 JSON 时问下一处;404 当作文件不存在,不再往下问。
-两处都失败时错误依次写出每一处的主机与原因。读到的内容在内存里留 5 分钟(raw 的 CDN 缓存也是 5 分钟);过了时长再读失败时
-继续用内存里那份。`GET /api/extensions/search` 的回应多一个 `index`
-(按界面语言取好的标签词表与 `newDays`),每条结果按索引补字段:
+读到的一代写进扩展目录的 `market/generation.json`,详情、评论快照与媒体存进 `market/files/`;`files/` 里 30 天没用过的
+在读到新数据后删掉(一个进程一天最多清一次)。缓存写不进去(磁盘满、目录只读)只记日志,这次读到的照常用。
+读不到时用本进程上次读到的,再用 `generation.json`,拉黑照常生效,`index.stale` 是这次读取失败的原因,扩展市场提示内容
+可能已过期;一代都没读到过时 `GET /api/extensions/search` 改列 npm 搜索的结果(没有标签与徽标),`index.error` 是原因,
+`npm` 为 true。
+
+`GET /api/extensions/search` 的回应多一个 `index`(按界面语言取好的标签词表、`newDays`、统计窗口 `window` 与生成时间
+`generated`),每条结果按市场数据补字段:
 
 - 拉黑的包与拉黑的发布者发的包不出现在结果里;已装的照常列出,`/api/extensions` 里那一条带 `blocked`(原因)。
-- `tags`:`catalog.json` 的 `declaredTags`(官方标注除外)、`keywords` 里的普通标签、粘住名单里的警示标签与官方
-  `addTags`,去掉官方 `removeTags`。
-- `official`:npm 维护者里有 `official.maintainers` 的账号,且 repository 在 `official.githubOwners` 名下。`certified` 来自
-  `certified`;`isNew` 按 `catalog.json` 的首次发布时间与 `newDays`;`note`、`supersededBy` 来自官方覆盖;`rating` 是
-  `catalog.json` 里 `discussion` 的票数与评论数。
-- `catalog.json` 的列表字段:`displayName`、`author`、`os`、`summary`(能力摘要)、`changelog`(写了更新说明的版本号与
-  完整更新日志地址);`maintainers` 在搜索端点没给时补上;`icon` 与 `screenshots` 换成索引源下的地址,浏览器直接从那里取图,
-  不经 contents API。显示名与简介按界面
-  语言取 `locales`:简体中文读 `zh`,繁体中文与其余语言读 `en`,没有时用顶层的。
-- `schema` 不是 1 的文件当作读不到。`index.json` 与 `catalog.json` 每次读到新的一份都写进扩展目录的 `market-index.json`、
-  `market-catalog.json`;读不到时先用本进程上次读到的,再用这两个文件,拉黑照常生效,`index.stale` 是这次读取失败的原因,
-  扩展市场提示内容可能已过期。`index.json` 一份都没有时 `index` 只有 `error`,结果原样返回;`catalog.json` 一份都没有时
-  结果不带它补的字段。
+- `tags`、`official`、`isNew`、`os`、`summary`(能力摘要)、`authors` 由 Action 算好;
+  `certified`、`note`、`supersededBy` 来自 `rules.json`;`downloads`(含榜单用的 `recent`、`previous`)与 `rating`
+  来自统计文件。
+- `icon`、`screenshots` 与发现页的图片换成 `GET /api/extensions/market-file?path=a/<哈希>.<扩展名>`:服务端先看缓存,
+  没有再问源;按内容命名,回 `Cache-Control: immutable`。
+
+`POST /api/extensions/check` 的回应带 `risk`(警示标签、官方说明、拉黑原因):在列表里的包用 Action 合好的标签,
+不在的(刚发布、还没扫到)按粘住名单与官方覆盖算。`GET /api/extensions/feed` 是扩展市场的编辑内容(头图、「正在发生」的稿子、
+发现页与各类别页的货架),文字按界面语言取好,不在上线时间里的稿子不给;认不出的块、货架与字段跳过,货架有 `fallback`(另一个货架)时换成它。
 
 扩展市场「索引源」读写扩展目录的 `market.json`(`{ "indexBase": "<地址>" }`),只收 http(s) 地址,末尾的 `/` 去掉,填空保存删掉
-这个文件;写入后内存里读到的索引文件作废,下次读改问新的源。镜像给出的拉黑名单、标签、徽标与评分由运营镜像的一方决定。
-接口是内部路由 `GET /api/extensions/index-base`(回 `{ configured, base }`:`configured` 是配的地址或 null,`base` 是先问的那一处)
-与 `POST /api/extensions/index-base`(体 `{ indexBase }`,回应同 GET)。
+这个文件;下次读改问新的源,缓存留着,新的源也读不到时照样用。镜像要有同样的 `v2/` 目录;它给出的拉黑名单、标签、徽标与评分
+由运营镜像的一方决定。接口是内部路由 `GET /api/extensions/index-base`(回 `{ configured, base }`:`configured` 是配的地址或
+null,`base` 是实际读的那一处)与 `POST /api/extensions/index-base`(体 `{ indexBase }`,回应同 GET)。
 
-`GET /api/extensions/package` 同时读 `packages/<包名>.json`(作用域包的 `/` 换成 `__`),合进 `changelog`(版本号 →
-更新说明正文)与 `describe`(包的自描述,`summary` 与事件 `description` 按上面的语言规则换成字符串,缺字段的工具、事件与提示词
-丢掉)。`describe` 与 `locales` 对应 Action 扫到的版本,详情是别的版本时不合。文件没有或读不到时详情不带这两项。
+`GET /api/extensions/package` 同时读这个包的详情文件,合进按界面语言取的显示名与简介、`describe`(包的自描述,`summary` 与
+事件 `description` 按上面的语言规则换成字符串,缺字段的工具、事件与提示词丢掉)、`changelog`(版本号 → 更新说明正文)与
+`changelogUrl`。显示名、简介与 `describe` 对应 Action 扫到的版本,详情是别的版本时只合更新日志。文件没有或读不到时详情原样返回。
+staged publishing 的占位版本(`0.0.0-stage`,npm 文档里带 `stub`)不进版本史与版本数,也不能按版本号取。
 
 包的简介按 Markdown 子集渲染:段落、标题、列表、代码、粗体、斜体与 http(s) 链接,原始 HTML 当文字。
 
