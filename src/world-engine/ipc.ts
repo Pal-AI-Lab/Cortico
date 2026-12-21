@@ -13,6 +13,11 @@ import type {
 } from '../core/types.ts';
 import type { Language } from '../core/language.ts';
 
+/** 代理等关机回执的期限。 */
+export const SHUTDOWN_TIMEOUT_MS = 15_000;
+/** 回执之后等子进程退出的期限;到期终止子进程。 */
+export const EXIT_WAIT_MS = 5000;
+
 /** 构造子进程 World 的一次性参数;World 在此之上加自己的字段。 */
 export interface EngineInit<S> {
   cfg: S;
