@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExtensionMarket, GITHUB_TOKEN_FILE } from '../../src/extensions/market.ts';
+import { COMMENTS_PAGE_SIZE, ExtensionMarket, GITHUB_TOKEN_FILE } from '../../src/extensions/market.ts';
 import { LocalizedError } from '../../src/core/language.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import type { ExtensionComment, ExtensionPackageDetail, ExtensionSearchHit } from '../../src/web/server.ts';
@@ -344,12 +344,12 @@ describe('评论', () => {
     github.raw.set('comments/@scope__cortico-world-x.json', { schema: 1, discussion: 'https://github.com/Pal-AI-Lab/cortico-extensions/discussions/9', comments: Array.from({ length: 7 }, (_, i) => comment(i)) });
     const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
     const first = await market.comments('@scope/cortico-world-x', undefined);
-    expect(first).toMatchObject({ total: 7, next: '5', discussion: 'https://github.com/Pal-AI-Lab/cortico-extensions/discussions/9' });
+    expect(first).toMatchObject({ total: 7, pageSize: COMMENTS_PAGE_SIZE, next: '5', discussion: 'https://github.com/Pal-AI-Lab/cortico-extensions/discussions/9' });
     expect(first.comments.map((c) => c.id)).toEqual(['s0', 's1', 's2', 's3', 's4']);
     const second = await market.comments('@scope/cortico-world-x', first.next);
     expect(second.comments.map((c) => c.id)).toEqual(['s5', 's6']);
     expect(second.next).toBeUndefined();
-    expect(await market.comments('cortico-world-none', undefined)).toEqual({ comments: [], total: 0 });
+    expect(await market.comments('cortico-world-none', undefined)).toEqual({ comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE });
   });
 
   it('登录后实时读:新的在前、隐藏的不列;回复挂在顶层评论下', async () => {
@@ -363,6 +363,8 @@ describe('评论', () => {
     expect(github.calls).toEqual(['comment t5']);
     const first = await market.comments('cortico-world-a', undefined);
     expect(first.comments.map((c) => c.id)).toEqual(['t5', 't3', 't2', 't1']);
+    // The hidden one counts toward total and takes its place on its page: two pages, as total / pageSize says.
+    expect(first).toMatchObject({ total: 6, pageSize: COMMENTS_PAGE_SIZE });
     expect(first.comments[0]!.replies).toEqual([posted]);
     const second = await market.comments('cortico-world-a', first.next);
     expect(second.comments.map((c) => c.id)).toEqual(['t0']);
