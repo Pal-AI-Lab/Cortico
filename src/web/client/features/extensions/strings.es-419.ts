@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: '¿Reiniciar el proceso?',
   restartNoLoopTitle: 'Se requiere inicio manual',
-  restartConfirmBody: 'Las extensiones solo se cargan al iniciar el proceso; las instaladas, actualizadas o eliminadas se aplican tras reiniciar.\nReiniciar interrumpe la respuesta en curso, cada World se desconecta y vuelve a conectarse. Las sesiones, la Memory y la configuración se conservan.',
+  restartConfirmBody: 'Las extensiones actualizadas o eliminadas, y las recién instaladas que aún no se cargaron, se aplican tras reiniciar el proceso.\nReiniciar interrumpe la respuesta en curso, cada World se desconecta y vuelve a conectarse. Las sesiones, la Memory y la configuración se conservan.',
   restartNoLoopBody: 'El proceso se cerrará y habrá que reiniciarlo manualmente. ¿Continuar?',
   stepIncomplete: 'incompleto',
   doneRestartSupervised: 'Cerrado; esperando el reinicio',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Instalar esta versión',
   localVersionNote: 'Los enlaces locales no pueden cambiar de versión de npm.',
   versionConfirmTitle: '¿Instalar esta versión?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'No instalada'} → ${target}\nEsto cambia el paquete compartido y afecta a otros Bots que lo usan. Surte efecto después de reiniciar. La configuración y Memory se conservan.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'No instalada'} → ${target}\nEsto cambia el paquete compartido y afecta a otros Bots que lo usan. ${current === null ? '' : 'Surte efecto después de reiniciar. '}La configuración y Memory se conservan.`,
   linkNames: { npm: 'Paquete npm', repository: 'Repositorio de código fuente', homepage: 'Página del proyecto', bugs: 'Informar un problema' },
   install: 'Instalar',
   alreadyInstalled: 'Instalada',

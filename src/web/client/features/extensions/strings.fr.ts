@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: 'Redémarrer le processus ?',
   restartNoLoopTitle: 'Démarrage manuel requis',
-  restartConfirmBody: 'Les extensions ne se chargent qu’au démarrage du processus ; celles installées, mises à jour ou supprimées prennent effet après un redémarrage.\nLe redémarrage interrompt la réponse en cours, chaque World se déconnecte puis se reconnecte. Les sessions, la Memory et la configuration sont conservées.',
+  restartConfirmBody: 'Les extensions mises à jour ou supprimées, ainsi que celles nouvellement installées qui ne sont pas encore chargées, prennent effet après le redémarrage du processus.\nLe redémarrage interrompt la réponse en cours, chaque World se déconnecte puis se reconnecte. Les sessions, la Memory et la configuration sont conservées.',
   restartNoLoopBody: 'Le processus va se terminer et devra être redémarré manuellement. Continuer ?',
   stepIncomplete: 'incomplet',
   doneRestartSupervised: 'Processus terminé ; en attente du redémarrage',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Installer cette version',
   localVersionNote: 'Les liens locaux ne peuvent pas changer de version npm.',
   versionConfirmTitle: 'Installer cette version ?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Non installé'} → ${target}\nCela modifie le paquet partagé et concerne les autres bots qui l'utilisent. Prend effet après le redémarrage. La configuration et Memory sont conservées.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Non installé'} → ${target}\nCela modifie le paquet partagé et concerne les autres bots qui l'utilisent. ${current === null ? '' : 'Prend effet après le redémarrage. '}La configuration et Memory sont conservées.`,
   linkNames: { npm: 'Paquet npm', repository: 'Dépôt source', homepage: 'Page du projet', bugs: 'Signaler un problème' },
   install: 'Installer',
   alreadyInstalled: 'Installé',

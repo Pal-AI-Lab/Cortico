@@ -1,13 +1,14 @@
 /**
  * 扩展是 extensions/ 下的 npm 包，manifest.kind 为 world、provider 或 bot。
  * 启动时读取直接依赖并分别校验 manifest、默认导出、id 命名空间与 WebUI 页前缀。
- * 单包失败不阻止其他包加载；安装或卸载后需重启进程，ESM 模块不会在运行时替换。
+ * 单包失败不阻止其他包加载。ESM 模块不会在运行时替换:本进程加载过的包换了版本或卸载后重装,
+ * 以及新装的 provider 包和 bot 包,重启进程后才加载;没加载过的 World 包装上即加载。
  * 仅导入 deployment.json 选定的 bot；其他 bot 包记为 idle，仓内同名 bot 优先。
  * 扩展包目录只读，避免修改 pnpm store 的硬链接文件；模板写入规则见 src/bot.ts。
  * 扩展提供包内相对产物路径，服务端校验后分配 URL，只提供已声明文件;文件内容在加载时读进内存。
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { CoreConfig, Logger } from './core/types.ts';
@@ -19,6 +20,7 @@ import type { WorldDefinition, WorldSection } from './world.ts';
 import type { ProviderModule } from './providers/base.ts';
 import type {
   ExtensionInfo,
+  ExtensionInstallResult,
   ExtensionInstallTarget,
   ExtensionPackageDetail,
   ExtensionSearchHit,
@@ -50,7 +52,7 @@ export const EXTENSION_PAGE_KIND: Readonly<Record<ExtensionKind, ContributingKin
   bot: 'persona',
 };
 
-/** 一个已安装包在本进程启动时的加载结果。 */
+/** 一个已安装包在本进程的加载结果:启动时在磁盘上的每个包各一条,启动后装上并加载的 World 包追加在后。 */
 export interface ExtensionRecord {
   name: string;
   /** extensions/package.json 里写的版本范围或 `link:` 路径。 */
@@ -83,7 +85,7 @@ export interface ExtensionRecord {
 export interface ExtensionSet {
   dir: string;
   /** World ID → 取得它的包名;包后来导入失败也保留,卸载据此清掉那个 World 的启用配置。 */
-  worldOwners: Readonly<Record<string, string>>;
+  worldOwners: Record<string, string>;
   records: ExtensionRecord[];
   worlds: WorldDefinition<WorldSection>[];
   providers: ProviderModule[];
@@ -249,6 +251,7 @@ export async function importBotDefinition(
   opts: { treeHas: (id: string) => boolean },
 ): Promise<BotDefinition<CoreConfig>> {
   registerFrameworkResolver();
+  importedPackageDirs.add(realpathSync(location.pkgDir));
   const mod = (await import(pathToFileURL(location.entry).href)) as { default?: unknown };
   if (!isBotDefinition(mod.default)) {
     throw new Error(location.source === 'tree'
@@ -291,6 +294,138 @@ function writeWorldOwners(file: string, owners: Record<string, string>, log?: Lo
 }
 
 /**
+ * 本进程 import 过代码的包目录,记真实路径:`node_modules/<包>` 是指向 pnpm store 或本机源码目录的链接,
+ * ESM 模块缓存按真实路径记模块。启动后装上的包,目录在这里的不再 import。
+ */
+const importedPackageDirs = new Set<string>();
+
+/** 一个包的加载结果,由调用方并进 `ExtensionSet`。 */
+interface PackageLoad {
+  record: ExtensionRecord;
+  world?: WorldDefinition<WorldSection>;
+  provider?: ProviderModule;
+  webUiAsset?: ExtensionWebUiAsset;
+}
+
+interface PackageLoadOptions {
+  /** 各类已占用的 id;加载成功的包把自己的 id 加进去。 */
+  taken: Record<Exclude<ExtensionKind, 'bot'>, Set<string>>;
+  activeBot?: ActiveBotPackage;
+  log?: Logger;
+}
+
+/** 校验并 import 一个已装的包;启动时与启动后追加走同一套检查,拒绝的原因写在 `record.reason`。 */
+async function loadPackage(dir: string, { name, spec }: { name: string; spec: string }, opts: PackageLoadOptions): Promise<PackageLoad> {
+  const pkgDir = join(dir, 'node_modules', ...name.split('/'));
+  const pkg = readPackageJson(join(pkgDir, 'package.json'));
+  const record: ExtensionRecord = {
+    name,
+    spec,
+    version: pkg?.version ?? null,
+    webUiClient: false,
+    loaded: false,
+    ...(pkg?.description ? { description: pkg.description } : {}),
+  };
+  if (!pkg) {
+    record.reason = (language) => text(language).notInNodeModules;
+    return { record };
+  }
+  const parsed = parseExtensionManifest(pkg);
+  for (const warning of parsed.warnings) opts.log?.warn(`扩展 manifest: ${name} — ${warning}`);
+  if (!parsed.ok) {
+    record.reason = (language) => {
+      const result = parseExtensionManifest(pkg, language);
+      return result.ok ? '' : result.reasons.join(' ');
+    };
+    return { record };
+  }
+  const { kind, api, webUiClient, webUiStyle } = parsed.manifest;
+  record.kind = kind;
+  record.api = api;
+  const previousContract = isPreviousContract(kind, api);
+  if (previousContract) record.previousContract = true;
+  if (parsed.warnings.length) record.warnings = (language) => parseExtensionManifest(pkg, language).warnings;
+  record.webUiClient = webUiClient !== undefined;
+
+  // 缺少面板产物不阻止定义加载。
+  const jsFile = webUiClient === undefined ? null : extensionPackageFile(pkgDir, webUiClient);
+  record.webUi = webUiClient === undefined ? 'none' : jsFile ? 'served' : 'missing';
+  if (webUiClient !== undefined && !jsFile) {
+    opts.log?.warn(`扩展声明的 WebUI 产物不在: ${name} — ${webUiClient}`);
+  }
+  const cssFile = webUiStyle !== undefined && jsFile ? extensionPackageFile(pkgDir, webUiStyle) : null;
+  if (webUiStyle !== undefined && jsFile && !cssFile) {
+    opts.log?.warn(`扩展声明的 WebUI 样式不在,面板按无样式发: ${name} — ${webUiStyle}`);
+  }
+
+  const assetFor = (id: string): { webUiAsset?: ExtensionWebUiAsset } => jsFile ? {
+    webUiAsset: {
+      pageId: pageIdFor(EXTENSION_PAGE_KIND[kind], id),
+      packageName: name,
+      version: pkg.version ?? '0',
+      jsFile,
+      jsBytes: readFileSync(jsFile),
+      ...(cssFile ? { cssFile, cssBytes: readFileSync(cssFile) } : {}),
+    },
+  } : {};
+
+  if (kind === 'bot') {
+    if (opts.activeBot?.name !== name) {
+      record.idle = true;
+      return { record };
+    }
+    record.worldId = opts.activeBot.id;
+    record.loaded = true;
+    return { record, ...assetFor(opts.activeBot.id) };
+  }
+
+  const entry = resolveExtensionEntry(pkgDir, pkg);
+  importedPackageDirs.add(realpathSync(pkgDir));
+  let exported: unknown;
+  try {
+    exported = ((await import(pathToFileURL(entry).href)) as { default?: unknown }).default;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    record.reason = (language) => text(language).importFailed(detail);
+    opts.log?.warn(`扩展导入失败: ${name}`, { entry, error: detail });
+    return { record };
+  }
+
+  if (kind === 'world') {
+    if (!isWorldDefinition(exported)) {
+      record.reason = (language) => extensionShapeMismatch('world', language);
+      return { record };
+    }
+    const { id } = exported;
+    record.worldId = id;
+    if (opts.taken.world.has(id)) {
+      record.reason = (language) => text(language).worldIdTaken(id);
+      opts.log?.warn(`World id 已被占用,扩展未加载: ${name}`, { id });
+      return { record };
+    }
+    opts.taken.world.add(id);
+    record.label = exported.label;
+    record.loaded = true;
+    return { record, world: previousContract ? adaptWorldDefinition(exported) : exported, ...assetFor(id) };
+  }
+  if (!isProviderModule(exported)) {
+    record.reason = (language) => extensionShapeMismatch('provider', language);
+    return { record };
+  }
+  const { id } = exported;
+  record.worldId = id;
+  if (opts.taken.provider.has(id)) {
+    record.reason = (language) => text(language).providerIdTaken(id);
+    opts.log?.warn(`供应商 id 已被占用,扩展未加载: ${name}`, { id });
+    return { record };
+  }
+  opts.taken.provider.add(id);
+  record.label = exported.title;
+  record.loaded = true;
+  return { record, provider: previousContract ? await adaptProviderModule(exported) : exported, ...assetFor(id) };
+}
+
+/**
  * 加载扩展 World 与 provider；id 与内建冲突时拒绝，扩展间重名时保留先加载项。
  * 两个 kind 使用独立命名空间。activeBot 已由启动器导入，此处只标记 loaded，其他 bot 记 idle。
  */
@@ -300,7 +435,7 @@ export async function loadExtensions(
 ): Promise<ExtensionSet> {
   registerFrameworkResolver();
   const dir = extensionsDir(repoRoot);
-  const taken: Record<Exclude<ExtensionKind, 'bot'>, Set<string>> = {
+  const taken: PackageLoadOptions['taken'] = {
     world: new Set(opts.reserved ?? []),
     provider: new Set(opts.reservedProviders ?? []),
   };
@@ -311,120 +446,12 @@ export async function loadExtensions(
   const webUiAssets: ExtensionWebUiAsset[] = [];
   const ownersFile = join(dir, WORLD_OWNERS_FILE);
   const priorOwners = readWorldOwners(ownersFile, opts.log);
-  for (const { name, spec } of readInstalled(dir)) {
-    const pkgDir = join(dir, 'node_modules', ...name.split('/'));
-    const pkg = readPackageJson(join(pkgDir, 'package.json'));
-    const record: ExtensionRecord = {
-      name,
-      spec,
-      version: pkg?.version ?? null,
-      webUiClient: false,
-      loaded: false,
-      ...(pkg?.description ? { description: pkg.description } : {}),
-    };
-    records.push(record);
-    if (!pkg) {
-      record.reason = (language) => text(language).notInNodeModules;
-      continue;
-    }
-    const parsed = parseExtensionManifest(pkg);
-    for (const warning of parsed.warnings) opts.log?.warn(`扩展 manifest: ${name} — ${warning}`);
-    if (!parsed.ok) {
-      record.reason = (language) => {
-        const result = parseExtensionManifest(pkg, language);
-        return result.ok ? '' : result.reasons.join(' ');
-      };
-      continue;
-    }
-    const { kind, api, webUiClient, webUiStyle } = parsed.manifest;
-    record.kind = kind;
-    record.api = api;
-    const previousContract = isPreviousContract(kind, api);
-    if (previousContract) record.previousContract = true;
-    if (parsed.warnings.length) record.warnings = (language) => parseExtensionManifest(pkg, language).warnings;
-    record.webUiClient = webUiClient !== undefined;
-
-    // 缺少面板产物不阻止定义加载。
-    const jsFile = webUiClient === undefined ? null : extensionPackageFile(pkgDir, webUiClient);
-    record.webUi = webUiClient === undefined ? 'none' : jsFile ? 'served' : 'missing';
-    if (webUiClient !== undefined && !jsFile) {
-      opts.log?.warn(`扩展声明的 WebUI 产物不在: ${name} — ${webUiClient}`);
-    }
-    const cssFile = webUiStyle !== undefined && jsFile ? extensionPackageFile(pkgDir, webUiStyle) : null;
-    if (webUiStyle !== undefined && jsFile && !cssFile) {
-      opts.log?.warn(`扩展声明的 WebUI 样式不在,面板按无样式发: ${name} — ${webUiStyle}`);
-    }
-
-    const serveAsset = (id: string): void => {
-      if (!jsFile) return;
-      webUiAssets.push({
-        pageId: pageIdFor(EXTENSION_PAGE_KIND[kind], id),
-        packageName: name,
-        version: pkg.version ?? '0',
-        jsFile,
-        jsBytes: readFileSync(jsFile),
-        ...(cssFile ? { cssFile, cssBytes: readFileSync(cssFile) } : {}),
-      });
-    };
-
-    if (kind === 'bot') {
-      if (opts.activeBot?.name !== name) {
-        record.idle = true;
-        continue;
-      }
-      record.worldId = opts.activeBot.id;
-      record.loaded = true;
-      serveAsset(opts.activeBot.id);
-      continue;
-    }
-
-    const entry = resolveExtensionEntry(pkgDir, pkg);
-    let exported: unknown;
-    try {
-      exported = ((await import(pathToFileURL(entry).href)) as { default?: unknown }).default;
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      record.reason = (language) => text(language).importFailed(detail);
-      opts.log?.warn(`扩展导入失败: ${name}`, { entry, error: detail });
-      continue;
-    }
-
-    let id: string;
-    if (kind === 'world') {
-      if (!isWorldDefinition(exported)) {
-        record.reason = (language) => extensionShapeMismatch('world', language);
-        continue;
-      }
-      record.worldId = exported.id;
-      if (taken.world.has(exported.id)) {
-        const { id } = exported;
-        record.reason = (language) => text(language).worldIdTaken(id);
-        opts.log?.warn(`World id 已被占用,扩展未加载: ${name}`, { id });
-        continue;
-      }
-      taken.world.add(exported.id);
-      record.label = exported.label;
-      worlds.push(previousContract ? adaptWorldDefinition(exported) : exported);
-      id = exported.id;
-    } else {
-      if (!isProviderModule(exported)) {
-        record.reason = (language) => extensionShapeMismatch('provider', language);
-        continue;
-      }
-      record.worldId = exported.id;
-      if (taken.provider.has(exported.id)) {
-        const { id } = exported;
-        record.reason = (language) => text(language).providerIdTaken(id);
-        opts.log?.warn(`供应商 id 已被占用,扩展未加载: ${name}`, { id });
-        continue;
-      }
-      taken.provider.add(exported.id);
-      record.label = exported.title;
-      providers.push(previousContract ? await adaptProviderModule(exported) : exported);
-      id = exported.id;
-    }
-    record.loaded = true;
-    serveAsset(id);
+  for (const installed of readInstalled(dir)) {
+    const load = await loadPackage(dir, installed, { taken, activeBot: opts.activeBot, log: opts.log });
+    records.push(load.record);
+    if (load.world) worlds.push(load.world);
+    if (load.provider) providers.push(load.provider);
+    if (load.webUiAsset) webUiAssets.push(load.webUiAsset);
   }
   const worldOwners: Record<string, string> = Object.create(null);
   const installed = new Set(records.map(record => record.name));
@@ -711,9 +738,16 @@ export interface ExtensionManagerOptions {
   removeWorld?: (id: string, remove: () => Promise<string>) => Promise<string>;
   /** Withdraws a provider module while excluding new endpoint creation. */
   removeProvider?: (id: string, remove: () => Promise<string>) => Promise<string>;
+  /** 把启动后加载的 World 定义登记进装配。缺席时启动后装上的包都等重启进程才加载。 */
+  addWorld?: (definition: WorldDefinition<WorldSection>, language: Language) => Promise<void>;
+  /** 装配里现有的 World id;启动后装上的 World 包与其中一个同名时不加载。 */
+  takenWorldIds?: () => Iterable<string>;
 }
 
-/** 扩展管理接口；安装与卸载串行执行，避免并发修改同一依赖目录。 */
+/**
+ * 扩展管理接口；安装与卸载串行执行，避免并发修改同一依赖目录。
+ * `booted` 是本进程的加载结果:`install()` 把启动后加载的 World 包并进去,其余条目停在启动时。
+ */
 export class ExtensionManager {
   private readonly dir: string;
   private readonly run: PackageManagerRunner;
@@ -727,6 +761,8 @@ export class ExtensionManager {
   private readonly decorate?: (item: ExtensionInfo, language: Language) => ExtensionInfo;
   private readonly removeWorld?: ExtensionManagerOptions['removeWorld'];
   private readonly removeProvider?: ExtensionManagerOptions['removeProvider'];
+  private readonly addWorld?: ExtensionManagerOptions['addWorld'];
+  private readonly takenWorldIds?: ExtensionManagerOptions['takenWorldIds'];
 
   constructor(
     private readonly repoRoot: string,
@@ -739,6 +775,8 @@ export class ExtensionManager {
     this.decorate = opts.decorate;
     this.removeWorld = opts.removeWorld;
     this.removeProvider = opts.removeProvider;
+    this.addWorld = opts.addWorld;
+    this.takenWorldIds = opts.takenWorldIds;
     this.registryUrl = opts.registry ? Promise.resolve(opts.registry.replace(/\/$/, '')) : null;
     this.fetchJson = opts.fetchJson ?? (async (url) => {
       let res: Response;
@@ -835,7 +873,7 @@ export class ExtensionManager {
       : []));
   }
 
-  /** 将启动时的加载结果与当前安装状态比较；不一致时标记待重启。 */
+  /** 将本进程的加载结果与当前安装状态比较；不一致时标记待重启。 */
   list(language: Language = 'zh'): { dir: string; platform: NodeJS.Platform; extensions: ExtensionInfo[] } {
     const onDisk = new Map(readInstalled(this.dir).map((p) => [p.name, p.spec]));
     const packageAt = (name: string) => readPackageJson(join(this.dir, 'node_modules', ...name.split('/'), 'package.json'));
@@ -861,7 +899,7 @@ export class ExtensionManager {
         state,
       });
     }
-    // 新装包仅报告 manifest 声明，浏览器产物状态在下一次加载时确定。
+    // 本进程没加载的包仅报告 manifest 声明，浏览器产物状态在下一次加载时确定。
     for (const [name, spec] of onDisk) {
       const pkg = packageAt(name);
       const parsed = pkg ? parseExtensionManifest(pkg, language) : null;
@@ -1127,12 +1165,14 @@ export class ExtensionManager {
   /**
    * `pnpm add` 之后,构建脚本被跳过的包里是某个已装扩展直接依赖的,在 `allowBuilds` 里改成 true 并 `pnpm rebuild`:
    * 装扩展就是信任它和它列出的依赖。其余的仍不构建,在 `allowBuilds` 里写成待定值,回执列出包名与批准的命令。
+   * 这次新进 dependencies 的包随后经 `loadAdded()` 加载;`restartRequired` 为 false 表示它已在本进程加载。
    */
-  async install(target: ExtensionInstallTarget, language: Language = 'zh'): Promise<string> {
+  async install(target: ExtensionInstallTarget, language: Language = 'zh'): Promise<ExtensionInstallResult> {
     const spec = this.installSpec(target);
     return this.exclusive(async () => {
       this.prepareDir();
-      const output = [text(language).installed(spec), await this.pnpm(['add', spec, LENIENT_BUILDS])];
+      const before = new Set(readInstalled(this.dir).map((p) => p.name));
+      const output = [await this.pnpm(['add', spec, LENIENT_BUILDS])];
       const skipped = pendingBuilds(this.dir);
       const direct = new Set(readInstalled(this.dir).flatMap(({ name }) =>
         Object.keys(readPackageJson(join(this.dir, 'node_modules', ...name.split('/'), 'package.json'))?.dependencies ?? {})));
@@ -1142,8 +1182,40 @@ export class ExtensionManager {
       setAllowBuilds(this.dir, pending, UNDECIDED_BUILD);
       if (approve.length) output.push(await this.pnpm(['rebuild', ...approve]));
       if (pending.length) output.push(text(language).buildsPending(pending.join(' '), this.dir));
-      return output.join('\n');
+      const added = readInstalled(this.dir).find((p) => !before.has(p.name));
+      const record = added ? await this.loadAdded(added, language) : null;
+      const t = text(language);
+      const receipt = !record ? t.installed(spec)
+        : record.loaded ? t.installedLoaded(spec, record.worldId!)
+        : t.installedNotLoaded(spec, record.reason!(language));
+      return { output: [receipt, ...output].join('\n'), restartRequired: !record?.loaded };
     });
+  }
+
+  /**
+   * 加载启动后装上的包,返回它的记录;要等重启的包返回 null,不 import。在本进程加载的只有没加载过的 World 包:
+   * 包名在本进程没有记录(启动时在磁盘上的包、卸载过的包、此前追加的包都有),且包目录的真实路径没被 import 过。
+   * 检查与启动时相同,被拒的包记为加载失败。
+   */
+  private async loadAdded(installed: { name: string; spec: string }, language: Language): Promise<ExtensionRecord | null> {
+    const { addWorld, booted } = this;
+    if (!addWorld || booted.records.some((record) => record.name === installed.name)) return null;
+    const pkgDir = join(this.dir, 'node_modules', ...installed.name.split('/'));
+    const pkg = readPackageJson(join(pkgDir, 'package.json'));
+    if (!pkg) return null;
+    const parsed = parseExtensionManifest(pkg);
+    if (parsed.ok && (parsed.manifest.kind !== 'world' || importedPackageDirs.has(realpathSync(pkgDir)))) return null;
+    registerFrameworkResolver();
+    const load = await loadPackage(this.dir, installed, { taken: { world: new Set(this.takenWorldIds?.() ?? []), provider: new Set() } });
+    booted.records.push(load.record);
+    if (load.world) {
+      booted.worlds.push(load.world);
+      if (load.webUiAsset) booted.webUiAssets.push(load.webUiAsset);
+      booted.worldOwners[load.world.id] = installed.name;
+      writeWorldOwners(join(this.dir, WORLD_OWNERS_FILE), booted.worldOwners);
+      await addWorld(load.world, language);
+    }
+    return load.record;
   }
 
   async uninstall(name: string, language: Language = 'zh'): Promise<string> {

@@ -1,65 +1,25 @@
+import { fileURLToPath } from 'node:url';
 import { describeTools, type WorldDefinition } from '../../world.ts';
+import { ContextEngineProxy } from '../../world-engine/context-proxy.ts';
 import { type QQConfigSection, QQ_DEFAULTS, QQ_SECRETS } from './config.ts';
-import { QQWorld, QQ_TOOL_DECLS, enabledRosterIds } from './world.ts';
-import { VISION_DEFAULTS, VisionService } from './vision.ts';
-import { OpenRouterVLMClient } from './vlm.ts';
+import { createQQWorld, QQ_ACCEPTS_MIMES, QQ_TOOL_DECLS } from './world.ts';
+import { VISION_DEFAULTS } from './vision.ts';
+
+const ENGINE_ENTRY = fileURLToPath(new URL('./engine-child.ts', import.meta.url));
 
 export const QQ: WorldDefinition<QQConfigSection> = {
   id: 'qq',
   label: 'QQ',
   defaults: () => ({ ...QQ_DEFAULTS, groups: [], privates: [], vision: { ...VISION_DEFAULTS } }),
-  create: (ctx) => {
-    const { cfg } = ctx;
-    // 辅助视觉依赖开关与密钥;没有它时,主模型收图则由 QQWorld 自己下载图片附件。
-    const openrouterKey = ctx.secret(QQ_SECRETS.vision);
-    const vision = cfg.vision.enabled && openrouterKey
-      ? new VisionService({
-          vlm: new OpenRouterVLMClient(openrouterKey, {
-            baseUrl: cfg.vision.baseUrl,
-            model: cfg.vision.model,
-            maxTokens: cfg.vision.maxTokens,
-            timeoutMs: cfg.vision.timeoutMs,
-          }),
-          cfg: cfg.vision,
-          dataDir: ctx.dataDir,
-          timezone: ctx.timezone,
-        })
-      : undefined;
-    const module = new QQWorld(
-      {
-        wsUrl: cfg.wsUrl,
-        groups: enabledRosterIds(cfg.groups),
-        privates: enabledRosterIds(cfg.privates),
-        token: cfg.token,
-        timezone: ctx.timezone,
-      },
-      {
-        vision,
-        imageCapture: cfg.vision,
-        gate: {
-          enabled: () => cfg.enabled,
-          wsUrl: () => cfg.wsUrl,
-          tokenSet: () => !!cfg.token,
-          roster: () => ({ groups: cfg.groups, privates: cfg.privates }),
-          setRoster: (groups, privates) => {
-            // The running module receives only enabled entries; the full roster is persisted.
-            module.setWatched(enabledRosterIds(groups), enabledRosterIds(privates));
-            ctx.persist({ groups, privates });
-            const gOn = groups.filter((e) => e.enabled).length;
-            const pOn = privates.filter((e) => e.enabled).length;
-            return `监听名单已更新:群${groups.length}个(启用${gOn})、私聊${privates.length}个(启用${pOn}),已写回config.json`;
-          },
-          setEnabled: (enabled) => ctx.persist({ enabled }),
-          setConnection: (wsUrl, token) => {
-            // 空串 = 保持原 token 不动
-            ctx.persist(token === '' ? { wsUrl } : { wsUrl, token });
-          },
-          restart: () => ctx.restart(),
-        },
-      },
-    );
-    return module;
-  },
+  create: (ctx) =>
+    new ContextEngineProxy({
+      ctx,
+      create: createQQWorld,
+      entry: ENGINE_ENTRY,
+      label: 'QQ',
+      secretNames: Object.values(QQ_SECRETS),
+      acceptsMimes: QQ_ACCEPTS_MIMES,
+    }),
   describe: {
     tools: describeTools(QQ_TOOL_DECLS, {
       qq_draft: {
