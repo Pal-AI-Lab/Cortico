@@ -4,7 +4,7 @@
  * 用真 config.json(临时目录)与真 core 挂载路径;World 是内联的探针,
  * 记录自己被 start / stop 的次数与拿到的上下文。
  */
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ class Probe implements World {
   host: WorldHost | null = null;
   constructor(readonly id: string, readonly ctx: WorldContext<ProbeSection>) {}
   envPromptVars() { return {}; }
-  tools() { return []; }
+  tools(): ToolDef[] { return []; }
   async start(host: WorldHost) { this.started++; this.host = host; }
   async stop() { this.stopped++; this.host = null; }
 }
@@ -452,10 +452,12 @@ describe('工具名全局唯一', () => {
   });
 });
 
-/** 每轮回答前先等 ms 毫秒;主循环这段时间都在批次里 */
+/** 每轮回答前先等 ms 毫秒;主循环这段时间都在批次里。asked 在等之前加一 */
 class SlowLLM extends FakeLLM {
+  asked = 0;
   constructor(private readonly ms: number) { super(); }
   override async chat(...args: Parameters<FakeLLM['chat']>) {
+    this.asked++;
     await sleep(this.ms);
     return super.chat(...args);
   }
@@ -468,7 +470,9 @@ describe('同一 World 的生命周期操作排队(接真 core)', () => {
     readonly n = ++SlowStop.made;
     override async stop() { await sleep(30); await super.stop(); }
     override async envPromptVars() { await sleep(20); return {}; }
+    override tools(): ToolDef[] { return [{ name: `${this.id}_ping`, description: '', parameters: {}, tags: ['read'], handler: async () => '' }]; }
   }
+  const toolNames = (core: Core<CoreConfig>) => core.loop.getToolSchemas().map((t) => t.name);
   const cores: Core<CoreConfig>[] = [];
   afterEach(async () => { for (const core of cores.splice(0)) await core.stop(); });
 
@@ -557,10 +561,36 @@ describe('同一 World 的生命周期操作排队(接真 core)', () => {
     persona.systemSegments = segments;
     expect(table()).toEqual([`other#${(assembly.slot('other').instance as SlowStop).n}`]);
     expect(mounted[0].stopped).toBe(1);
+    expect(toolNames(core)).not.toContain('qq_ping');
 
     await expect(assembly.activate('qq')).resolves.toContain('已启用');
     expect(table()).toEqual(expected());
     expect(core.worldVisibility().visibility).toEqual({ qq: true, other: true });
+    expect(toolNames(core)).toContain('qq_ping');
+  });
+
+  it('批次中启用的 World 环境模板读不了:批末重建失败只退掉它,主循环照常处理下一批', async () => {
+    const llm = new SlowLLM(200);
+    const { assembly, core, table } = await wired(llm);
+    while (core.session.records.length === 0) await sleep(10);
+    await assembly.deactivate('qq');
+    // path 指到目录:readFileSync 抛 EISDIR
+    Object.assign(assembly.slot('qq').instance, {
+      webUi: () => ({ promptDocs: [{ key: 'worlds.qq.env', title: '', description: '', path: dir, role: 'envPrompt' }] }),
+    });
+    const other = assembly.slot('other').instance as SlowStop;
+    const push = (text: string) => other.host!.pushEvent({ ts: new Date().toISOString(), source: 'other', type: 'other.msg', text });
+    const asked = llm.asked;
+    await push('第一条');
+    await vi.waitFor(() => expect(llm.asked).toBeGreaterThan(asked), { timeout: 5_000, interval: 5 });
+
+    await expect(assembly.activate('qq')).rejects.toThrow('EISDIR');
+    expect(table()).toEqual([`other#${other.n}`]);
+
+    await push('第二条');
+    await vi.waitFor(() => expect(JSON.stringify(llm.calls.at(-1)?.messages)).toContain('第二条'), { timeout: 5_000 });
+    expect(toolNames(core)).toContain('other_ping');
+    expect(toolNames(core)).not.toContain('qq_ping');
   });
 });
 

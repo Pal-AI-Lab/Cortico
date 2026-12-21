@@ -686,7 +686,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
   /**
    * 运行中挂载一个 World:入表,core 已启动则立即 start,并重建 system 前缀
    * (环境提示词段与工具表同属缓存前缀,挂载必须连带换掉)。start 抛错时不入表;重建抛错时
-   * 作废租约、移出挂载表并限时 `stop()`,再抛出原错误。
+   * 作废租约、移出挂载表、从工具表撤下它的工具并限时 `stop()`,再抛出原错误。
    */
   async mountWorld(mod: World): Promise<void> {
     if (this.worlds.some((m) => m.id === mod.id)) throw new Error(`World 已挂载: ${mod.id}`);
@@ -711,6 +711,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
         const lease = this.moduleHostLeases.get(mod);
         if (lease) lease.active = false;
         this.worlds.splice(at, 1);
+        this.loop.bindWorlds();
         await withDeadline(mod.stop(), MODULE_STOP_MS).catch((e) =>
           this.log.warn(`World 停止失败: ${mod.id}`, { err: e instanceof Error ? e.message : String(e) }));
       }
