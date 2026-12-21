@@ -25,6 +25,7 @@
 | `timezone` | 本机时区 | 时间戳与时刻表用的时区(IANA 名,如 `Asia/Shanghai`) |
 | `providers` | 空表 | 共享端点配置,从部署根 `providers/` 读取(见 [providers.md](providers.md)) |
 | `activeProvider` | 空字符串 | 当前端点 |
+| `cancelRetryWaitOnProviderSwitch` | `true` | `activeProvider` 换成另一个端点时,主 session 正在等待重试的模型请求结束等待,这一批改用新端点重新请求(见 [providers.md](providers.md) 的「传输」) |
 | `web.port` | `7777` | WebUI 端口;三个参考 bot 各自改成 7777 / 7788 / 7789 |
 | `web.host` | `127.0.0.1` | WebUI 监听地址;`0.0.0.0` 或 `::` 监听所有网卡。`--host=` 覆盖本次运行 |
 | `web.allowedHosts` | `[]` | 回环名与监听地址之外还接受的 Host 名(域名、反向代理对外的名字),可带端口;作 Origin 时同样放行 |

@@ -101,6 +101,8 @@ export function validateEntry(
     throw new Error(S.serviceTierString);
   if (entry.serviceTier && !module.serviceTiers.some((tier) => tier.id === entry.serviceTier))
     throw new Error(S.serviceTierUnsupported(module.title, entry.serviceTier));
+  if (entry.maxRetryAfterMs != null && (!Number.isInteger(entry.maxRetryAfterMs) || entry.maxRetryAfterMs <= 0))
+    throw new Error(S.positiveInteger('maxRetryAfterMs'));
   if (entry.pricing !== undefined) entry.pricing = validatePrices(entry.pricing, language);
   if (entry.spec !== undefined) entry.spec = validateSpec(module, entry, entry.spec, language);
   module.validateEntry?.(entry, language);

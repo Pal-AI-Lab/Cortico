@@ -29,8 +29,9 @@ Core 通过 `WorldHost` 向 World 提供以下能力:
 |---|---|
 | `pushEvent(e, opts?)` | 落库分配游标,按 `opts.trigger` 投递;不填 `origin` 即 `external` |
 | `pushDeferred(e, { trigger })` | 投递时生成正文;`render` 返回 null、抛错或超时时不存储、不投递 |
-| `pushCandidate?(spec, { trigger })` | 先归档原始事件,在投递时选择内容并生成正文;原始事件与投影事件的 `blobs` 同 `pushEvent` 落库 |
+| `pushCandidate?(spec, { trigger })` | 先归档原始事件,在投递时选择内容并生成正文;原始事件与投影事件的 `blobs` 同 `pushEvent` 落库。`project` 可以返回 Promise,期限同 `pushDeferred` 的 `render`,超时或抛错时这一组候选只保留归档 |
 | `store`、`drainPendingEvents(filter)` | 读事件库;消费待投递事件(一次性) |
+| `storeAsync?`、`blobAsync?(handle)` | `store`、`blob` 的异步形式,查询与结果相同。本体跑在引擎子进程里的 World 只有这两个可用 |
 | `withdrawPending?(cursor)` | 撤回本 World 一条未投递的事件;事件库追加撤回记录,重启不补投 |
 | `promotePending?(cursor, trigger)` | 让本 World 一条未投递的事件按 `flush`、`preempt` 或 `interrupt` 立即触发;暂停或闸门挡着时,放行后随整批投递,不打断 |
 | `modelFacts` | 当前端点的模型名、接受的 MIME 与上下文窗口，每次调用按当前端点读取;未选端点或端点未选模型时 `accepts` 为 false |
@@ -114,7 +115,8 @@ bot 的 `index.ts` 在 `declares` 中列出默认启用的 World id。声明但�
 补充 World 默认段时,声明过的 `enabled` 置 true,其余置 false;bot 已提供的配置段保留原值,
 部署配置可继续覆盖。
 `WorldAssembly` 分别管理各 World:`create()` 抛错不影响其他 World 的构造;
-`activate` / `deactivate` 热生效并写回 `worlds.<id>.enabled`。`removeDefinition` 与它们按 ID 排队,拒绝已挂载的 World,
+`activate` / `deactivate` 热生效并写回 `worlds.<id>.enabled`。`addDefinition` 登记进程启动后加载的定义(见
+[extensions.md](extensions.md)「装完即加载」):补配置段、构造实例、建槽位,`enabled` 为 true 的随即激活。`removeDefinition` 与它们按 ID 排队,拒绝已挂载的 World,
 先把 `enabled` 写成 false 再删包,删包失败时恢复;定义导入失败的 World 也能这样移除。定义实例在停用或重启时重新构造;
 预建实例重启时复用现有对象,停用后不能通过 `activate` 重新挂载。
 生命周期事件(激活、停用、重启、可见性、启动期 `start()` 抛错、运行中读取 `envPromptVars()` 或 `tools()` 失败而卸载)转给
@@ -132,7 +134,8 @@ WebUI 的未激活卡片显示理由。激活或重启期间读取失败而卸�
 每个 World 一份 `ENV_PROMPT.md` 模板,三层覆盖:`src/worlds/<id>/ENV_PROMPT.md` ←
 `bots/<名>/worlds/<id>/ENV_PROMPT.md` ← `<部署>/worlds/<id>/ENV_PROMPT.md`,后一层整份替换。
 Persona 的段模板用 `{{world.id}}` 与 `{{world.envPrompt}}` 嵌入,前缀总装模板用
-`{{worlds.envPrompts}}`。模板语法只有三条(`src/core/template.ts`)。
+`{{worlds.envPrompts}}`。模板语法只有三条(`src/core/template.ts`)。占位符名字由字母、数字、
+下划线、点和连字符组成;含其他字符的 `{{…}}` 不算占位符,原样进前缀。
 
 环境提示词说明使用时机、跨工具协作和操作约束。工具 `description` 说明该工具的参数、行为与回执。
 两处不重复。
@@ -178,8 +181,8 @@ Minecraft 的 `PwsrTables` 管理目标、路标及蓝图的 realm 视图,空间
 | id | 是什么 |
 |---|---|
 | `console` | WebUI 里的对话通道,与 QQ 同层级的外部平台 |
-| `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门 |
-| `bilibili` | B 站直播间只读接入与本机 Overlay |
+| `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门;子进程 |
+| `bilibili` | B 站直播间只读接入与本机 Overlay;子进程 |
 | `minecraft` | mineflayer 客户端,观察 = 结构化文本、动作 = 异步执行器;子进程 |
 | `websearch` | 只有请求 / 响应工具,不产事件 |
 | `webui-fixture` | 开发 WebUI 与验收测试使用的 World |
@@ -191,5 +194,5 @@ Minecraft 的 `PwsrTables` 管理目标、路标及蓝图的 realm 视图,空间
 
 从 `WorldDefinition` 起:`defaults()` 定配置段,`create()` 返回实现 `World` 的实例;有自定义面板就加
 `webui/client.ts`;有环境描述就加 `ENV_PROMPT.md`。测试用 `tests/helpers/fake-host.ts` 的
-`FakeHost` 记录推送。放进仓库的在 `src/worlds/index.ts` 的 id 表里登记 id 与定义的导出名;放进仓库还是做成扩展,判据在
+`FakeHost` 记录推送。本体要跑在引擎子进程里的,见 [src/world-engine/README.md](../src/world-engine/README.md)。放进仓库的在 `src/worlds/index.ts` 的 id 表里登记 id 与定义的导出名;放进仓库还是做成扩展,判据在
 [CONTRIBUTING.md](../CONTRIBUTING.md)。

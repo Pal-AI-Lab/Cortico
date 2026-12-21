@@ -242,7 +242,7 @@ const WATERMARK_STALL_MS = 300_000;
  */
 const WATERMARK_RESTATE_MS = [15 * 60_000, 60 * 60_000] as const;
 
-/** 延迟渲染期限；超时项不归档、不投递。 */
+/** 延迟渲染与异步候选投影的期限；超时项不归档、不投递。 */
 const RENDER_DEADLINE_MS = 3000;
 /** renderDeferred 超时哨兵(render 合法返回 null,不能拿 null 当超时信号) */
 const RENDER_TIMED_OUT = Symbol('render-timed-out');
@@ -258,6 +258,8 @@ interface PreparedCandidateProjection {
 interface Flight {
   /** 取消模型请求。 */
   controller: AbortController;
+  /** 让模型请求不再等待重试；已发出的请求不取消。 */
+  retryWait: AbortController;
   /** 合并进 interruptible 工具的 signal。 */
   interrupt: AbortController;
   phase: 'model' | 'tools' | 'done';
@@ -478,6 +480,16 @@ export class MainLoop {
   }
 
   /**
+   * activeProvider 换成了另一个端点。`cancelRetryWaitOnProviderSwitch` 开着时，当前模型请求不再等待重试：
+   * 它以上一次尝试的错误失败，本批按 ResubmitPolicy 重新请求，重新请求读取新的端点。
+   */
+  providerSwitched(): void {
+    if (!this.d.cfg.cancelRetryWaitOnProviderSwitch) return;
+    const round = this.currentRound;
+    if (round?.phase === 'model') round.retryWait.abort();
+  }
+
+  /**
    * 工具 schema 与 handler 来自 session 声明；此处去重、稳定排序并按名称过滤隐藏 World 工具。
    * World 之间、与 Persona 声明的自有工具及保留帧重名时，装配层拒绝挂载。
    * Persona 未声明自有工具名时，此处保留先注册项并告警。
@@ -653,7 +665,7 @@ export class MainLoop {
     if (!this.active(generation)) return false;
     this.enterPhase('delivering', { round });
     const { session, persona, store, cfg, log } = this.d;
-    const projections = this.prepareCandidateProjections(batch, generation);
+    const projections = await this.prepareCandidateProjections(batch, generation);
     if (!this.active(generation)) return false;
     // 已调用候选处理函数的原始事件均标记已处理，含选中与丢弃项。
     // 尚未交给处理函数的候选继续阻止水位推进。
@@ -758,10 +770,10 @@ export class MainLoop {
   }
 
   /** 候选选择由来源 World 决定；Core 组批、校验来源引用并收集输出。 */
-  private prepareCandidateProjections(
+  private async prepareCandidateProjections(
     batch: readonly WakeItem[],
     generation: number,
-  ): Map<number, PreparedCandidateProjection[]> {
+  ): Promise<Map<number, PreparedCandidateProjection[]>> {
     const groups: Array<{
       source: string;
       origin: EventEnvelope['origin'];
@@ -785,7 +797,8 @@ export class MainLoop {
     const prepared = new Map<number, PreparedCandidateProjection[]>();
     for (const group of groups) {
       try {
-        const projected = group.project(group.entries.map((entry) => entry.candidate));
+        const out = group.project(group.entries.map((entry) => entry.candidate));
+        const projected = out instanceof Promise ? await this.withinRenderDeadline(out) : out;
         if (!this.active(generation)) return new Map();
         const claimed = new Set<number>();
         for (const projection of projected) {
@@ -817,6 +830,19 @@ export class MainLoop {
       }
     }
     return prepared;
+  }
+
+  /** 等一个异步候选投影;超过延迟渲染的期限就抛错。 */
+  private async withinRenderDeadline<T>(work: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`候选投影 ${RENDER_DEADLINE_MS / 1000}s 未返回`)), RENDER_DEADLINE_MS);
+      });
+      return await Promise.race([work, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /** 每批投递前删除带 ephemeral 标记的旧消息；重启读回的标记同样有效。 */
@@ -1199,7 +1225,7 @@ export class MainLoop {
       const roundNo = ++this.roundSeq;
       setAnchors({ round: roundNo, resp: undefined, call: undefined });
       const flight: Flight = {
-        controller: new AbortController(), interrupt: new AbortController(), phase: 'model',
+        controller: new AbortController(), retryWait: new AbortController(), interrupt: new AbortController(), phase: 'model',
         externalized: false, interrupted: false, abortReason: null,
       };
       this.currentRound = flight;
@@ -1279,6 +1305,7 @@ export class MainLoop {
             role: decl.id,
             sessionId: this.mainTrack?.id,
             signal: flight.controller.signal,
+            retryWaitSignal: flight.retryWait.signal,
           });
         } finally {
           llmMs = Date.now() - llmStart;

@@ -518,10 +518,11 @@ async function runSkill(bot: Bot, call: SkillCall, ctx: SkillContext): Promise<s
       if (!isKnownTarget(bot, call.name)) throw new SkillBlocked(`${call.name} 不在线`);
       const e = findEntity(bot, call.name, 128);
       if (!e) throw new SkillBlocked(`${call.name} 在线但不在附近 128 格内`);
-      setOwnedGoal(bot, new goals.GoalFollow(e, 3), 'task', `跟着 ${call.name}`, { dynamic: true, diag: ctx.diag });
+      const goal = new goals.GoalFollow(e, 3);
+      setOwnedGoal(bot, goal, 'task', `跟着 ${call.name}`, { dynamic: true, diag: ctx.diag });
       // 持续任务:挂着直到被顶替/叫停
       while (!ctx.aborted() && e.isValid) await sleep(500);
-      dropGoal(bot, 'task', '跟随结束', ctx.diag);
+      if (bot.pathfinder.goal === goal) dropGoal(bot, 'task', '跟随结束', ctx.diag);
       if (!e.isValid) return `${call.name} 不见了,停止跟随`;
       throw new Aborted(ctx.abortedBy?.() ?? null);
     }

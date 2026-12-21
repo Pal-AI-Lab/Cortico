@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `Die Erweiterung ist tatsächlich vom Typ ${kind}; wechsle in diese Kategorie.`,
   manifestUnusable: "Die Deklaration der Erweiterung ist unbrauchbar.",
   installed: (spec) => `${spec} installiert. Wird nach dem Neustart des Prozesses geladen.`,
+  installedLoaded: (spec, id) => `${spec} installiert. World ${id} ist geladen.`,
+  installedNotLoaded: (spec, reason) => `${spec} installiert. Laden fehlgeschlagen: ${reason}`,
   notInstalled: (name) => `Dieses Paket ist nicht installiert: ${name}`,
   worldInUse: "Diese World läuft. Deaktivieren Sie sie vor der Deinstallation.",
   providerInUse: "Anbieter-Instanzen verwenden diesen Anbieter noch. Löschen Sie sie vor der Deinstallation.",

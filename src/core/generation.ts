@@ -65,6 +65,13 @@ export interface ProviderAttempt {
 }
 export interface GenerateOptions {
   signal?: AbortSignal;
+  /** The longest an upstream `Retry-After` is waited before the next attempt; a longer one is waited this long. Absent: the header is waited out. */
+  maxRetryAfterMs?: number;
+  /**
+   * Once aborted, the generation no longer waits before a retry: it fails with the last attempt's error.
+   * An attempt already sent runs on.
+   */
+  retryWaitSignal?: AbortSignal;
   /**
    * Present: the request streams and each event is passed here. Generations and connection probes always
    * pass it; the comparison request a transport sends while diagnosing a failure omits it.

@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `L'estensione è in realtà di tipo ${kind}; passa a quella categoria.`,
   manifestUnusable: "La dichiarazione dell'estensione non è utilizzabile.",
   installed: (spec) => `${spec} installato. Viene caricato al riavvio del processo.`,
+  installedLoaded: (spec, id) => `${spec} installato. Il World ${id} è caricato.`,
+  installedNotLoaded: (spec, reason) => `${spec} installato. Caricamento non riuscito: ${reason}`,
   notInstalled: (name) => `Questo pacchetto non è installato: ${name}`,
   worldInUse: "Questo World è in esecuzione. Disattivalo prima di disinstallarlo.",
   providerInUse: "Alcune istanze del provider usano ancora questo provider. Eliminale prima di disinstallarlo.",

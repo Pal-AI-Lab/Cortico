@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { templateVarNames } from '../../src/core/template.ts';
 import { extendMiniElement, miniWindow } from './mini-dom.ts';
 
 const UI_ENTRY = '../../src/web/client/ui/index.ts';
@@ -429,6 +430,11 @@ afterEach(() => {
 describe('模板占位符 · 提示与警告', () => {
   it('列出模板里用到的占位符,按出现序去重', () => {
     expect(promptsMod.usedVarNames('{{b}}\n{{a | 缺省}}\n{{b}}')).toEqual(['b', 'a']);
+  });
+
+  it('带连字符的名字也算占位符,和后端渲染认的名字一致', () => {
+    const tpl = '{{world-operator.catalog}}{{x | 缺省}}';
+    expect(promptsMod.usedVarNames(tpl)).toEqual(templateVarNames(tpl));
   });
 
   it('用了没声明的会原样进前缀;声明了没用的只是提示——两条都不阻止保存', () => {

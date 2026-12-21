@@ -40,7 +40,10 @@ export interface WebUiPageSource {
     | Promise<WebUiPageContribution | null>;
 }
 
-/** 资源来自 dist 清单或扩展预构建产物，同 key 时 dist 优先；URL 均经 isSafeAssetUrl 校验，扩展 URL 由服务端分配。 */
+/**
+ * 资源来自 dist 清单或扩展预构建产物，同 key 时 dist 优先；URL 均经 isSafeAssetUrl 校验，扩展 URL 由服务端分配。
+ * 扩展产物表每次现取:进程启动后加载的扩展把自己的产物接在表尾，同一页 id 有多条时取最后一条。
+ */
 export class WebUiAssets {
   private readonly distDir: string;
   private readonly log: Logger;
@@ -49,25 +52,26 @@ export class WebUiAssets {
     core: null,
     providers: {},
   };
-  /** 扩展产物表。加载完就定死,`reload()` 只重读 dist。 */
-  private readonly extensionPages: Record<string, WebUiAssetEntry>;
+  private readonly extensionAssets: () => readonly ExtensionWebUiAsset[];
+  /** 每条扩展产物分配到的 URL,首次查到时算一次;分配不出合法 URL 的记 null。 */
+  private readonly extensionEntries = new Map<ExtensionWebUiAsset, WebUiAssetEntry | null>();
 
-  constructor(distDir: string, log: Logger, extensionAssets: readonly ExtensionWebUiAsset[] = []) {
+  constructor(distDir: string, log: Logger, extensionAssets: () => readonly ExtensionWebUiAsset[] = () => []) {
     this.distDir = distDir;
     this.log = log;
-    this.extensionPages = this.indexExtensionAssets(extensionAssets);
+    this.extensionAssets = extensionAssets;
     this.reload();
   }
 
-  private indexExtensionAssets(assets: readonly ExtensionWebUiAsset[]): Record<string, WebUiAssetEntry> {
-    const out: Record<string, WebUiAssetEntry> = Object.create(null) as Record<string, WebUiAssetEntry>;
-    for (const a of assets) {
-      const js = extensionAssetUrl(a.packageName, a.version, basename(a.jsFile));
-      if (!isSafeAssetUrl(js)) {
-        this.log.error(`扩展产物被拒: ${a.packageName} 的 js 分配不出合法的 /assets/ 路径`, { value: js });
-        continue;
-      }
-      const entry: WebUiAssetEntry = { js };
+  private extensionEntry(a: ExtensionWebUiAsset): WebUiAssetEntry | null {
+    const known = this.extensionEntries.get(a);
+    if (known !== undefined) return known;
+    const js = extensionAssetUrl(a.packageName, a.version, basename(a.jsFile));
+    let entry: WebUiAssetEntry | null = null;
+    if (!isSafeAssetUrl(js)) {
+      this.log.error(`扩展产物被拒: ${a.packageName} 的 js 分配不出合法的 /assets/ 路径`, { value: js });
+    } else {
+      entry = { js };
       if (a.cssFile !== undefined) {
         const css = extensionAssetUrl(a.packageName, a.version, basename(a.cssFile));
         if (isSafeAssetUrl(css)) {
@@ -76,9 +80,9 @@ export class WebUiAssets {
           this.log.error(`扩展产物的 css 被拒: ${a.packageName}`, { value: css });
         }
       }
-      out[assetKeyForPage(a.pageId)] = entry;
     }
-    return out;
+    this.extensionEntries.set(a, entry);
+    return entry;
   }
 
   /** 重读构建产物。没构建过 = 空表，不是错误（WebUI 照常起，只是没有扩展）。 */
@@ -145,7 +149,10 @@ export class WebUiAssets {
   /** 按 key 依次查询 dist 与扩展资源表，缺失时返回 undefined。 */
   forPage(pageId: string): WebUiAssetEntry | undefined {
     const key = assetKeyForPage(pageId);
-    return this.manifest.providers[key] ?? this.extensionPages[key];
+    const built = this.manifest.providers[key];
+    if (built) return built;
+    const asset = this.extensionAssets().filter((a) => assetKeyForPage(a.pageId) === key).at(-1);
+    return (asset && this.extensionEntry(asset)) ?? undefined;
   }
 }
 

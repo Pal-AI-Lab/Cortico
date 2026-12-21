@@ -585,6 +585,13 @@ export class Core<C extends CoreConfig = CoreConfig> {
         return sourceEvents;
       },
       store: this.store,
+      storeAsync: {
+        get: async (cursor) => this.store.get(cursor),
+        latestCursor: async () => this.store.latestCursor(),
+        range: async (q) => this.store.range(q),
+        around: async (cursor, before, after) => this.store.around(cursor, before, after),
+        grep: async (q) => this.store.grep(q),
+      },
       drainPendingEvents: async (filter) => {
         if (!lease.active) return [];
         const taken = this.bus
@@ -605,6 +612,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
         && this.bus.promote((it) => it.event?.cursor === cursor && it.event.source === mod.id, trigger),
       modelFacts: this.modelFacts(),
       blob: (handle) => this.resolveBlob(handle),
+      blobAsync: async (handle) => this.resolveBlob(handle),
       reportUsage: (usage, opts) => {
         if (lease.active) this.reportWorldUsage(mod.id, usage, opts);
       },

@@ -4736,14 +4736,16 @@ describe('包快满了的提醒', () => {
 });
 
 /**
- * bot.toss 不接收方向参数；掉落物初速度取决于玩家当刻的 yaw/pitch，因此须先 bot.look 再抛出。
+ * bot.toss 不接收方向参数；掉落物初速度取决于服务端当刻收到的 yaw/pitch，因此须先 bot.look、等一个物理刻再抛出。
  */
 describe('toss 的落点', () => {
   function tossBot(solid: (x: number, y: number, z: number) => boolean) {
     const looked: Array<{ yaw: number; pitch: number }> = [];
+    const order: string[] = [];
     const counts = new Map<string, number>([['cobblestone', 20]]);
     return {
       looked,
+      order,
       counts,
       entity: { id: 1, position: new V(0.5, 64, 0.5) },
       entities: {},
@@ -4757,24 +4759,26 @@ describe('toss 的落点', () => {
         name: solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) ? 'stone' : 'air',
         boundingBox: solid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) ? 'block' : 'empty',
       }),
-      look: async (yaw: number, pitch: number) => { looked.push({ yaw, pitch }); },
+      look: async (yaw: number, pitch: number) => { looked.push({ yaw, pitch }); order.push('look'); },
+      waitForTicks: async () => { order.push('tick'); },
       toss: async (_type: number, _meta: number | null, n: number) => {
+        order.push('toss');
         counts.set('cobblestone', (counts.get('cobblestone') ?? 0) - n);
       },
       pathfinder: { stop() {}, setGoal() {}, goto: async () => {} },
     };
   }
 
-  it('四周开阔:先抬头转向再扔,回执报方向与距离', async () => {
+  it('四周开阔:先抬头转向、等一个物理刻再扔,回执报方向与空着的格数', async () => {
     const bot = tossBot(() => false);
     const { exec, reports } = makeExecutorOn(bot);
     exec.submit([{ skill: 'toss', item: 'cobblestone', count: 4 }]);
     await waitUntil(() => reports.length === 1);
     expect(reports[0].kind).toBe('done');
-    expect(bot.looked).toHaveLength(1);
-    // pitch 负值朝上:抬头 30–45° 之间
-    expect(bot.looked[0].pitch).toBeLessThan(-(29 * Math.PI) / 180);
-    expect(bot.looked[0].pitch).toBeGreaterThan(-(46 * Math.PI) / 180);
+    expect(bot.order).toEqual(['look', 'tick', 'toss']);
+    // mineflayer 的 pitch 正值朝上:抬头 30–45° 之间
+    expect(bot.looked[0].pitch).toBeGreaterThan((29 * Math.PI) / 180);
+    expect(bot.looked[0].pitch).toBeLessThan((46 * Math.PI) / 180);
     expect(reports[0].text).toMatch(/朝[东南西北]+抬头抛出去/);
     expect(reports[0].text).toContain('8 格内是空的');
   });

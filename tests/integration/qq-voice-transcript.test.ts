@@ -1,5 +1,5 @@
 /** 通过装配层、Core、QQ World 与 MockOneBot 验证:只发一条语音,转写结果到达时单独唤醒一次。 */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assembleBot, type AssembledBot } from '../../bots/corti-soulmate/assemble.ts';
@@ -53,7 +53,11 @@ describe('QQ 语音转写集成', () => {
       { llm },
     );
     await bot.start();
-    await bot.qqWorld!.waitReady(5000);
+    // 读「接入门」面板的状态,等 World 连上协议端并拿到身份。
+    const qq = bot.assembly.mounted.find((world) => world.id === 'qq')!;
+    await vi.waitFor(async () => {
+      expect(await qq.webUi!().invoke!('gate', 'state', [])).toMatchObject({ connected: true, selfId: mock.opts.selfId });
+    }, { timeout: 5000 });
     // 等待 bootstrap 轮结束,避免它吞掉后面的事件。
     await waitFor(() => llm.calls.length >= 1);
   }, 15000);

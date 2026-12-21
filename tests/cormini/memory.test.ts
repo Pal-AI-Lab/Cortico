@@ -1,6 +1,6 @@
 /** GitWorkspaceMemory 的路径、读写、遍历与检索；Persona 权限和虚拟文件测试在 tests/corti-soulmate。 */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GitWorkspaceMemory, WorkspaceError } from '../../bots/cormini/persona/memory.ts';
@@ -164,6 +164,21 @@ describe('工作区记忆的磁盘底层', () => {
     expect(m.globFiles('*.md').sort()).toEqual(['note/a.md', 'note/deep/c.md']);
     expect(m.globFiles('*.md', 'note/deep')).toEqual(['note/deep/c.md']);
     expect(m.globFiles('*.json')).toEqual([]);
+  });
+
+  it('walkFiles / listing 跳过悬空链接,其余文件照常返回', () => {
+    // 悬空链接和列目录后被删的条目一样让 statSync 抛 ENOENT;Windows 上用 junction,建它不需要管理员权限
+    const deadLink = (link: string) =>
+      symlinkSync(join(dir, 'no-such-target'), link, process.platform === 'win32' ? 'junction' : 'file');
+    m.writeFileAtomic('note/a.md', 'a');
+    m.writeFileAtomic('顶层.md', 'x');
+    deadLink(join(dir, 'gone-link'));
+    deadLink(join(dir, 'note', 'gone-link'));
+    expect(m.walkFiles()).toEqual(['note/a.md', '顶层.md']);
+    const listed = m.listing();
+    expect(listed).toContain('note/a.md');
+    expect(listed).toContain('顶层.md');
+    expect(listed).not.toContain('gone-link');
   });
 
   it('grep 逐行判定,交回整份行表与命中行号;可只搜某个文件', () => {

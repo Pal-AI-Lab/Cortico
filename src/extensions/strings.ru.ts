@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `На самом деле это расширение типа ${kind}; переключитесь на эту категорию.`,
   manifestUnusable: "Объявление расширения непригодно.",
   installed: (spec) => `Установлено: ${spec}. Загрузится после перезапуска процесса.`,
+  installedLoaded: (spec, id) => `Установлено: ${spec}. World ${id} загружен.`,
+  installedNotLoaded: (spec, reason) => `Установлено: ${spec}. Не удалось загрузить: ${reason}`,
   notInstalled: (name) => `Этот пакет не установлен: ${name}`,
   worldInUse: "Этот World запущен. Отключите его перед удалением.",
   providerInUse: "Этот провайдер ещё используют экземпляры провайдера. Удалите их перед удалением расширения.",

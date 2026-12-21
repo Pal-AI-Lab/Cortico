@@ -1060,6 +1060,13 @@ describe('事件面板', () => {
     ]));
     expect(view.events.map((e) => e.text)).toEqual([host.pushed[0].event.text, host.pushed[3].event.text]);
   });
+
+  it('两次读取重叠时,新落库的事件只计一遍', async () => {
+    mock.emitGroupMessage({ user_id: 1001, nickname: '阿明', text: '群里第一句' });
+    await waitUntil(() => host.pushed.length === 1, '群消息入库');
+    const views = await Promise.all([list(''), list('')]);
+    expect(views.map((view) => view.total)).toEqual([1, 1]);
+  });
 });
 
 describe('WebUI 文案', () => {

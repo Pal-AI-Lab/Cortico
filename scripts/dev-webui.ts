@@ -1224,6 +1224,9 @@ const devExtensions: ExtensionInfo[] = [
   { name: 'cortico-world-weather', spec: 'link:../cortico-world-weather', version: '0.0.1', kind: 'world', description: '本机开发中的天气播报 (dev 假数据)', webUiClient: false, loaded: false, state: 'pending-restart' },
 ];
 
+/** 启动后装上并加载的 World(dev):扩展页记为已加载,World 总览列为未激活。 */
+const devAddedWorlds: Array<{ id: string; label: string }> = [];
+
 /**
  * 扩展搜索的假命中表。条数超过一页,下载量、发布时间、许可证、发布者各不相同:
  * 筛选、排序、分页在这张表上能各自看出效果。下载量的数是近 30 天,累计与近 7 天由它推出;
@@ -1491,6 +1494,7 @@ const app = new WebApp({
       declared: false,
       reason: '启动失败: listen EADDRINUSE: address already in use 127.0.0.1:7797 (dev 假数据)',
     },
+    ...devAddedWorlds.map((world) => ({ ...world, status: 'inactive' as const, declared: false })),
     // 截图夹具覆盖Persona已声明但未安装的 World 状态。
     {
       id: 'phantom',
@@ -1541,7 +1545,7 @@ const app = new WebApp({
     },
   },
   market: devMarket,
-  // 扩展面的假数据:四种状态各一;装卸只改这张表,不跑 pnpm。
+  // 扩展面的假数据:四种状态各一;装卸只改这张表,不跑 pnpm。没装过的 World 包装上即加载,其余安装等重启。
   extensions: {
     list: () => ({ dir: 'C:/dev/cortico/extensions', extensions: [...devExtensions.map((p) => ({ ...p })), ...devBuiltins] }),
     updates: async () => ({
@@ -1618,13 +1622,23 @@ const app = new WebApp({
       const name = 'name' in target ? target.name : `local-${target.path.split(/[\\/]/).filter(Boolean).pop() ?? 'module'}`;
       const spec = 'name' in target ? (target.version ?? '^1.0.0') : `link:${target.path}`;
       const existing = devExtensions.find((p) => p.name === name);
+      const hit = devSearchHits.find((h) => h.name === name);
+      const pnpmTail = `Progress: resolved 12, reused 12, downloaded 0\n+ ${name} 1.0.0\nDone in 1.8s (dev,没真跑 pnpm)`;
+      if (!existing && hit?.kind === 'world') {
+        const id = name.replace(/^(@[^/]+\/)?(cortico-world-)?/, '');
+        devExtensions.push({ name, spec, version: hit.version, installedVersion: hit.version, kind: 'world', webUiClient: false, loaded: true, worldId: id, label: id, state: 'loaded', enabled: false });
+        devAddedWorlds.push({ id, label: id });
+        return { output: `已安装 ${name}@${spec}。World ${id} 已加载。\n${pnpmTail}`, restartRequired: false };
+      }
       if (existing) Object.assign(existing, { spec, installedVersion: 'name' in target ? target.version ?? existing.version : existing.version, state: 'pending-restart' });
       else devExtensions.push({ name, spec, version: '1.0.0', webUiClient: false, loaded: false, state: 'pending-restart' });
-      return `已安装 ${name}@${spec}。重启进程后加载。\nProgress: resolved 12, reused 12, downloaded 0\n+ ${name} 1.0.0\nDone in 1.8s (dev,没真跑 pnpm)`;
+      return { output: `已安装 ${name}@${spec}。重启进程后加载。\n${pnpmTail}`, restartRequired: true };
     },
     uninstall: async (name) => {
       const p = devExtensions.find((item) => item.name === name);
       if (!p) throw new Error(`没有安装这个包: ${name}`);
+      const added = devAddedWorlds.findIndex((world) => world.id === p.worldId);
+      if (added >= 0) devAddedWorlds.splice(added, 1);
       if (p.loaded) p.state = 'removed'; else devExtensions.splice(devExtensions.indexOf(p), 1);
       return `已卸载 ${name}。重启进程后生效。(dev)`;
     },

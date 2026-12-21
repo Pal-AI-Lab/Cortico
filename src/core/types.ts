@@ -113,10 +113,13 @@ export interface CandidateEventSpec {
   project: CandidateProjector;
 }
 
-/** 每批按来源和 project 函数分组调用一次，选择或合并候选。 */
+/**
+ * 每批按来源和 project 函数分组调用一次，选择或合并候选。可以返回 Promise:Core 在投递时等它,
+ * 期限与延迟渲染相同,超时或失败时这一组候选只保留归档。
+ */
 export type CandidateProjector = (
   candidates: readonly CandidateEventSpec[],
-) => readonly CandidateProjection[];
+) => readonly CandidateProjection[] | Promise<readonly CandidateProjection[]>;
 
 export interface CandidatePushSpec {
   /** 每条源事件单独归档。 */
@@ -175,6 +178,11 @@ export interface EventStoreReader {
   around(cursor: number, before: number, after: number): EventEnvelope[];
   grep(q: EventGrepQuery): EventGrepHit[];
 }
+
+/** `EventStoreReader` 的异步形式:同样的查询,结果经 Promise 返回。 */
+export type AsyncEventStoreReader = {
+  [K in keyof EventStoreReader]: (...args: Parameters<EventStoreReader[K]>) => Promise<ReturnType<EventStoreReader[K]>>;
+};
 
 export interface EventStore extends EventStoreReader {
   /** 保存事件并分配游标；不触发投递。 */
@@ -737,6 +745,10 @@ export interface WorldHost {
   ): Promise<readonly EventEnvelope[]>;
   store: EventStoreReader;
   /**
+   * `store` 的异步形式。World 本体跑在引擎子进程里时,宿主只提供这一种;未接入的宿主可省略。
+   */
+  storeAsync?: AsyncEventStoreReader;
+  /**
    * 按 filter 取走尚未投递的外部即时事件，保持原序且不等待。
    * 取走后不会在后续批次重复投递。
    */
@@ -759,6 +771,8 @@ export interface WorldHost {
    * 保存新附件须通过事件或工具回执的 blobs 字段。
    */
   blob(handle: string): { bytes: Uint8Array; mime: string } | null;
+  /** `blob` 的异步形式,与 `storeAsync` 同样的适用范围。 */
+  blobAsync?(handle: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   /**
    * 记录 World 自有模型的用量，写入 session 统计和 usage.jsonl。
    * 仅记录主动上报的用量；Core 不管理 World 自有模型的运行时。`label` 是 session 列表里的显示名,缺省为 World id。
@@ -815,7 +829,7 @@ export interface WorldPanelDecl {
 
 /** 提示词模板占位符；WebUI 展示声明及当前展开值。 */
 export interface PromptVarDecl {
-  /** 包含命名空间的占位符名称。 */
+  /** 包含命名空间的占位符名称,由字母、数字、下划线、点和连字符组成。 */
   name: string;
   /** 占位符对应的运行时内容。 */
   description: string;
@@ -1228,6 +1242,8 @@ export interface LLMProviderEntry {
   secret?: string;
   /** 图像输入的手动开关；provider 可通过 accepts 提供具体的 MIME 支持判断。 */
   multimodal?: boolean;
+  /** 上游 `Retry-After` 的等待上限：要求的等待更长时，等满这个时长就发下一次尝试。缺省或 null 时按上游要求的时长等。 */
+  maxRetryAfterMs?: number | null;
 }
 
 /**
@@ -1247,6 +1263,8 @@ export interface CoreConfig {
   providers: Record<string, LLMProviderEntry>;
   /** providers 中的端点名；新模型调用读取当前值。 */
   activeProvider: string;
+  /** activeProvider 换成另一个端点时，主循环里正在等待重试的模型请求是否结束等待，由本批改用新端点重新请求。 */
+  cancelRetryWaitOnProviderSwitch: boolean;
   /** provider 配置格式版本，保存配置时写入。 */
   providerSchemaVersion?: number;
   context: {

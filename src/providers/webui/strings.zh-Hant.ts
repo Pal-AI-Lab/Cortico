@@ -6,6 +6,8 @@ export const text: Partial<typeof en> = {
   secret: '金鑰環境變數',
   secretDescription: '填寫變數名稱；金鑰內容由部署環境提供。',
   multimodal: '啟用影像輸入',
+  maxRetryAfter: '重試等待上限',
+  maxRetryAfterDescription: '模型服務用 Retry-After 要求等待時，最多等待這個時長就重試；留空則等滿服務要求的時長。',
   activeInstanceLamp: '目前供應實例',
   availableLamp: '可用端點',
   availableLampNone: '沒有可用端點',

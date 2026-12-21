@@ -26,7 +26,8 @@ handed context. Two of its rules settle most design questions:
 | Bot | `bots/<name>/index.ts` | `BotDefinition`, `createBot()` |
 
 Core-side facilities, not layers: providers (`src/providers/`, `ProviderModule`), the WebUI
-(`src/web/`), the extension loader (`src/extensions/`). An extension is an npm package that
+(`src/web/`), the extension loader (`src/extensions/`), the engine process host for Worlds
+(`src/world-engine/`). An extension is an npm package that
 supplies one World, one provider or one bot; those three are the extension points. A deployment
 (`deployments/<name>/`) holds one bot's config, secrets, Memory and run data; none of it is
 tracked.
@@ -44,14 +45,16 @@ Conventions that hold across the repository:
 - **One prefix per World** on its contract exports: the id written in PascalCase (`Minecraft`,
   `Pvz`, `QQ`, `WebSearch`); the id itself is lowercase (`minecraft`, `qq`, `websearch`).
   The exports: `<PREFIX>` definition, `<Prefix>ConfigSection`, `<PREFIX>_DEFAULTS`,
-  `<PREFIX>_TOOL_DECLS`, the `<Prefix>World` class and its `<Prefix>WorldProxy`. Exports that
+  `<PREFIX>_TOOL_DECLS`, the `<Prefix>World` class and, where it has its own, its `<Prefix>WorldProxy`. Exports that
   carry display text take the request language: `<prefix>ConfigGroup(language)`,
-  `<prefix>PanelDecls(language)`. Internal helpers carry no prefix; engine-ipc types
-  (`EngineInit`, `EngineRequest`, `HostRequest`, `MainToChild`) are unprefixed in every World.
+  `<prefix>PanelDecls(language)`. Internal helpers carry no prefix; a World's own engine-ipc types
+  (`EngineInit`, `EngineState`) are unprefixed in every World.
 - **Fixed files per World**: `definition.ts` (the definition), `config.ts` (config section,
   defaults, config groups, secret names), `world.ts` (the class); a World that runs in a child
-  process adds `proxy.ts`, `engine-child.ts`, `engine-ipc.ts`. The child process is 引擎子进程 in
-  prose and `engine` in identifiers. File names are kebab-case.
+  process adds `engine-child.ts`, built on `src/world-engine/`, which holds the proxies, the
+  child-side entries and the messages between the two; one that writes its own proxy also adds
+  `proxy.ts` and `engine-ipc.ts`. The child process is 引擎子进程 in prose and `engine` in
+  identifiers. File names are kebab-case.
 - **Tools** are `<id>_<verb phrase>` in snake_case (`mc_` is the fixed short form for minecraft).
   **Events** use `type` as `<id>.<noun>` with no hyphen inside a segment, `source` is the World id,
   `senderKey` is `<id>` or `<id>.<lane>`, `ts` comes from `nowIso(timezone)`.

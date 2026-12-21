@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: 'プロセスを再起動しますか？',
   restartNoLoopTitle: '手動での起動が必要です',
-  restartConfirmBody: '拡張はプロセス起動時にのみ読み込まれるため、インストール・更新・削除は再起動後に反映されます。\n再起動すると進行中の返信は中断され、各 World は切断して再接続します。セッション、Memory、設定は保持されます。',
+  restartConfirmBody: '更新・削除した拡張と、インストールしたがまだ読み込まれていない拡張は、プロセスの再起動後に反映されます。\n再起動すると進行中の返信は中断され、各 World は切断して再接続します。セッション、Memory、設定は保持されます。',
   restartNoLoopBody: 'プロセスが終了し、手動で再起動する必要があります。続行しますか？',
   stepIncomplete: '未完了',
   doneRestartSupervised: '終了しました。再起動を待っています',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'このバージョンをインストール',
   localVersionNote: 'ローカルリンクでは npm のバージョンを切り替えられません。',
   versionConfirmTitle: 'このバージョンをインストールしますか？',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未インストール'} → ${target}\n共有パッケージが変更され、これを使っている他のボットにも影響します。再起動後に反映されます。設定と Memory は保持されます。`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未インストール'} → ${target}\n共有パッケージが変更され、これを使っている他のボットにも影響します。${current === null ? '' : '再起動後に反映されます。'}設定と Memory は保持されます。`,
   linkNames: { npm: 'npm パッケージページ', repository: 'ソースリポジトリ', homepage: 'プロジェクトのホームページ', bugs: '問題を報告' },
   install: 'インストール',
   alreadyInstalled: 'インストール済み',

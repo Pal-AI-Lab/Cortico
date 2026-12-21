@@ -77,6 +77,12 @@ export function coreConfigGroup(language: Language): ConfigGroup {
           'x-hot': true,
           description: t.keepPastThinking.description,
         },
+        cancelRetryWaitOnProviderSwitch: {
+          type: 'boolean',
+          title: t.cancelRetryWaitOnProviderSwitch.title,
+          'x-hot': true,
+          description: t.cancelRetryWaitOnProviderSwitch.description,
+        },
         'logging.file': {
           type: 'string',
           title: t.logFile.title,
@@ -111,6 +117,7 @@ export const CORE_DEFAULTS = {
   timezone: SYSTEM_TIMEZONE,
   providers: {} as Record<string, import('./types.ts').LLMProviderEntry>,
   activeProvider: '',
+  cancelRetryWaitOnProviderSwitch: true,
   web: { port: 7777, theme: 'mint' },
   paths: { memory: 'memory', data: 'data' },
   batching: { quietGapMs: 2500, minBatchAgeMs: 0, maxBatchAgeMs: 15000, maxBatchSize: 100 },
