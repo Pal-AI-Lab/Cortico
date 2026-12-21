@@ -115,7 +115,8 @@ bot 的 `index.ts` 在 `declares` 中列出默认启用的 World id。声明但�
 补充 World 默认段时,声明过的 `enabled` 置 true,其余置 false;bot 已提供的配置段保留原值,
 部署配置可继续覆盖。
 `WorldAssembly` 分别管理各 World:`create()` 抛错不影响其他 World 的构造;
-`activate` / `deactivate` 热生效并写回 `worlds.<id>.enabled`。`removeDefinition` 与它们按 ID 排队,拒绝已挂载的 World,
+`activate` / `deactivate` 热生效并写回 `worlds.<id>.enabled`。`addDefinition` 登记进程启动后加载的定义(见
+[extensions.md](extensions.md)「装完即加载」):补配置段、构造实例、建槽位,`enabled` 为 true 的随即激活。`removeDefinition` 与它们按 ID 排队,拒绝已挂载的 World,
 先把 `enabled` 写成 false 再删包,删包失败时恢复;定义导入失败的 World 也能这样移除。定义实例在停用或重启时重新构造;
 预建实例重启时复用现有对象,停用后不能通过 `activate` 重新挂载。
 生命周期事件(激活、停用、重启、可见性、启动期 `start()` 抛错、运行中读取 `envPromptVars()` 或 `tools()` 失败而卸载)转给
@@ -179,7 +180,7 @@ Minecraft 的 `PwsrTables` 管理目标、路标及蓝图的 realm 视图,空间
 | id | 是什么 |
 |---|---|
 | `console` | WebUI 里的对话通道,与 QQ 同层级的外部平台 |
-| `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门 |
+| `qq` | 连接 OneBot v11 协议端(推荐 NapCat),只监听名单里的群与私聊;起草-确认门;子进程 |
 | `bilibili` | B 站直播间只读接入与本机 Overlay;子进程 |
 | `minecraft` | mineflayer 客户端,观察 = 结构化文本、动作 = 异步执行器;子进程 |
 | `websearch` | 只有请求 / 响应工具,不产事件 |

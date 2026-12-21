@@ -1508,7 +1508,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     void checkUpdates(); void search(owner);
   }
   /**
-   * Installation checks the package kind before writing; install and delete take effect after restart.
+   * Installation checks the package kind before writing. The install response says whether the package
+   * waits for a restart; a package the process refused to load is reported with its reason.
    * Catalog operations show progress on the action button and errors beside `anchor`.
    */
   async function operate(action: 'install' | 'delete', target: Target, area: string, owner: Category, anchor?: Anchor, onFeedback?: (note: { text: string; bad: boolean }) => void) {
@@ -1519,21 +1520,25 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     let problem: string | undefined;
     busy.add(identity); renderRestart(); renderMarket(); if (!quiet) report(S.progress(actionLabel, identity));
     try {
-      let name = identity, version: string | undefined, resultKind: string | undefined;
+      let name = identity, version: string | undefined, resultKind: string | undefined, restart = true;
       if (action === 'install') {
         const checked = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
-        await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
+        ({ restartRequired: restart } = await post<{ restartRequired: boolean }>('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal }));
       } else {
         await post('/api/extensions/uninstall', { name: identity }, { signal });
       }
       if (signal.aborted) return;
       const activateHint = actionLabel === S.installedAction && resultKind === 'world' ? ' ' + S.worldActivateHint : '';
-      if (!quiet) report(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''} ${S.restartNeeded}${activateHint}`);
+      if (!quiet) report(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''}${restart ? ' ' + S.restartNeeded : ''}${activateHint}`);
       updateGeneration++; if (updates.delete(name)) announceUpdates();
       if (action === 'delete') workspace?.onRemoved(name);
       if (action === 'install' && actionLabel === S.installedAction) workspace?.onAdded(name, anchor?.()?.closest('.extension-market-card')?.querySelector('.extension-avatar')?.getBoundingClientRect());
       if (!await load()) report(S.completed(actionLabel, name) + ' ' + S.syncedFailed, true);
+      else if (action === 'install') {
+        const refused = installed.find(item => item.name === name && item.state === 'failed');
+        if (refused) problem = refused.reason || S.stateFailed;
+      }
     } catch (error) { if (!signal.aborted) problem = errorText(error); }
     finally { busy.delete(identity); if (!signal.aborted) { renderRestart(); renderMarket(); } }
     if (problem === undefined || signal.aborted) return;

@@ -103,7 +103,7 @@ function stub(over: Any = {}) {
       status = over.installStatus ?? 200;
       if (status === 200)
         over.onInstall?.(JSON.parse(init.body));
-      body = status === 200 ? { ok: true, result: '已安装 x。重启进程后加载。\n+ x 1.0.0' } : { error: 'pnpm add 退出码 1' };
+      body = status === 200 ? { ok: true, result: '已安装 x。重启进程后加载。\n+ x 1.0.0', restartRequired: over.restartRequired ?? true } : { error: 'pnpm add 退出码 1' };
     }
     else if (u === '/api/extensions/uninstall') {
       over.onUninstall?.(JSON.parse(init.body));
@@ -399,6 +399,29 @@ describe('installation feedback', () => {
     await flush();
     expect(calls.find((c: Any) => c.url === '/api/extensions/check')?.body).toEqual({ target: { path: 'C:/work/my-world' }, kind: 'world' });
     expect(calls.find((c: Any) => c.url === '/api/extensions/install')?.body).toEqual({ path: 'C:/work/my-world' });
+  });
+  const installTyped = async (root: Any) => {
+    const input = $('input[aria-label="包名与版本"]', root); input.value = 'typed-world'; input.dispatchEvent(new Event('input'));
+    button(root, '安装').click();
+    await vi.waitFor(() => expect(calls.filter((c: Any) => c.url === '/api/extensions').length).toBe(2));
+    await flush();
+    return $('.extension-manual-actions .msgline', root);
+  };
+  it.each([true, false])('says an installed package waits for a restart only when the install response does (restartRequired=%s)', async (restartRequired) => {
+    const list: Any = { ...LIST, extensions: [...LIST.extensions] };
+    stub({ list, restartRequired, onInstall: (target: Any) => list.extensions.push({ name: target.name, version: '1.0.0', kind: 'world', worldId: 'typed', loaded: !restartRequired, state: restartRequired ? 'pending-restart' : 'loaded' }) });
+    const { root } = mount(); await flush();
+    const line = await installTyped(root);
+    expect(line.textContent).toContain(extensionStrings.completed(extensionStrings.installedAction, 'typed-world'));
+    expect(line.textContent.includes(extensionStrings.restartNeeded)).toBe(restartRequired);
+  });
+  it('shows why the process refused to load a package it just installed', async () => {
+    const list: Any = { ...LIST, extensions: [...LIST.extensions] };
+    stub({ list, onInstall: (target: Any) => list.extensions.push({ name: target.name, version: '1.0.0', kind: 'world', loaded: false, state: 'failed', reason: 'World id 已被占用' }) });
+    const { root } = mount(); await flush();
+    const line = await installTyped(root);
+    expect(line.textContent).toBe('World id 已被占用');
+    expect(line.classList.contains('bad')).toBe(true);
   });
 
 });

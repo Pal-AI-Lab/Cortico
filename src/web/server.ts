@@ -157,9 +157,9 @@ export interface UnavailableWorldInfo {
 export type WebUiWorldInfo = WorldInfo | InactiveWorldInfo | UnavailableWorldInfo;
 
 /**
- * 一个装在 `extensions/` 下的包。`state` 是启动时的加载结果对照此刻磁盘:
- * `pending-restart` = 启动后装的或换了版本,`removed` = 启动后卸了但本进程里还在跑,
- * `idle` = bot 包装了但这份部署没引用它。
+ * 一个装在 `extensions/` 下的包。`state` 是本进程的加载结果对照此刻磁盘:
+ * `pending-restart` = 磁盘上的包本进程没加载,或加载的是另一个版本,重启进程后加载;
+ * `removed` = 本进程加载过、现已卸载;`idle` = bot 包装了但这份部署没引用它。
  */
 export interface ExtensionInfo {
   name: string;
@@ -415,7 +415,18 @@ export interface ExtensionPackageDetail {
 /** 装 npm 上的包(可带版本或 dist-tag),或本机一个含 package.json 的目录。 */
 export type ExtensionInstallTarget = { name: string; version?: string } | { path: string };
 
-/** 扩展面:清单、搜索、装卸。装卸只改磁盘,加载要重启进程。 */
+/** 一次安装的结果。 */
+export interface ExtensionInstallResult {
+  /** 一句结果描述(含 pnpm 输出尾部) */
+  output: string;
+  /** false = 这次装上的包已在本进程加载;true = 重启进程后才加载,或加载失败 */
+  restartRequired: boolean;
+}
+
+/**
+ * 扩展面:清单、搜索、装卸。本进程没加载过的 World 包装上即加载;其余安装(更新、卸载后重装、
+ * provider 包、bot 包)只改磁盘,重启进程后加载。
+ */
 export interface WebAppExtensionDeps {
   list(language: Language): { dir: string; platform?: NodeJS.Platform; extensions: ExtensionInfo[] };
   updates(language: Language): Promise<ExtensionUpdateResult>;
@@ -437,13 +448,13 @@ export interface WebAppExtensionDeps {
   check?(target: ExtensionInstallTarget, kind: 'world' | 'provider' | 'bot' | undefined, language: Language): Promise<{ name: string; version: string; kind: string }>;
   /**
    * 已加载扩展的浏览器端产物。服务端据此把页 id 映到 `/assets/extensions/<包>/<版本>/<文件>`
-   * 并只发这几个文件;缺席 = 没有扩展带面板。
+   * 并只发这几个文件;缺席 = 没有扩展带面板。每次请求现取,启动后加载的包排在后面。
    */
   webUiAssets?(): readonly ExtensionWebUiAsset[];
   /** 经上一版契约过渡层加载的扩展的页 id;只有这些页能走 `PREVIOUS_CONTRACT_PANEL_ROUTE`。 */
   previousContractPages?(): ReadonlySet<string>;
+  install(target: ExtensionInstallTarget, language: Language): Promise<ExtensionInstallResult>;
   /** 返回一句结果描述(含 pnpm 输出尾部) */
-  install(target: ExtensionInstallTarget, language: Language): Promise<string>;
   uninstall(name: string, language: Language): Promise<string>;
 }
 
@@ -1016,8 +1027,6 @@ export class WebApp {
   /** WebUI 页聚合。没挂 webUiPageSources 时它也在,只是永远收到空清单。 */
   private readonly webUiPages: WebUiPageRegistry;
   private readonly assets: WebUiAssets;
-  /** 已加载扩展的浏览器端产物。进程生命期内不变(加载新扩展要重启),构造时算一次。 */
-  private readonly extensionAssets: readonly ExtensionWebUiAsset[];
   private readonly webDistDir: string;
   /** 默认语言:印在 `<html lang>` 上,没带语言的请求也用它。构造时定死。 */
   private readonly language: Language;
@@ -1035,8 +1044,7 @@ export class WebApp {
     this.auth = new WebUiAuth(deps.password ?? '', join(deps.dataDir, AUTH_KEY_FILE), deps.failedLoginDelayMs);
     this.language = deps.language ?? systemLanguage();
     this.webDistDir = deps.webDistDir ?? fileURLToPath(new URL('../../dist/web', import.meta.url));
-    this.extensionAssets = deps.extensions?.webUiAssets?.() ?? [];
-    this.assets = new WebUiAssets(this.webDistDir, deps.log, this.extensionAssets);
+    this.assets = new WebUiAssets(this.webDistDir, deps.log, () => this.extensionAssets());
     this.webUiPages = new WebUiPageRegistry({
       sources: () => deps.webUiPageSources?.() ?? [],
       capabilities: () => this.frameworkCapabilities(),
@@ -1070,6 +1078,11 @@ export class WebApp {
       this.sessionsBroadcast();
       this.debugBroadcast({ t: 'sessions', sessions: this.safeSessionList() });
     });
+  }
+
+  /** 已加载扩展的浏览器端产物,每次现取:进程启动后加载的 World 包会往里加。 */
+  private extensionAssets(): readonly ExtensionWebUiAsset[] {
+    return this.deps.extensions?.webUiAssets?.() ?? [];
   }
 
   /**
@@ -2124,9 +2137,9 @@ export class WebApp {
           : null;
       if (!target) { res.status(400).json({ error: serverText(this.languageOf(req)).missingPackageOrPath }); return; }
       try {
-        const result = await src.install(target, this.languageOf(req));
-        this.deps.log.warn('扩展已安装(重启后加载)', { target });
-        res.json({ ok: true, result, restartRequired: true });
+        const { output, restartRequired } = await src.install(target, this.languageOf(req));
+        this.deps.log.warn(restartRequired ? '扩展已安装(重启后加载)' : '扩展已安装并加载', { target });
+        res.json({ ok: true, result: output, restartRequired });
       } catch (err) {
         const error = this.errorText(err, req);
         this.deps.log.error('扩展安装失败', { target, error });
@@ -2457,10 +2470,11 @@ export class WebApp {
      *
      * 发的是加载时读进内存的字节,不读磁盘:进程运行期间更新或卸载包,面板仍是已加载的
      * 那个版本。版本在 URL 里,换版本即换 URL,于是可以按 immutable 缓存。
+     * 一个包名在一个进程里只加载一次,所以包名加版本只对上一条记录。
      */
     app.get(`${EXTENSION_ASSET_PREFIX}:pkg/:version/:file`, wrap((req, res) => {
       const { pkg, version, file } = req.params;
-      const hit = this.extensionAssets.find(
+      const hit = this.extensionAssets().find(
         (a) => extensionAssetSegment(a.packageName) === pkg && extensionAssetSegment(a.version) === version,
       );
       const files = hit
