@@ -1,5 +1,6 @@
 /** 使用提供 /health 的 Node 测试进程验证启动和停止；其他测试检查托管配置与状态。 */
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -102,6 +103,24 @@ describe('LlamaServerManager', () => {
     await (await fetch(baseUrl + '/arm')).text();
     expect(await manager.stop()).toMatchObject({ phase: 'stopped', pid: null, reachable: false });
     expect(readFileSync(marker, 'utf8')).toBe(mode === 'cleanup' ? 'done' : 'ignored');
+  });
+
+  it('强制结束没有生效时，停止在关机步骤的 3 秒内返回', async () => {
+    const dir = tmp();
+    const manager = new LlamaServerManager({
+      name: 'local', baseUrl: 'http://127.0.0.1:8090/v1', runtimeDir: dir, serverExe: 'llama-server.exe',
+      cacheDir: join(dir, 'cache'), localModelsDir: join(dir, 'local'), launch, log: nullLogger(), fetchImpl: reachable(false),
+      commandOverride: { command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)', '--', '--exit-on-stdin-eof'] },
+    });
+    await manager.start();
+    const { proc } = manager as unknown as { proc: ChildProcess };
+    const kill = proc.kill.bind(proc);
+    cleanups.push(async () => kill('SIGKILL'));
+    proc.kill = () => false;
+    const startedAt = Date.now();
+    await manager.shutdown();
+    expect(Date.now() - startedAt).toBeLessThan(4_000);
+    expect(proc.exitCode).toBeNull();
   });
 
   it('关机不等待健康探测，迟到的成功响应也不会把已停止的进程标为运行中', async () => {

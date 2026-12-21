@@ -6,7 +6,6 @@
  * only spawns when nothing answers.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger } from '../../core/types.ts';
@@ -205,17 +204,21 @@ export class LlamaServerManager {
     const proc = this.proc;
     this.proc = null;
     if (proc?.pid && proc.exitCode === null && proc.signalCode === null) {
-      const exited = once(proc, 'exit');
-      // Allow 500 ms for forced termination within the three-second LLM shutdown step.
-      const force = setTimeout(() => proc.kill('SIGKILL'), proc.stdin ? 2_500 : 3_000);
-      try {
+      const exited = await new Promise<boolean>((resolve) => {
+        // Within the three-second LLM shutdown step: a launcher given EOF has 500 ms left after it is killed.
+        const force = setTimeout(() => proc.kill('SIGKILL'), proc.stdin ? 2_500 : 3_000);
+        // A process the system refuses to end emits no exit, and later starts and stops queue behind this one.
+        const giveUp = setTimeout(() => resolve(false), 3_000);
+        proc.once('exit', () => {
+          clearTimeout(force);
+          clearTimeout(giveUp);
+          resolve(true);
+        });
         if (proc.stdin) proc.stdin.end();
         else proc.kill();
-        await exited;
-      } finally {
-        clearTimeout(force);
-      }
-      this.opts.log.info(`llama-server 已停止 endpoint=${this.opts.name}`);
+      });
+      if (exited) this.opts.log.info(`llama-server 已停止 endpoint=${this.opts.name}`);
+      else this.opts.log.warn(`llama-server 3 秒内没有退出 endpoint=${this.opts.name} pid=${proc.pid}`);
     }
   }
 
