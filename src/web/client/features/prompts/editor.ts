@@ -59,7 +59,7 @@ const blockHeaders = Facet.define<boolean, boolean>({ combine: (values) => value
 export const VARIABLE_DRAG_TYPE = 'application/x-cortico-prompt-variable';
 
 export function references(text: string): Array<{ name: string; from: number; to: number; token: string; fallback?: string }> {
-  return [...text.matchAll(/\{\{\s*([\w.]+)\s*(?:\|([^}]*))?\}\}/g)].map((m) => ({
+  return [...text.matchAll(/\{\{\s*([\w.-]+)\s*(?:\|([^}]*))?\}\}/g)].map((m) => ({
     name: m[1], from: m.index!, to: m.index! + m[0].length, token: m[0], fallback: m[2]?.trim(),
   }));
 }

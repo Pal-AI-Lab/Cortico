@@ -10,6 +10,12 @@ describe('renderTemplate', () => {
     })).toBe('你在QQ上。\n\n下面是你正在参与的会话:\n- 群「摸鱼群」(群号12345)\n你的QQ号是99。');
   });
 
+  it('名字可以带连字符:World id 带连字符时直接当命名空间', () => {
+    const tpl = '{{world-operator.catalog}}\n{{world-operator.note | (空)}}';
+    expect(renderTemplate(tpl, { 'world-operator.catalog': '目录', 'world-operator.note': '' })).toBe('目录\n(空)');
+    expect(templateVarNames(tpl)).toEqual(['world-operator.catalog', 'world-operator.note']);
+  });
+
   it('值带换行就是多行块,不做缩进跟随', () => {
     const out = renderTemplate('- {{list}}', { list: 'a\nb\nc' });
     expect(out).toBe('- a\nb\nc'); // 后两行不补 "- "

@@ -134,7 +134,8 @@ WebUI 的未激活卡片显示理由。激活或重启期间读取失败而卸�
 每个 World 一份 `ENV_PROMPT.md` 模板,三层覆盖:`src/worlds/<id>/ENV_PROMPT.md` ←
 `bots/<名>/worlds/<id>/ENV_PROMPT.md` ← `<部署>/worlds/<id>/ENV_PROMPT.md`,后一层整份替换。
 Persona 的段模板用 `{{world.id}}` 与 `{{world.envPrompt}}` 嵌入,前缀总装模板用
-`{{worlds.envPrompts}}`。模板语法只有三条(`src/core/template.ts`)。
+`{{worlds.envPrompts}}`。模板语法只有三条(`src/core/template.ts`)。占位符名字由字母、数字、
+下划线、点和连字符组成;含其他字符的 `{{…}}` 不算占位符,原样进前缀。
 
 环境提示词说明使用时机、跨工具协作和操作约束。工具 `description` 说明该工具的参数、行为与回执。
 两处不重复。

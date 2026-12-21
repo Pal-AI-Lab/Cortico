@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { undo, redo } from '@codemirror/commands';
-import { createPrefixEditor } from '../../src/web/client/features/prompts/editor.ts';
+import { templateVarNames } from '../../src/core/template.ts';
+import { createPrefixEditor, references } from '../../src/web/client/features/prompts/editor.ts';
 
 type Any = any;
 /** 查询结果按 Any 用:测试里节点必在,缺了就让断言或调用直接失败。 */
@@ -22,6 +23,13 @@ function mount(blocks: Any) {
   return { editor, changes };
 }
 afterEach(() => { for (const editor of mounted.splice(0)) editor.dispose(); document.body.replaceChildren(); });
+
+describe('references', () => {
+  it('recognizes the same placeholder names as the renderer, hyphens included', () => {
+    const tpl = '{{world-operator.catalog}}{{x | fallback}}';
+    expect(references(tpl).map((r) => r.name)).toEqual(templateVarNames(tpl));
+  });
+});
 
 describe('continuous prompt document', () => {
   it('folds presentation without changing template text, including CRLF and empty sources', () => {
