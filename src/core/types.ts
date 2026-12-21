@@ -829,7 +829,7 @@ export interface WorldPanelDecl {
 
 /** 提示词模板占位符；WebUI 展示声明及当前展开值。 */
 export interface PromptVarDecl {
-  /** 包含命名空间的占位符名称。 */
+  /** 包含命名空间的占位符名称,由字母、数字、下划线、点和连字符组成。 */
   name: string;
   /** 占位符对应的运行时内容。 */
   description: string;

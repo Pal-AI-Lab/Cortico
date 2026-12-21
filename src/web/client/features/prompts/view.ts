@@ -50,7 +50,7 @@ export interface PromptsView {
 export function usedVarNames(template: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
-  for (const m of template.matchAll(/\{\{\s*([\w.]+)\s*(?:\|[^}]*)?\}\}/g)) {
+  for (const m of template.matchAll(/\{\{\s*([\w.-]+)\s*(?:\|[^}]*)?\}\}/g)) {
     if (!seen.has(m[1])) { seen.add(m[1]); names.push(m[1]); }
   }
   return names;
