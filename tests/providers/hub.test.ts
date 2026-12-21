@@ -73,6 +73,14 @@ it('saves a connection without a model as needing setup', () => {
   expect(hub.list('en').providers.find(p => p.name === 'Connection')!.readiness.state).toBe('ready');
   expect(existsSync(join(root, 'Connection'))).toBe(true);
 });
+it('refuses to clear the model of an endpoint a deployment uses', () => {
+  const { hub, root } = fixture();
+  const saved = hub.save(null, { name: 'Connection', entry, secretValue: 'test-key' }, 'en');
+  hub.activate('Connection', 'en');
+  const cleared = { ...entry, spec: { model: ' ', thinking: false } };
+  expect(() => hub.save('Connection', { name: 'Connection', entry: cleared, expectedRevision: saved.revision }, 'en')).toThrow('Model is required');
+  expect(JSON.parse(readFileSync(join(root, 'Connection', 'config.json'), 'utf8')).spec.model).toBe(entry.spec.model);
+});
 it('derives a distinct default secret variable name from each endpoint name', () => {
   const { hub, root } = fixture();
   hub.save(null, { name: 'Alpha', entry, secretValue: 'alpha-key' }, 'en');

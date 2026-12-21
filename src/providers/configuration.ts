@@ -15,7 +15,7 @@ export function validateSpec(
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error(S.profileObject);
   const spec = value as ModelSpec;
-  // an empty model is saved and leaves the endpoint needing setup
+  // an empty model leaves the endpoint needing setup; the hub refuses it for an endpoint in use
   if (typeof spec.model !== 'string') throw new Error(S.modelString);
   if (typeof spec.thinking !== 'boolean') throw new Error(S.thinkingBoolean);
   if (module.reasoningTiers.length) {

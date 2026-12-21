@@ -62,6 +62,7 @@ provider 模块不预设任何模型名;端点
 `serviceTier`、`temperature`、`maxTokens`、`contextWindow`、`maxRetryAfterMs`、`pricing`)、模块自己的字段
 (`{ option: 'protocol' }` 即 `options.protocol`)、模块自己的面板(`panels` 里的 id)或组内小标题。
 没放进 layout 的框架字段不显示,也不是保存的必需项:没有地址的端点保存时取模块的 `defaultBaseUrl`。
+没选模型的端点可以保存,状态是待配置;有部署正在使用的端点必须有模型。
 `/api/provider-modules` 把 layout 随模块列出,认不出的条目去掉。WebUI 的编辑页按 layout 画。
 
 没写 layout 的模块按 `panels` 里的编辑页块解释,每块代表一组字段(`BLOCK_FIELDS`,同在 `webui-protocol.ts`):
