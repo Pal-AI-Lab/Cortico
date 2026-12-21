@@ -86,7 +86,7 @@ export default {
       start: () => (llamacppOptions(current()).autoStart === true ? runtime.start() : Promise.resolve(undefined)),
       stop: async () => {
         catalog.stop();
-        await runtime.stop();
+        await runtime.shutdown();
       },
       client: new AttachmentFallback(new LlamaCppProvider({
         baseUrl: entry.baseUrl,

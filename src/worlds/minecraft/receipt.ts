@@ -5,7 +5,7 @@
  * 判据在各技能族,这里只负责措辞。
  */
 import type { Bot } from 'mineflayer';
-import { zhDimension, zhEntity, zhName } from './names.ts';
+import { zhDimension, zhEntity, zhName, zhThing } from './names.ts';
 import { INVENTORY_SLOTS } from './inventory.ts';
 import { DIRECTION_ZH, GEAR_SLOT_ZH, narrateInventory, type ItemStack } from './terrain.ts';
 import { SkillBlocked } from './skill-context.ts';
@@ -192,12 +192,6 @@ export const LABEL_SPOTS = 3;
 /** 锚点序列进任务描述的样子:她写的原样;解析成哪一格由执行回执报 */
 export function anchorsText(anchors: readonly Anchor[]): string {
   return anchors.map((a) => `(${a.join(',')})`).join('→');
-}
-
-/** 方块/物品名优先,实体名兜底:find 的 target 两类都收 */
-export function zhThing(name: string): string {
-  const asItem = zhName(name);
-  return asItem !== name ? asItem : zhEntity(name);
 }
 
 /**

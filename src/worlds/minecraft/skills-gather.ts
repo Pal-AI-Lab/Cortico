@@ -17,7 +17,7 @@ import {
   INVENTORY_SLOTS, PICKUP_SETTLE_MS, dropNamesOf, invCount, invGains, invSnapshot,
 } from './inventory.ts';
 import { Upkeep, pushPocketLine, standableCell } from './placement.ts';
-import { zhEntity, zhName } from './names.ts';
+import { zhEntity, zhName, zhThing } from './names.ts';
 import { metaOf } from './entity-facts.ts';
 import { equipToolFor, harvestFact, miningToolPlan } from './tools.ts';
 import { bestWeapon } from './melee.ts';
@@ -31,7 +31,7 @@ import {
 import {
   FIND_STATIC_MAX, PROBE_WHERE_SHOWN, UNTIL_CATEGORIES, UNTIL_CATEGORY_DOC, type SkillCall,
 } from './skills.ts';
-import { compositionText, zhErrorText, zhThing } from './receipt.ts';
+import { compositionText, zhErrorText } from './receipt.ts';
 import { UNTIL_TRAVEL_RADIUS, type UntilHit, untilBlockIds, untilHit, untilUnknownNote } from './until.ts';
 import { PLAYER_SLOTS } from './precheck.ts';
 import pathfinderPkg from 'mineflayer-pathfinder';

@@ -58,6 +58,7 @@ effort 收任意非空串)、`serviceTiers`、`create(name, entry, host)`。可�
 `compatibilityDomain` = sha256(kind + baseUrl + `compatibilityKey()`));实例没有声明 `handlesRefusedAttachments` 时,
 client 外再套一层 `AttachmentFallback`,每个实例一份,随实例重建。Responses 历史推理仅在实例、
 模块、兼容域与模型均匹配时回传。`invalidate()` 清除缓存,WebUI 保存端点后调用;`.env` 变更经缓存键在下一次解析生效。
+端点的共享资源在缓存失效后仍可运行。关机时，`stopAll()` 调用每个模块、每个端点最近一次注册的 `stop()`。
 
 ## 配置形状
 

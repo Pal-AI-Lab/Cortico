@@ -11,8 +11,8 @@ import { BLOCK_FACES, cellOnFace, type BlockFace, type Cell } from './geometry.t
 import {
   AIR_NAMES, LIQUIDS, blockAtCell, blockProp, cellText, dimensionOf, feetOf, resolveAt,
 } from './cell-facts.ts';
-import { zhDimension, zhEntity, zhName } from './names.ts';
-import { SIGN_RE, contentsText, signLinesText, zhThing } from './receipt.ts';
+import { zhDimension, zhEntity, zhName, zhThing } from './names.ts';
+import { SIGN_RE, contentsText, signLinesText } from './receipt.ts';
 import { Aborted, SkillBlocked, SkillNoop, checkAbort, sleep, type SkillContext } from './skill-context.ts';
 import {
   FEED_ITEMS, TAME_ITEMS, dyeColorOf, isKnownTarget, readHorseTamed, readSaddled, readSheepColor,

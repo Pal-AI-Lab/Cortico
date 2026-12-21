@@ -23,6 +23,29 @@ describe('Provider module discovery', () => {
     expect(providerModules.map(module => module.id)).toEqual(['llamacpp', 'openai-responses-compat']);
   });
 
+  it('端点缓存失效后关机仍关闭共享资源，每个端点只关一次', async () => {
+    const module: ProviderModule = {
+      id: 'probe', title: 'Probe', reasoningTiers: [], serviceTiers: [],
+      create: (_name, _entry, host) => {
+        const service = host.resource!('service', () => ({ stops: 0 }));
+        return { client: null as never, control: service, stop: async () => { service.stops++; } };
+      },
+    };
+    const entry = { kind: module.id, baseUrl: 'https://probe.test' };
+    const registry = new ProviderRegistry(() => ({ local: entry }), {
+      stateRoot: join(tmpdir(), 'unused-provider-state'), readBlob: () => null,
+      keepThinking: () => true, log: nullLogger(),
+    }, [module]);
+    const first = registry.resolve('local');
+    registry.invalidate('local');
+    const next = registry.resolve('local');
+    expect(next).not.toBe(first);
+    expect(next.control).toBe(first.control);
+    registry.invalidate('local');
+    await registry.stopAll();
+    expect(first.control).toEqual({ stops: 1 });
+  });
+
   it('discovers an added module by directory and rejects a mismatched namespace', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cortico-provider-discovery-'));
     try {

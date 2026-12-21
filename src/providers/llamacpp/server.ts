@@ -161,7 +161,7 @@ export class LlamaServerManager {
       proc = spawn(launch.command, launch.args, {
         cwd: launch.cwd,
         env: launch.env,
-        stdio: ['ignore', 'ignore', 'pipe'],
+        stdio: [launch.args.includes('--exit-on-stdin-eof') ? 'pipe' : 'ignore', 'ignore', 'pipe'],
         windowsHide: true,
       });
     } catch (error) {
@@ -187,35 +187,39 @@ export class LlamaServerManager {
       this.fail((S) => S.exited(code, tail));
     });
     this.opts.log.info(`llama-server 启动中 endpoint=${this.opts.name} pid=${proc.pid} ${this.opts.baseUrl}`);
-    this.beginHealthPolling();
+    this.beginHealthPolling(proc);
     return this.state(language);
   }
 
   async stop(language: Language = 'zh'): Promise<ServerState> {
+    await this.shutdown();
+    return this.state(language);
+  }
+
+  /** Application shutdown has no caller for a final /health probe. */
+  async shutdown(): Promise<void> {
     this.clearHealthTimer();
     this.phase = 'stopped';
     this.detail = null;
     const proc = this.proc;
     this.proc = null;
-    if (proc && proc.exitCode === null) {
-      proc.kill();
-      await new Promise<void>((resolve) => {
-        const force = setTimeout(() => {
-          try {
-            proc.kill('SIGKILL');
-          } catch {
-            /* already gone */
-          }
-          resolve();
-        }, 3_000);
+    if (proc?.pid && proc.exitCode === null && proc.signalCode === null) {
+      const exited = await new Promise<boolean>((resolve) => {
+        // Within the three-second LLM shutdown step: a launcher given EOF has 500 ms left after it is killed.
+        const force = setTimeout(() => proc.kill('SIGKILL'), proc.stdin ? 2_500 : 3_000);
+        // A process the system refuses to end emits no exit, and later starts and stops queue behind this one.
+        const giveUp = setTimeout(() => resolve(false), 3_000);
         proc.once('exit', () => {
           clearTimeout(force);
-          resolve();
+          clearTimeout(giveUp);
+          resolve(true);
         });
+        if (proc.stdin) proc.stdin.end();
+        else proc.kill();
       });
-      this.opts.log.info(`llama-server 已停止 endpoint=${this.opts.name}`);
+      if (exited) this.opts.log.info(`llama-server 已停止 endpoint=${this.opts.name}`);
+      else this.opts.log.warn(`llama-server 3 秒内没有退出 endpoint=${this.opts.name} pid=${proc.pid}`);
     }
-    return this.state(language);
   }
 
   async probe(): Promise<boolean> {
@@ -243,7 +247,7 @@ export class LlamaServerManager {
     return { command: exe, args: launchArgs(this.opts, endpoint.host, endpoint.port), cwd: this.opts.runtimeDir, env };
   }
 
-  private beginHealthPolling(): void {
+  private beginHealthPolling(proc: ChildProcess): void {
     this.clearHealthTimer();
     const interval = this.opts.healthIntervalMs ?? 1_000;
     const deadline = Date.now() + (this.opts.healthTimeoutMs ?? 120_000);
@@ -252,7 +256,9 @@ export class LlamaServerManager {
         this.clearHealthTimer();
         return;
       }
-      if (await this.probe()) {
+      const ready = await this.probe();
+      if (this.proc !== proc || this.phase !== 'starting') return;
+      if (ready) {
         this.phase = 'running';
         this.detail = null;
         this.clearHealthTimer();

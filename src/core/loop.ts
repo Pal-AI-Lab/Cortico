@@ -523,10 +523,10 @@ export class MainLoop {
   private readonly warnedUntagged = new Set<string>();
 
   /**
-   * 按当前可见性重建工具表并记录所用 World 集合；重启恢复前缀时也执行。
+   * 按当前可见性重建工具表并记录所用 World 集合；重启恢复前缀、撤回挂载时也执行。
    * 先逐个读取 World 的 `tools()`,抛错的经 onWorldFailed 移出挂载表,Persona 组工具表时已看不到它。
    */
-  private bindWorlds(): { visible: World[]; failed: boolean } {
+  bindWorlds(): { visible: World[]; failed: boolean } {
     const { worlds } = this.d;
     const toolNames = new Map<World, string[]>();
     let failed = false;
@@ -1917,7 +1917,10 @@ export class MainLoop {
   private async flushBoundaryMaintenance(): Promise<boolean> {
     if (this.releaseAtBoundary.length === 0) return false;
     this.releaseBoundary();
-    await Promise.all([this.prefixReloadPromise, this.clearSessionPromise]);
+    // 发起方从自己拿到的 promise 收到错误;这里只等它们结束,主循环沿用原来的 session
+    const [reload, clear] = await Promise.allSettled([this.prefixReloadPromise, this.clearSessionPromise]);
+    if (reload.status === 'rejected') this.d.log.error('批末重建 system 前缀失败,沿用旧前缀', { err: reload.reason });
+    if (clear.status === 'rejected') this.d.log.error('批末清空 session 失败,session 未清空', { err: clear.reason });
     return true;
   }
 
