@@ -48,7 +48,7 @@ Persona 自己的段(如 CortiV 的 `context.maxTokens`、`context.firstTurn`、
 
 每个可调项在所属模块的 `ConfigGroup` 中声明为 JSON Schema 属性,键使用点分路径。
 WebUI 按 schema 渲染表单。owner 是 `core`、`persona`、`world:<id>` 或 `provider:<kind>`。
-支持的类型:integer、number、boolean、string(可 enum)、二元数组;其余降级为只读。扩展键:
+支持的类型:integer、number、boolean、string(可 enum)、二元数组;其余降级为只读。`default` 是未设置时实际生效的取值,前端用它显示没设过的项,不写进配置。扩展键:
 
 | 键 | 作用 |
 |---|---|

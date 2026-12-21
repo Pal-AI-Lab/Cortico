@@ -287,13 +287,14 @@ describe('Provider 密钥、模型名与探测', () => {
     reply = () => new Response('<html>ok</html>', { status: 200 });
     expect(await hintOf()).toBe(S.probeIncompatible);
   });
-  it('模型名是自由字串:目录外、带斜杠冒号日期的名字照样存下,只有空名被拒', () => {
+  it('模型名是自由字串:目录外、带斜杠冒号日期的名字照样存下,空名存成空串', () => {
     const { cfg, settings, endpoint } = fixture();
     for (const model of ['vendor/brand-new:2027-preview', 'deepseek-v4-flash', '  padded-name  ']) {
       settings.save('local', { ...cfg.providers.local, spec: { model, thinking: false }, pricing: [] });
       expect(endpoint('local').spec.model).toBe(model.trim());
     }
-    expect(() => settings.save('local', { ...cfg.providers.local, spec: { model: '   ', thinking: false }, pricing: [] })).toThrow('模型名');
-    expect(endpoint('local').spec.model).toBe('padded-name');
+    settings.save('local', { ...cfg.providers.local, spec: { model: '   ', thinking: false }, pricing: [] });
+    expect(endpoint('local').spec.model).toBe('');
+    expect(() => settings.save('local', { ...cfg.providers.local, spec: { model: 7, thinking: false } as never, pricing: [] })).toThrow('模型名');
   });
 });

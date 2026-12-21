@@ -26,7 +26,7 @@ import { responseRequest } from '../../protocol/open-responses/context-helpers.t
 import { record } from '../../protocol/open-responses/context.ts';
 import { ResponseProtocolError } from '../../protocol/open-responses/stream.ts';
 import { text } from './strings.ts';
-import { PROBE_MAX_OUTPUT_TOKENS, type ProviderWebUiHost } from './types.ts';
+import { PROBE_MAX_OUTPUT_TOKENS, type ConnectionLayoutGroup, type ProviderWebUiHost } from './types.ts';
 import { connectionBlocks, connectionGroup } from './config.ts';
 
 /** Where the OpenAI error code `unsupported_country_region_territory` sends the reader. */
@@ -236,10 +236,16 @@ export class ProviderSettings {
     );
   }
 
-  private contribute(module: ProviderModule, language: Language): WebUiPageContribution {
+  /** The module's own layout of the endpoint editor, its titles in `language`; none for a module laid out by its blocks. */
+  layout(kind: string, language: Language = 'zh'): readonly ConnectionLayoutGroup[] | undefined {
+    const module = this.modules.find((module) => module.id === kind);
+    if (!module?.webUi) return undefined;
+    return module.webUi(this.host(module, language)).layout;
+  }
+
+  private host(module: ProviderModule, language: Language): ProviderWebUiHost {
     const S = text(language);
-    const entries = this.entries(module);
-    const host: ProviderWebUiHost = {
+    return {
       language,
       entries: () => this.entries(module),
       instance: (name) => {
@@ -252,7 +258,12 @@ export class ProviderSettings {
         this.save(name, entry, language);
       },
     };
-    const extra = module.webUi?.(host) ?? {};
+  }
+
+  private contribute(module: ProviderModule, language: Language): WebUiPageContribution {
+    const S = text(language);
+    const entries = this.entries(module);
+    const { layout: _layout, ...extra } = module.webUi?.(this.host(module, language)) ?? {};
     // A module that places none of the editor's blocks gets the default order, its own sections between model and pricing.
     const declared = extra.panels ?? [];
     const blocks = connectionBlocks(language);

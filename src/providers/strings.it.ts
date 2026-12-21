@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: 'La configurazione del modello deve essere un oggetto',
-  modelRequired: 'Il nome del modello non può essere vuoto',
+  modelString: 'Il nome del modello deve essere una stringa',
   thinkingBoolean: "L'interruttore del ragionamento deve essere un booleano",
   tierUnsupported: (title: string) => `${title} non supporta questo livello di ragionamento`,
   effortString: 'Lo sforzo di ragionamento deve essere una stringa non vuota',
@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: 'I prezzi per livello di servizio devono essere un oggetto',
   tierNameRequired: 'Il nome del livello di servizio non può essere vuoto',
   tierRules: 'I prezzi per livello di servizio richiedono un oggetto di regole',
-  timeWindowsUnsupported: "La tariffazione per fascia oraria è dichiarata da un'estensione del provider nella tariffa del suo modulo; i prezzi dell'endpoint non accettano timeWindows",
+  windowsArray: 'timeWindows deve essere un array',
+  windowClock: 'Inizio e fine di una fascia oraria si scrivono HH:MM',
+  windowTimezone: 'Il fuso di una fascia oraria non è un nome di fuso IANA valido',
+  windowWeekdays: 'I giorni di una fascia oraria sono interi da 1 a 7',
+  windowDates: 'Le date escluse di una fascia si scrivono AAAA-MM-GG',
   noModel: 'Nessun modello selezionato',
   noSecret: (name: string) => `Secret ${name} mancante`,
 };

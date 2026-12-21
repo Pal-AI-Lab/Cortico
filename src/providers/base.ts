@@ -6,9 +6,8 @@ import type {
   ModelSpec,
   ConfigGroup,
 } from '../core/types.ts';
-import type { WebUiPageContribution } from '../web/shared/webui-protocol.ts';
 import type { Language } from '../core/language.ts';
-import type { ProviderWebUiHost } from './webui/types.ts';
+import type { ProviderWebUi, ProviderWebUiHost } from './webui/types.ts';
 import type { PriceDefinition, QuoteTime } from './pricebook.ts';
 import type { Request } from '../protocol/open-responses/index.ts';
 import type { ContextRecord } from '../protocol/open-responses/context.ts';
@@ -134,8 +133,14 @@ export interface ProviderModule {
   validateModel?(entry: LLMProviderEntry, spec: ModelSpec): void;
   accepts?(entry: LLMProviderEntry, spec: ModelSpec, mime: string): boolean;
   config?(name: string, entry: LLMProviderEntry, language: Language): ConfigGroup[];
-  webUi?(host: ProviderWebUiHost): Partial<WebUiPageContribution>;
+  webUi?(host: ProviderWebUiHost): ProviderWebUi;
   prices?(entry: LLMProviderEntry, request: Request, at: QuoteTime): readonly PriceDefinition[];
+  /**
+   * The endpoint is being deleted; `stateDir` still holds its files. For releasing what lives outside
+   * the directory, such as revoking a signed-in account's token. A rejection does not stop the deletion.
+   * Leaves the directory's `config.json` and `.env` as they are: the deletion is refused when they changed meanwhile.
+   */
+  onDelete?(name: string, entry: LLMProviderEntry, stateDir: string): Promise<void>;
   /**
    * Estimate tokens for records not yet covered by upstream usage.
    * Absent: Core uses its character-ratio estimate.

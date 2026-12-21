@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   profileObject: '模型設定必須是物件',
-  modelRequired: '模型名稱不能為空',
+  modelString: '模型名稱必須是字串',
   thinkingBoolean: '推理開關必須是布林值',
   tierUnsupported: (title: string) => `${title} 不支援該推理檔位`,
   effortString: '推理強度必須是非空字串',
@@ -33,7 +33,11 @@ export const text: Partial<typeof en> = {
   tiersObject: '服務檔報價必須是物件',
   tierNameRequired: '服務檔名稱不能為空',
   tierRules: '服務檔報價需要規則物件',
-  timeWindowsUnsupported: '分時段價目由 provider 擴充功能在模組價目裡宣告,端點價目不接受 timeWindows',
+  windowsArray: 'timeWindows 必須是陣列',
+  windowClock: '時段的起訖時間要寫成 HH:MM',
+  windowTimezone: '時段的時區不是有效的 IANA 時區名稱',
+  windowWeekdays: '時段的星期幾要寫成 1 到 7 的整數',
+  windowDates: '時段的排除日期要寫成 YYYY-MM-DD',
   noModel: '未選模型',
   noSecret: (name: string) => `缺少金鑰 ${name}`,
 };

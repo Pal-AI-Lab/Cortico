@@ -250,6 +250,44 @@ WebUI 面板可选。自定义面板的 `src/webui/client.ts` 默认导出 `{ pa
 的页,`#/provider/llm:*` 会被换成 `#/providers`),模块面板只在端点编辑页露面,排法见
 [providers.md](providers.md) 的「WebUI」一节;`ctx.scope.instance` 是端点名。
 
+### 编辑页布局
+
+编辑页上显示哪些字段、分几组、按什么顺序,由 `webUi(host)` 返回的 `layout` 决定;不写 `layout`
+的模块按 `panels` 里的四个编辑页块排(见 [providers.md](providers.md))。`layout` 是分组的列表,
+每组 `{ id, title, defaultOpen?, items }`:`id` 只用 `[a-z0-9-]`、在本 layout 里唯一,编辑页按它
+记住折叠状态;`title` 用 `host.language` 的文字;`defaultOpen: false` 表示初始收起。`items` 的每一项是
+下面四种之一:
+
+| 条目 | 放的是 | 来源 |
+|---|---|---|
+| `{ field: 'model' }` | 框架字段,`CONNECTION_FIELDS` 之一 | 框架决定存法、校验与控件 |
+| `{ option: 'protocol' }` | 模块字段 `options.protocol` | `config()` 里的声明决定控件、默认值与说明 |
+| `{ panel: 'account' }` | 模块面板 | 同时要列在 `panels` 里,并由浏览器包提供 |
+| `{ caption: '密钥' }` | 组内小标题 | 只显示文字 |
+
+框架字段是可选的:没放进 layout 的不显示,保存时也不要求。按端点实际需要用户填什么来选:地址固定的
+不放 `baseUrl`(保存时取 `defaultBaseUrl`);用账号登录的不放 `key`,改放自己的登录面板;没声明
+`reasoningTiers` / `serviceTiers` 的不放 `reasoning` / `serviceTier`。框架以后新增的字段不会自动出现在
+写了 layout 的模块里,要用就加进来。
+
+一个 API Key 端点的例子:协议选项放在地址旁边,生成参数与密钥变量名收进默认收起的高级组:
+
+```ts
+layout: [
+  { id: 'connection', title: t.connection, items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] },
+  { id: 'model', title: t.model, items: [{ field: 'model' }, { field: 'reasoning' }, { field: 'serviceTier' }, { field: 'multimodal' }] },
+  { id: 'pricing', title: t.pricing, defaultOpen: false, items: [{ field: 'pricing' }] },
+  { id: 'advanced', title: t.advanced, defaultOpen: false, items: [
+    { caption: t.generation }, { field: 'temperature' }, { field: 'maxTokens' }, { field: 'contextWindow' },
+    { caption: t.key }, { field: 'secret' },
+  ] },
+],
+```
+
+服务端把 layout 随 `/api/provider-modules` 下发前会去掉放不下的部分:不是框架字段的 `field`、
+`panels` 里没有的 `panel`、四种以外的条目,以及 id 不合规、缺标题、缺 `items` 或 id 重复的组。
+`pnpm check:extension` 把去掉的每一处连同原因列成警告,也指出 `config()` 没声明的 `option`。
+
 端点编辑是事务化的:改动随手暂存在浏览器,保存时整条写入,面板经 `ctx.setConfig` 改的配置也只进暂存。
 `ctx.invoke` 把浏览器手上这份条目一起交给服务端,与磁盘上的一致就用真实例、`host.editing` 为假,
 不一致就按这份草稿临时构造一个预览实例、`host.editing` 为真,`host.save` 写回的是草稿而不是磁盘。
@@ -312,7 +350,7 @@ pnpm check:extension <包目录>
 检查会读取 manifest、导入入口、按 kind 核对默认导出结构与 id 能否组成合法的 WebUI 页 id、确认面板产物存在,随后验证构造与声明接口:
 World 在假部署(默认配置、无密钥)下调用 `create()`、`tools()`、`envPromptVars()`、
 `webUi(language)`,检查工具名与 Core 保留名及内建 World 的冲突;provider 按假端点调用
-`create()`;bot 按假部署调用 `build()`。检查不调用 `start()`,不验证真实服务运行。输出只有英文。
+`create()`、`config()`、`webUi()`,`layout` 里会被去掉的条目列为警告;bot 按假部署调用 `build()`。检查不调用 `start()`,不验证真实服务运行。输出只有英文。
 装配层会为未启用的 World 创建实例,因此所有 World 都必须能以默认配置构造。
 
 最后两段只提示,不计入失败。「Tags」按「市场的官方索引」的两处来源读索引仓 main 上的 `index.json`,不带令牌;环境变量

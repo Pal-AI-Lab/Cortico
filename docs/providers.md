@@ -49,6 +49,27 @@ provider 模块不预设任何模型名;端点
 连接→模型→思维链→计价→协议,`llamacpp` 是服务地址→运行时→模型→模型与生成→计价→协议。
 每个段落可折叠,面板声明的 `defaultOpen` 是初始状态,省略时展开;操作员折叠或展开后,浏览器按段落 id
 记住,所有端点共用。`connectionBlocks` 里计价与协议默认收起。
+
+模块也可以在 `webUi()` 的返回值里写 `layout`(`webui/types.ts` 的 `ConnectionLayoutGroup`),
+自己定字段放在哪:有哪些组、组名(WebUI 语言)、每组依次放哪些条目。条目是框架字段
+(`CONNECTION_FIELDS`:`baseUrl`、`key`、`secret`、`multimodal`、`model`、`reasoning`、
+`serviceTier`、`temperature`、`maxTokens`、`contextWindow`、`pricing`)、模块自己的字段
+(`{ option: 'protocol' }` 即 `options.protocol`)、模块自己的面板(`panels` 里的 id)或组内小标题。
+没放进 layout 的框架字段不显示,也不是保存的必需项:没有地址的端点保存时取模块的 `defaultBaseUrl`。
+没选模型的端点可以保存,状态是待配置;有部署正在使用的端点必须有模型。
+`/api/provider-modules` 把 layout 随模块列出,认不出的条目去掉。Cortico 自带的 WebUI 不读 layout,
+照 `panels` 画。
+
+没写 layout 的模块按 `panels` 里的编辑页块解释,每块代表一组字段(`webui/config.ts` 的 `BLOCK_FIELDS`):
+
+| 块 | 字段 |
+|---|---|
+| `connection-endpoint` | 地址、Key |
+| `connection-model` | 模型、推理、服务档位、接受图片、温度、最大输出、上下文上限 |
+| `connection-pricing` | 报价 |
+| `connection-protocol` | 密钥环境变量名、模块自己的协议字段 |
+
+`connectionBlocks` 给的标题是建议,编辑器可以用自己的。
 面板的 `setConfig` 同样只进暂存;运行时启停、安装与拉取模型要求端点已保存。「测试连接」与
 「获取模型列表」按编辑页当前内容(含刚输入的 API Key)发请求,不写盘,不参与可用性判断。
 连接测试与正式生成一样使用流式请求；响应中的错误或流提前中断会报告为失败。
@@ -173,8 +194,8 @@ fork 与探测请求不受影响。部署配置 `cancelRetryWaitOnProviderSwitch
 都不命中用窗口外的那张表;窗口随价目写进快照,重算历史流水得到同一结果。窗口的时区、时刻、星期
 或日期读不出来时,这次调用的金额记为未知。
 
-内建 provider 不带分时段价目,端点的 `pricing` 也不接受 `timeWindows`:按时段计费由 provider
-扩展在自己的模块价目里声明。
+内建 provider 不带分时段价目。模块价目和端点的 `pricing` 都可以带 `timeWindows`;端点写入时
+校验窗口的时刻、时区、星期和日期,读不出来的拒绝保存。
 
 ## 添加 Provider
 

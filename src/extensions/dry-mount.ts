@@ -18,6 +18,7 @@ import { LANGUAGES, type Language } from '../core/language.ts';
 import type { BotDefinition } from '../bot.ts';
 import type { WorldContext, WorldDefinition, WorldSection } from '../world.ts';
 import type { ProviderModule } from '../providers/base.ts';
+import { readLayout } from '../providers/webui/layout.ts';
 
 export interface DryMountReport {
   ok: string[];
@@ -292,6 +293,8 @@ export function dryMountProvider(mod: ProviderModule, opts: ProviderDryMountOpti
     warnings.push(`create() threw with a fake endpoint entry (only kind and baseUrl): ${message(error)}. A real endpoint entry may differ, so this is not a failure.`);
   }
 
+  // the module's own fields the probe endpoint declares, by their path under `options.`
+  const options = new Set<string>();
   if (mod.config) {
     try {
       const groups = mod.config(PROBE_ENDPOINT, entry, language);
@@ -302,6 +305,8 @@ export function dryMountProvider(mod: ProviderModule, opts: ProviderDryMountOpti
           // 写回的三道闸都只按 `providers.<端点名>.` 过滤:段外的路径改不动,段内 options 之外的
           // 路径覆盖框架自己编辑的字段(baseUrl、secret、multimodal、spec)。两类都拦在这里。
           failures.push(...configPathProblems(group, `providers.${PROBE_ENDPOINT}.options.`));
+          for (const path of Object.keys(group.schema?.properties ?? {}))
+            if (path.startsWith(`providers.${PROBE_ENDPOINT}.options.`)) options.add(path.slice(`providers.${PROBE_ENDPOINT}.options.`.length));
         }
         ok.push(`config(): config groups: ${groups.length}.`);
       }
@@ -335,6 +340,16 @@ export function dryMountProvider(mod: ProviderModule, opts: ProviderDryMountOpti
         warnings.push(`webUi() declares panels (${panels.length}) but the manifest has no cortico.webUiClient; custom panels need a browser bundle.`);
       }
       ok.push(`webUi(): panels: ${panels.length}.`);
+      if (contribution.layout !== undefined) {
+        // the server drops what it cannot place; the author sees why here
+        const read = readLayout(contribution.layout, panels);
+        warnings.push(...read.problems);
+        for (const group of read.layout ?? []) for (const item of group.items) {
+          if ('option' in item && !options.has(item.option))
+            warnings.push(`layout group "${group.id}": option "${item.option}" is not declared by config() for an endpoint with only kind and baseUrl; the editor shows nothing for it unless config() declares options.${item.option} for the real endpoint.`);
+        }
+        if (read.layout) ok.push(`webUi(): layout: ${read.layout.length} groups.`);
+      }
     } catch (error) {
       failures.push(`webUi() threw: ${message(error)}`);
     }
