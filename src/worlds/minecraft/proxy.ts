@@ -106,7 +106,7 @@ export class MinecraftWorldProxy extends EngineProxy<MinecraftConfigSection, Eng
           path: CAMERA_NOTE_FILE,
         },
       ],
-      storage: minecraftStorageDecls(language).map((d) => this.storagePart(d, {
+      storage: minecraftStorageDecls(language).map((d) => this.storagePart(d, language, {
         stat: () => this.storageStatOffline(d.key),
         clear: () => this.storageClearOffline(d.key),
       })),
