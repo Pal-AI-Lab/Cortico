@@ -1,4 +1,5 @@
 /** 引擎代理测试用的 World:每个成员的应答都带着它是在哪个实例上、读到了什么。 */
+import { appendFileSync } from 'node:fs';
 import type { CandidateProjector, ToolCallContext, World, WorldHost } from '../../../src/core/types.ts';
 import type { WorldContext, WorldSection } from '../../../src/world.ts';
 
@@ -47,6 +48,11 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
         return 'asked';
       }),
       tool('probe_crash', async () => process.exit(1)),
+      tool('probe_throw_later', async () => {
+        setTimeout(() => { throw new Error('probe uncaught'); }, 10);
+        return 'armed';
+      }),
+      tool('probe_pid', async () => String(process.pid)),
       tool('probe_undeclared_secret', async () => ctx.secret('PROBE_OTHER')),
       // 构造时定下的声明:主进程实例和子进程里的实例各按自己创建时的配置决定有没有这条。
       ...(bornWith === 'extra-tool' ? [tool('probe_extra', async () => where())] : []),
@@ -102,7 +108,14 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
     },
     stop: async () => {
       started = false;
-      if (ctx.cfg.greeting === 'stop-fails') throw new Error('probe stop failed');
+      const mode = ctx.cfg.greeting;
+      if (mode === 'stop-fails') throw new Error('probe stop failed');
+      if (mode === 'stop-hangs') await new Promise<void>(() => { setInterval(() => undefined, 1000); });
+      if (mode === 'stop-throws') setTimeout(() => { throw new Error('late socket error'); }, 50);
+      // 停止时还有一条没等到回执的事件
+      if (mode.startsWith('stop-log:')) await host!.pushEvent({ type: 'probe.last', ts, source: ctx.id, text: 'last' }).catch(() => undefined);
+      if (mode === 'stop-throws' || mode.startsWith('stop-log:')) await new Promise((resolve) => { setTimeout(resolve, 400); });
+      if (mode.startsWith('stop-log:')) appendFileSync(mode.slice('stop-log:'.length), 'stopped');
     },
   };
 }

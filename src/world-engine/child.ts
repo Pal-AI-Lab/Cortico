@@ -11,7 +11,7 @@ import type {
   ToolOutcome, World, WorldHost,
 } from '../core/types.ts';
 import {
-  blobsToIpc, withIpcBlobs,
+  blobsToIpc, EXIT_WAIT_MS, SHUTDOWN_TIMEOUT_MS, withIpcBlobs,
   type ChildToMain, type CognitionReply, type EngineInit, type EngineRequest, type EngineStatusDecl, type FactRead,
   type HostRequest, type IpcProjection, type IpcToolOutcome, type IpcToolReply, type MainToChild,
   type ModelFactsSnapshot, type ShutdownChecks, type StorageStat,
@@ -38,7 +38,7 @@ export interface EngineOptions<S, Init extends EngineInit<S>, W extends World, S
   state(world: W): State;
   /** 上报灯、徽标、链接时算哪几种界面语言。 */
   statusLanguages: readonly Language[];
-  /** 未捕获异常后等 `stop()` 的期限,到期强制退出;缺省一直等。 */
+  /** 未捕获异常后等 `stop()` 的期限,到期强制退出;缺省与代理等关机回执的期限相同,正常停止也只有这么久。 */
   fatalStopMs?: number;
   /** 推事件、推候选、取走待投事件等主进程回执的期限;缺省一直等。 */
   hostCallMs?: number;
@@ -105,7 +105,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
   options: EngineOptions<S, Init, W, State>,
 ): void {
   function send(msg: ChildToMain<State>): void {
-    process.send?.(msg);
+    if (process.connected) process.send?.(msg);
   }
 
   const log: Logger = createIpcLogger((note) => send({ t: 'note', note }), '');
@@ -115,6 +115,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
 
   /** `timeoutMs` 为 null 时不设期限。 */
   function hostRpc(req: HostRequest, timeoutMs: number | null = options.hostCallMs ?? null): Promise<unknown> {
+    if (!process.connected) return Promise.reject(new Error(`主进程已断开(${req.kind})`));
     const id = nextHostReqId++;
     return new Promise((resolve, reject) => {
       const timer = timeoutMs === null
@@ -281,6 +282,27 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     send({ t: 'note', note });
   }
 
+  /** World 只停一次:关机请求、主进程断开、未捕获异常先到的停它,后到的等同一次。 */
+  let stopping: Promise<W | null> | null = null;
+  function stopWorld(): Promise<W | null> {
+    stopping ??= (async () => {
+      if (statusTimer) clearInterval(statusTimer);
+      statusTimer = null;
+      const world = mod;
+      mod = null;
+      await world?.stop();
+      return world;
+    })();
+    return stopping;
+  }
+
+  /** 停完 World 退出,停不完到期也退出。推迟一拍:等同一次停止的关机请求先把回执发出去。 */
+  function exitAfterStop(code: number, limitMs: number): void {
+    const exit = (): void => { process.exit(code); };
+    setTimeout(exit, limitMs).unref?.();
+    void stopWorld().catch(() => undefined).finally(() => setImmediate(exit));
+  }
+
   async function handleRequest(req: EngineRequest<Init>): Promise<unknown> {
     if (req.kind === 'init') {
       if (mod) throw new Error('已经 init 过了');
@@ -294,13 +316,9 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
       return null;
     }
     if (req.kind === 'shutdown') {
-      if (statusTimer) clearInterval(statusTimer);
-      statusTimer = null;
-      const world = mod;
-      mod = null;
       // stop() 抛错时回执带着它的消息,进程照样退出。
       try {
-        await world?.stop();
+        const world = await stopWorld();
         return world ? shutdownChecks(world) : null;
       } finally {
         setImmediate(() => process.exit(0));
@@ -384,14 +402,26 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     }
   });
 
-  /** 父进程关闭时停止 World 及其管理的进程。 */
+  /**
+   * 父进程关闭时停止 World 及其管理的进程。在等主进程回执的请求不会再有结果,让它们失败,`stop()` 才走得完。
+   * 期限是正常关机时代理终止子进程之前等的总时长,等于 Core 给 World `stop()` 的 20 秒。
+   */
   process.on('disconnect', () => {
-    const m = mod;
-    if (!m) {
-      process.exit(0);
+    for (const [, p] of pendingHost) {
+      if (p.timer) clearTimeout(p.timer);
+      p.reject(new Error('主进程已断开'));
     }
-    void m.stop().finally(() => process.exit(0));
+    pendingHost.clear();
+    exitAfterStop(0, SHUTDOWN_TIMEOUT_MS + EXIT_WAIT_MS);
   });
+
+  /**
+   * 控制台按 Ctrl+C、终端关闭、systemd 停服务时,信号同时发给主进程和子进程。子进程不理会:
+   * 主进程的关机流程会发关机请求,主进程没了则有 `disconnect`。
+   */
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', ...(process.platform === 'win32' ? ['SIGBREAK'] : [])]) {
+    process.on(signal, () => undefined);
+  }
 
   /** 未处理的 Promise 拒绝只记录日志。 */
   process.on('unhandledRejection', (reason) => {
@@ -404,12 +434,7 @@ export function runEngine<S, Init extends EngineInit<S>, W extends World, State>
     log.emit('error', '引擎子进程未捕获异常', { event: 'uncaught-exception', err });
     if (dying) return;
     dying = true;
-    const m = mod;
-    mod = null;
-    if (!m) { process.exit(1); return; }
     log.emit('warn', '引擎子进程收尾中', { event: 'fatal-drain' });
-    const hard = options.fatalStopMs === undefined ? null : setTimeout(() => process.exit(1), options.fatalStopMs);
-    hard?.unref?.();
-    void m.stop().catch(() => undefined).finally(() => { if (hard) clearTimeout(hard); process.exit(1); });
+    exitAfterStop(1, options.fatalStopMs ?? SHUTDOWN_TIMEOUT_MS);
   });
 }

@@ -3,9 +3,15 @@
  * 探针的每个应答都带着它落在哪个实例上、读到了什么。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { EventEnvelope, ToolCallContext, ToolOutcome } from '../../src/core/types.ts';
 import { nullLogger } from '../../src/core/util.ts';
+import { childExecArgv } from '../../src/extensions/runtime.ts';
 import type { WorldContext } from '../../src/world.ts';
 import { ContextEngineProxy } from '../../src/world-engine/context-proxy.ts';
 import { FakeHost } from '../helpers/fake-host.ts';
@@ -186,6 +192,59 @@ describe('ContextEngineProxy', () => {
     expect(await s.call('probe_crash')).toMatchObject({ failed: true });
     await s.proxy.stop();
     expect(() => s.proxy.shutdownVerification!('en')).toThrow('Probe');
+  });
+
+  it('停止到一半子进程出未捕获异常:停止照样做完,核验结果带回来', async () => {
+    const s = setup();
+    s.cfg.greeting = 'stop-throws';
+    await s.proxy.start(new FakeHost());
+    await s.proxy.stop();
+    expect(s.proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=1');
+  });
+
+  it('停止到一半主进程没了:子进程把停止做完再退出', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cortico-engine-'));
+    const marker = join(dir, 'stopped');
+    const child = fork(ENTRY, [], { execArgv: childExecArgv(), stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+    try {
+      const { id, timezone, botName, botDir, packageDir, dataDir, repoRoot } = setup().ctx;
+      const cfg = { enabled: true, greeting: `stop-log:${marker}`, count: 1 };
+      child.send({ t: 'req', id: 1, req: { kind: 'init', init: { id, timezone, botName, botDir, packageDir, dataDir, repoRoot, cfg } } });
+      await once(child, 'message');
+      const pushed = new Promise<void>((resolve) => { child.on('message', (msg: { t: string }) => { if (msg.t === 'hreq') resolve(); }); });
+      child.send({ t: 'req', id: 2, req: { kind: 'shutdown' } });
+      await pushed;
+      child.disconnect();
+      await once(child, 'exit');
+      expect(existsSync(marker)).toBe(true);
+    } finally {
+      child.kill('SIGKILL');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('未捕获异常后 World 停不下来:到期退出,代理换上新的子进程', async () => {
+    const { cfg, call } = await started();
+    const before = await call('probe_pid');
+    cfg.greeting = 'stop-hangs';
+    await call('probe_throw_later');
+    // 停止已经卡住之后再改回来,换上的子进程才停得下来
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    cfg.greeting = 'hi';
+    await vi.waitFor(async () => {
+      const now = await call('probe_pid').catch(() => before);
+      expect(typeof now).toBe('string');
+      expect(now).not.toBe(before);
+    }, { timeout: 25_000, interval: 500 });
+  }, 30_000);
+
+  // Windows 上没法只给一个子进程发 Ctrl+C;kill() 在那里是直接终止
+  it.skipIf(process.platform === 'win32').each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)('子进程收到 %s 照常运行,停止仍由关机请求发起', async (signal) => {
+    const { proxy, call } = await started();
+    process.kill(Number(await call('probe_pid')), signal);
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    await proxy.stop();
+    expect(proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=1');
   });
 
   it('子进程不在时工具回失败回执,不抛错', async () => {
