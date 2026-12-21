@@ -17,7 +17,8 @@
 ```
 definition.ts / config.ts / world.ts  World 定义、配置段与 World 本体(事件面、工具面、
                  webUi 自报、世界变化节流、摄像机编排、PWSR 三张表)
-proxy.ts / engine-child.ts / engine-ipc.ts  主进程代理、引擎子进程与两者之间的协议
+proxy.ts / engine-child.ts / engine-ipc.ts  主进程代理、引擎子进程入口、初始化参数与上报数据的类型;
+                 进程管理与消息在 src/world-engine/
 
 连上去
 bridge.ts        mineflayer 连接/断线重连/prismarine-viewer 拉起
