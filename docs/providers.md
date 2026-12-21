@@ -116,6 +116,10 @@ session 记录不改，调用执行没有仍由回执说明。模块的 `detect`
   `<部署根>/models/llamacpp/`。启动参数在下一次启动时生效,面板会标出待生效。
   端点已有外部服务时不接管该进程。
 
+自备启动器支持在标准输入关闭时退出，且接受 `--exit-on-stdin-eof` 时，可将此标志填入附加参数。
+停止托管服务或退出 Cortico 时，提供方会关闭该进程的输入管道，等它清理并退出。
+2.5 秒后仍在运行就强制结束。附加参数会原样传给程序，普通 llama-server 无需添加此标志。
+
 模型段落调用 llama-server 的 `/models*` 接口。输入 HuggingFace 仓库 id 后，由服务器
 下载到缓存，面板从接口读取进度和状态。搜索框查 HuggingFace 上带 `gguf` 标签的仓库,站点与
 llama-server 拉取的同一个(`MODEL_ENDPOINT`,其次 `HF_ENDPOINT`,缺省 huggingface.co);点开一个仓库
