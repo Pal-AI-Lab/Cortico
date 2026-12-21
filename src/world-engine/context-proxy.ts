@@ -42,6 +42,8 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
   private readonly create: (ctx: WorldContext<S>) => World;
   /** 不启动的实例:只读它的声明。 */
   private shell: World;
+  /** 子进程完成过初始化。 */
+  private engineHasRun = false;
 
   constructor(options: ContextEngineProxyOptions<S>) {
     const { ctx } = options;
@@ -64,8 +66,13 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
     this.shell = shell;
     if (shell.onTurnEnded) this.onTurnEnded = (context) => this.castTurnEnded(context);
     if (shell.shutdownVerification) {
-      // 停过之后读子进程停止时给的结果;还没启动过时读主进程实例。
-      this.shutdownVerification = (language) => this.shutdownChecksIn(language) ?? this.shell.shutdownVerification!(language);
+      // 停过之后读子进程停止时给的结果;还没启动过时读主进程实例。启动过却没有结果时抛错,关机流程记为未确认。
+      this.shutdownVerification = (language) => {
+        const checks = this.shutdownChecksIn(language);
+        if (checks) return checks;
+        if (this.engineHasRun) throw new Error(`${this.label} 引擎子进程没有交回核验结果`);
+        return this.shell.shutdownVerification!(language);
+      };
     }
   }
 
@@ -74,6 +81,7 @@ export class ContextEngineProxy<S extends WorldSection> extends EngineProxy<S, C
    * (工具表、存储)才和子进程对得上。
    */
   protected onReady(): void {
+    this.engineHasRun = true;
     this.shell = this.create(this.ctx);
   }
 

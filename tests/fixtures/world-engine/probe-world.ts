@@ -46,6 +46,7 @@ export function createProbeWorld(ctx: WorldContext<ProbeSection>): World {
         void ctx.restart();
         return 'asked';
       }),
+      tool('probe_crash', async () => process.exit(1)),
       tool('probe_undeclared_secret', async () => ctx.secret('PROBE_OTHER')),
       // 构造时定下的声明:主进程实例和子进程里的实例各按自己创建时的配置决定有没有这条。
       ...(bornWith === 'extra-tool' ? [tool('probe_extra', async () => where())] : []),

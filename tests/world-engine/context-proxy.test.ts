@@ -41,7 +41,7 @@ function setup() {
   });
   const call = async (name: string, callCtx: ToolCallContext = toolCtx): Promise<string | ToolOutcome> =>
     proxy.tools().find((t) => t.name === name)!.handler({}, callCtx);
-  return { proxy, cfg, secrets, persisted, restarts: () => restarts, call };
+  return { proxy, ctx, cfg, secrets, persisted, restarts: () => restarts, call };
 }
 
 describe('ContextEngineProxy', () => {
@@ -116,6 +116,21 @@ describe('ContextEngineProxy', () => {
     await vi.waitFor(() => expect(secrets[PROBE_SECRET]).toBe('from-engine'));
   });
 
+  it('主进程写配置、存密钥失败时记 error 日志,不成为未捕获异常,子进程继续应答', async () => {
+    const s = setup();
+    s.ctx.persist = () => { throw new Error('config.json is read-only'); };
+    s.ctx.storeSecret = () => { throw new Error('.env is read-only'); };
+    const host = new FakeHost();
+    const errors: string[] = [];
+    host.log.error = (_msg, data) => { errors.push(String((data as { err: unknown }).err)); };
+    await s.proxy.start(host);
+    stop = () => s.proxy.stop();
+    await s.call('probe_persist');
+    await s.call('probe_store_secret');
+    await vi.waitFor(() => expect(errors).toEqual(['Error: config.json is read-only', 'Error: .env is read-only']));
+    expect(await s.call('probe_read')).toContain('started');
+  });
+
   it('子进程请求重启到达装配句柄的 restart', async () => {
     const { restarts, call } = await started();
     expect(await call('probe_restart')).toBe('asked');
@@ -161,6 +176,16 @@ describe('ContextEngineProxy', () => {
     await s.proxy.start(new FakeHost());
     await s.proxy.stop();
     expect(s.proxy.shutdownVerification!('en')[0].detail).toBe('en:starts=1');
+  });
+
+  it('关机时子进程已崩溃:核验抛错,不拿上一次停止或主进程实例的结果顶替', async () => {
+    const s = setup();
+    await s.proxy.start(new FakeHost());
+    await s.proxy.stop();
+    await s.proxy.start(new FakeHost());
+    expect(await s.call('probe_crash')).toMatchObject({ failed: true });
+    await s.proxy.stop();
+    expect(() => s.proxy.shutdownVerification!('en')).toThrow('Probe');
   });
 
   it('子进程不在时工具回失败回执,不抛错', async () => {

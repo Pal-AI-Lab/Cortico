@@ -120,7 +120,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   private lastCaps: boolean | null = null;
   /** 子进程登记号 → 交给 Core 的投影函数;同一个号始终是同一个函数,Core 按函数身份给候选分组。 */
   private readonly projectors = new Map<number, CandidateProjector>();
-  /** 最近一次关机回执里的核验结果。 */
+  /** 本次启动之后的关机回执里的核验结果。 */
   private shutdownChecks: ShutdownChecks | null = null;
   private stopError: Error | null = null;
   private configTimer: ReturnType<typeof setInterval> | null = null;
@@ -211,7 +211,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
     this.cast({ kind: 'turn-ended', ...(context ? { context } : {}) });
   }
 
-  /** 最近一次停止时子进程给出的关机核验结果;没停过或 World 没有这个成员时为 null。 */
+  /** 本次启动之后停止时子进程给出的关机核验结果;没停过、没等到回执或 World 没有这个成员时为 null。 */
   protected shutdownChecksIn(language: Language): readonly ShutdownExternalCheck[] | null {
     const checks = this.shutdownChecks;
     return checks ? checks[language] ?? checks[baseLanguage(language)] ?? null : null;
@@ -240,6 +240,7 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
   async start(host: WorldHost): Promise<void> {
     this.host = host;
     this.stopping = false;
+    this.shutdownChecks = null;
     await this.spawn();
     this.configTimer = setInterval(() => this.pushConfigIfChanged(), CONFIG_SAMPLE_MS);
     this.configTimer.unref?.();
@@ -475,11 +476,20 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
         this.storageCache = note.storage;
         this.state = note.state;
         return;
+      // 这两样是没有回执的通知:写盘失败在这里接住,抛出去就是主进程的未捕获异常。
       case 'store-secret':
-        this.engineOptions.secrets?.store(note.name, note.value);
+        try {
+          this.engineOptions.secrets?.store(note.name, note.value);
+        } catch (err) {
+          host.log.error(`${this.label} 引擎子进程要存的密钥 ${note.name} 没有写入`, { err });
+        }
         return;
       case 'persist':
-        this.engineOptions.persist?.(note.patch);
+        try {
+          this.engineOptions.persist?.(note.patch);
+        } catch (err) {
+          host.log.error(`${this.label} 引擎子进程要写回的配置没有写入`, { err });
+        }
         return;
     }
   }
