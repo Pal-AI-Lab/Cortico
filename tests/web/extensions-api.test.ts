@@ -71,7 +71,7 @@ beforeAll(async () => {
       install: async (target) => {
         if ('name' in target && target.name === 'boom') throw new Error('不是合法的 npm 包名: boom');
         installed.push(target);
-        return '已安装';
+        return { output: '已安装', restartRequired: !('name' in target && target.name === 'y') };
       },
       uninstall: async (name) => {
         if (name === 'running') throw new LocalizedError(() => 'Extension in use', 409);
@@ -153,10 +153,10 @@ describe('/api/extensions', () => {
     expect(upstream.body.error).toContain('latest');
   });
 
-  it('安装:name(+version)与 path 两种载荷;缺参 400;依赖拒绝 → 400 带原话', async () => {
+  it('安装:name(+version)与 path 两种载荷,restartRequired 照依赖给的回;缺参 400;依赖拒绝 → 400 带原话', async () => {
     installed.length = 0;
     expect((await post('/api/extensions/install', { name: 'x', version: '^1' })).body).toMatchObject({ ok: true, restartRequired: true });
-    expect((await post('/api/extensions/install', { name: 'y' })).status).toBe(200);
+    expect((await post('/api/extensions/install', { name: 'y' })).body).toEqual({ ok: true, result: '已安装', restartRequired: false });
     expect((await post('/api/extensions/install', { path: '../mod' })).status).toBe(200);
     expect(installed).toEqual([{ name: 'x', version: '^1' }, { name: 'y' }, { path: '../mod' }]);
     expect((await post('/api/extensions/install', {})).status).toBe(400);

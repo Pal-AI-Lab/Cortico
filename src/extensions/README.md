@@ -67,7 +67,9 @@ bot 包不在这条循环里 import:`deployment.json` 的 `bot` 字段指向哪�
 `createBot` 据此把已安装扩展包内的提示词模板设为只读,pnpm 安装的文件可能硬链接到 store。结果 `ExtensionSet` 里 `worlds` 由启动器接在仓内目录(`src/worlds/index.ts`)之后,整张表经
 `withWorlds()` 交给 bot 定义；它仅补充缺失的 World 配置段，已有段保持原值，新增段的 `enabled` 取决于 bot 是否声明该 World。`providers` 交给 `registerProviderModules()`，`webUiAssets` 交给 WebUI。
 
-新装或卸掉的包要重启进程:ESM 模块缓存不支持运行中换代码。
+ESM 模块缓存不支持运行中换代码,一个包在一个进程里只加载一次:本进程加载过的包换版本或卸载后重装,以及新装的 provider 包、
+bot 包,重启进程后才加载。没加载过的 World 包经 `ExtensionManager.install()` 装上即加载。
+启动时与装上即加载都经 `loadPackage()` 校验和 import,拒绝的原因相同。
 
 ## 扩展怎么 import 框架
 
@@ -79,7 +81,7 @@ bot 包不在这条循环里 import:`deployment.json` 的 `bot` 字段指向哪�
 
 ## WebUI 接口
 
-`ExtensionManager` 提供扩展页接口:`list(language)` 比较启动时的加载结果与当前安装状态
+`ExtensionManager` 提供扩展页接口:`list(language)` 比较本进程的加载结果与当前安装状态
 (`loaded` / `failed` / `pending-restart` / `removed` / `idle`),给出本机 `platform`,带上本机 package.json 的 `metadata` 与 `author`,
 末尾接 `builtins` 给的随框架条目,每条再经 `decorate` 补上本进程的 `enabled` / `hidden`。
 `search()` 按 `keywords:<类关键字>` 查 npm registry,一个包都没回时再按类关键字做文本搜索，结果只留带这个关键字的包,每条带 npm 维护者 `maintainers`;翻到上限时 `searchPartial()` 为真;`npmRegistry()` 给出所用的 registry;`packageInfo(name, version?)` 取一个版本的包文档,带 package.json 的 `os`,`history[].problems` 是按各版本自己的 manifest 判出的不兼容原因;
@@ -94,7 +96,10 @@ undici 的 `cause` 错误码。
 先补上空的 `pnpm-workspace.yaml` 让它成为独立的工作区根、把 `package.json` 的 `packageManager` 设成 Cortico 自己的,
 并带 `--config.strict-dep-builds=false`:跳过构建不算失败。
 `install()` 随后把构建待定(`ignoredBuilds` 或 `allowBuilds` 的待定值)、又是已装扩展直接依赖的包在 `allowBuilds` 里写 true
-并 `pnpm rebuild`,其余写成待定值并列进回执。
+并 `pnpm rebuild`,其余写成待定值并列进回执。最后 `loadAdded()` 处理这次新进 dependencies 的包:`kind` 是 `world`、包名在
+`ExtensionSet.records` 里没有记录、包目录的真实路径不在 `importedPackageDirs`(本进程 import 过代码的包目录)里时,经
+`loadPackage()` 加载,记录、定义、面板产物与 World 归属并进 `ExtensionSet`,定义经 `addWorld`(`WorldAssembly.addDefinition`)
+登记进装配;`takenWorldIds` 给出装配里现有的 World id。返回 `{ output, restartRequired }`,`restartRequired` 为 false 表示已加载。
 规则见 [docs/extensions.md](../../docs/extensions.md)「安装」。装卸串行。面板 bundle 的 URL 由服务端分配:`/assets/extensions/<包>/<版本>/<文件>`,只发
 manifest 里声明的那两个文件。
 `uninstall()` 拿到装卸权后再查一次 `enabled`,World 包经 `removeWorld`(`WorldAssembly.removeDefinition`)排进它的生命周期队列删除,

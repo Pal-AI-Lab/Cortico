@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: 'Prozess neu starten?',
   restartNoLoopTitle: 'Manueller Start erforderlich',
-  restartConfirmBody: 'Erweiterungen werden nur beim Start des Prozesses geladen; installierte, aktualisierte oder entfernte wirken erst nach einem Neustart.\nDer Neustart unterbricht eine laufende Antwort, jede World trennt und verbindet sich neu. Sitzungen, Memory und Konfiguration bleiben erhalten.',
+  restartConfirmBody: 'Aktualisierte oder entfernte Erweiterungen sowie neu installierte, die noch nicht geladen sind, wirken erst nach dem Neustart des Prozesses.\nDer Neustart unterbricht eine laufende Antwort, jede World trennt und verbindet sich neu. Sitzungen, Memory und Konfiguration bleiben erhalten.',
   restartNoLoopBody: 'Der Prozess wird beendet und muss manuell neu gestartet werden. Fortfahren?',
   stepIncomplete: 'unvollständig',
   doneRestartSupervised: 'Beendet; warte auf Neustart',
@@ -106,7 +106,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Diese Version installieren',
   localVersionNote: 'Lokale Links können keine npm-Version wechseln.',
   versionConfirmTitle: 'Diese Version installieren?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Nicht installiert'} → ${target}\nDas ändert das gemeinsame Paket und betrifft andere Bots, die es nutzen. Gilt nach dem Neustart. Konfiguration und Memory bleiben erhalten.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Nicht installiert'} → ${target}\nDas ändert das gemeinsame Paket und betrifft andere Bots, die es nutzen. ${current === null ? '' : 'Gilt nach dem Neustart. '}Konfiguration und Memory bleiben erhalten.`,
   linkNames: { npm: 'npm-Paket', repository: 'Quell-Repository', homepage: 'Projekt-Homepage', bugs: 'Problem melden' },
   install: 'Installieren',
   alreadyInstalled: 'Installiert',
