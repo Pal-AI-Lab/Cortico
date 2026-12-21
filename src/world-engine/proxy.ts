@@ -16,7 +16,7 @@ import type {
   World, WorldHost, WorldWebUiDecl,
 } from '../core/types.ts';
 import {
-  blobsFromIpc, withBlobInputs,
+  blobsFromIpc, EXIT_WAIT_MS, SHUTDOWN_TIMEOUT_MS, withBlobInputs,
   type ChildToMain, type EngineCast, type EngineInit, type EngineNote, type EngineRequest, type EngineStatusDecl,
   type FactRead, type HostRequest, type IpcProjection, type IpcToolOutcome, type IpcToolReply,
   type ModelFactsSnapshot, type ShutdownChecks, type StorageStat,
@@ -28,8 +28,6 @@ const RESTART_DELAY_MS = 3000;
 const CONSOLE_KILL_EXIT_CODE = 3221225786;
 /** 延迟事件渲染的 RPC 超时须短于主循环的 3 秒等待上限。 */
 const DEFERRED_RENDER_TIMEOUT_MS = 2500;
-const SHUTDOWN_TIMEOUT_MS = 15_000;
-const EXIT_WAIT_MS = 5000;
 
 /** 各类请求等子进程回执的期限;缺省不设期限,只在子进程退出时失败。 */
 export interface EngineTimeouts {
@@ -273,7 +271,8 @@ export abstract class EngineProxy<S, Init extends EngineInit<S>, State = undefin
       }
       await waitExit(child, EXIT_WAIT_MS);
       if (child.exitCode === null && child.signalCode === null) {
-        child.kill();
+        // 子进程不理会 SIGTERM(见 child.ts)
+        child.kill('SIGKILL');
         await waitExit(child, EXIT_WAIT_MS);
       }
       if (child.exitCode === null && child.signalCode === null) throw new Error(`${this.label} 旧引擎尚未退出，不能启动另一个引擎`);

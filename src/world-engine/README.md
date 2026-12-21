@@ -57,5 +57,8 @@ Owner: `src/world-engine/proxy.ts`, `src/world-engine/child.ts`, `src/world-engi
 ## 子进程退出
 
 - 关机或停止期间的退出不处理。
+- 子进程不理会 SIGINT、SIGTERM、SIGHUP(Windows 上还有 SIGBREAK),停止由主进程的关机请求发起;要单独终止它用 SIGKILL。
+- 主进程先没了:子进程自己停 World 再退出,最多 20 秒。停止到一半时也一样,等同一次停止做完。
+- 子进程里的未捕获异常:停 World 再以 1 退出,期限由入口的 `fatalStopMs` 给,不给就是 15 秒。
 - 其他退出:在途请求全部失败,调用 `onCrash()`(World 在这里决定要不要投事件告诉模型),3 秒后重启。
 - Windows 上子进程以 0xC000013A 退出表示控制台被关,代理让宿主进程一起退出。
