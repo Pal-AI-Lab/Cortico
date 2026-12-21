@@ -375,7 +375,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const actions = ui.h('div', 'connection-actions');
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
-    actions.append(ui.h('span', 'grow'), cancel);
+    // why the saved connection is not usable, in the server's words
+    const reason = ui.h('span', 'grow connection-reason', saved?.readiness.reason);
+    actions.append(reason, cancel);
     if (selectedModule) { const probe = ui.button(S.test, { onClick: () => run(() => test(probe), probe) }); actions.append(probe); }
     saveButton = ui.button(S.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
     actions.append(saveButton);

@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   catalogNoWindow: '目錄沒有給出這個模型的上下文上限；請依服務商文件手動填寫。',
   catalogMaxOutput: (tokens: number) => `目錄給出的最大輸出為 ${tokens} token。`,
   secret: '金鑰環境變數名稱',
-  changedElsewhere: "這個供應商已在別處改過", overwrite: "它的設定在你開始修改之後變過，可能是在別的設定頁面或由 bot 改的。點擊“確認”用你現在的修改覆蓋它，點擊“取消”暫不儲存。",
+  changedElsewhere: "這個供應商已在別處修改過", overwrite: "開始修改之後，它的設定發生了變化。點擊“確認”用目前的修改覆蓋它，點擊“取消”暫不儲存。",
   discardNew: "這張卡片還沒儲存過。放棄後，已填寫的內容會全部清除，無法復原。",
   remove: '刪除供應商', duplicate: '複製供應商', cancel: '放棄變更', save: '儲存',
   chooseModule: '請選擇供應商類型', invalidNumber: '請輸入有效範圍內的數值。',

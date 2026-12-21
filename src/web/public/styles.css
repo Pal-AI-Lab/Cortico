@@ -1475,6 +1475,7 @@
 .connection-detail .connection-field{margin-bottom:15px}.connection-step .connection-field{margin-bottom:8px}.connection-detail input:not([type=checkbox]),.connection-detail select,.connection-detail textarea{max-width:100%;width:100%}
 /* the editor's buttons stay at the bottom of its own column while the form scrolls under them */
 .connection-actions{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding:14px 0 18px;background:var(--paper)}.connection-actions .grow{flex:1}
+.connection-reason{min-width:0;overflow-wrap:anywhere;color:var(--danger);font:var(--text-detail)/1.45 var(--sans)}.connection-reason:not(:empty){flex-basis:200px}
 @media(max-width:600px){.connection-hub{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:16px}.connection-cards{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
 
 .live-summary > .chips:first-child { flex: 0 1 auto; min-width: 0; }

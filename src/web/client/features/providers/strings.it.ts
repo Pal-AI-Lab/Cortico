@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   catalogNoWindow: "L'elenco dei modelli non indica una finestra di contesto per questo modello; inseriscila dalla documentazione del provider.",
   catalogMaxOutput: (tokens: number) => `L'elenco dei modelli indica un output massimo di ${tokens} token.`,
   secret: 'Variabile di ambiente delle credenziali',
-  changedElsewhere: "Questa connessione è stata modificata altrove", overwrite: "La sua configurazione è cambiata dopo l'inizio della modifica, forse in un'altra pagina delle impostazioni o da un bot. Fai clic su Conferma per sostituirla con le tue modifiche, oppure su Annulla per non salvare per ora.",
+  changedElsewhere: "Questa connessione è stata modificata altrove", overwrite: "La sua configurazione è cambiata dopo l'inizio della modifica. Fai clic su Conferma per sostituirla con le tue modifiche, oppure su Annulla per non salvare per ora.",
   discardNew: "Questa scheda non è mai stata salvata. Scartandola si cancella tutto ciò che è stato compilato e non si può annullare.",
   remove: 'Elimina connessione', duplicate: 'Duplica connessione', cancel: 'Annulla modifiche', save: 'Salva',
   chooseModule: 'Scegli un tipo di connessione', invalidNumber: "Inserisci un numero nell'intervallo consentito.",

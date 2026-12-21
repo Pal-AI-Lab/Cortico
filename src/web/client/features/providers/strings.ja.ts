@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   catalogNoWindow: 'モデル一覧にこのモデルのコンテキスト上限が記載されていません。プロバイダーのドキュメントを参照して入力してください。',
   catalogMaxOutput: (tokens: number) => `モデル一覧に記載された最大出力は ${tokens} token です。`,
   secret: '認証情報の環境変数名',
-  changedElsewhere: "この接続は別の場所で変更されました", overwrite: "編集を始めた後に、別の設定ページまたは bot で設定が変わりました。「確認」をクリックすると今の変更で上書きし、「キャンセル」をクリックするといったん保存しません。",
+  changedElsewhere: "この接続は別の場所で変更されました", overwrite: "編集を始めた後に設定が変わりました。「確認」をクリックすると今の変更で上書きし、「キャンセル」をクリックするといったん保存しません。",
   discardNew: "このカードはまだ保存されていません。破棄すると入力した内容はすべて消え、元に戻せません。",
   remove: '接続を削除', duplicate: '接続を複製', cancel: '変更を破棄', save: '保存',
   chooseModule: '接続の種類を選択してください', invalidNumber: '許容範囲内の数値を入力してください。',

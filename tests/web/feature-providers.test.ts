@@ -17,14 +17,14 @@ const flush = async () => {
 const entry = { kind: 'sample', baseUrl: 'https://model.test', spec: { model: 'test-model', thinking: false } };
 const BLOCKS = { endpoint: { id: 'endpoint', title: '连接', builtin: 'connection-endpoint', defaultOpen: true }, model: { id: 'model', title: '模型与生成', builtin: 'connection-model', defaultOpen: true }, pricing: { id: 'pricing', title: '成本与计价', builtin: 'connection-pricing', defaultOpen: false }, protocol: { id: 'protocol', title: '高级协议', builtin: 'connection-protocol', defaultOpen: false } };
 const DEFAULT_SECTIONS = [BLOCKS.endpoint, BLOCKS.model, BLOCKS.pricing, BLOCKS.protocol];
-interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: string; secretConfigured?: string }
-async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = 'ready', secretConfigured = 'none' }: FixtureOptions = {}) {
+interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: { state: string; reason?: string }; secretConfigured?: string }
+async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = { state: 'ready' }, secretConfigured = 'none' }: FixtureOptions = {}) {
   const calls: Array<{ path: string; body: any }> = [];
-  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness: { state: 'ready' }, config: [], references: [] });
+  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness, config: [], references: [] });
   vi.stubGlobal('fetch', async (path: string, init: any) => {
     calls.push({ path, body: init.body ? JSON.parse(init.body) : null });
     let result: unknown = {};
-    if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness: { state: readiness }, revision: 'r1' })) };
+    if (path === '/api/providers') result = { active, providers: names.map(name => ({ id: name, name, module: 'sample', moduleTitle: 'Sample driver', model: 'test-model', baseUrl: entry.baseUrl, active: name === active, usage, readiness, revision: 'r1' })) };
     else if (path === '/api/provider-modules') result = [{ id: 'sample', title: 'Sample driver', description: 'A sample connection', defaultBaseUrl: entry.baseUrl, reasoningTiers: [], serviceTiers: [], sections }];
     else if (path === '/api/provider-modules/config') result = config;
     else if (path === '/api/provider-modules/prices') result = { prices: [] };
@@ -258,8 +258,10 @@ it('a new connection uses the declared initial section states and marks required
 });
 
 it('marks a card with one sign: a problem with its reason, another running bot among them; a stopped bot is not judged', async () => {
-  const unavailable = await fixture(['Alpha'], '', { readiness: 'needs-setup' });
-  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置' });
+  const unavailable = await fixture(['Alpha'], '', { readiness: { state: 'needs-setup', reason: '缺少 API Key。' } });
+  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置 · 缺少 API Key。' });
+  // the editor states it too
+  expect(unavailable.root.querySelector('.connection-actions')!.textContent).toContain('缺少 API Key。');
   unavailable.ctx.lifecycle.dispose(); unavailable.root.remove();
   const occupied = await fixture(['Alpha'], 'Alpha', { usage: [{ name: 'Other', running: true }] });
   expect(mark(occupied.root, 'Alpha')).toEqual({ mode: 'problem', label: '其他实例使用中：Other' });

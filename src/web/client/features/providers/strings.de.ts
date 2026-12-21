@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   catalogNoWindow: 'Die Modellliste nennt kein Kontextfenster für dieses Modell; trage es laut Dokumentation des Anbieters ein.',
   catalogMaxOutput: (tokens: number) => `Die Modellliste nennt eine maximale Ausgabe von ${tokens} Tokens.`,
   secret: 'Umgebungsvariable für Zugangsdaten',
-  changedElsewhere: "Diese Verbindung wurde anderswo geändert", overwrite: "Ihre Konfiguration hat sich geändert, nachdem Sie mit der Bearbeitung begonnen haben, vielleicht in einer anderen Einstellungsseite oder durch einen Bot. Klicken Sie auf Bestätigen, um sie durch Ihre Änderungen zu ersetzen, oder auf Abbrechen, um vorerst nicht zu speichern.",
+  changedElsewhere: "Diese Verbindung wurde anderswo geändert", overwrite: "Ihre Konfiguration hat sich geändert, nachdem Sie mit der Bearbeitung begonnen haben. Klicken Sie auf Bestätigen, um sie durch Ihre Änderungen zu ersetzen, oder auf Abbrechen, um vorerst nicht zu speichern.",
   discardNew: "Diese Karte wurde noch nie gespeichert. Beim Verwerfen wird alles Eingetragene gelöscht; das lässt sich nicht rückgängig machen.",
   remove: 'Verbindung löschen', duplicate: 'Verbindung duplizieren', cancel: 'Änderungen verwerfen', save: 'Speichern',
   chooseModule: 'Wähle einen Verbindungstyp', invalidNumber: 'Gib eine Zahl im erlaubten Bereich ein.',

@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   catalogNoWindow: 'La lista de modelos no indica la ventana de contexto de este modelo; complétala según la documentación del proveedor.',
   catalogMaxOutput: (tokens: number) => `La lista de modelos indica una salida máxima de ${tokens} tokens.`,
   secret: 'Variable de entorno de la credencial',
-  changedElsewhere: "Esta conexión se cambió en otro lugar", overwrite: "Su configuración cambió después de que empezaste a editar, quizá en otra página de ajustes o por un bot. Haz clic en Confirmar para reemplazarla con tus cambios, o en Cancelar para no guardar por ahora.",
+  changedElsewhere: "Esta conexión se cambió en otro lugar", overwrite: "Su configuración cambió después de que empezaste a editar. Haz clic en Confirmar para reemplazarla con tus cambios, o en Cancelar para no guardar por ahora.",
   discardNew: "Esta tarjeta nunca se guardó. Al descartarla se borra todo lo que completaste y no se puede deshacer.",
   remove: 'Eliminar conexión', duplicate: 'Duplicar conexión', cancel: 'Descartar cambios', save: 'Guardar',
   chooseModule: 'Elige un tipo de conexión', invalidNumber: 'Ingresa un número dentro del rango permitido.',

@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   catalogNoWindow: '모델 목록에 이 모델의 컨텍스트 한도가 없습니다. 공급자 문서를 보고 직접 입력하세요.',
   catalogMaxOutput: (tokens: number) => `모델 목록에 나온 최대 출력은 ${tokens} token입니다.`,
   secret: '자격 증명 환경 변수 이름',
-  changedElsewhere: "이 연결이 다른 곳에서 변경되었습니다", overwrite: "편집을 시작한 뒤 다른 설정 페이지나 bot에서 설정이 바뀌었습니다. “확인”을 클릭하면 지금 변경한 내용으로 덮어쓰고, “취소”를 클릭하면 지금은 저장하지 않습니다.",
+  changedElsewhere: "이 연결이 다른 곳에서 변경되었습니다", overwrite: "편집을 시작한 뒤 설정이 바뀌었습니다. “확인”을 클릭하면 지금 변경한 내용으로 덮어쓰고, “취소”를 클릭하면 지금은 저장하지 않습니다.",
   discardNew: "이 카드는 아직 저장되지 않았습니다. 취소하면 입력한 내용이 모두 지워지며 되돌릴 수 없습니다.",
   remove: '연결 삭제', duplicate: '연결 복제', cancel: '변경 취소', save: '저장',
   chooseModule: '연결 유형을 선택하세요', invalidNumber: '허용 범위 안의 숫자를 입력하세요.',

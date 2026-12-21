@@ -426,6 +426,8 @@ const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restar
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export interface ExtensionWorkspace {
+  /** Reads only the installed packages when mounted; the catalog, updates and registry wait for the first `activate`. */
+  deferCatalog?: boolean;
   statusRoot: HTMLElement;
   restartRoot: HTMLElement;
   beforeReload(): void;
@@ -1912,12 +1914,16 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     for (const row of marketGrid.querySelectorAll<HTMLElement>('.extension-card .extension-tag-row')) if (!row.classList.contains('is-open')) foldTags(row);
   }); observer.observe(panel); lifecycle.add(() => observer.disconnect()); }
   render();
-  void load(); void checkUpdates(); void search(kind); void loadRegistry();
+  void load();
+  let catalogRead = false;
+  const readCatalog = () => { if (catalogRead) return; catalogRead = true; void checkUpdates(); void search(kind); void loadRegistry(); };
+  if (!workspace?.deferCatalog) readCatalog();
   try { const marker = win.sessionStorage.getItem(storageKey + ':restart'); if (marker) { showRestarting(true); if (!workspace) message(kind, 'management', S.reloadWait); watchRestart(JSON.parse(marker)); } } catch { /* Invalid recovery marker. */ }
   const activate = (until?: Promise<unknown>) => {
     const own = revealEnd = until;
     const over = () => { if (revealEnd === own) revealEnd = undefined; };
     if (own) void own.then(over, over);
+    readCatalog();
     restoreScroll(); renderInView(until);
   };
   return { details, remove, activate, restart };

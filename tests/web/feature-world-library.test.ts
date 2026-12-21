@@ -777,9 +777,11 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders();
     expect($$('h1', root)).toHaveLength(1);
     expect($('.provider-market', root).hidden).toBe(true);
-    // the market loads with the page, so Settings knows when installs wait for a restart
-    expect(calls.some((call: Any) => call.url.startsWith('/api/extensions'))).toBe(true);
+    // Settings reads what is installed, to know when a restart is pending; the catalog waits for the market tab
+    const extensionCalls = () => calls.map((call: Any) => call.url).filter((url: string) => url.startsWith('/api/extensions'));
+    expect(extensionCalls()).toEqual(['/api/extensions']);
     await navigate(ctx, 'market');
+    expect(extensionCalls().some((url: string) => url.startsWith('/api/extensions/search'))).toBe(true);
     const market = $('.provider-market', root);
     expect($('.provider-settings', root).hidden).toBe(true);
     expect($('.world-catalog', market)).not.toBeNull();
