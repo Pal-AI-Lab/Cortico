@@ -493,8 +493,9 @@ describe('同一 World 的生命周期操作排队(接真 core)', () => {
       dir,
     );
     const assembly = new WorldAssembly(loaded, defs as never, ['qq', 'other']);
+    const persona = makeFakePersona([], { cfg: loaded.config as never, worlds: assembly.mounted });
     const core = new Core(loaded, {
-      persona: makeFakePersona([], { cfg: loaded.config as never, worlds: assembly.mounted }),
+      persona,
       worlds: assembly.mounted,
       llm,
     });
@@ -507,7 +508,7 @@ describe('同一 World 的生命周期操作排队(接真 core)', () => {
     const qqCtx = () => (assembly.slot('qq').instance as SlowStop).ctx;
     const table = () => assembly.mounted.map((m) => `${m.id}#${(m as SlowStop).n}`).sort();
     const expected = () => [`other#${(assembly.slot('other').instance as SlowStop).n}`, `qq#${(assembly.slot('qq').instance as SlowStop).n}`].sort();
-    return { assembly, core, qqCtx, table, expected };
+    return { assembly, core, persona, qqCtx, table, expected };
   }
 
   it('同时调两次 ctx.restart():都成功，挂载表里每个 World 各一份且是槽位上的实例', async () => {
@@ -538,6 +539,28 @@ describe('同一 World 的生命周期操作排队(接真 core)', () => {
     await expect(failed).rejects.toThrow('未激活');
     await expect(next).resolves.toContain('已启用');
     expect(table()).toEqual(expected());
+  });
+
+  it.each(['activate', 'restart'] as const)('%s 时重建系统提示词抛错:报原错误,实例停止并出表,之后能再启用', async (action) => {
+    const { assembly, core, persona, table, expected } = await wired();
+    // 主循环开场自己也拼一次系统提示词,等它拼完再换
+    while (core.session.records.length === 0) await sleep(10);
+    if (action === 'activate') await assembly.deactivate('qq');
+    const mounted: SlowStop[] = [];
+    const segments = persona.systemSegments.bind(persona);
+    persona.systemSegments = async (ctx) => {
+      mounted.push(...assembly.mounted.filter((m) => m.id === 'qq') as SlowStop[]);
+      if (mounted.length > 0) throw new Error('提示词拼不出来');
+      return segments(ctx);
+    };
+    await expect(assembly[action]('qq')).rejects.toThrow('提示词拼不出来');
+    persona.systemSegments = segments;
+    expect(table()).toEqual([`other#${(assembly.slot('other').instance as SlowStop).n}`]);
+    expect(mounted[0].stopped).toBe(1);
+
+    await expect(assembly.activate('qq')).resolves.toContain('已启用');
+    expect(table()).toEqual(expected());
+    expect(core.worldVisibility().visibility).toEqual({ qq: true, other: true });
   });
 });
 
