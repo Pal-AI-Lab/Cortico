@@ -35,6 +35,8 @@ export const text: Partial<typeof en> = {
   kindMismatch: (kind) => `A extensão é na verdade do tipo ${kind}; mude para essa categoria.`,
   manifestUnusable: "A declaração da extensão não pode ser usada.",
   installed: (spec) => `${spec} instalado. Será carregado quando o processo reiniciar.`,
+  installedLoaded: (spec, id) => `${spec} instalado. O World ${id} foi carregado.`,
+  installedNotLoaded: (spec, reason) => `${spec} instalado. Falha ao carregar: ${reason}`,
   notInstalled: (name) => `Este pacote não está instalado: ${name}`,
   worldInUse: "Este World está em execução. Desative-o antes de desinstalar.",
   providerInUse: "Ainda há instâncias de provedor usando este provedor. Exclua-as antes de desinstalar.",
