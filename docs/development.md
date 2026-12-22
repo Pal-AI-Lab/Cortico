@@ -84,6 +84,9 @@ tag 与 `package.json` 版本不一致即失败,然后跑类型检查和测试,�
 `pnpm run publish:package --publish` 与 `pnpm run publish:worlds --publish`。npm 端每个包都用 trusted publishing 认这个 workflow 文件和 `npm` 环境,
 仓库里不存 npm token,发布的包带 provenance。发布失败时修好后在 Actions 里重跑这个任务。
 
+预发布版把版本写成 `0.3.0-beta.1`,建 release 时加 `--prerelease`(两者不一致时任务失败)。它发到 npm 的 `next` 标签,`pnpm add cortico` 装不到;
+GitHub 的 releases/latest 不含它,更新提示也不会指向它。
+
 ## 文档
 
 `docs/` 每页与每份代码单元的 README 首行写 owner。改 owner 的提交改页。没有代码 owner 的文字

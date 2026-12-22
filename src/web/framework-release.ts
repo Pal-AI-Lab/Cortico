@@ -1,4 +1,7 @@
-/** 框架更新提示：`package.json` 的版本低于 GitHub 最新正式 Release 时给出新版本。 */
+/**
+ * 框架更新提示：`package.json` 的版本低于 GitHub 最新正式 Release 时给出新版本。
+ * 本地是预发布版时，同号的正式版算新版本。
+ */
 import { join } from 'node:path';
 import { repoRoot } from '../paths.ts';
 import { readTextFile } from '../core/util.ts';
@@ -19,13 +22,14 @@ function versionParts(version: string): bigint[] | null {
 }
 
 function isNewer(latest: string, current: string): boolean {
+  const [release, prerelease] = current.split(/-(.*)/s);
   const left = versionParts(latest);
-  const right = versionParts(current);
+  const right = versionParts(release);
   if (!left || !right) return false;
   for (let i = 0; i < 3; i++) {
     if (left[i] !== right[i]) return left[i] > right[i];
   }
-  return false;
+  return prerelease !== undefined;
 }
 
 export async function checkFrameworkRelease(

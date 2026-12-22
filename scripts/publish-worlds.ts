@@ -11,7 +11,8 @@
  * 默认只生成目录;--pack 产出 tarball,--publish 发布。参数里列出 id 时只处理这几个。
  * `--version=<v>` 覆盖包版本，给两次框架发版之间单独重发某个 World 用(如 `0.2.8-0`:高于已发的 0.2.7,
  * 低于下一次框架发版的 0.2.8)。
- * 包名在 npm 上已有占位版本,版本号可能低于占位版,所以发布显式带 `--tag latest`。
+ * npm 标签按框架版本取:预发布版发到 next,正式版发到 latest;`--version=` 单独重发的版本带后缀,仍跟框架版本走。
+ * 包名在 npm 上已有占位版本,版本号可能低于占位版,所以每次都显式带标签。
  */
 import * as esbuild from 'esbuild';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXTENSION_API_VERSIONS, FRAMEWORK_SPECIFIER } from '../src/extensions/manifest.ts';
 import { DEFAULT_DESCRIBE_FILE, exportDescribe } from '../src/extensions/describe-export.ts';
-import type { RootPackageJson } from './publish-package.ts';
+import { distTag, type RootPackageJson } from './publish-package.ts';
 import { readTextFile } from '../src/core/util.ts';
 
 export interface WorldPackageSpec {
@@ -299,6 +300,7 @@ async function main(): Promise<void> {
   }
   const version = argv.find((a) => a.startsWith('--version='))?.slice('--version='.length);
   const root = JSON.parse(readTextFile(join(REPO_ROOT, 'package.json'))) as RootPackageJson;
+  const tag = distTag(root.version);
   if (version) root.version = version;
   const specs = WORLD_PACKAGES.filter((s) => ids.length === 0 || ids.includes(s.id));
   const staged: { name: string; out: string; hold?: string }[] = [];
@@ -320,7 +322,7 @@ async function main(): Promise<void> {
       results.push(`${name}@${root.version} 已在 registry 上,跳过`);
       continue;
     }
-    if (npm(out, ['publish', '--access', 'public', '--tag', 'latest']) !== 0) {
+    if (npm(out, ['publish', '--access', 'public', '--tag', tag]) !== 0) {
       report([...results, `${name}@${root.version} 发布失败`]);
       process.exit(1);
     }
