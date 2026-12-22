@@ -108,9 +108,10 @@ export class LinkHost {
     return this.files;
   }
 
-  /** 接上装配层,并把以前见过的别处的 World 登记回来;它们的本体随后自己连回来。 */
+  /** 接上装配层:本机启用着的先起进程,以前见过的别处的 World 登记回来,它们的本体随后自己连回来。`core.start()` 之前调。 */
   async bind(assembly: LinkAssembly): Promise<void> {
     this.assembly = assembly;
+    for (const { world, hub } of this.entries.values()) if (!hub && assembly.enabled(world.id)) world.prewarm();
     const hubs = new Map(this.pairing.hubs().map((hub) => [hub.id, hub]));
     const dir = join(this.options.dir, 'worlds');
     for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {

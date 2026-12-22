@@ -112,10 +112,15 @@ function packageAvatar(bot: string): string | null {
   return icon?.type === 'image/png' ? icon.file : null;
 }
 
-/** `--extension=<目录>` 给的扩展包,可以写几个:直接从那个目录加载,扩展目录里同名的让位。 */
+/** `--extension=<目录>` 给的扩展包:直接从那个目录加载,扩展目录里同名的让位。 */
 function givenExtensions(): string[] {
-  const prefix = '--extension=';
-  return process.argv.filter((a) => a.startsWith(prefix)).map((a) => resolve(a.slice(prefix.length)));
+  return flagValues('extension').map((dir) => resolve(dir));
+}
+
+/** 可以写几次的 `--名=值` 的全部值。 */
+function flagValues(name: string): string[] {
+  const prefix = `--${name}=`;
+  return process.argv.filter((a) => a.startsWith(prefix)).map((a) => a.slice(prefix.length));
 }
 
 /** 命令行上 `--名=值` 的值;没给这个开关时为 null。 */
@@ -177,7 +182,7 @@ async function main(): Promise<void> {
   const builtinWorlds = await loadBuiltinWorlds();
   // 扩展 provider 必须在 createBot 解析端点配置前注册。
   const extensions = await loadExtensions(repoRoot(), {
-    reserved: builtinWorlds.map((m) => m.id),
+    reserved: [...builtinWorlds.map((m) => m.id), ...flagValues('reserve-world')],
     reservedProviders: providerModules.map((m) => m.id),
     ...(botPackage ? { activeBot: botPackage } : {}),
     given: givenExtensions(),

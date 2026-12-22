@@ -73,6 +73,7 @@ pnpm start <部署名>
 | `--log-level=<级别>`、`CORTICO_LOG` | 写入日志文件的最低级别，覆盖 `config.json` |
 | `--force-second-instance` | 绕过单实例锁 |
 | `--extension=<目录>` | 直接从这个目录加载一个扩展包,可写几个;扩展目录里同名的让位,WebUI 里标成内置。应用用它带自己的 bot 包 |
+| `--reserve-world=<id>` | 这个 World id 留给宿主自己的本体，可写几次;装着的扩展用了同一个 id 时不加载 |
 
 `activeProvider` 为空或选中连接尚未配置模型时允许启动，可进入 WebUI 完成配置。非空名称必须在端点表里，不在则退出。连接声明的 `secret` 读不到(进程环境
 或 `providers/<端点名>/.env`)只警告，允许启动。可在 WebUI「模型提供商」页修改密钥变量名或补填密钥，

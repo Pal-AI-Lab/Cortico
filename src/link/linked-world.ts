@@ -84,10 +84,13 @@ export class LinkedWorld {
   private sleeper: LinkPeer | null = null;
   private startError: string | null = null;
   private starting = false;
-  /** 正在请人把本体起起来;接上之后由发起的一方接着做。 */
+  /** 正在请人把本体起起来。 */
   private arriving: Promise<void> | null = null;
   private borrowTimer: ReturnType<typeof setTimeout> | null = null;
   private parting = false;
+  /** `start()` 进行中:本体接上之后由它启动 World。 */
+  private startPending = false;
+  private resuming = false;
 
   /** 本体这次运行的 id 与它的可靠消息的去重记录。 */
   private instance = '';
@@ -211,6 +214,7 @@ export class LinkedWorld {
     this.checks = null;
     this.startError = null;
     this.undelivered.clear();
+    this.startPending = true;
     try {
       if (this.connected) await this.bringUp();
       if (this.peer) await this.startBody();
@@ -218,8 +222,13 @@ export class LinkedWorld {
       this.host = null;
       await this.release().catch(() => undefined);
       throw err;
+    } finally {
+      this.startPending = false;
     }
   }
+
+  /** 随后就要启动:先把进程起着。Core 逐个启动 World,几个本体的冷启动这样是同时进行的;失败由 `start()` 那次报。 */
+  prewarm(): void { this.bringUp().catch(() => undefined); }
 
   /** 本体没在跑时请起它的一方起来,等它接上。别处的机器没连着时抛错。 */
   private bringUp(): Promise<void> {
@@ -416,7 +425,7 @@ export class LinkedWorld {
   attach(peer: LinkPeer, instance: string, { held = false, asleep = false } = {}): void {
     if (asleep) {
       this.sleeper = peer;
-      if (this.host && !held) this.resume();
+      if (!held) this.resume();
       return;
     }
     this.sleeper = null;
@@ -439,16 +448,26 @@ export class LinkedWorld {
     this.sampler ??= setInterval(() => this.pushLive(), LIVE_SAMPLE_MS);
     this.sampler.unref?.();
     this.pushLanguages();
-    if (this.host && !this.arriving && !held) this.resume();
+    if (!held) this.resume();
   }
 
   /** World 挂着,那边(又)能用了:把它接着跑起来。 */
   private resume(): void {
+    if (!this.host || this.startPending || this.resuming) return;
+    this.resuming = true;
     const before = this.startedInstance;
     void (async () => {
-      await this.bringUp();
-      await this.startBody();
-    })().then(
+      for (;;) {
+        try {
+          await this.bringUp();
+          await this.startBody();
+          return;
+        } catch (err) {
+          // 启动途中断了、又接上了新的一条
+          if (!(err instanceof LinkClosedError && this.host && this.peer)) throw err;
+        }
+      }
+    })().finally(() => { this.resuming = false; }).then(
       async () => {
         // 前缀是在本体不在时建的,没有它的环境段
         if (this.envMissing) await this.host?.refreshPrefix?.();

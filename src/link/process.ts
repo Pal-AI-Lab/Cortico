@@ -71,13 +71,25 @@ export class LocalBody implements BodySupervisor {
   private wanted = false;
   private dirs: LinkDirs | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 正在起的那个进程;重起和 `start()` 撞上时共用它。 */
+  private spawning: Promise<void> | null = null;
 
   constructor(private readonly options: LocalBodyOptions) {}
 
-  async start(dirs: LinkDirs): Promise<void> {
+  start(dirs: LinkDirs): Promise<void> {
     this.dirs = dirs;
     this.wanted = true;
-    await this.spawn();
+    this.cancelRestart();
+    return this.bringUp();
+  }
+
+  private bringUp(): Promise<void> {
+    return this.spawning ??= this.spawn().finally(() => { this.spawning = null; });
+  }
+
+  private cancelRestart(): void {
+    if (this.restartTimer) clearTimeout(this.restartTimer);
+    this.restartTimer = null;
   }
 
   private async spawn(): Promise<void> {
@@ -92,7 +104,9 @@ export class LocalBody implements BodySupervisor {
       child.once('exit', (code) => reject(new Error(`「${label}」的进程退出了(退出码 ${code})`)));
     });
     child.once('exit', (code) => {
-      if (this.child === child) this.child = null;
+      // 已经另起了一个
+      if (this.child !== child) return;
+      this.child = null;
       if (!this.wanted || !ready) return;
       log.error(`「${label}」的进程意外退出(退出码 ${code}),${RESTART_DELAY_MS / 1000} 秒后重起`);
       this.scheduleRestart();
@@ -106,7 +120,7 @@ export class LocalBody implements BodySupervisor {
     this.restartTimer = setTimeout(() => {
       this.restartTimer = null;
       if (!this.wanted) return;
-      void this.spawn().catch((err: unknown) => {
+      void this.bringUp().catch((err: unknown) => {
         this.options.log().error(`「${this.options.label}」没有重起成功,继续重试`, { err });
         this.scheduleRestart();
       });
@@ -116,8 +130,7 @@ export class LocalBody implements BodySupervisor {
 
   async stop(): Promise<void> {
     this.wanted = false;
-    if (this.restartTimer) clearTimeout(this.restartTimer);
-    this.restartTimer = null;
+    this.cancelRestart();
     const { child } = this;
     if (!child) return;
     if (child.connected) child.disconnect();

@@ -1,6 +1,6 @@
 {
   "name": "cortico",
-  "version": "0.2.22",
+  "version": "0.3.0-beta.0",
   "private": true,
   "type": "module",
   "description": "A TypeScript framework for event-driven, long-running persona bots",

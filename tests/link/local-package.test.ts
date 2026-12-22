@@ -101,3 +101,18 @@ it('声明取不到时记为加载失败,理由里有子进程报的错,不存�
   expect(records[0]!.reason!('zh')).toContain('缺一个文件');
   expect(existsSync(join(root, 'extensions', '.link'))).toBe(false);
 }, 30_000);
+
+it('进程崩溃后等着重起时有人用面板:当场起一个、只起一个,World 接着跑', async () => {
+  place(join(root, 'extensions'), '1.0.0');
+  const { app, lifecycle } = await startBot(await loadExtensions(root));
+  await app.assembly.activate('demo');
+  const instance = app.assembly.slot('demo').instance;
+  await call(app, 'demo_crash');
+  const crashedAt = Date.now();
+  expect(await instance.webUi!('zh').invoke!('main', 'where', [])).toMatchObject({ greeting: 'hi' });
+  await vi.waitFor(() => expect(lifecycle.at(-1)).toMatchObject({ kind: 'restarted' }), { timeout: 5000 });
+  const { pid } = await who(app);
+  // 过了原来定好的重起时刻,还是这一个
+  await new Promise((done) => setTimeout(done, Math.max(0, crashedAt + 4000 - Date.now())));
+  expect((await who(app)).pid).toBe(pid);
+}, 60_000);
