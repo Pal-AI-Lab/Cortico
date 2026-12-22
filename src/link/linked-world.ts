@@ -31,6 +31,8 @@ const RENDER_TIMEOUT_MS = 2500;
 const DISCONNECT_NOTICE_MS = 5000;
 /** 只为面板起来的本体,最后一次用过之后再留这么久。 */
 const BORROW_MS = 5 * 60_000;
+/** 下拉选项等本体的期限:页面在等着画。 */
+const OPTIONS_TIMEOUT_MS = 10_000;
 /** 这么久没有页面按某种语言来读,就不再请本体算那种语言的状态。 */
 const LANGUAGE_IDLE_MS = 30_000;
 /** 启动时就告诉本体收不收的附件类型;别的由它问。 */
@@ -60,7 +62,13 @@ export interface LinkedWorldOptions {
   /** World 没挂着时日志落在这里。 */
   log(): Logger;
   lifecycle(event: WorldLifecycleEvent): void;
+  /** 别处的本体上次报的工具表与环境提示词变量;Core 重启后到它连回来之前用它们,前缀和重启前一样。 */
+  known?: KnownState;
+  /** 上面那两样变了,存下来。 */
+  remember?(state: KnownState): void;
 }
+
+export interface KnownState { tools: LinkTool[]; env: Record<string, string> | null }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -110,6 +118,8 @@ export class LinkedWorld {
   private lastEnv: Record<string, string> | null = null;
   /** 最近一次建前缀时本体不在,也没有上次的值。 */
   private envMissing = false;
+  /** 存着的 `KnownState`。 */
+  private kept: string;
   private checks: Partial<Record<Language, readonly ShutdownExternalCheck[]>> | null = null;
   private phase: RunPhase | null = null;
 
@@ -127,7 +137,9 @@ export class LinkedWorld {
 
   constructor(private readonly options: LinkedWorldOptions) {
     this.decl = options.decl;
-    this.tools = options.decl.tools;
+    this.tools = options.known?.tools ?? options.decl.tools;
+    this.lastEnv = options.known?.env ?? null;
+    this.kept = JSON.stringify([this.tools, this.lastEnv]);
   }
 
   get id(): string { return this.decl.id; }
@@ -143,6 +155,7 @@ export class LinkedWorld {
   redeclare(decl: LinkDeclaration): void {
     this.decl = decl;
     this.tools = decl.tools;
+    this.keep();
     this.web = {};
     this.promptDocs = null;
   }
@@ -179,9 +192,19 @@ export class LinkedWorld {
     };
   }
 
+  /** 自己的配置组里用到的 `x-options`。 */
+  private get optionKinds(): Set<unknown> {
+    return new Set((this.decl.webUi.zh.config ?? []).flatMap((group) => Object.values(group.schema?.properties ?? {}).map((property) => property['x-options'])));
+  }
+
   private async optionsOf(kind: string, language: Language): Promise<Array<{ value: string; label: string }>> {
-    if (!this.connected) return [];
-    return (await this.reach(language)).request('options', { kind, language }) as Promise<Array<{ value: string; label: string }>>;
+    if (!this.connected || !this.optionKinds.has(kind)) return [];
+    try {
+      return await (await this.reach(language)).request('options', { kind, language }, { timeoutMs: OPTIONS_TIMEOUT_MS }) as Array<{ value: string; label: string }>;
+    } catch (err) {
+      this.logger.warn('选项没有取到', { kind, err });
+      return [];
+    }
   }
 
   // ── 装配层拿到的实例 ──────────────────────────────────────────────
@@ -193,7 +216,7 @@ export class LinkedWorld {
       id: this.decl.id,
       envPromptVars: () => this.envPromptVars(),
       tools: () => this.tools.map((tool): ToolDef => ({ ...tool, handler: (args, call) => this.callTool(tool.name, args, call) })),
-      webUi: (language = 'zh') => this.webUi(language),
+      webUi: (language = this.options.language()) => this.webUi(language),
       start: (host) => this.start(host, ctx),
       stop: () => this.stop(),
       ...(has('output') ? { outputTap: () => this.outputTap() } : {}),
@@ -252,6 +275,9 @@ export class LinkedWorld {
     if (!this.peer) throw new LinkClosedError(linkText(this.options.language()).offlinePanel(this.place));
   }
 
+  /** 接上的本体没有要启动的 World,也没有面板在等它:可以退出了。 */
+  dismiss(): void { if (this.remote && !this.host && !this.arriving && !this.borrowTimer) this.note('idle', {}); }
+
   /** 不再需要本体的进程。别处 App 自己的本体不理会这一条。 */
   private async release(): Promise<void> {
     if (this.borrowTimer) clearTimeout(this.borrowTimer);
@@ -282,16 +308,30 @@ export class LinkedWorld {
 
   private offline(language: Language): Error { return new Error(linkText(language).offlinePanel(this.place)); }
 
-  private async startBody(): Promise<void> {
-    if (!this.host) return;
+  /** 工具表或环境段变了就存一份。 */
+  private keep(): void {
+    const state: KnownState = { tools: this.tools, env: this.lastEnv };
+    const text = JSON.stringify([state.tools, state.env]);
+    if (text === this.kept) return;
+    this.kept = text;
+    this.options.remember?.(state);
+  }
+
+  /** 启动本体的 World,回它的工具表变没变。 */
+  private async startBody(): Promise<boolean> {
+    if (!this.host) return false;
     this.starting = true;
     try {
       const live = this.live();
       this.remember(live);
       this.startedInstance = this.instance;
-      await this.request('start', { ...live, timezone: this.options.timezone });
+      const { tools } = await this.request('start', { ...live, timezone: this.options.timezone });
       this.startError = null;
+      const changed = JSON.stringify(tools) !== JSON.stringify(this.tools);
+      this.tools = tools;
+      this.keep();
       this.note('state', { ...live, phase: this.phase, pending: [...this.undelivered] });
+      return changed;
     } finally {
       this.starting = false;
     }
@@ -302,8 +342,15 @@ export class LinkedWorld {
     return { botDir, packageDir, dataDir, repoRoot };
   }
 
-  /** Core 要关机了:别处的本体不停,它自己等 Core 回来。 */
-  part(): void { this.parting = this.remote; }
+  /**
+   * Core 要关机了:别处的本体不停,现在就断开,它自己等 Core 回来;断开之后它推的事件攒着补发,不会落在已经停了 World 的 Core 上。
+   */
+  part(): void {
+    if (!this.remote) return;
+    this.parting = true;
+    this.peer?.close('Core is shutting down');
+    this.sleeper?.close('Core is shutting down');
+  }
 
   private async stop(): Promise<void> {
     this.cancelNotice();
@@ -326,11 +373,13 @@ export class LinkedWorld {
   }
 
   private async envPromptVars(): Promise<Record<string, string> | null> {
-    this.envMissing = !this.peer && this.lastEnv === null;
-    if (!this.peer) return this.lastEnv;
+    const ready = this.peer !== null && !this.starting && this.startError === null;
+    this.envMissing = !ready && this.lastEnv === null;
+    if (!ready) return this.lastEnv;
     this.pushLive();
     try {
       this.lastEnv = await this.request('env', {}, ENV_TIMEOUT_MS);
+      this.keep();
     } catch (err) {
       // 本体自己抛的错照进程内的样子处理:这个 World 读取失败
       if (err instanceof LinkRemoteError) throw err;
@@ -460,17 +509,16 @@ export class LinkedWorld {
       for (;;) {
         try {
           await this.bringUp();
-          await this.startBody();
-          return;
+          return await this.startBody();
         } catch (err) {
           // 启动途中断了、又接上了新的一条
           if (!(err instanceof LinkClosedError && this.host && this.peer)) throw err;
         }
       }
     })().finally(() => { this.resuming = false; }).then(
-      async () => {
-        // 前缀是在本体不在时建的,没有它的环境段
-        if (this.envMissing) await this.host?.refreshPrefix?.();
+      async (toolsChanged) => {
+        // 前缀是在本体不在时建的,没有它的环境段,或者工具表是旧的
+        if (this.envMissing || toolsChanged) await this.host?.refreshPrefix?.();
         if (this.noticed) this.reportReconnected();
         else if (before && before !== this.startedInstance) this.options.lifecycle({ kind: 'restarted', id: this.decl.id, label: this.decl.label });
       },
@@ -618,7 +666,7 @@ export class LinkedWorld {
         const { web, tools, output } = params as P<'status'>;
         this.web = web;
         this.output = output;
-        if (tools) this.tools = tools;
+        if (tools) { this.tools = tools; this.keep(); }
         return;
       }
       case 'log': {
@@ -681,7 +729,7 @@ export class LinkedWorld {
       }
       case 'cognition': return await host.cognition?.request((params as P<'cognition'>).req) ?? { error: '宿主没有后台思考能力' };
       case 'llm-stalls': return await host.llmStalls?.((params as P<'llm-stalls'>).withinMs) ?? 0;
-      case 'refresh': this.tools = (params as P<'refresh'>).tools; await host.refreshPrefix?.(); return null;
+      case 'refresh': this.tools = (params as P<'refresh'>).tools; this.keep(); await host.refreshPrefix?.(); return null;
       default: throw new Error(`unknown method ${String(method)}`);
     }
   }

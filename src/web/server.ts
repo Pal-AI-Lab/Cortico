@@ -673,6 +673,8 @@ export interface WebAppLinkDeps {
   /** 不用鉴权就能读的那几项。 */
   info(): { id: string; name: string; link: string; version: string; pairing: boolean };
   pair(body: { code: string; app: WebAppLinkHub['app']; device: string }): { token: string; hub: string } | { failed: 'code' | 'wait' };
+  /** 证明自己就是那台设备配对过的 Core;不认识这台设备时为 null。 */
+  prove(hub: string, nonce: string): string | null;
   /** token 有效时是它属于的设备。 */
   authorize(token: string): { id: string } | null;
   createCode(): { code: string; expiresAt: string };
@@ -1083,7 +1085,9 @@ export class WebApp {
   private server: Server | null = null;
   /** 给别的设备用的监听;没开时为 null。 */
   private remote: Server | null = null;
-  private readonly remoteSockets = new WeakSet<Socket>();
+  private readonly remoteSockets = new Set<Socket>();
+  /** 每台配对过的设备开着的 WebSocket;移除设备时关掉。 */
+  private readonly deviceSockets = new Map<string, Set<WebSocket>>();
   private wss: WebSocketServer | null = null;
   /** /ws/debug 已连接客户端(广播目标) */
   private readonly debugClients = new Set<WebSocket>();
@@ -1145,7 +1149,16 @@ export class WebApp {
     const inProtocol = typeof protocols === 'string'
       ? protocols.split(',').map((item) => item.trim()).find((item) => item.startsWith('token.'))?.slice('token.'.length) : undefined;
     const token = bearer || inProtocol;
-    return token ? link.authorize(token) : null;
+    if (!token) return null;
+    return link?.authorize(token) ?? (this.isLoginToken(token) ? { id: 'login' } : null);
+  }
+
+  /** 登录态也能当 token 用:本机的程序从 `localCredential()` 或启动器的消息里拿到它。 */
+  isLoginToken(token: string): boolean { return this.auth.enabled && this.auth.verify(token); }
+
+  /** 从本机来的连接;监听具体的网卡地址时,本机自己连过来的两端是同一个地址。 */
+  private isLocalPeer(socket: Socket): boolean {
+    return isLoopbackPeer(socket.remoteAddress) || (socket.remoteAddress !== undefined && socket.remoteAddress === socket.localAddress);
   }
 
   /** 已加载扩展的浏览器端产物,每次现取:进程启动后加载的 World 包会往里加。 */
@@ -1335,12 +1348,25 @@ export class WebApp {
   /**
    * 带有效 token 的、登录过的放行。都没有时:设了访问密码的部署和远程端口拒绝;其余只放行从本机来的。
    */
+  /** 请求用哪台配对过的设备的 token,头里的或登录页配对得来的 Cookie。 */
+  private deviceOf(req: { headers: Record<string, unknown> }): string | null {
+    const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
+    return this.tokenHolder(req)?.id ?? (cookie ? this.deps.link?.authorize(cookie)?.id : undefined) ?? null;
+  }
+
+  private trackDevice(id: string, ws: WebSocket): void {
+    const sockets = this.deviceSockets.get(id) ?? new Set<WebSocket>();
+    this.deviceSockets.set(id, sockets);
+    sockets.add(ws);
+    ws.once('close', () => sockets.delete(ws));
+  }
+
   private authorized(req: { headers: Record<string, unknown>; socket: Socket }): boolean {
     if (this.tokenHolder(req)) return true;
     const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
     if (this.auth.enabled && this.auth.verify(cookie)) return true;
     if (cookie && this.deps.link?.authorize(cookie)) return true;
-    return !this.auth.enabled && !this.isRemote(req) && isLoopbackPeer(req.socket.remoteAddress);
+    return !this.auth.enabled && !this.isRemote(req) && this.isLocalPeer(req.socket);
   }
 
   /** 直连 HTTPS,或反向代理报告 X-Forwarded-Proto: https。 */
@@ -1348,12 +1374,10 @@ export class WebApp {
     return req.secure || req.headers['x-forwarded-proto'] === 'https';
   }
 
-  /** HTTPS 下加 Secure;HttpOnly 使页面脚本读不到令牌。 */
-  /** 本机的程序调接口要带的头:设了访问密码时是一份登录态,没设时本机的请求不用凭据。 */
-  localCredential(): Record<string, string> {
-    return this.auth.enabled ? { cookie: `${SESSION_COOKIE}=${this.auth.issue()}` } : {};
-  }
+  /** 本机的程序调接口要带的 token:设了访问密码时是一份登录态,没设时本机的请求不用凭据,为 null。 */
+  localToken(): string | null { return this.auth.enabled ? this.auth.issue() : null; }
 
+  /** HTTPS 下加 Secure;HttpOnly 使页面脚本读不到令牌。 */
   private sessionCookie(value: string, maxAgeSec: number, req: Request): string {
     const secure = this.overHttps(req);
     return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSec}${secure ? '; Secure' : ''}`;
@@ -1545,7 +1569,7 @@ export class WebApp {
           return;
         }
         if (linkPath) {
-          wss.handleUpgrade(req, socket, head, (ws) => link.accept(ws, isLoopbackPeer(req.socket.remoteAddress)));
+          wss.handleUpgrade(req, socket, head, (ws) => link.accept(ws, this.authorized(req)));
           return;
         }
         if (!this.authorized(req)) {
@@ -1555,6 +1579,8 @@ export class WebApp {
         }
         wss.handleUpgrade(req, socket, head, (ws) => {
           const language = this.languageOf(req);
+          const device = this.deviceOf(req);
+          if (device) this.trackDevice(device, ws);
           if (stream) {
             this.handleWebUiPageStream(ws, stream.pageId, stream.panelId, language);
             return;
@@ -1624,7 +1650,10 @@ export class WebApp {
       if (this.remote || !link) return;
       const { port: wanted, host } = link.settings();
       const remote = createServer(this.app);
-      remote.on('connection', (socket) => this.remoteSockets.add(socket));
+      remote.on('connection', (socket) => {
+        this.remoteSockets.add(socket);
+        socket.once('close', () => this.remoteSockets.delete(socket));
+      });
       attachUpgrade(remote);
       await new Promise<void>((done, fail) => {
         remote.once('error', fail);
@@ -1651,7 +1680,10 @@ export class WebApp {
     if (!remote) return;
     this.remote = null;
     this.deps.link?.listening(null);
-    await new Promise<void>((done) => { remote.close(() => done()); remote.closeAllConnections(); });
+    // 升级成 WebSocket 的连接 closeAllConnections() 不管
+    const closed = new Promise<void>((done) => remote.close(() => done()));
+    for (const socket of this.remoteSockets) socket.destroy();
+    await closed;
   }
 
   /** 配置里开着时打开远程端口;打不开只记日志,本机照常用。启动器在 bot 起来之后调。 */
@@ -1717,7 +1749,7 @@ export class WebApp {
     // 带 token 的请求与配对用的两条路由允许别的来源的页面;不带凭据,所以放行的来源不必点名
     app.use((req, res, next) => {
       const { origin } = req.headers;
-      const open = req.path === '/api/link/info' || req.path === '/api/link/pair';
+      const open = this.isRemote(req) && (req.path === '/api/link/info' || req.path === '/api/link/pair');
       const preflight = req.method === 'OPTIONS' && req.headers['access-control-request-method'] !== undefined;
       if (origin === undefined || !this.deps.link || !(open || preflight || this.tokenHolder(req))) { next(); return; }
       res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1776,6 +1808,10 @@ export class WebApp {
       }
     });
     app.get('/api/link/info', linkRoute((link) => link.info()));
+    app.post('/api/link/prove', express.json({ limit: '1kb' }), linkRoute((link, req) => {
+      const { hub, nonce } = (req.body ?? {}) as { hub?: unknown; nonce?: unknown };
+      return { proof: typeof hub === 'string' && typeof nonce === 'string' && nonce.length <= 64 ? link.prove(hub, nonce) : null };
+    }));
     app.post('/api/link/pair', express.json({ limit: '4kb' }), linkRoute((link, req, res) => {
       const { code, app: from, device, cookie } = (req.body ?? {}) as { code?: unknown; app?: Partial<WebAppLinkHub['app']>; device?: unknown; cookie?: unknown };
       const field = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 80) : '');
@@ -1844,7 +1880,12 @@ export class WebApp {
       const addresses = this.remoteAddresses();
       return { code, expiresAt, addresses, uri: addresses[0] ? `cortico-link://${addresses[0]}?core=${id}&code=${code}` : null };
     }));
-    app.post('/api/link/hubs/:id/remove', linkRoute((link, req) => link.removeHub(String(req.params.id))));
+    app.post('/api/link/hubs/:id/remove', linkRoute((link, req) => {
+      const id = String(req.params.id);
+      const removed = link.removeHub(id);
+      for (const ws of this.deviceSockets.get(id) ?? []) ws.terminate();
+      return removed;
+    }));
     app.post('/api/link/worlds/:id/remove', linkRoute((link, req) => link.removeWorld(String(req.params.id))));
     app.get('/api/link/worlds/:id/icon', linkRoute((link, req, res) => {
       const icon = link.icon(String(req.params.id));

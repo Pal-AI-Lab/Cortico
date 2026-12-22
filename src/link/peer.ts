@@ -2,7 +2,10 @@
  * 一条 Link 连接的一端:编解码、请求与回执、通知、心跳。Core 一侧与本体一侧共用,不含握手与补发。
  * 不引用 Node 的模块。
  */
-import { PING_IDLE_MS, SILENCE_LIMIT_MS, type LinkFrame } from './protocol.ts';
+import { MESSAGE_LIMIT_BYTES, PING_IDLE_MS, SILENCE_LIMIT_MS, type LinkFrame } from './protocol.ts';
+
+/** 握手认出对方之前一条消息最多这么长:只该有 `hello`。 */
+const GREETING_LIMIT = 64 * 1024;
 
 /** 能双向送文本帧和二进制帧的通道。`onMessage`、`onClose` 由 `LinkPeer` 接上。 */
 export interface LinkTransport {
@@ -33,9 +36,13 @@ export function encodeFrame(frame: LinkFrame, nextBin: () => number): Array<stri
 /** 收二进制帧并在随后的文本帧里换回字节。 */
 export class FrameDecoder {
   private readonly bins = new Map<number, Uint8Array>();
+  /** 收下了、还没有文本帧引用的字节。 */
+  private held = 0;
 
   binary(data: Uint8Array): void {
     if (data.byteLength < 4) throw new Error('binary frame shorter than its id');
+    this.held += data.byteLength;
+    if (this.held > MESSAGE_LIMIT_BYTES) throw new Error('too many bytes without a message using them');
     const id = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(0, true);
     this.bins.set(id, data.subarray(4));
   }
@@ -47,6 +54,7 @@ export class FrameDecoder {
       const bytes = this.bins.get(id);
       if (!bytes) throw new Error(`binary frame ${id} is missing`);
       this.bins.delete(id);
+      this.held -= bytes.byteLength + 4;
       return bytes;
     }) as LinkFrame;
   }
@@ -78,8 +86,11 @@ export class LinkPeer {
   private lastHeardAt = Date.now();
   private readonly beat: ReturnType<typeof setInterval>;
   private open = true;
+  /** 对方已经认出来了;在那之前只收短的文本帧。 */
+  private admitted: boolean;
 
-  constructor(private readonly transport: LinkTransport, private readonly handlers: LinkPeerHandlers) {
+  constructor(private readonly transport: LinkTransport, private readonly handlers: LinkPeerHandlers, { admitted = true } = {}) {
+    this.admitted = admitted;
     transport.onMessage = (data) => this.receive(data);
     transport.onClose = (reason) => this.finish(reason);
     this.beat = setInterval(() => this.checkBeat(), PING_IDLE_MS / 2);
@@ -87,6 +98,8 @@ export class LinkPeer {
   }
 
   get connected(): boolean { return this.open; }
+
+  admit(): void { this.admitted = true; }
 
   send(frame: LinkFrame): void {
     if (!this.open) return;
@@ -149,8 +162,10 @@ export class LinkPeer {
     this.lastHeardAt = Date.now();
     let frame: LinkFrame;
     try {
+      if (!this.admitted && (typeof data !== 'string' || data.length > GREETING_LIMIT)) throw new Error('not a hello');
       if (typeof data !== 'string') { this.decoder.binary(data); return; }
       frame = this.decoder.text(data);
+      if (typeof frame?.t !== 'string') throw new Error('no frame type');
     } catch (err) {
       this.close(`bad frame: ${message(err)}`);
       return;

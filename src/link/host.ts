@@ -4,7 +4,7 @@
  * 本体由 `LocalBody` 起。
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger, WorldLifecycleEvent } from '../core/types.ts';
 import { LocalizedError, type Language } from '../core/language.ts';
@@ -13,12 +13,13 @@ import type { ExtensionWebUiAsset } from '../extensions/manifest.ts';
 import { pageIdFor } from '../web/shared/webui-protocol.ts';
 import type { WorldDefinition, WorldSection } from '../world.ts';
 import { advertise } from './discovery.ts';
-import { LinkedWorld } from './linked-world.ts';
+import { LinkedWorld, type KnownState } from './linked-world.ts';
 import { Pairing, type LinkHub, type PairFailure } from './pairing.ts';
+import { retryBusy } from '../core/fs-busy.ts';
 import { LinkPeer, type LinkTransport } from './peer.ts';
 import { LocalBody } from './process.ts';
 import {
-  HELLO_TIMEOUT_MS, LINK_VERSION, linkCompatible,
+  declarationProblem, HELLO_TIMEOUT_MS, LINK_VERSION, linkCompatible, WORLD_ID,
   type BodyNotes, type BodyRequests, type LinkDeclaration, type LinkFrame, type LinkHello, type LinkRejectCode,
 } from './protocol.ts';
 import { linkText } from './strings.ts';
@@ -44,6 +45,8 @@ export interface LinkHostOptions {
   timezone: string;
   version: string;
   botName(): string;
+  /** 是不是这份部署的登录态;本机的程序拿它当 token。 */
+  isLoginToken(token: string): boolean;
   /** 本机的程序打开 WebUI 服务用的地址与凭据;没开时为 null。 */
   api(): { url: string; headers: Record<string, string> } | null;
   /** 定义在 Core 建好之前就要给装配层,日志到用时才取。 */
@@ -60,7 +63,10 @@ export interface LinkedWorldInfo {
   hub?: { id: string; app: string; device: string };
 }
 
-/** 经本机端口连上来、没带 token 的本体算在这个名下。 */
+/** 同时在握手、还没认出来的连接的上限。 */
+const GREETINGS_MAX = 16;
+
+/** 经本机端口连上来的、或带着本机登录态的本体算在这个名下。 */
 export const LOCAL_HUB: LinkHub = { id: 'local', app: { id: 'local', name: '', version: '' }, device: '', pairedAt: '' };
 
 interface Entry {
@@ -69,13 +75,22 @@ interface Entry {
   hash: string;
   peer: LinkPeer | null;
   assets: { client?: Uint8Array; style?: Uint8Array };
+  /** 给 WebUI 的那份,产物换了才重建:WebUI 按对象记着算过的地址。 */
+  webUiAsset: ExtensionWebUiAsset | null;
   /** App 自己的那个 World:第一次见到时启用。 */
   appWorld: boolean;
+  known?: KnownState;
 }
 
-interface StoredWorld { hash: string; hub: string; appWorld: boolean; decl: LinkDeclaration }
+interface StoredWorld { hash: string; hub: string; appWorld: boolean; decl: LinkDeclaration; known?: KnownState }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** 握手的字段都是对方写的,用之前先看类型。 */
+function wellFormed({ link, world, instance, decl, token }: LinkHello): boolean {
+  return typeof link === 'string' && typeof world === 'string' && WORLD_ID.test(world) && typeof instance === 'string'
+    && typeof decl?.hash === 'string' && (token === undefined || typeof token === 'string');
+}
 
 export class LinkHost {
   /** 这次进程的 id。 */
@@ -88,6 +103,8 @@ export class LinkHost {
   private assembly: LinkAssembly | null = null;
   private readonly peers = new Map<LinkPeer, string>();
   private stopAdvertising: (() => void) | null = null;
+  private greetings = 0;
+  private parting = false;
 
   constructor(private readonly options: LinkHostOptions) {}
 
@@ -102,9 +119,11 @@ export class LinkHost {
       coreId = (JSON.parse(readTextFile(idFile)) as { id: string }).id;
     } else {
       coreId = randomBytes(8).toString('hex');
-      writeFileSync(idFile, JSON.stringify({ id: coreId }));
+      // 写到一半断电会留下读不出的文件,换上去的总是完整的
+      writeFileSync(`${idFile}.tmp`, JSON.stringify({ id: coreId }));
+      retryBusy(() => renameSync(`${idFile}.tmp`, idFile));
     }
-    this.files = { coreId, pairing: new Pairing(join(dir, 'hubs.json')) };
+    this.files = { coreId, pairing: new Pairing(join(dir, 'hubs.json'), this.options.log()) };
     return this.files;
   }
 
@@ -112,14 +131,15 @@ export class LinkHost {
   async bind(assembly: LinkAssembly): Promise<void> {
     this.assembly = assembly;
     for (const { world, hub } of this.entries.values()) if (!hub && assembly.enabled(world.id)) world.prewarm();
-    const hubs = new Map(this.pairing.hubs().map((hub) => [hub.id, hub]));
     const dir = join(this.options.dir, 'worlds');
+    if (!existsSync(dir)) return;
+    const hubs = new Map(this.pairing.hubs().map((hub) => [hub.id, hub]));
     for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
       try {
-        const { decl, hash, hub: hubId, appWorld } = JSON.parse(readTextFile(join(dir, file))) as StoredWorld;
+        const { decl, hash, hub: hubId, appWorld, known } = JSON.parse(readTextFile(join(dir, file))) as StoredWorld;
         const hub = hubId === LOCAL_HUB.id ? LOCAL_HUB : hubs.get(hubId);
-        if (!hub || assembly.has(decl.id)) { rmSync(join(dir, file)); continue; }
-        const entry = this.track(decl, hash, hub, appWorld);
+        if (!hub || assembly.has(decl.id) || declarationProblem(decl)) { rmSync(join(dir, file)); continue; }
+        const entry = this.track(decl, hash, hub, appWorld, known);
         this.readAssets(entry);
         await assembly.add(entry.world.definition(), appWorld);
       } catch (err) {
@@ -138,7 +158,7 @@ export class LinkHost {
       accept: (transport) => this.accept(transport, { local: decl.id }),
     });
     const world: LinkedWorld = new LinkedWorld({ ...this.worldOptions(), decl, log, supervisor });
-    this.entries.set(decl.id, { world, hub: null, hash: '', peer: null, assets: {}, appWorld: false });
+    this.entries.set(decl.id, { world, hub: null, hash: '', peer: null, assets: {}, webUiAsset: null, appWorld: false });
     return world.definition();
   }
 
@@ -159,7 +179,14 @@ export class LinkHost {
    * 接上之后返回;被拒绝、超时或中途断开时抛错。
    */
   accept(transport: LinkTransport, from: { local?: string; trusted?: boolean }): Promise<void> {
-    return new Promise((resolve, reject) => {
+    // 自己起的子进程不算在内
+    const counted = from.local === undefined ? 1 : 0;
+    if (this.parting || (counted && this.greetings >= GREETINGS_MAX)) {
+      transport.close('busy');
+      return Promise.reject(new Error('正在关机,或者同时握手的连接太多'));
+    }
+    this.greetings += counted;
+    return new Promise<void>((resolve, reject) => {
       let entry: Entry | null = null;
       let hello: LinkHello | null = null;
       const refuse = (code: LinkRejectCode, message: string): void => {
@@ -190,6 +217,10 @@ export class LinkHost {
       const settle = async (decl: LinkDeclaration | null): Promise<void> => {
         const greeting = hello!;
         const known = this.entries.get(greeting.world);
+        const problem = decl && declarationProblem(decl);
+        if (problem) { refuse('bad-hello', this.t.badDeclaration(problem)); return; }
+        // 等声明的这段时间里别的设备可能先占了
+        if (known && known.hub?.id !== hubOf(greeting)?.id) { refuse('world-taken', this.t.worldTaken(greeting.world)); return; }
         if (!decl) {
           attach(known!, greeting, false);
         } else {
@@ -205,19 +236,22 @@ export class LinkHost {
           if (known) await assembly.replace(target.world.definition());
           else await assembly.add(target.world.definition(), target.appWorld);
         }
+        this.entries.get(greeting.world)?.world.dismiss();
         resolve();
       };
       const hubOf = (greeting: LinkHello): LinkHub | null => {
         if (from.local !== undefined) return null;
-        return (greeting.token ? this.pairing.authorize(greeting.token) : null) ?? (from.trusted ? LOCAL_HUB : null);
+        const { token } = greeting;
+        return (token ? this.pairing.authorize(token) : null) ?? (from.trusted || (token && this.options.isLoginToken(token)) ? LOCAL_HUB : null);
       };
       const failed = (err: unknown): void => { peer.close(errorText(err)); reject(err instanceof Error ? err : new Error(String(err))); };
       const onHello = (frame: LinkFrame): void => {
-        if (frame.t !== 'hello') { refuse('bad-hello', this.t.badHello); return; }
+        if (frame.t !== 'hello' || !wellFormed(frame)) { refuse('bad-hello', this.t.badHello); return; }
         hello = frame;
         if (!linkCompatible(frame.link)) { refuse('version', this.t.versionMismatch(frame.link, LINK_VERSION)); return; }
         const hub = hubOf(frame);
         if (from.local === undefined && !hub) { refuse('token', this.t.badToken); return; }
+        peer.admit();
         const known = this.entries.get(frame.world);
         const taken = known ? known.hub?.id !== hub?.id : from.local === undefined && (this.assembly?.has(frame.world) ?? true);
         if (taken || (from.local !== undefined && from.local !== frame.world)) { refuse('world-taken', this.t.worldTaken(frame.world)); return; }
@@ -243,27 +277,29 @@ export class LinkHost {
           entry?.world.detach(peer);
           reject(new Error(reason));
         },
-      });
+      }, { admitted: from.local !== undefined });
       const timer = setTimeout(() => refuse('bad-hello', this.t.badHello), HELLO_TIMEOUT_MS);
-    });
+    }).finally(() => { this.greetings -= counted; });
   }
 
   private get t() { return linkText(this.options.language()); }
 
-  private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean): Entry {
-    const world = new LinkedWorld({
+  private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean, known?: KnownState): Entry {
+    const world: LinkedWorld = new LinkedWorld({
       ...this.worldOptions(), decl, log: () => this.options.log().child(decl.id),
       place: () => hub.device || this.t.otherDevice,
+      ...(known ? { known } : {}),
+      remember: (state) => { entry.known = state; this.store(entry); },
     });
-    const entry: Entry = { world, hub, hash, peer: null, assets: {}, appWorld };
+    const entry: Entry = { world, hub, hash, peer: null, assets: {}, webUiAsset: null, appWorld, ...(known ? { known } : {}) };
     this.entries.set(decl.id, entry);
     return entry;
   }
 
   private fileOf(id: string): string { return join(this.options.dir, 'worlds', `${id}.json`); }
 
-  private store({ world, hub, hash, appWorld }: Entry): void {
-    const stored: StoredWorld = { hash, hub: hub!.id, appWorld, decl: world.decl };
+  private store({ world, hub, hash, appWorld, known }: Entry): void {
+    const stored: StoredWorld = { hash, hub: hub!.id, appWorld, decl: world.decl, ...(known ? { known } : {}) };
     writeFileSync(this.fileOf(world.id), JSON.stringify(stored));
   }
 
@@ -272,10 +308,19 @@ export class LinkHost {
   private assetFile(hash: string): string { return join(this.options.dir, 'assets', hash); }
 
   private readAssets(entry: Entry): void {
-    const { client, style } = entry.world.decl.assets;
+    const { package: { name, version }, assets: { client, style } } = entry.world.decl;
     for (const [kind, asset] of [['client', client], ['style', style]] as const) {
       if (asset && existsSync(this.assetFile(asset.hash))) entry.assets[kind] = new Uint8Array(readFileSync(this.assetFile(asset.hash)));
     }
+    entry.webUiAsset = client && entry.assets.client ? {
+      pageId: pageIdFor('world', entry.world.id),
+      packageName: name,
+      // 同一个版本号重新构建过时地址也要变
+      version: `${version}-${client.hash.slice(0, 8)}`,
+      jsFile: 'webui.js',
+      jsBytes: Buffer.from(entry.assets.client),
+      ...(entry.assets.style ? { cssFile: 'webui.css', cssBytes: Buffer.from(entry.assets.style) } : {}),
+    } : null;
   }
 
   /** 存着的产物不全时向本体要;同机的包直接读包里的文件,不走这里。 */
@@ -299,15 +344,7 @@ export class LinkHost {
   }
 
   webUiAssets(): ExtensionWebUiAsset[] {
-    return [...this.entries.values()].flatMap(({ world, assets: { client, style } }) => client ? [{
-      pageId: pageIdFor('world', world.id),
-      packageName: world.decl.package.name,
-      // 同一个版本号重新构建过时地址也要变
-      version: `${world.decl.package.version}-${world.decl.assets.client!.hash.slice(0, 8)}`,
-      jsFile: 'webui.js',
-      jsBytes: Buffer.from(client),
-      ...(style ? { cssFile: 'webui.css', cssBytes: Buffer.from(style) } : {}),
-    }] : []);
+    return [...this.entries.values()].flatMap(({ webUiAsset }) => webUiAsset ?? []);
   }
 
   /** 图标的字节;没有或还没取到时为 null。 */
@@ -352,21 +389,29 @@ export class LinkHost {
     });
   }
 
-  /** 移除一台设备:它的 token 失效,连接断开,它名下的 World 拿掉。 */
+  prove(hub: string, nonce: string): string | null { return this.pairing.prove(hub, nonce); }
+
+  /** 移除一台设备:它的 token 失效,连接当场断开,它名下的 World 拿掉。 */
   async removeHub(id: string): Promise<void> {
     if (!this.pairing.remove(id)) throw new LocalizedError((language) => linkText(language).badToken, 404);
-    for (const entry of [...this.entries.values()]) if (entry.hub?.id === id) await this.removeWorld(entry.world.id, 'token');
+    const entries = [...this.entries.values()].filter((entry) => entry.hub?.id === id);
+    for (const { peer } of entries) this.turnAway(peer, 'token');
+    for (const { world } of entries) await this.removeWorld(world.id);
+  }
+
+  private turnAway(peer: LinkPeer | null, code: LinkRejectCode): void {
+    peer?.send({ t: 'reject', code, message: this.t.badToken });
+    peer?.close(code);
   }
 
   /** 拿掉别处的一个 World;那边卸载了包,或者设备被移除。 */
-  async removeWorld(id: string, code: LinkRejectCode = 'world-taken'): Promise<void> {
+  async removeWorld(id: string): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry?.hub) throw new LocalizedError((language) => linkText(language).offlinePanel(id), 404);
+    this.turnAway(entry.peer, 'world-taken');
     await this.assembly?.remove(id);
     this.entries.delete(id);
     rmSync(this.fileOf(id), { force: true });
-    entry.peer?.send({ t: 'reject', code, message: this.t.badToken });
-    entry.peer?.close(code);
   }
 
   worldOf(id: string): LinkedWorld | undefined { return this.entries.get(id)?.world; }
@@ -374,8 +419,8 @@ export class LinkHost {
   /** 配置或暂停状态刚变:当场告诉连着的本体,不等下一次比对。 */
   sync(): void { for (const { world } of this.entries.values()) world.sync(); }
 
-  /** 关机流程开始时调:之后停 World 只断开别处的本体,不让它们停。 */
-  part(): void { for (const { world } of this.entries.values()) world.part(); }
+  /** 关机流程停 World 之前调:断开别处的本体,不让它们停,也不再收新的连接。 */
+  part(): void { this.parting = true; for (const { world } of this.entries.values()) world.part(); }
 
   close(): void { for (const peer of [...this.peers.keys()]) peer.close('Core is shutting down'); }
 }

@@ -242,7 +242,7 @@ async function main(): Promise<void> {
     if (failure) await announceStartFailure(failure);
     throw err;
   });
-  announceStarted(port);
+  announceStarted(port, bot.webApp?.localToken() ?? null);
 
   console.log(`\n  Bot:       ${botName}${cfg.displayName && cfg.displayName !== botName ? ` (${cfg.displayName})` : ''}`);
   const webUiUrl = port === null ? null : webUiUrlOf(bot.webApp?.boundAddress ?? null, port);

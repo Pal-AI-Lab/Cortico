@@ -513,17 +513,22 @@ class BodyRuntime implements LinkBody {
     if (gone.length) this.world.onEventsSettled?.(gone, 'delivered');
   }
 
-  private async startWorld(params: CoreRequests['start'][0]): Promise<null> {
+  private async startWorld(params: CoreRequests['start'][0]): Promise<CoreRequests['start'][1]> {
     this.applyLive(params);
     this.timezone = params.timezone;
-    if (this.running) return null;
+    if (!this.running) await this.launch();
+    const tools = linkTools(this.world.tools());
+    this.lastTools = JSON.stringify(tools);
+    this.scheduleStatus(0);
+    return { tools };
+  }
+
+  private async launch(): Promise<void> {
     const ctx = this.context();
     this.options.definition.preflight?.(ctx);
     this.world = this.options.definition.create(ctx);
     await this.world.start(this.host);
     this.running = true;
-    this.scheduleStatus(0);
-    return null;
   }
 
   /** 停掉正在跑的 World 并回它;`rebuild` 时换一个没启动的实例,供声明与面板读。没在跑时回 null。 */

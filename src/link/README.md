@@ -51,7 +51,7 @@ Cortico Link:World 的本体在 Core 之外的进程里跑,经一条带版本的
 ## 磁盘
 
 `<dataDir>/link/`:`core.json`(这份部署的 id)、`hubs.json`(配对过的设备,token 只存哈希)、`worlds/`(别处的 World 的声明)、
-`assets/`(面板产物与图标,按内容命名)、`prompts/`(声明带来的提示词模板)。第一次用到时才建。
+`assets/`(面板产物与图标,按内容命名)、`prompts/`(声明带来的提示词模板)。第一次有本体连上来或配对时才建。
 Core 本机的包,声明按包名和版本存在扩展目录的 `.link/`;按本机路径装的包不存,每次启动重新取。
 
 Hub 的目录(缺省 `<仓库>/hub/`):`extensions/`、`data/`(给 World 的 `dataDir`)、`hub.json`(Core 的地址与 token)、
@@ -60,6 +60,9 @@ Hub 的目录(缺省 `<仓库>/hub/`):`extensions/`、`data/`(给 World 的 `dat
 ## 安全
 
 - 本机端口照旧放行本机来的请求;远程端口(`link.port`)除了 `/api/link/info` 和 `/api/link/pair` 都要 token,反向代理和 Tailscale 指到它。
+- 本机端口上设了访问密码时，挂 World 同样要凭据:登录态，或启动器交给宿主的 token。
+- Hub 按广播跟到新地址之前先让对面证明自己存着这台设备 token 的哈希。
+- 握手认出对方之前只收短的文本帧，同时在握手的连接有上限;声明里拿去当文件名的 id 和哈希先验格式。
 - 配对码 6 位数字,10 分钟,用一次作废,错 5 次作废,错一次之后 1 秒内不受理。
 - token 等于这份部署的完全控制权:能改配置、装扩展。框架不管加密,明文连接上 token 和 World 的密钥看得到。
 - Hub 的控制接口只听回环地址,每个请求都要带 token。

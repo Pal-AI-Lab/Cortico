@@ -50,6 +50,7 @@ function phone() {
         panels: [{ id: 'main', title: 'Main' }],
         invoke: async (panel, method, args) => ({ panel, method, args, language }),
         stream: (_panel, socket) => { socket.onMessage((text) => { socket.send(`echo:${text}`); }); },
+        config: [{ id: 'phone', owner: 'world:phone', schema: { type: 'object', title: '手机', properties: { 'worlds.phone.voice': { type: 'string', title: '声音', 'x-options': 'phone.voice' } } } }],
         promptDocs: [{ key: 'worlds.phone.envPrompt', title: '环境', description: '', role: 'envPrompt', path: 'ENV_PROMPT.md' }],
         storage: [{ key: 'log', label: '记录', kind: 'memory', stat: () => '3 条', clear: () => '清了' }],
       }),
@@ -86,16 +87,16 @@ const freePort = async (): Promise<number> => {
   return new Promise((done) => { const server = createServer().listen(0, () => { const { port } = server.address() as { port: number }; server.close(() => done(port)); }); });
 };
 
-async function startBot(options: { port: number; lifecycle?: WorldLifecycleEvent[]; worlds?: WorldDefinition<WorldSection>[] }) {
-  const config = makeCfg({ worlds: {}, web: { port: 0, theme: 'mint' }, link: { enabled: true, port: options.port, host: '127.0.0.1' } } as never);
+async function startBot(options: { port: number; lifecycle?: WorldLifecycleEvent[]; worlds?: WorldDefinition<WorldSection>[]; password?: string }) {
+  const config = makeCfg({ worlds: {}, web: { port: 0, theme: 'mint', ...(options.password ? { password: options.password } : {}) }, link: { enabled: true, port: options.port, host: '127.0.0.1' } } as never);
   const loaded = loadDeployment({ defaults: () => config }, dir, dir);
   const llm = new FakeLLM();
   const persona = makeFakePersona([]);
   const lifecycle = options.lifecycle ?? [];
   persona.onWorldLifecycle = (event) => { lifecycle.push(event); };
   const app = createBot(loaded, { id: 'fixture', defaults: () => config, worlds: options.worlds ?? [], build: () => ({ persona, llm }) });
-  const { port } = await app.start();
   bot = app;
+  const { port } = await app.start();
   return { app, llm, lifecycle, local: `http://127.0.0.1:${port}`, remote: `http://127.0.0.1:${options.port}` };
 }
 
@@ -358,4 +359,80 @@ describe('远程端口', () => {
     await expect(fetch(`${remote}/api/link/info`)).rejects.toThrow();
     expect(JSON.parse(readFileSync(join(app.core.config ? dir : dir, 'config.json'), 'utf8'))).toMatchObject({ link: { enabled: false } });
   });
+});
+
+describe('不让过的', () => {
+  /** 发一帧,回收到的第一帧;被关掉时回 'closed'。 */
+  const poke = (url: string, frame: string | Uint8Array<ArrayBuffer>): Promise<unknown> => new Promise((done) => {
+    const socket = new WebSocket(url);
+    socket.onopen = () => socket.send(frame);
+    socket.onmessage = ({ data }) => { done(JSON.parse(String(data))); socket.close(); };
+    socket.onclose = () => done('closed');
+  });
+
+  it('设了访问密码时,本机端口上也要凭据才能挂 World;启动器给宿主的登录态能用', async () => {
+    const port = await freePort();
+    const { app, local } = await startBot({ port, password: 'secret' });
+    const url = `${local.replace('http', 'ws')}${LINK_PATH}`;
+    const connect = webSocketLink({ url });
+    const refused = await new Promise((done) => { attach(phone(), '', { connect }, { onState: (state, detail) => { if (state === 'rejected') done(detail?.code); } }); });
+    expect(refused).toBe('token');
+    expect(app.assembly.definitions).toEqual([]);
+
+    const world = phone();
+    attach(world, app.webApp!.localToken()!, { connect });
+    await vi.waitFor(() => expect(world.host).toBeTruthy());
+    const { url: api, headers } = world.host.coreApi!()!;
+    expect((await fetch(`${api}/api/status`, { headers })).status).toBe(200);
+    expect((await fetch(`${api}/api/status`)).status).toBe(401);
+  });
+
+  it('握手前的坏帧、类型不对的字段、二进制帧和不合规矩的 id 只断开这一条连接,不写任何文件', async () => {
+    const port = await freePort();
+    const { app, local, remote } = await startBot({ port });
+    const token = await pair(local, remote);
+    const url = `ws://127.0.0.1:${port}${LINK_PATH}`;
+    const hello = { t: 'hello', link: LINK_VERSION, token, world: 'x', instance: 'i', decl: { hash: 'h' } };
+    expect(await poke(url, 'null')).toBe('closed');
+    expect(await poke(url, new Uint8Array(1024))).toBe('closed');
+    for (const bad of [{ ...hello, token: 5 }, { ...hello, world: '../../x' }, { ...hello, world: '__proto__' }, { ...hello, decl: null }]) {
+      expect(await poke(url, JSON.stringify(bad))).toMatchObject({ t: 'reject', code: 'bad-hello' });
+    }
+    expect(app.assembly.definitions).toEqual([]);
+    expect((await fetch(`${local}/api/status`)).status).toBe(200);
+  });
+
+  it('移除设备和关掉远程端口时,已经开着的 WebSocket 当场断', async () => {
+    const port = await freePort();
+    const { local, remote } = await startBot({ port });
+    const open = async (token: string) => {
+      const socket = new WebSocket(`${remote.replace('http', 'ws')}/ws/debug`, ['cortico', `token.${token}`]);
+      await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
+      return { closed: new Promise((done) => { socket.onclose = () => done(true); }) };
+    };
+    const first = await open(await pair(local, remote));
+    const second = await open(await pair(local, remote));
+    const { hubs } = await (await fetch(`${local}/api/link`)).json() as { hubs: Array<{ id: string }> };
+    await post(`${local}/api/link/hubs/${hubs[0]!.id}/remove`);
+    expect(await first.closed).toBe(true);
+    expect((await post(`${local}/api/link/settings`, { enabled: false })).status).toBe(200);
+    expect(await second.closed).toBe(true);
+  });
+
+  it('Core 关机途中本体推的事件不丢:重启后补上', async () => {
+    const port = await freePort();
+    // 停得慢的 World 把关机拖长,事件正好落在那段时间里
+    const slow: WorldDefinition<WorldSection> = { id: 'slow', label: '慢', defaults: () => ({ enabled: true }), create: () => ({ id: 'slow', envPromptVars: () => null, tools: () => [], start: async () => {}, stop: () => new Promise((done) => setTimeout(done, 600)) }) };
+    const first = await startBot({ port, worlds: [slow] });
+    const world = phone();
+    attach(world, await pair(first.local, first.remote), cable(port));
+    await vi.waitFor(() => expect(world.host).toBeTruthy());
+    const stopping = first.app.stop();
+    await new Promise((done) => setTimeout(done, 200));
+    const pushed = spoken(world.host, '关机途中说的');
+    await stopping;
+    bot = null;
+    await startBot({ port });
+    expect(await pushed).toMatchObject({ text: '关机途中说的' });
+  }, 40_000);
 });

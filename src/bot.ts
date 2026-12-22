@@ -928,6 +928,7 @@ export function createBot<C extends CoreConfig>(
     dir: join(loaded.dataDir, 'link'),
     language, timezone: cfg.timezone,
     api: () => core.api?.() ?? null,
+    isLoginToken: (token) => webApp?.isLoginToken(token) ?? false,
     version: (JSON.parse(readTextFile(join(repoRoot(), 'package.json'))) as { version?: string }).version ?? '0',
     botName: () => cfg.displayName,
     log: () => core.runlog.logger('link'),
@@ -1193,6 +1194,7 @@ export function createBot<C extends CoreConfig>(
       link: {
         info: () => link.info(),
         pair: (body) => link.pair(body),
+        prove: (hub, nonce) => link.prove(hub, nonce),
         authorize: (token) => link.pairing.authorize(token),
         createCode: () => link.pairing.createCode(),
         cancelCode: () => link.pairing.cancelCode(),
@@ -1295,7 +1297,11 @@ export function createBot<C extends CoreConfig>(
       if (app && port !== null) {
         const url = webUiUrlOf(app.boundAddress, port);
         instanceLock.announce(url);
-        core.api = () => ({ url: url.replace(/\/$/, ''), headers: app.localCredential() });
+        core.api = () => {
+          const token = app.localToken();
+          const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+          return { url: url.replace(/\/$/, ''), headers };
+        };
       }
       // 启动 Provider 不等待健康检查完成；健康轮询由托管器执行。
 

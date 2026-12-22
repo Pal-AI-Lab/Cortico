@@ -100,7 +100,7 @@ pnpm start <部署名>
 | 消息 | 时刻 |
 |---|---|
 | `{ type: 'cortico:ready', dataDir }` | 读完部署、还没开始启动 |
-| `{ type: 'cortico:started', port }` | WebUI 在监听、World 都起过了 |
+| `{ type: 'cortico:started', port, token }` | WebUI 在监听、World 都起过了。设了访问密码时 `token` 是本机调接口用的(`Authorization: Bearer`),没设时为 null |
 | `{ type: 'cortico:start-failed', kind: 'locked', pid, file }`、`{ …, kind: 'ports-busy', from, to }` | 起不来，重起也会碰上同一件事 |
 | `{ type: 'cortico:restart' }`、`{ type: 'cortico:shutdown', phase }` | 请求重启;关机的两个阶段 |
 
