@@ -206,6 +206,7 @@ export async function dryMountWorld(def: WorldDefinition<WorldSection>, opts: Wo
         if (!PANEL_ID.test(panel.id)) failures.push(`Panel id "${panel.id}" is malformed: it is local to one WebUI page and uses only [a-z0-9-].`);
         if (panelIds.has(panel.id)) failures.push(`Duplicate panel id: ${panel.id}.`);
         panelIds.add(panel.id);
+        if (panel.slot !== undefined && !PANEL_ID.test(panel.slot)) failures.push(`Panel "${panel.id}" has a malformed slot "${panel.slot}": it uses only [a-z0-9-].`);
       }
       if (panels.length && !opts.hasWebUiClient) {
         warnings.push(`webUi() declares panels (${panels.length}) but the manifest has no cortico.webUiClient; custom panels need a browser bundle.`);

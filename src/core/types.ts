@@ -825,6 +825,8 @@ export interface WorldPanelDecl {
   description?: string;
   /** 允许经 HTTP GET 调用的方法；省略时本面板只接受 POST。 */
   getMethods?: readonly string[];
+  /** 挂进哪个插槽，使用 [a-z0-9-]；给了就没有自己的页签。`header` 是宿主在页头开的，其余由同页的面板开。 */
+  slot?: string;
 }
 
 /** 提示词模板占位符；WebUI 展示声明及当前展开值。 */

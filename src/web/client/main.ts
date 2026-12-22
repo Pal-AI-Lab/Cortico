@@ -68,8 +68,19 @@ export function boot(doc: Document = document): { dispose(): void } {
 
   const loader = new WebUiPageLoader({
     importModule: (url) => import(/* @vite-ignore */ url),
-    styleHost: doc.head,
-    createLink: () => doc.createElement('link'),
+    fetchText: async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    },
+    createStyle: (css, baseUrl) => {
+      const sheet = new CSSStyleSheet({ baseURL: new URL(baseUrl, location.href).href });
+      sheet.replaceSync(css);
+      return {
+        attach: () => { doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]; },
+        detach: () => { doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((other) => other !== sheet); },
+      };
+    },
     log: (msg, detail) => console.warn('[WebUI]', msg, detail ?? ''),
   });
 

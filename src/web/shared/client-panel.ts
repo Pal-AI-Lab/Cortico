@@ -51,8 +51,15 @@ export interface WebUiPanelContext {
   /**
    * 扩展的 DOM 根。**扩展只往这里面写**，不碰 `document.body`。
    * unmount 时由 host 清空。
+   *
+   * 包的样式表只对本页各面板的 `root` 与 `ui` 打开的浮层生效，作用不到页头和宿主画的页签，离开这一页就撤下。
+   * 规则在 `@scope` 里，`:scope` 是 `root` 或浮层自己：变量写在 `:scope` 上，`:root`、`html`、`body` 选不中，
+   * 以它们开头的后代选择器要写成 `html[data-color-mode="dark"] :scope .x`。
    */
   readonly root: HTMLElement;
+
+  /** 界面当前的明暗。旧宿主没有这个成员。 */
+  readonly colorMode?: WebUiColorMode;
 
   /**
    * unmount 时 abort。传给 `addEventListener` 与 `fetch` 即可自动清理——
@@ -119,7 +126,7 @@ export interface WebUiPanelContext {
   readonly scope: Readonly<Record<string, string>>;
 
   /**
-   * 把本页声明到该插槽的面板按声明顺序挂进 `host`，`scope` 传给它们的 `ctx.scope`。
+   * 把本页声明到该插槽的面板按声明顺序挂进 `host`，`scope` 传给它们的 `ctx.scope`。`header` 由宿主挂在页头，不用自己开。
    * 返回句柄的 `dispose()` 结束这些面板；`host` 的内容由调用方清理。
    * 插槽里没有面板时挂载为空。
    */
@@ -136,6 +143,13 @@ export interface WebUiPanelContext {
    * 重新读取 manifest 并更新 host 渲染的 badges、availability 与 prefixDrifted。保持面板挂载和表单状态；面板自身的数据由面板另行刷新。
    */
   refresh(): Promise<void>;
+}
+
+/** 界面的明暗，随操作员的外观设置与系统设置变。 */
+export interface WebUiColorMode {
+  readonly value: 'light' | 'dark';
+  /** 明暗切换后调用，这时主题变量已经是新的值。unmount 自动停。 */
+  onChange(fn: (value: 'light' | 'dark') => void): Disposable;
 }
 
 /** invoke 失败，携带 HTTP 状态与服务端按界面语言提供的消息。 */
@@ -174,7 +188,7 @@ export interface WebUiMemo {
 
 /**
  * WebUI 原语仅包含跨页通用的能力，领域波形、预览和播放器由各扩展实现。原语返回真实 DOM 元素，复用统一样式，不接受 HTML 字符串或 JSON UI 描述。
- * ctx.ui 绑定面板 signal：abort 时关闭 toast、confirm 与 drawer，待决 confirm resolve 为 false 以允许调用方清理；abort 后 confirm 立即返回 false，toast/drawer 不显示。
+ * ctx.ui 绑定面板 signal：abort 时关闭 toast、confirm、drawer 与 dialog，待决 confirm resolve 为 false 以允许调用方清理；abort 后 confirm 立即返回 false，toast/drawer/dialog 不显示。
  */
 export interface WebUi {
   /** `h('div', 'sheet', '文本')` */
@@ -291,6 +305,12 @@ export interface WebUi {
   /** 抽屉响应 Esc、遮罩和关闭按钮。字符串放入 pre.mono，节点放入 modalbody；面板卸载时关闭。 */
   drawer(title: string, body: string | HTMLElement): Disposable;
 
+  /**
+   * 居中弹窗，内容和按钮由面板给。响应 Esc、遮罩和关闭按钮，叠着几层时 Esc 只关最上面那层；打开时焦点移进来，
+   * Tab 不出去，关闭后回到原处。面板卸载时关闭。旧宿主没有这个方法。
+   */
+  dialog?(opts: WebUiDialogOptions): WebUiDialog;
+
   /** 遮罩上居中显示一张图,点任意处或按 Esc 关闭;面板卸载时关闭。 */
   lightbox(src: string, alt?: string): Disposable;
 
@@ -304,6 +324,22 @@ export interface WebUi {
   disable(...els: readonly WebUiDisablable[]): Disposable;
 
   readonly fmt: WebUiFormat;
+}
+
+export interface WebUiDialogOptions {
+  title: string;
+  /** 弹窗按它的宽度撑开，放不下时在弹窗里滚动。 */
+  body: HTMLElement;
+  /** 底部靠右的一排按钮；点了关不关由按钮自己定。 */
+  actions?: readonly HTMLElement[];
+  /** 关闭后调用一次，不论怎么关的。 */
+  onClose?(): void;
+}
+
+/** `dispose()` 关闭弹窗，锁着时也关。 */
+export interface WebUiDialog extends Disposable {
+  /** 锁着时 Esc、遮罩和关闭按钮都不关。 */
+  setLocked(locked: boolean): void;
 }
 
 export interface WebUiSheetOptions {

@@ -381,8 +381,8 @@ function makeStage(
   });
   const loader = new WebUiPageLoader({
     importModule,
-    styleHost: { appendChild: () => {} },
-    createLink: () => ({ rel: '', href: '', dataset: {} as Record<string, string> }),
+    fetchText: async () => '',
+    createStyle: () => ({ attach() {}, detach() {} }),
   });
 
   const guards = new Set<unknown>();
@@ -1590,8 +1590,8 @@ describe('配置页与 capabilities', () => {
       overlayHost,
       loader: new WebUiPageLoader({
         importModule: async () => ({}),
-        styleHost: { appendChild: () => {} },
-        createLink: () => ({ rel: '', href: '', dataset: {} as Record<string, string> }),
+        fetchText: async () => '',
+        createStyle: () => ({ attach() {}, detach() {} }),
       }),
       router: { addLeaveGuard: () => ({ dispose: () => {} }), navigate: () => {} },
       fetchManifest: async () => ({
@@ -1759,8 +1759,8 @@ describe('工具表页签', () => {
       overlayHost,
       loader: new WebUiPageLoader({
         importModule: async () => ({}),
-        styleHost: { appendChild: () => {} },
-        createLink: () => ({ rel: '', href: '', dataset: {} as Record<string, string> }),
+        fetchText: async () => '',
+        createStyle: () => ({ attach() {}, detach() {} }),
       }),
       router: { addLeaveGuard: () => ({ dispose: () => {} }), navigate: () => {} },
       fetchManifest: async () => ({

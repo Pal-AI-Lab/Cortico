@@ -70,8 +70,8 @@ function stage(pages: unknown[]) {
         },
       };
     },
-    styleHost: { appendChild: () => {} },
-    createLink: () => ({ rel: '', href: '', dataset: {} }),
+    fetchText: async () => '',
+    createStyle: () => ({ attach() {}, detach() {} }),
   });
   const host = new WebUiPageHost({
     doc,
