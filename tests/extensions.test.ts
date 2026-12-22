@@ -260,7 +260,7 @@ describe('ExtensionManager', () => {
     await expect(mgr.uninstall('bad name')).rejects.toThrow('package name');
     const msg = await mgr.uninstall('present');
     expect(runs).toEqual([{ args: ['remove', 'present', '--config.strict-dep-builds=false'], cwd: join(root, 'extensions') }]);
-    expect(msg).toContain('重启');
+    expect(msg).toContain('已卸载 present');
   });
 
   it('list:启动时的记录对照此刻磁盘——新装的 pending-restart,卸了的 removed,换版本的 pending-restart', async () => {

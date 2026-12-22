@@ -1,4 +1,4 @@
-/** 扩展管理页。扩展信息与运行状态由服务端提供；安装、卸载后需重启进程才能生效。World 与供应商页面共用内容。 */
+/** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
 import { get, post, pickPath } from '../../core/api.ts';
 import { icon, brandMark } from '../../ui/icons.ts';
@@ -424,7 +424,7 @@ export const iconUrl = (name: string, version: string | null | undefined): strin
 type Category = ExtensionKindView;
 const categories: Category[] = ['world', 'provider', 'bot'];
 const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'alert' } as const;
-const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restart': S.statePendingRestart, removed: S.stateRemoved, idle: S.template };
+const stateLabels = { failed: S.stateFailed, 'pending-restart': S.statePendingRestart };
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export interface ExtensionWorkspace {
@@ -437,7 +437,7 @@ export interface ExtensionWorkspace {
   onChange(items: readonly ExtensionView[]): void;
   /** `from` is where the package's icon was on screen when the install started. */
   onAdded(name: string, from?: DOMRect): void;
-  /** The package was uninstalled; it stays loaded until the process restarts. */
+  /** The package was uninstalled. */
   onRemoved(name: string): void;
   /** Shows the installed package's row in the World library. */
   reveal(name: string): void;
@@ -1156,7 +1156,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     if (hit) openDetail(hit, kind);
   }
   function renderRestart() {
-    const pending = installed.some(item => (item.kind === kind || !item.kind) && (item.state === 'pending-restart' || item.state === 'removed'));
+    const pending = installed.some(item => (item.kind === kind || !item.kind) && item.state === 'pending-restart');
     const button = restartRoot.querySelector<HTMLButtonElement>('.extension-restart');
     if (button) { button.hidden = !pending; button.disabled = busy.size > 0 || restartRoot.classList.contains('is-restarting'); }
   }

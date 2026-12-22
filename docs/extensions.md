@@ -65,9 +65,10 @@ Node 的 ESM 模块缓存不替换已经 import 的代码,同一个包在一个�
 这份部署在用的 bot 包不能卸载。World 的卸载与它的激活、停用、重启按 ID 排队。装卸只在本进程内排队,
 同一个 `extensions/` 还被其他进程使用时,先停掉那些进程再卸载。
 
-World 卸载成功后从本进程的装配里撤下,配置组、配置候选值和页面一起消失,这份部署的 `worlds.<id>.enabled`
+卸载即生效,不用重启进程。World 卸载成功后从本进程的装配里撤下,配置组、配置候选值和页面一起消失,这份部署的 `worlds.<id>.enabled`
 写成 `false`,其他配置和 Memory 保留。包没删掉时 `enabled` 恢复原样,原来没有这个键就删掉。
 本进程卸载过的包重新装回后标为待重启,重启后手动激活。供应商在删包之前就从本进程撤下,见 [providers.md](providers.md)。
+`POST /api/extensions/uninstall` 回 `{ ok, result, restartRequired: false }`。
 
 `extensions/world-owners.json` 记录每个 World ID 由哪个包取得:加载成功且通过 ID 冲突检查时写入(启动时与装完即加载时),包后来导入失败也保留,
 卸载据此清掉那个 World 的 `enabled`。内建 World 的 ID 不记;另一个包取得同一 ID 时改记它。没有记录的包,
@@ -126,8 +127,8 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
 `scripts/market-snapshot.ts` 现取,从源码运行时没有这份。
 一代都没有时 `GET /api/extensions/search` 改列 npm 搜索的结果(没有标签与徽标),`index.error` 是原因,`npm` 为 true。
 
-`GET /api/extensions/search` 的回应多一个 `index`(按界面语言取好的标签词表、`newDays`、统计窗口 `window` 与生成时间
-`generated`),每条结果按市场数据补字段:
+`GET /api/extensions/search` 的回应多一个 `index`(按界面语言取好的标签词表 `tags` 与类别 `categories`、`newDays`、
+统计窗口 `window`),每条结果按市场数据补字段:
 
 - 拉黑的包与拉黑的发布者发的包不出现在结果里;已装的照常列出,`/api/extensions` 里那一条带 `blocked`(原因)。
 - `tags`、`official`、`isNew`、`os`、`summary`(能力摘要)、`authors` 由 Action 算好;
