@@ -30,6 +30,7 @@ import type {
   ModelSpec,
   OutputTap,
   Persona,
+  ModelFailure,
   RunPhase,
   SessionDecl,
   SessionOpeningReason,
@@ -207,6 +208,22 @@ const STALL_ALERT_THRESHOLD = 5;
 /** 不能注册为工具的名称；模型返回的同名调用不写入 session。 */
 export const RESERVED_FRAME_NAMES = new Set<string>([EXTERNAL_EVENT_FRAME]);
 
+/** `ModelFailure` 里上游正文的截断长度,与失败日志的 `body` 相同。 */
+const FAILURE_BODY_CHARS = 500;
+
+function modelFailure(error: unknown, count: number): ModelFailure {
+  let root = error;
+  while (root instanceof Error && root.cause instanceof Error) root = root.cause;
+  const upstream = error instanceof GenerationError ? error : null;
+  return {
+    count,
+    status: upstream?.status ?? 0,
+    message: error instanceof Error ? error.message : String(error),
+    ...(upstream?.body ? { body: upstream.body.slice(0, FAILURE_BODY_CHARS) } : {}),
+    ...(root !== error && root instanceof Error ? { cause: root.message } : {}),
+  };
+}
+
 /** 事件正文的位置元数据；各事件 text 用换行拼接，base 是事件块在整条正文中的起点。 */
 function frameEventRefs(events: EventEnvelope[], base: number): FrameEventRef[] {
   let start = base;
@@ -376,6 +393,8 @@ export class MainLoop {
   /** 执行中的工具调用,键为每次调用的登记凭据,按开始顺序。 */
   private readonly runningTools = new Map<object, string>();
   private readonly phaseListeners: Array<(phase: RunPhase) => void> = [];
+  /** 最近一次失败的模型请求;成功后清掉。 */
+  private failure: ModelFailure | null = null;
 
   constructor(deps: MainLoopDeps) {
     this.d = deps;
@@ -388,16 +407,18 @@ export class MainLoop {
     this.phaseListeners.push(listener);
   }
 
-  /** state、round 或 retryAt 不变时不通知,enteredAt 保持进入时的时刻。 */
+  /** state、round、retryAt 与 failure 都不变时不通知,enteredAt 保持进入时的时刻。 */
   private enterPhase(state: RunPhase['state'], detail: { round?: number; retryAt?: string } = {}): void {
     const cur = this.phase;
-    if (cur.state === state && cur.round === detail.round && cur.retryAt === detail.retryAt) return;
+    const failure = this.failure ?? undefined;
+    if (cur.state === state && cur.round === detail.round && cur.retryAt === detail.retryAt && cur.failure === failure) return;
     this.phase = {
       state,
       ...(detail.round !== undefined ? { round: detail.round } : {}),
       running: [...this.runningTools.values()],
       ...(detail.retryAt !== undefined ? { retryAt: detail.retryAt } : {}),
       enteredAt: nowIso(this.d.cfg.timezone),
+      ...(failure ? { failure } : {}),
     };
     this.emitPhase();
   }
@@ -1347,6 +1368,7 @@ export class MainLoop {
         this.mainTrack?.recordAttempts(res.attempts, undefined, usage);
         this.noteStallsRecovered();
         consecutiveFailures = 0;
+        this.failure = null;
       } catch (e) {
         if (flight.controller.signal.aborted) {
           this.recordFailedUsage(e, usage);
@@ -1386,6 +1408,7 @@ export class MainLoop {
         for (const event of queuedEvents) {
           bus.push({ event }, { trigger: 'flush' });
         }
+        this.failure = modelFailure(e, (this.failure?.count ?? 0) + 1);
         // 上游报告输入超限时，不记入连续失败，结束本批后交接。
         if (e instanceof GenerationError && this.d.context.contextOverflow(e)) {
           log.warn('上游拒绝:输入超过模型上下文,本批结束即交接', { estTokens: this.estTokens(), hardTokens: this.d.context.hardTokens() });
@@ -1398,7 +1421,7 @@ export class MainLoop {
         const detail = {
           err: e,
           // 4xx 正文截断后记录；流内失败保留协议层提供的失败事件。
-          ...(e instanceof GenerationError && e.body ? { body: e.body.slice(0, 500) } : {}),
+          ...(e instanceof GenerationError && e.body ? { body: e.body.slice(0, FAILURE_BODY_CHARS) } : {}),
           ...(e instanceof GenerationError ? { status: e.status } : {}),
           ...(e instanceof GenerationError && e.requestBytes !== null ? { requestBytes: e.requestBytes } : {}),
           attempt: consecutiveFailures,

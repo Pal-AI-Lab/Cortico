@@ -226,7 +226,7 @@ export class WebUiPageRegistry {
     const pages = collected
       .filter((c) => !rejected.has(c.id))
       .map((c) => {
-        const entry = toPageManifest(c, this.deps.assets.forPage(c.id));
+        const entry = toPageManifest(c, this.deps.assets.forPage(c.id) ?? (c.assetsOf ? this.deps.assets.forPage(c.assetsOf) : undefined));
         // 记录被过滤的链接，保留其余合法成员。
         const dropped = (c.links?.length ?? 0) - (entry.links?.length ?? 0);
         if (dropped > 0) {

@@ -2,7 +2,8 @@
  * 检查扩展的 manifest、入口导入、导出结构、WebUI 产物与构造契约。
  * 有检查失败时退出码为 1;不启动扩展或验证外部服务。
  */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +14,7 @@ import {
   extensionAssetUrl,
   type ExtensionPackageJson,
 } from '../src/extensions/manifest.ts';
-import { registerFrameworkResolver } from '../src/extensions/runtime.ts';
+import { PUBLIC_BOT, registerFrameworkResolver } from '../src/extensions/runtime.ts';
 import { isPreviousContract, UPGRADING_URL } from '../src/extensions/previous-contract.ts';
 import { collectToolNames, dryMountBot, dryMountProvider, dryMountWorld, type DryMountReport } from '../src/extensions/dry-mount.ts';
 import { checkDescribe } from '../src/extensions/describe-export.ts';
@@ -136,8 +137,14 @@ async function main(): Promise<void> {
     if (builtin.includes(id)) fail(`${noun} id "${id}" matches a built-in ${noun}; the loader refuses to load it.`);
   }
 
+  const basedOn = manifest.kind === 'bot' ? (exported as BotDefinition<CoreConfig>).basedOn : undefined;
+  if (basedOn !== undefined && basedOn !== PUBLIC_BOT) {
+    fail(`basedOn is "${String(basedOn)}": only "${PUBLIC_BOT}" is open to other bots.`);
+  }
   if (manifest.webUiClient === undefined) {
-    ok('No browser bundle declared (cortico.webUiClient); the WebUI shows the generic panel.');
+    ok(basedOn === PUBLIC_BOT
+      ? `No browser bundle declared (cortico.webUiClient); the Persona and Memory pages use the bundle of bots/${PUBLIC_BOT}.`
+      : 'No browser bundle declared (cortico.webUiClient); the WebUI shows the generic panel.');
   } else {
     const js = extensionPackageFile(pkgDir, manifest.webUiClient);
     if (!js) {
@@ -186,7 +193,8 @@ async function main(): Promise<void> {
     for (const m of described.warnings) warn(m);
     for (const m of described.failures) fail(m);
   } finally {
-    rmSync(scratchDir, { recursive: true, force: true });
+    // bot 的 build() 可能还有 git 子进程在 Memory 目录里跑;Windows 上它退出之前这个目录删不掉
+    await rm(scratchDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 
   for (const line of await authorGuide(pkgDir, pkg)) console.log(line);
