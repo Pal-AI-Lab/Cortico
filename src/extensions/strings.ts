@@ -74,6 +74,7 @@ const zh = {
   buildsPending: (names: string, dir: string) => `这些包的构建脚本没有运行:${names}。它们不是已装扩展的直接依赖;确认可信后把 ${dir} 里 pnpm-workspace.yaml 的 allowBuilds 中它们的值改成 true,在那里运行 corepack pnpm rebuild ${names},再重启进程。`,
   // ── 扩展市场(官方索引与讨论区) ─────────────────────────────────────
   indexMissing: (file: string) => `扩展市场的数据里没有 ${file}`,
+  marketSlow: (seconds: number) => `${seconds} 秒内没有读完，还在后台读`,
   marketFileMismatch: (file: string) => `扩展市场的 ${file} 内容和文件名对不上(源站或镜像回了别的东西),没有存下`,
   indexSchema: (file: string, got: string, expected: number) => `${file} 的格式版本是 ${got}，本机 Cortico 只认 ${expected}`,
   badIndexBase: (value: string) => `索引源要填 http:// 或 https:// 开头的地址,现在是 ${value}`,
@@ -143,6 +144,7 @@ export const en: typeof zh = {
   pnpmFailed: (command, code, output) => `pnpm ${command} exited with ${code}:\n${output}`,
   buildsPending: (names, dir) => `Build scripts did not run for: ${names}. They are not direct dependencies of an installed extension; if you trust them, set their allowBuilds values to true in pnpm-workspace.yaml in ${dir}, run corepack pnpm rebuild ${names} there, then restart the process.`,
   indexMissing: (file) => `The extension market data has no ${file}`,
+  marketSlow: (seconds) => `not finished within ${seconds} seconds; still reading in the background`,
   marketFileMismatch: (file) => `The extension market's ${file} does not match its name (the site or mirror sent something else); not saved`,
   indexSchema: (file, got, expected) => `${file} has format version ${got}; this Cortico reads version ${expected}`,
   badIndexBase: (value) => `The index source must be an http:// or https:// URL, got ${value}`,
