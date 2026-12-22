@@ -49,6 +49,9 @@ describe('框架更新提示', () => {
   it('版本相同或更高时没有更新', async () => {
     const endpoint = await releaseEndpoint(200, release('v1.2.0'));
     expect(await checkFrameworkRelease(checkout('1.2.0'), endpoint)).toEqual({ currentVersion: '1.2.0' });
+    // 预发布版低于同号的正式版，高于更早的正式版
+    expect((await checkFrameworkRelease(checkout('1.2.0-beta.3'), endpoint)).update?.version).toBe('1.2.0');
+    expect(await checkFrameworkRelease(checkout('1.3.0-beta.1'), endpoint)).toEqual({ currentVersion: '1.3.0-beta.1' });
     expect(await checkFrameworkRelease(checkout('1.3.0'), endpoint)).toEqual({ currentVersion: '1.3.0' });
   });
 
