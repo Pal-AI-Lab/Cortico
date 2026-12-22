@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isContextOverflow } from '../../src/providers/transport/errors.ts';
-import { ModelCatalog } from '../../src/providers/openai-responses-compat/native.ts';
+import { ModelCatalog } from '../../src/providers/transport/responses.ts';
 import { Core } from './fixture-core.ts';
 import { activeSpec, FakeLLM, makeCfg, makeFakeIO, makeFakePersona, makeLoaded, makeTmpDir, sleep } from './helpers.ts';
 

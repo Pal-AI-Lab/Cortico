@@ -1,4 +1,4 @@
-<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/history.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/llamacpp/native.ts -->
+<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/transport/responses.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/history.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/llamacpp/native.ts -->
 
 # src/providers
 
@@ -15,9 +15,9 @@
 | `configuration.ts` | `validateSpec` / `validateEntry`:外部配置校验 |
 | `pricebook.ts` | 价目定义、快照、报价合并 |
 | `webui/` | provider 页的服务端:`ProviderSettings`(落盘、密钥状态、探活) |
-| `openai-responses-compat/` | 内建模块:Responses 协议客户端与模型目录 |
+| `openai-responses-compat/` | 内建模块:Responses 端点的选项校验、协议配置组与思维链探测面板;客户端与模型目录取自 `transport/responses.ts` |
 | `llamacpp/` | 内建模块:llama-server 的 Chat 客户端、router 目录、官方 release 的下载安装与进程托管 |
-| `transport/` | HTTP/SSE 引擎、Chat 与 Responses 请求转换、事件装配、计量、错误 |
+| `transport/` | HTTP/SSE 引擎、Chat 与 Responses 的客户端和请求转换、事件装配、计量、错误、`GET /models` 模型目录 |
 
 ## ProviderModule
 
@@ -82,6 +82,11 @@ Core 侧:`activeProviderEntry()` / `activeSpec()` 每次现读;`contextWindowOf(
 `GenerateOptions.onEvent` 在场即流式请求:Chat 带 `stream: true` 与 `stream_options.include_usage`,Responses 带
 `stream: true`。生成与连接探测总是带它；只有适配器诊断流内失败时发的对照请求不带。流里没有用量时，该次尝试的
 `meters` 各项为 null;单价非零的计量列进 `charges` 的 `missing`,金额为 null。上游不能流式时由 provider 扩展处理。
+
+`responses.ts` 是原生 Responses 的客户端与模型目录,内建 `openai-responses-compat` 与 provider 扩展共用:`ResponsesProvider`
+发 `POST <baseUrl><endpointPath>`(缺省 `/responses`),带 Bearer 密钥与 `extraHeaders`,请求体由 `buildResponsesBody` 组
+(`store: false`,`extraBody` 最后合并);`ModelCatalog` 读 `GET <baseUrl>/models`。扩展按 `cortico/providers/transport/responses.ts`
+导入。
 
 `responses-input.ts` 是原生 Responses 的无状态重放(system / developer 上提为
 `instructions`;思维链按 `reasoningReplay` 以签名块或 `reasoning_text` 回传,明文形态下没有记录来源
