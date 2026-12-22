@@ -25,6 +25,8 @@ const zh = {
     `扩展按 ${kind} 契约 v${api} 编写,本框架是 v${expected}:现经过渡层加载,Cortico 下一个大版本起不再加载。作者按 ${url} 升级并发布后,更新到新版即可。`,
   apiTooNew: (kind: string, api: number, expected: number) =>
     `扩展要求 ${kind} 契约 v${api},本框架的 ${kind} 契约只到 v${expected}:框架需要升级。`,
+  frameworkTooOld: (needed: string, have: string) => `扩展要求 Cortico ${needed} 或更新,现在运行的是 ${have}。`,
+  frameworkRangeBad: (got: string) => `engines.cortico 要写成 ">=0.3.0" 的形式,现在是 ${got};已忽略。`,
   clientPath: (got: string) => `cortico.webUiClient 必须是包内相对路径(不含 ..、不以 / 开头、只用 /),现在是 ${got}。`,
   clientNotJs: 'cortico.webUiClient 必须指向预构建好的 .js / .mjs;浏览器不跑 TypeScript。',
   styleWithoutClient: 'cortico.webUiStyle 要与 webUiClient 一起给:样式随面板 bundle 注入。',
@@ -92,6 +94,8 @@ export const en: typeof zh = {
     `The extension was written for ${kind} contract v${api}; this framework is at v${expected}. It loads through a transition layer that the next major Cortico release removes. Once the author upgrades it as described in ${url} and publishes, update to the new version.`,
   apiTooNew: (kind, api, expected) =>
     `The extension needs ${kind} contract v${api}; this framework's ${kind} contract only reaches v${expected}. Upgrade the framework.`,
+  frameworkTooOld: (needed, have) => `The extension needs Cortico ${needed} or newer; this is ${have}.`,
+  frameworkRangeBad: (got) => `engines.cortico must have the form ">=0.3.0", got ${got}; ignored.`,
   clientPath: (got) => `cortico.webUiClient must be a relative path inside the package (no .., no leading /, / separators only); got ${got}.`,
   clientNotJs: 'cortico.webUiClient must point to a prebuilt .js / .mjs file; browsers do not run TypeScript.',
   styleWithoutClient: 'cortico.webUiStyle needs webUiClient: the stylesheet is injected with the panel bundle.',

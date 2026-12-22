@@ -226,6 +226,20 @@ describe('契约版本', () => {
     }
   });
 
+  it('engines.cortico:框架更旧时解析不通过并写明两个版本,预发布版按正式版号算,读不到框架版本时不核对', () => {
+    const parse = (range: string, framework: string | null) => parseExtensionManifest(
+      { type: 'module', engines: { cortico: range }, keywords: ['cortico-world'], cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } }, 'zh', framework);
+    const old = parse('>=0.3.1', '0.3.0');
+    expect(old).toMatchObject({ ok: false, needsFramework: '0.3.1' });
+    expect((old as { reasons: string[] }).reasons.join('')).toContain('要求 Cortico 0.3.1 或更新,现在运行的是 0.3.0');
+    for (const framework of ['0.3.1', '0.3.1-beta.1', '0.10.0', '1.0.0', null]) expect(parse('>=0.3.1', framework)).toMatchObject({ ok: true, warnings: [] });
+    for (const range of ['^0.3.1', '0.3.1', '>=0.3']) {
+      const other = parse(range, '0.1.0');
+      expect(other.ok).toBe(true);
+      expect(other.warnings.join('')).toContain('engines.cortico');
+    }
+  });
+
   it('kind 认不出时只说 kind,不比版本', () => {
     const r = parseExtensionManifest({ type: 'module', cortico: { kind: 'plugin', api: 1 } });
     expect(r.ok).toBe(false);

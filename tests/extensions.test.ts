@@ -713,6 +713,30 @@ describe('ExtensionManager', () => {
     expect(urls).toEqual(['https://registry.npmjs.org/npm-mod']);
   });
 
+  it('updates:latest 要求更新的框架时改列装得了的最新正式版,没有时不列;历史版本写明要求的版本', async () => {
+    installFake('npm-mod');
+    const version = (v: string, cortico?: string) => ({
+      name: 'npm-mod', version: v, type: 'module', main: './index.js', keywords: ['cortico-world'],
+      cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world }, ...(cortico ? { engines: { cortico } } : {}),
+    });
+    const packument = (...versions: Array<ReturnType<typeof version>>) => ({
+      'dist-tags': { latest: versions.at(-1)!.version }, versions: Object.fromEntries(versions.map((v) => [v.version, v])),
+    });
+    const older = version('1.2.0'), usable = version('1.4.0'), beta = version('1.5.0-beta.1'), future = version('2.0.0', '>=99.0.0');
+    const { mgr } = manager({}, { packument: packument(older, version('1.3.0'), usable, beta, future) });
+    expect(await mgr.updates()).toEqual({ updates: [{ name: 'npm-mod', installedVersion: '1.2.3', latestVersion: '1.4.0', problems: [] }], errors: [] });
+    expect((await mgr.packageInfo('npm-mod')).history.find((entry) => entry.version === '2.0.0')).toMatchObject({ needsFramework: '99.0.0', problems: [expect.stringContaining('99.0.0')] });
+    await expect(mgr.check({ name: 'npm-mod' })).rejects.toThrow('Cortico 99.0.0');
+    expect(await manager({}, { packument: packument(older, future) }).mgr.updates()).toEqual({ updates: [], errors: [] });
+  });
+
+  it('装着的包要求更新的框架时不加载,原因写明版本', async () => {
+    installFake('future-mod', { pkg: { engines: { cortico: '>=99.0.0' } } });
+    const [record] = (await loadExtensions(root)).records;
+    expect(record.loaded).toBe(false);
+    expect(record.reason?.('zh')).toContain('要求 Cortico 99.0.0 或更新');
+  });
+
   it('updates:registry 失败单包报错,已是最新版不列为更新', async () => {
     installFake('npm-mod');
     const { mgr: failed } = manager({}, { packument: { 'dist-tags': {}, versions: {} } });
