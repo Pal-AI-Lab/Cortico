@@ -14,4 +14,5 @@ Owner: `src/index.ts`
 
 改名清单:包名、`id: 'example'`、`EXAMPLE` / `Example` 前缀。规矩见
 [docs/providers.md](../../../docs/providers.md) 与 [src/providers/README.md](../../../src/providers/README.md)。
-先确认内建的 `openai-responses-compat` 配一条端点做不到你要的事,再写模块。
+先确认内建的 `openai-responses-compat` 配一条端点做不到你要的事,再写模块。原生 Responses 协议的服务可以继承
+`cortico/providers/transport/responses.ts` 的 `ResponsesProvider`,不要 import 内建模块自己目录下的文件。

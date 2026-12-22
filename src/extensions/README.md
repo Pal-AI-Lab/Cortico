@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions/manifest.ts, src/extensions/runtime.ts, src/extensions/dry-mount.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, src/extensions.ts, src/extensions/author-guide.ts, src/extensions/previous-contract.ts -->
+<!-- Owner: src/extensions/manifest.ts, src/extensions/runtime.ts, src/extensions/importer.ts, src/extensions/builtin-imports.ts, src/extensions/dry-mount.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, src/extensions.ts, src/extensions/author-guide.ts, src/extensions/previous-contract.ts -->
 
 # src/extensions
 
@@ -76,6 +76,10 @@ bot 包,重启进程后才加载。没加载过的 World 包经 `ExtensionManage
 扩展写 `import { nowIso } from 'cortico/core/util.ts'`:`cortico/<路径>` 就是 `src/<路径>`。
 `runtime.ts` 用 `module.registerHooks` 把这个前缀映到框架源码,再交给链上下一个解析器,
 所以扩展与框架拿到同一份模块实例。fork 出去的子进程用 `childExecArgv()` 带上同一个钩子。
+
+扩展包里的文件 import 内建 World 或内建 provider 模块的文件时照常解析,`builtin-imports.ts` 按包记下文件与路径,同一处只记
+一次。装载器把记录写进运行日志,`ExtensionManager.list()` 把它并进这个扩展的 `warnings`;引擎子进程里没有装载器,钩子直接写 stderr。`importer.ts` 判断
+文件属于哪个扩展包。名单与规则见 [docs/extensions.md](../../docs/extensions.md)「写一个 World 扩展」。
 
 浏览器侧(面板 bundle)对 `cortico/*` 只允许 `import type`;bundle 里要用的运行时值由包自带。
 
