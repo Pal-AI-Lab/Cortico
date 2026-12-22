@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import module, { compatOptions } from '../../src/providers/openai-responses-compat/index.ts';
-import { ResponsesProvider, buildResponsesBody } from '../../src/providers/openai-responses-compat/native.ts';
+import { ResponsesProvider, buildResponsesBody } from '../../src/providers/transport/responses.ts';
 import { validateEntry, validateSpec } from '../../src/providers/configuration.ts';
 import { AttachmentFallback } from '../../src/providers/transport/attachment-fallback.ts';
 import { responseRequest } from '../../src/protocol/open-responses/context-helpers.ts';

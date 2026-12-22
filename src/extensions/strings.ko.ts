@@ -25,6 +25,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `${kind} 확장으로 선언했지만 기본 내보내기에 ${type}의 ${members}가 없습니다.`,
   notInNodeModules: "node_modules에 이 패키지가 없습니다. extensions/에서 다시 설치하세요.",
   importFailed: (detail) => `가져오기 실패: ${detail}`,
+  builtinImport: (file, specifier) => `${file}에서 ${specifier}을(를) 가져옵니다. 기본 World나 기본 provider의 파일이라 이후 버전에서 바뀌거나 옮겨질 수 있고, 포함하지 않는 배포판도 있습니다. 작성자는 필요한 코드를 패키지 안에 두어야 하며, 타입만 쓰면 import type으로 충분합니다.`,
   worldIdTaken: (id) => `World id "${id}"는 기본 World나 먼저 불러온 확장이 이미 쓰고 있습니다.`,
   providerIdTaken: (id) => `provider id "${id}"는 기본 provider나 먼저 불러온 확장이 이미 쓰고 있습니다.`,
   localPackageMissing: "로컬 패키지가 없습니다",

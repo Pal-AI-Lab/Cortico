@@ -182,7 +182,7 @@ export interface ExtensionInfo {
   webUi?: 'none' | 'served' | 'missing';
   loaded: boolean;
   reason?: string;
-  /** manifest 的 warning,按请求语言 */
+  /** manifest 的 warning 与引用内建实现文件的提示,按请求语言 */
   warnings?: string[];
   worldId?: string;
   label?: string;

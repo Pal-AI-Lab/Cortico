@@ -9,7 +9,7 @@ import type { NativeChatMessage } from '../../../src/providers/transport/native-
 import type { Logger, ModelSpec, ToolSchema } from '../../../src/core/types.ts';
 import { nullLogger } from '../../../src/core/util.ts';
 import { GenerationError } from '../../../src/core/generation.ts';
-import { ResponsesProvider } from '../../../src/providers/openai-responses-compat/native.ts';
+import { ResponsesProvider } from '../../../src/providers/transport/responses.ts';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
