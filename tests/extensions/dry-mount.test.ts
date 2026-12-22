@@ -98,10 +98,11 @@ describe("World 构造检查", () => {
     expect(withClient.warnings).toEqual([]);
   });
 
-  it('面板 id 不合形状是失败', async () => {
-    const def = worldDef('alpha', [], { webUi: () => ({ panels: [{ id: 'Main Panel', title: '主' }] }) });
+  it('面板 id 或插槽名不合形状是失败', async () => {
+    const def = worldDef('alpha', [], { webUi: () => ({ panels: [{ id: 'Main Panel', title: '主' }, { id: 'tools', title: '按钮', slot: 'Page Header' }] }) });
     const report = await dryMountWorld(def, { scratchDir, hasWebUiClient: true });
     expect(report.failures.join('\n')).toContain('"Main Panel"');
+    expect(report.failures.join('\n')).toContain('"Page Header"');
   });
 
   it('defaults().enabled 不是 false 是警告', async () => {

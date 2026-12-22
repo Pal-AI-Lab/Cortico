@@ -621,12 +621,13 @@ function deriveSlotStorage(assembly: WorldAssembly, language: Language): OwnedSt
 // WebUI 声明异常由 WebUiPageRegistry 按来源隔离。
 function normalizePanelDecls(
   panels: readonly WorldPanelDecl[],
-): Array<{ id: string; title: string; description?: string; getMethods?: readonly string[] }> {
+): Array<{ id: string; title: string; description?: string; getMethods?: readonly string[]; slot?: string }> {
   return panels.map((p) => ({
     id: p.id,
     title: p.title,
     ...(p.description ? { description: p.description } : {}),
     ...(p.getMethods ? { getMethods: [...p.getMethods] } : {}),
+    ...(p.slot !== undefined ? { slot: p.slot } : {}),
   }));
 }
 
