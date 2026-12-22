@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   restartPending: "供應商類型已變更，重新啟動程序後生效。",
   test: '測試連線', testOk: '測試成功', testFailed: '測試失敗',
   keyEmpty: '輸入 API Key', fetchModels: '取得模型清單', noModels: '服務沒有回傳模型。',
+  keyMoved: "位址的協定、主機或連接埠變了，已存的 Key 不會送到新位址。重新填寫，或勾選「沿用已存的 Key」。",
+  keepKey: '沿用已存的 Key',
   reasoning: '推理強度', temperature: '溫度', maxTokens: '最大輸出 token', context: '上下文上限', tier: '服務檔位', images: '接受圖片', yes: '是', no: '否',
   catalogNoWindow: '目錄沒有給出這個模型的上下文上限；請依服務商文件手動填寫。',
   catalogMaxOutput: (tokens: number) => `目錄給出的最大輸出為 ${tokens} token。`,

@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   restartPending: "Les types de fournisseur ont changé ; redémarrez le processus pour les appliquer.",
   test: 'Tester la connexion', testOk: 'Test réussi', testFailed: 'Échec du test',
   keyEmpty: "Saisissez l'API Key", fetchModels: 'Récupérer la liste des modèles', noModels: "Le service n'a renvoyé aucun modèle.",
+  keyMoved: "Le schéma, l'hôte ou le port de l'adresse a changé : la clé enregistrée n'y est pas envoyée. Saisissez-la à nouveau ou cochez « Utiliser la clé enregistrée ».",
+  keepKey: 'Utiliser la clé enregistrée',
   reasoning: 'Effort de raisonnement', temperature: 'Température', maxTokens: 'Tokens de sortie max', context: 'Limite de contexte', tier: 'Niveau de service', images: 'Accepter les images', yes: 'Oui', no: 'Non',
   catalogNoWindow: "La liste des modèles n'indique pas de fenêtre de contexte pour ce modèle ; renseignez-la d'après la documentation du fournisseur.",
   catalogMaxOutput: (tokens: number) => `La liste des modèles indique une sortie maximale de ${tokens} tokens.`,

@@ -22,12 +22,18 @@ import { readLayout } from './layout.ts';
 function hubError(message: (S: ReturnType<typeof text>) => string, status?: number): LocalizedError {
   return new LocalizedError((language) => message(text(language)), status);
 }
-export interface ConnectionSave {
+/** The key a draft or a save goes with. With neither, the stored key stays with the origin it was saved for. */
+export interface DraftKey {
+  /** A key typed in the editor. */
+  secretValue?: string;
+  /** Sends the stored key to an address on another origin. */
+  moveSecret?: boolean;
+}
+export interface ConnectionSave extends DraftKey {
   name: string;
   copyFrom?: { name: string; revision: string };
   entry: LLMProviderEntry;
   expectedRevision?: string;
-  secretValue?: string;
 }
 export class ProviderHub {
   private readonly revisions = new Map<string, string>();
@@ -149,7 +155,12 @@ export class ProviderHub {
     const module = this.modules.find(m => m.id === entry.kind);
     return [connectionGroup(name, entry, language), ...(module?.config?.(name, entry, language) ?? [])];
   }
-  async preview(name: string, entry: LLMProviderEntry, panel: string, method: string, args: unknown[], language: Language) {
+  /** Refuses (409) an entry that would send the key stored for endpoint `source` to another origin. */
+  private checkKeyAddress(source: string, entry: LLMProviderEntry, key: DraftKey): void {
+    if (!key.secretValue && key.moveSecret !== true && this.settings.storedKeyMoves(source, entry))
+      throw hubError(S => S.keyForOtherAddress, 409);
+  }
+  async preview(name: string, entry: LLMProviderEntry, panel: string, method: string, args: unknown[], language: Language, key: DraftKey = {}) {
     this.path(name);
     const module = this.modules.find(module => module.id === entry.kind);
     if (!module?.webUi) throw hubError(S => S.modulePanelMissing);
@@ -161,7 +172,10 @@ export class ProviderHub {
       entries: () => [{ name, entry: draft }],
       instance: requested => {
         if (requested !== name) throw hubError(S => S.foreignRequest);
-        return persisted ? this.registry.resolve(name) : this.registry.preview(name, draft);
+        if (persisted) return this.registry.resolve(name);
+        const keyed = withTypedSecret(name, draft, key.secretValue);
+        this.checkKeyAddress(name, keyed, key);
+        return this.registry.previewRegistry(name, keyed, typedSecret(keyed, key.secretValue)).resolve(name);
       },
       save: (requested, next) => {
         if (requested !== name || next.kind !== entry.kind) throw hubError(S => S.foreignRequest);
@@ -246,6 +260,7 @@ export class ProviderHub {
       }
       if (entry.secret && !input.secretValue && (!credentialSource || this.settings.secretStatus(credentialSource, entry) === 'none'))
         throw hubError(S => S.apiKeyMissing);
+      if (credentialSource) this.checkKeyAddress(credentialSource, entry, input);
       const target = this.path(name);
       const source = original ? this.path(original) : null;
       const stage = join(this.root, `.transaction-${randomUUID()}`);
@@ -320,7 +335,7 @@ export class ProviderHub {
    * nothing is written, and `name` may not exist yet.
    * Listing models does not use `spec`: the list is how the operator picks the model.
    */
-  async action(name: string, action: 'test' | 'models', language: Language, draft?: { entry: LLMProviderEntry; secretValue?: string }) {
+  async action(name: string, action: 'test' | 'models', language: Language, draft?: DraftKey & { entry: LLMProviderEntry }) {
     this.refresh();
     let entry: LLMProviderEntry;
     let registry: ProviderRegistry;
@@ -332,7 +347,8 @@ export class ProviderHub {
       const requested = withTypedSecret(name, draft.entry, draft.secretValue);
       const { spec: _spec, ...withoutSpec } = requested;
       entry = validateEntry(module, action === 'models' ? withoutSpec : requested, language);
-      registry = this.registry.previewRegistry(name, entry, entry.secret && draft.secretValue ? { [entry.secret]: draft.secretValue } : {});
+      this.checkKeyAddress(name, entry, draft);
+      registry = this.registry.previewRegistry(name, entry, typedSecret(entry, draft.secretValue));
     } else {
       const saved = this.config.providers[name];
       if (!saved) throw hubError(S => S.unknownInstance, 404);
@@ -351,6 +367,8 @@ export class ProviderHub {
     return this.settings.probeClient(registry.bind(name), entry.spec, language);
   }
 }
+
+const typedSecret = (entry: LLMProviderEntry, value: string | undefined): Record<string, string> => (entry.secret && value ? { [entry.secret]: value } : {});
 
 /** A typed key with no variable name declared is stored under the name derived from the endpoint name. */
 function withTypedSecret(name: string, entry: LLMProviderEntry, secretValue: string | undefined): LLMProviderEntry {

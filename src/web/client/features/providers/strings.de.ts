@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   restartPending: "Die Anbietertypen haben sich geändert; starten Sie den Prozess neu, um sie zu übernehmen.",
   test: 'Verbindung testen', testOk: 'Test erfolgreich', testFailed: 'Test fehlgeschlagen',
   keyEmpty: 'API Key eingeben', fetchModels: 'Modellliste abrufen', noModels: 'Der Dienst hat keine Modelle geliefert.',
+  keyMoved: "Schema, Host oder Port der Adresse haben sich geändert; der gespeicherte Schlüssel wird nicht dorthin gesendet. Gib ihn erneut ein oder wähle „Gespeicherten Schlüssel verwenden“.",
+  keepKey: 'Gespeicherten Schlüssel verwenden',
   reasoning: 'Denkaufwand', temperature: 'Temperatur', maxTokens: 'Max. Ausgabe-Tokens', context: 'Kontextlimit', tier: 'Servicestufe', images: 'Bilder akzeptieren', yes: 'Ja', no: 'Nein',
   catalogNoWindow: 'Die Modellliste nennt kein Kontextfenster für dieses Modell; trage es laut Dokumentation des Anbieters ein.',
   catalogMaxOutput: (tokens: number) => `Die Modellliste nennt eine maximale Ausgabe von ${tokens} Tokens.`,

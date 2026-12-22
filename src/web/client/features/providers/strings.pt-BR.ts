@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   restartPending: "Os tipos de provedor mudaram; reinicie o processo para aplicá-los.",
   test: 'Testar conexão', testOk: 'Teste bem-sucedido', testFailed: 'O teste falhou',
   keyEmpty: 'Digite a API Key', fetchModels: 'Buscar lista de modelos', noModels: 'O serviço não retornou modelos.',
+  keyMoved: "O esquema, o host ou a porta do endereço mudou, então a chave salva não é enviada para lá. Digite-a de novo ou marque “Usar a chave salva”.",
+  keepKey: 'Usar a chave salva',
   reasoning: 'Esforço de raciocínio', temperature: 'Temperatura', maxTokens: 'Máximo de tokens de saída', context: 'Limite de contexto', tier: 'Nível de serviço', images: 'Aceitar imagens', yes: 'Sim', no: 'Não',
   catalogNoWindow: 'A lista de modelos não informa a janela de contexto deste modelo; preencha com base na documentação do provedor.',
   catalogMaxOutput: (tokens: number) => `A lista de modelos informa uma saída máxima de ${tokens} tokens.`,

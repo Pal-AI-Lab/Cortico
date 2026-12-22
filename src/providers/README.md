@@ -1,4 +1,4 @@
-<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/transport/responses.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/history.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/llamacpp/native.ts -->
+<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/origin.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/transport/responses.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/history.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/llamacpp/native.ts -->
 
 # src/providers
 
@@ -126,7 +126,7 @@ function_call 出线时换成只带 `_cortico_replay` 字段的对象(`REPLAY_AR
 分别报告;状态帧的 `modelConnection` 带当前端点的名称、模型、模块与地址。「设为当前」换到另一个端点后调用
 `onActivate` 登记的回调,装配层用它通知 `MainLoop.providerSwitched()`;再次设为当前的同一个端点不调用。
 
-新名称由 `name.ts` 校验:英文字母、数字、`-` 或 `_`,首字符是字母或数字,不收空格与 Windows
+密钥能不能跟着地址走由 `origin.ts` 判断(编辑页在浏览器里也用它)。新名称由 `name.ts` 校验:英文字母、数字、`-` 或 `_`,首字符是字母或数字,不收空格与 Windows
 设备名——名字就是 `<部署根>/providers/` 下的目录名。已在磁盘上的名字不改就继续有效。保存带
 读取时的 revision(端点 `config.json` 与 `.env` 的 sha256),对不上返回 409。共享目录上的写锁
 `.write-lock` 串行化各进程的写入。改名同时改目录和部署根内各 `deployment.json` 的
