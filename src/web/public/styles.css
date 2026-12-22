@@ -2233,11 +2233,12 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .extension-get-ring .arc{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:82;stroke-dashoffset:58;transform-origin:center;animation:extension-ring-arc 1.4s ease-in-out infinite}
 @keyframes extension-ring-spin{to{transform:rotate(360deg)}}
 @keyframes extension-ring-arc{50%{stroke-dashoffset:28}}
-/* Error popover beside the control whose operation failed. */
-.extension-problem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:10px 8px 10px 11px;pointer-events:auto;line-height:1.55;border-color:color-mix(in srgb,var(--danger) 35%,var(--line-strong))}
-.extension-problem::before{content:"";position:absolute;left:var(--problem-arrow,50%);top:-5px;width:8px;height:8px;margin-left:-4px;background:inherit;border-left:1px solid color-mix(in srgb,var(--danger) 35%,var(--line-strong));border-top:1px solid color-mix(in srgb,var(--danger) 35%,var(--line-strong));transform:rotate(45deg)}
+/* Popover beside a control with how its operation went. */
+.extension-problem{--problem-tone:var(--danger);--problem-edge:color-mix(in srgb,var(--problem-tone) 35%,var(--line-strong));display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:10px 8px 10px 11px;pointer-events:auto;line-height:1.55;border-color:var(--problem-edge)}
+.extension-problem.is-done{--problem-tone:var(--ok)}
+.extension-problem::before{content:"";position:absolute;left:var(--problem-arrow,50%);top:-5px;width:8px;height:8px;margin-left:-4px;background:inherit;border-left:1px solid var(--problem-edge);border-top:1px solid var(--problem-edge);transform:rotate(45deg)}
 .extension-problem.is-above::before{top:auto;bottom:-5px;transform:rotate(225deg)}
-.extension-problem-mark{width:16px;height:16px;margin-top:1px;color:var(--danger)}
+.extension-problem-mark{width:16px;height:16px;margin-top:1px;color:var(--problem-tone)}
 .extension-problem-text{max-height:min(300px,calc(100vh - 80px));overflow-y:auto;overscroll-behavior:contain;font-size:12px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .extension-problem-close{display:grid;place-items:center;width:22px;height:22px;margin:-2px 0 0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink-dim);cursor:pointer}
 .extension-problem-close:hover{background:var(--hover);color:var(--ink)}

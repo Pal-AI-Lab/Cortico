@@ -4,7 +4,7 @@ import { pageTabs } from '../../ui/page-tabs.ts';
 import { mountExtensionContent, type ExtensionController } from '../extensions/index.ts';
 import { icon } from '../../ui/icons.ts';
 import { notice } from '../../ui/index.ts';
-import { NEW_DRAFT_ID, providerDrafts } from './drafts.ts';
+import { freeName, isNewDraft, newDraftId, providerDrafts } from './drafts.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { get, post } from '../../core/api.ts';
 import { validateProviderName } from '../../../../providers/name.ts';
@@ -86,7 +86,9 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   const problem = actionProblem(ui, root.ownerDocument, ctx.signal);
   const drafts = providerDrafts(root.ownerDocument.defaultView!.localStorage, state.scope);
   let selected = '';
-  let newDraft: Editing | null = drafts.get(NEW_DRAFT_ID);
+  /** The new cards not saved yet, by id, oldest first; a key typed in one is kept here only. */
+  const newDrafts = new Map<string, Editing>();
+  for (const id of drafts.newIds()) { const draft = drafts.get(id); if (draft) newDrafts.set(id, draft); }
   const invalid = new Set<string>();
   let controller: DetailController | null = null;
   let renderId = 0;
@@ -108,7 +110,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   const keepPlace = (from: string, to: string) => {
     const names = readOrder() ?? movable().map(card => card.dataset.provider!);
     const at = names.indexOf(from);
-    if (from === NEW_DRAFT_ID || at < 0) names.unshift(to); else names[at] = to;
+    if (isNewDraft(from) || at < 0) names.unshift(to); else names[at] = to;
     writeOrder([...new Set(names)]);
   };
   /** The card being dragged, which stays put while the list repaints. */
@@ -121,21 +123,23 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     paintCards(); placeCards();
     reflow.play();
   }
-  /** Puts the cards in the saved order, the draft first; cards new to it keep their place after the rest. */
+  /** Puts the cards in the saved order, the new ones first; cards new to it keep their place after the rest. */
   function placeCards() {
     const order = readOrder();
     if (!order || dragged) return;
     const rank = new Map(order.map((name, index) => [name, index]));
     const all = [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.connection-drag-copy)')];
-    const sorted = [...all].sort((a, b) => (a.dataset.provider === NEW_DRAFT_ID ? -1 : 0) - (b.dataset.provider === NEW_DRAFT_ID ? -1 : 0)
+    const sorted = [...all].sort((a, b) => Number(isNewDraft(b.dataset.provider!)) - Number(isNewDraft(a.dataset.provider!))
       || (rank.get(a.dataset.provider!) ?? order.length + all.indexOf(a)) - (rank.get(b.dataset.provider!) ?? order.length + all.indexOf(b)));
     let cursor = cards.firstElementChild;
     for (const el of sorted) { if (el === cursor) { cursor = cursor.nextElementSibling; continue; } cards.insertBefore(el, cursor); }
   }
   function paintCards() {
     report.textContent = state.active && !state.providers.some(item => item.name === state.active) ? S.missing + state.active : '';
-    const all: Array<Connection | { name: string; moduleTitle: string; model: string | null; readiness: { state: string; reason?: string } }> = [...state.providers];
-    if (newDraft) all.unshift({ name: NEW_DRAFT_ID, moduleTitle: moduleName(newDraft.entry.kind), model: newDraft.entry.spec?.model ?? null, readiness: { state: 'draft' } });
+    const all: Array<Connection | { name: string; moduleTitle: string; model: string | null; readiness: { state: string; reason?: string } }> = [
+      ...[...newDrafts].map(([id, { entry }]) => ({ name: id, moduleTitle: moduleName(entry.kind), model: entry.spec?.model ?? null, readiness: { state: 'draft' } })),
+      ...state.providers,
+    ];
     for (const [name, node] of nodes) if (!all.some(item => item.name === name)) { node.el.remove(); nodes.delete(name); }
     for (const item of all) {
       const identity = item.name;
@@ -171,22 +175,24 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
         el.tabIndex = 0;
         el.addEventListener('keydown', event => { if (event.target === el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); run(() => select(identity), el); } }, opts);
         el.addEventListener('click', event => { if (!(event.target as Element).closest('button')) run(() => select(identity), el); }, opts);
-        if (identity === NEW_DRAFT_ID) cards.prepend(el); else cards.append(el);
+        // oldest first in `all`, so the newest ends on top
+        if (isNewDraft(identity)) cards.prepend(el); else cards.append(el);
         node = { el, title, kind, model, state: mark, copy }; nodes.set(identity, node);
       }
       const active = identity === state.active;
       node.el.classList.toggle('is-active', active); node.el.classList.toggle('is-selected', identity === selected);
-      node.title.textContent = identity === NEW_DRAFT_ID ? newDraft?.name || S.newName : identity;
-      const draft = identity === NEW_DRAFT_ID ? null : drafts.get(identity);
+      const isNew = isNewDraft(identity);
+      node.title.textContent = isNew ? newDrafts.get(identity)?.name || S.newName : identity;
+      const draft = isNew ? null : drafts.get(identity);
       const model = draft?.entry.spec?.model || item.model || '—';
       node.kind.textContent = item.moduleTitle;
       node.model.textContent = model;
-      const readiness = invalid.has(identity) && identity !== NEW_DRAFT_ID ? 'invalid' : item.readiness.state;
+      const readiness = invalid.has(identity) && !isNew ? 'invalid' : item.readiness.state;
       // one mark: a problem first, then unsaved edits, then current (a tick) or the way to make a ready connection current.
       // Another running bot using the connection is a problem; one that is stopped is not judged until it runs.
       const running = ('usage' in item ? item.usage : []).filter(user => user.running).map(user => user.name);
       const problems = [...readiness !== 'ready' && readiness !== 'draft' ? [S.readiness[readiness] ?? readiness, ...item.readiness.reason ? [item.readiness.reason] : []] : [], ...running.length ? [S.inUse(S.names(running))] : []];
-      const drafted = identity === NEW_DRAFT_ID || drafts.has(identity);
+      const drafted = isNew || drafts.has(identity);
       const mode = problems.length ? 'problem' : drafted ? 'draft' : active ? 'current' : 'connect';
       const label = mode === 'problem' ? problems.join(' · ') : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
@@ -194,8 +200,8 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
         node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);
       }
       node.state.title = label; node.state.setAttribute('aria-label', label);
-      node.copy.hidden = identity === NEW_DRAFT_ID;
-      if (identity === NEW_DRAFT_ID) rows.delete(identity); else rows.set(identity, item as Connection);
+      node.copy.hidden = isNew;
+      if (isNew) rows.delete(identity); else rows.set(identity, item as Connection);
     }
   }
   /** A card's round tool button; a click does its work and does not open the card. */
@@ -212,31 +218,35 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
    */
   function eraseButton(identity: string): HTMLButtonElement {
     return toolButton('trash', S.remove, async () => {
-      if (identity === NEW_DRAFT_ID) { if (await ui.confirm({ title: S.cancel, body: S.discardNew, danger: true })) await remove(identity); return; }
+      if (isNewDraft(identity)) { if (await ui.confirm({ title: S.cancel, body: S.discardNew, danger: true })) await remove(identity); return; }
       const current = await get<Detail>(connectionPath(identity), opts);
       if (current.references.length) { await notice(ui, { title: S.remove, body: S.referenced + current.references.join(', ') }); return; }
       if (await ui.confirm({ title: S.remove, body: S.deleteConfirm, danger: true })) await remove(identity);
     });
   }
-  /** A new card holding a saved connection's settings under a free name; the key is not copied. With a new card already open, that one opens instead. */
+  /** A new card holding a saved connection's settings under a free name. */
   async function duplicate(identity: string): Promise<void> {
-    if (newDraft) { await select(NEW_DRAFT_ID); return; }
     const source = await get<Detail>(connectionPath(identity), opts);
-    const used = new Set(state.providers.map(item => item.name.toLowerCase()));
-    const base = ((validateProviderName(source.name) ? 'Connection' : source.name) + '-Copy').slice(0, 56); let candidate = base; let number = 2;
-    while (used.has(candidate.toLowerCase())) candidate = `${base}-${number++}`;
-    newDraft = { original: null, copyFrom: { name: source.name, revision: source.revision }, name: candidate, entry: structuredClone(source.entry), secretValue: '', raw: {} };
-    drafts.set(newDraft);
-    await select(NEW_DRAFT_ID, true);
+    const used = [...state.providers, ...newDrafts.values()].map(item => item.name);
+    const name = freeName(((validateProviderName(source.name) ? 'Connection' : source.name) + '-Copy').slice(0, 56), used);
+    await addNew({ original: null, copyFrom: { name: source.name, revision: source.revision }, name, entry: structuredClone(source.entry), secretValue: '', raw: {} });
   }
+  /** Puts a new card on top and opens it. */
+  async function addNew(draft: Editing): Promise<void> {
+    const id = newDraftId([...newDrafts.keys()]);
+    newDrafts.set(id, draft); drafts.set(id, draft);
+    await select(id, true);
+  }
+  /** Forgets a card's unsaved edits, and a new card with them. */
+  function drop(identity: string) { drafts.remove(identity); invalid.delete(identity); newDrafts.delete(identity); }
   async function remove(identity: string): Promise<void> {
-    if (identity === NEW_DRAFT_ID) {
-      drafts.remove(NEW_DRAFT_ID); newDraft = null; invalid.delete(identity);
-      if (selected === NEW_DRAFT_ID) await select(fallback(), true); else paint();
+    if (isNewDraft(identity)) {
+      drop(identity);
+      if (selected === identity) await select(fallback(), true); else paint();
       return;
     }
     await post(connectionPath(identity) + '/delete', { expectedRevision: rows.get(identity)?.revision }, opts);
-    drafts.remove(identity); invalid.delete(identity);
+    drop(identity);
     await refresh();
     if (selected === identity) await select(fallback(), true);
   }
@@ -262,19 +272,19 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     }
   }
   async function openDetail(identity: string, gen: number, scrollTop: number): Promise<void> {
-    const saved = identity === NEW_DRAFT_ID ? null : await get<Detail>(connectionPath(identity), opts);
+    const saved = isNewDraft(identity) ? null : await get<Detail>(connectionPath(identity), opts);
     if (gen !== renderId || ctx.signal.aborted) return;
     const detailView = ui.h('div');
-    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: identity === NEW_DRAFT_ID ? newDraft : drafts.get(identity),
+    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: newDrafts.get(identity) ?? drafts.get(identity),
       // Edits persist as a browser draft as they happen; a form back at its saved state drops the draft.
       changed: (editing, hasErrors, dirty) => {
         if (hasErrors) invalid.add(identity); else invalid.delete(identity);
-        if (identity === NEW_DRAFT_ID) { newDraft = editing; drafts.set(editing); }
-        else if (dirty) drafts.set(editing); else drafts.remove(identity);
+        if (isNewDraft(identity)) { newDrafts.set(identity, editing); drafts.set(identity, editing); }
+        else if (dirty) drafts.set(identity, editing); else drafts.remove(identity);
         paint();
       },
-      onSaved: async (name, show = true) => { keepPlace(identity, name); drafts.remove(identity); invalid.delete(identity); if (identity === NEW_DRAFT_ID) newDraft = null; await refresh(); if (show) await select(name, true); },
-      cancelled: async () => { drafts.remove(identity); invalid.delete(identity); if (identity === NEW_DRAFT_ID) newDraft = null; await select(identity === NEW_DRAFT_ID ? state.providers.find(item => item.name === state.active)?.name || state.providers[0]?.name || '' : identity, true); },
+      onSaved: async (name, show = true) => { keepPlace(identity, name); drop(identity); await refresh(); if (show) await select(name, true); },
+      cancelled: async () => { drop(identity); await select(isNewDraft(identity) ? fallback() : identity, true); },
     });
     if (gen !== renderId || ctx.signal.aborted) mounted.dispose();
     else {
@@ -284,21 +294,21 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       controller = mounted;
     }
   }
+  /** Opens a new card; one with neither a name nor a type yet is used before another is made. */
   async function create() {
-    if (newDraft) return select(NEW_DRAFT_ID);
-    newDraft = { original: null, name: '', entry: { kind: '', baseUrl: '' }, secretValue: '', raw: {} };
-    drafts.set(newDraft);
-    await select(NEW_DRAFT_ID, true);
+    const blank = [...newDrafts].find(([, draft]) => !draft.name && !draft.entry.kind);
+    if (blank) await select(blank[0]);
+    else await addNew({ original: null, name: '', entry: { kind: '', baseUrl: '' }, secretValue: '', raw: {} });
   }
   const moduleName = (kind: string) => modules.find(module => module.id === kind)?.title ?? kind;
-  // Dragging a card up or down sets the order (core/drag.ts); the new instance stays first.
-  const movable = () => [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.connection-drag-copy)')].filter(el => el.dataset.provider !== NEW_DRAFT_ID);
+  // Dragging a card up or down sets the order (core/drag.ts); new ones stay first.
+  const movable = () => [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.connection-drag-copy)')].filter(el => !isNewDraft(el.dataset.provider!));
   let before: HTMLElement[] = [];
   dragList(cards, {
     pick(target) {
       if (target.closest('button, a, input, select, textarea')) return null;
       const card = target.closest<HTMLElement>('.connection-card');
-      return card && card.dataset.provider !== NEW_DRAFT_ID ? card : null;
+      return card && !isNewDraft(card.dataset.provider!) ? card : null;
     },
     lifted(el) { dragged = el; before = movable(); },
     locate(y) {
@@ -344,7 +354,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     }).finally(() => { refreshing = false; });
   }, USAGE_REFRESH_MS);
   paint();
-  const wanted = ctx.route.segments[1] ?? (newDraft ? NEW_DRAFT_ID : undefined);
-  await select(wanted && (wanted === NEW_DRAFT_ID || state.providers.some(item => item.name === wanted)) ? wanted : state.providers.find(item => item.name === state.active)?.name ?? state.providers[0]?.name ?? '', true);
+  const wanted = ctx.route.segments[1] ?? [...newDrafts.keys()].at(-1);
+  await select(wanted && (newDrafts.has(wanted) || state.providers.some(item => item.name === wanted)) ? wanted : state.providers.find(item => item.name === state.active)?.name ?? state.providers[0]?.name ?? '', true);
 }
 export const providersFeature: FrameworkFeature = { route: 'providers', label: S.navLabel, icon: 'cpu', navGroup: S.navGroup, mount: mountProviders };

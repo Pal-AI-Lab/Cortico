@@ -3,9 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 const UI = '../../src/web/client/ui/index.ts';
 const LIFE = '../../src/web/client/core/lifecycle.ts';
 const FEATURE = '../../src/web/client/features/providers/index.ts';
+const PROBLEM = '../../src/web/client/ui/problem.ts';
 const { createWebUi } = await import(UI);
 const { Lifecycle } = await import(LIFE);
 const { mountProviders, providersFeature } = await import(FEATURE);
+const { DONE_MS, problemPopover } = await import(PROBLEM);
 const lifecycles: any[] = [];
 /** 等页面处理完已发出的请求：Response 正文在有的 Node 版本里跨宏任务才读完，只排微任务不够。 */
 const flush = async () => {
@@ -142,6 +144,29 @@ it('a new draft keeps its card when the operator switches away', async () => {
   expect(root.querySelector('.is-selected')?.getAttribute('data-provider')).toBe('Alpha');
 });
 
+it('each copy is a new card on top, kept for the next visit', async () => {
+  const { root, ctx } = await fixture();
+  const names = (page: Element) => [...page.querySelectorAll('.connection-cards .connection-name')].map(node => node.textContent);
+  const copy = () => (root.querySelector('[data-provider="Alpha"] .connection-copy') as HTMLButtonElement).click();
+  copy(); await flush(); copy(); await flush();
+  const expected = ['Alpha-Copy-2', 'Alpha-Copy', 'Alpha', 'Beta'];
+  expect(names(root)).toEqual(expected);
+  ctx.lifecycle.dispose(); root.remove();
+  expect(names((await fixture()).root)).toEqual(expected);
+});
+
+it('New opens the card nothing was entered in, and makes another beside one with a name', async () => {
+  const { root } = await fixture();
+  const create = () => (root.querySelector('.connection-create > button') as HTMLButtonElement).click();
+  const fresh = () => [...root.querySelectorAll<HTMLElement>('.connection-card')].map(card => card.dataset.provider!).filter(id => id.startsWith('/new'));
+  create(); await flush(); create(); await flush();
+  expect(fresh()).toEqual(['/new']);
+  const input = root.querySelector('[aria-label="供应商名称"]') as HTMLInputElement;
+  input.value = 'Mine'; input.dispatchEvent(new Event('input'));
+  create(); await flush();
+  expect(fresh()).toEqual(['/new-2', '/new']);
+});
+
 it('ordinary connection names do not inherit phantom browser drafts', async () => {
   const { root } = await fixture(['constructor']);
   expect(mark(root, 'constructor').mode).toBe('current');
@@ -171,8 +196,24 @@ it('cards carry no probe; the saved connection is tested from its detail form', 
   expect(root.querySelector('.connection-card button:not(.connection-state):not(.connection-tool)')).toBeNull();
   ([...root.querySelectorAll('button')].find(button => button.textContent === '测试连接') as HTMLButtonElement).click(); await flush();
   expect(calls.some(call => call.path === '/api/providers/Alpha/test')).toBe(true);
-  // the result is a toast
+  // nothing has a size here, so the button counts as off screen and the result comes as a toast
   expect(document.querySelector('.toast')?.textContent).toMatch(/HTTP 200.*probe-model/);
+});
+
+it('a success shows beside its control and goes by itself; an error that replaces it stays', () => {
+  vi.useFakeTimers();
+  const life = new AbortController();
+  try {
+    const button = document.createElement('button'); document.body.append(button);
+    const popup = problemPopover(document, life.signal);
+    const shown = () => document.querySelector('.extension-problem:not(.hidden)');
+    popup.show(button, 'Works', 'ok');
+    expect(shown()?.getAttribute('role')).toBe('status');
+    vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
+    popup.show(button, 'Works', 'ok'); popup.show(button, 'Failed');
+    vi.advanceTimersByTime(DONE_MS);
+    expect(shown()?.getAttribute('role')).toBe('alert');
+  } finally { life.abort(); vi.useRealTimers(); }
 });
 
 it('the editor probes and lists models on the unsaved form, key included, without saving', async () => {

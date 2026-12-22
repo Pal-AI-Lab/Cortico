@@ -321,7 +321,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     try {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
       if (lifecycle.disposed) return;
-      if (result.ok) ui.toast(`${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
+      if (result.ok) problem(button, `${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
       else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
     } catch (error) {
       if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${String(error)}`);

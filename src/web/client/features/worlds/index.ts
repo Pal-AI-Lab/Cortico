@@ -4,7 +4,7 @@ import type { WebUiBadge, WebUiLamp, WebUiLink } from '../../../shared/webui-pro
 import { get, post } from '../../core/api.ts';
 import { PROVIDER_ROUTE } from '../../webui-pages/host.ts';
 import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../core/world-nav.ts';
-import { problemPopover } from '../../ui/problem.ts';
+import { actionProblem, problemPopover } from '../../ui/problem.ts';
 import { brandMark, icon, type WebUiIconName } from '../../ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
 import { pageIntro } from '../../ui/page.ts';
@@ -286,6 +286,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   }
 
   const problems = problemPopover(doc, signal);
+  const importResult = actionProblem(ui, doc, signal);
   /** The row control an action on World `id` started from, as it is after the row re-renders. */
   const controlOf = (id: string, slotName: ActionSlot) => railList.querySelector(`.world-blade[data-world="${CSS.escape(id)}"] [data-slot="${slotName}"]`);
   const changingWorlds = new Set<string>();
@@ -770,7 +771,7 @@ export function mountWorlds(ctx: FeatureContext): void {
    */
   async function importGroups(file: File) {
     let value: unknown;
-    try { value = JSON.parse(await file.text()); } catch { ui.toast(S.importNotJson, 'bad'); return; }
+    try { value = JSON.parse(await file.text()); } catch { importResult(menuButton, S.importNotJson); return; }
     if (signal.aborted || !await ui.confirm({ title: S.importTitle, body: S.importBody }) || signal.aborted) return;
     try {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
@@ -779,9 +780,9 @@ export function mountWorlds(ctx: FeatureContext): void {
       const installed = new Set(worldLibrary(worlds, extensions, recent).map(item => item.key));
       const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
       reorder();
-      ui.toast(missing ? S.importedMissing(missing) : S.imported, 'ok');
+      importResult(menuButton, missing ? S.importedMissing(missing) : S.imported, 'ok');
     } catch (error) {
-      if (!isAbort(error) && !signal.aborted) ui.toast(S.importFailed(errText(error)), 'bad');
+      if (!isAbort(error) && !signal.aborted) importResult(menuButton, S.importFailed(errText(error)));
     }
   }
   function render(): void {
