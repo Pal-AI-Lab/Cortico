@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { EXTENSIONS_DIR_ENV, ExtensionManager, extensionsDir, loadExtensions, readInstalled, repositoryWebUrl, type ExtensionSet } from '../src/extensions.ts';
+import { EXTENSIONS_DIR_ENV, ExtensionManager, extensionsDir, loadExtensions, locateBotPackage, readInstalled, repositoryWebUrl, type ExtensionSet } from '../src/extensions.ts';
 import { EXTENSION_API_VERSIONS } from '../src/extensions/manifest.ts';
 import { PREVIOUS_CONTRACT_VERSIONS } from '../src/extensions/previous-contract.ts';
 import { repoRoot } from '../src/paths.ts';
@@ -58,6 +58,22 @@ describe('loadExtensions', () => {
     expect(set.providers).toEqual([]);
     expect(set.webUiAssets).toEqual([]);
     expect(set.dir).toBe(join(root, 'extensions'));
+  });
+
+  it('直接给目录的包顶掉扩展目录里同名的,列表里标成内置;bot 包也从那里找', async () => {
+    installFake('same', { body: definitionSource('installed') });
+    const at = join(root, 'app', 'same');
+    mkdirSync(at, { recursive: true });
+    writeFileSync(join(at, 'package.json'), JSON.stringify({ name: 'same', version: '9.0.0', type: 'module', main: './index.js', cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } }));
+    writeFileSync(join(at, 'index.js'), definitionSource('given'));
+    const set = await loadExtensions(root, { given: [at] });
+    expect(set.worlds.map((m) => m.id)).toEqual(['given']);
+    expect(new ExtensionManager(root, set).list().extensions).toMatchObject([{ name: 'same', installedVersion: '9.0.0', state: 'loaded', builtin: true }]);
+
+    const bot = join(root, 'app', 'some-bot');
+    mkdirSync(bot, { recursive: true });
+    writeFileSync(join(bot, 'package.json'), JSON.stringify({ name: 'some-bot', version: '1.0.0', type: 'module', main: './index.js', cortico: { kind: 'bot', api: EXTENSION_API_VERSIONS.bot } }));
+    expect(locateBotPackage(root, 'some-bot', join(root, 'bots', 'some-bot'), [at, bot])).toMatchObject({ source: 'extension', pkgDir: bot });
   });
 
   it('合法的包加载成 World 定义;记录带版本、 World id 与显示名', async () => {

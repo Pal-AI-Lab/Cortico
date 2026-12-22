@@ -795,6 +795,13 @@ export interface WorldHost {
    * 未接入的宿主可省略。
    */
   refreshPrefix?(): Promise<void>;
+  /** 部署配置的语言,每次现读:给模型看的文字和没有请求语言时给人看的文字按它选。 */
+  language?(): Language;
+  /**
+   * 这个 Core 的 HTTP 接口(docs/webui.md 的公开范围)在 World 所在的机器上怎么打开,每次请求都带上 `headers`。自己画管理界面的
+   * World 用它;WebUI 没开时为 null。
+   */
+  coreApi?(): { url: string; headers: Record<string, string> } | null;
   /** Persona 未实现、全局关闭或宿主未接入时为 undefined。 */
   cognition?: CognitionHost;
   log: Logger;

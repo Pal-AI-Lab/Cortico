@@ -72,6 +72,7 @@ pnpm start <部署名>
 | `--host=<地址>`、`--port=<端口>` | WebUI 监听地址与端口,覆盖 `config.json` 的 `web.host` / `web.port`,不写回 |
 | `--log-level=<级别>`、`CORTICO_LOG` | 写入日志文件的最低级别，覆盖 `config.json` |
 | `--force-second-instance` | 绕过单实例锁 |
+| `--extension=<目录>` | 直接从这个目录加载一个扩展包,可写几个;扩展目录里同名的让位,WebUI 里标成内置。应用用它带自己的 bot 包 |
 
 `activeProvider` 为空或选中连接尚未配置模型时允许启动，可进入 WebUI 完成配置。非空名称必须在端点表里，不在则退出。连接声明的 `secret` 读不到(进程环境
 或 `providers/<端点名>/.env`)只警告，允许启动。可在 WebUI「模型提供商」页修改密钥变量名或补填密钥，
@@ -93,6 +94,16 @@ pnpm start <部署名>
 `--create-deployment=<目录名> --bot=<代码包> [--display-name=<名字>]` 建一份空白部署。
 
 子进程通过 IPC 消息或 `data/.restart-request` 文件请求重启，启动器接受任一方式。
+自己监管 `src/launcher.ts` 的宿主(`CORTICO_SUPERVISED=1`、带 IPC 通道)还会收到这几条(`src/boot.ts`):
+
+| 消息 | 时刻 |
+|---|---|
+| `{ type: 'cortico:ready', dataDir }` | 读完部署、还没开始启动 |
+| `{ type: 'cortico:started', port }` | WebUI 在监听、World 都起过了 |
+| `{ type: 'cortico:start-failed', kind: 'locked', pid, file }`、`{ …, kind: 'ports-busy', from, to }` | 起不来，重起也会碰上同一件事 |
+| `{ type: 'cortico:restart' }`、`{ type: 'cortico:shutdown', phase }` | 请求重启;关机的两个阶段 |
+
+设 `CORTICO_EXIT_ON_LOOP_EXIT=1` 时，主循环异常退出后进程也关机并以非零码退出，由宿主重起;不设时 WebUI 留着供查看。
 没有重启请求时，崩溃、非零退出和信号退出均不触发自动重启。
 
 ## 把 World 放在另一台电脑上

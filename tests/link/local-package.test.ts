@@ -24,7 +24,8 @@ afterEach(async () => {
 });
 
 async function startBot(extensions: ExtensionSet): Promise<{ app: Bot; lifecycle: WorldLifecycleEvent[] }> {
-  const config = makeCfg({ worlds: {}, web: { port: 0, theme: 'mint' } } as never);
+  // 设了访问密码:本机的本体也要拿得到能用的凭据
+  const config = makeCfg({ worlds: {}, web: { port: 0, theme: 'mint', password: 'secret' } } as never);
   const loaded = { ...loadDeployment({ defaults: () => config }, root, root), repoRoot: root };
   const persona = makeFakePersona([]);
   const lifecycle: WorldLifecycleEvent[] = [];
@@ -51,6 +52,7 @@ it('启动时在的包:本体在自己的进程里;进程意外退出后调用�
   const first = await who(app);
   expect(first).toMatchObject({ version: '1.0.0', greeting: 'hi' });
   expect(first.pid).not.toBe(process.pid);
+  expect(await call(app, 'demo_status')).toMatchObject({ text: '200' });
 
   expect(await call(app, 'demo_crash')).toMatchObject({ failed: true, text: expect.stringContaining('不确定') });
   await vi.waitFor(() => expect(lifecycle.at(-1)).toMatchObject({ kind: 'restarted', id: 'demo' }), { timeout: 20_000, interval: 100 });

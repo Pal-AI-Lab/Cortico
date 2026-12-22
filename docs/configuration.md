@@ -36,7 +36,7 @@
 | `batching` | `quietGapMs 2500`、`minBatchAgeMs 0`、`maxBatchAgeMs 15000`、`maxBatchSize 100` | 事件合批投递 |
 | `logging` | `file debug`、`stdout info`、`areas ''` | 日志门槛与按区域覆盖,热改 |
 | `worlds.<id>` | 各 World 自定 | `enabled` 控制是否启用;其余字段由 World 定义 |
-| `language` | 系统区域 | WebUI 默认语言,取 `src/core/language.ts` 的 `LANGUAGES` 之一(`zh` 为简体中文),浏览器可改(见 [webui.md](webui.md)) |
+| `language` | 系统区域 | WebUI 默认语言,World 给模型看的文字也按它选;取 `src/core/language.ts` 的 `LANGUAGES` 之一(`zh` 为简体中文),热改,浏览器里可以另选(见 [webui.md](webui.md)) |
 
 `language` 与环境变量 `CORTICO_LANGUAGE` 须与 `LANGUAGES` 中的代码完全一致(区分大小写,如 `pt-BR`、`zh-Hant`),
 其他值当作未设置:`language` 落到 `CORTICO_LANGUAGE`,再落到系统区域。

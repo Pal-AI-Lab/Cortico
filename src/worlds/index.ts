@@ -6,6 +6,7 @@
  * TypeScript 不解析它。没选上的 World 不被加载，删掉它的目录不影响装配与类型检查。
  * `webui-fixture` 是 WebUI 边界的验收件，不在这里。
  */
+import { existsSync } from 'node:fs';
 import type { WorldDefinition, WorldSection } from '../world.ts';
 
 /** id(即 `src/worlds/` 下的目录名)→ 该目录 `definition.ts` 导出定义的名字。 */
@@ -23,10 +24,10 @@ export type BuiltinWorldId = keyof typeof EXPORTS;
 export const BUILTIN_WORLD_IDS = Object.keys(EXPORTS) as readonly BuiltinWorldId[];
 
 /**
- * 按 `ids` 的顺序导入仓内 World 定义。有不认识的 id 时在导入任何 World 之前抛错，错误里列出可选的 id。
+ * 按 `ids` 的顺序导入仓内 World 定义,缺省是目录还在的全部:发行版可以不带其中几个。有不认识的 id 时在导入任何 World 之前抛错，错误里列出可选的 id。
  */
 export async function loadBuiltinWorlds(
-  ids: readonly string[] = BUILTIN_WORLD_IDS,
+  ids: readonly string[] = BUILTIN_WORLD_IDS.filter((id) => existsSync(new URL(`./${id}/definition.ts`, import.meta.url))),
 ): Promise<WorldDefinition<WorldSection>[]> {
   const unknown = ids.filter((id) => !Object.hasOwn(EXPORTS, id));
   if (unknown.length > 0) {

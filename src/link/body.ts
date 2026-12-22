@@ -36,6 +36,8 @@ export interface LinkBodyOptions {
   /** 开一条到 Core 的连接;连不上时抛错。每次重连都调。 */
   connect(): LinkTransport | Promise<LinkTransport>;
   token?: string;
+  /** Core 的 HTTP 接口在这台设备上的地址,`http://主机:端口`;给 World 的 `host.coreApi()` 用。 */
+  coreUrl?(): string;
   /** App 自己的那个 World:Core 第一次见到时默认启用。 */
   appWorld?: boolean;
   /** `ctx.secret` 读得到的密钥名。 */
@@ -159,10 +161,10 @@ class BodyRuntime implements LinkBody {
   /** 配置段的活对象:World 拿着它的引用,更新都就地改。 */
   private readonly cfg: Plain;
   private secrets: Record<string, string> = {};
-  private facts: LinkFacts = { model: { error: '还不知道当前模型' }, contextWindow: null, accepts: {} };
+  private facts: LinkFacts = { model: { error: '还不知道当前模型' }, contextWindow: null, accepts: {}, botName: '', language: 'zh' };
+  private api: LinkWelcome['api'];
   private cognition = false;
   private readonly dirs: LinkDirs;
-  private botName = '';
   private timezone = 'UTC';
 
   private world: World;
@@ -322,7 +324,8 @@ class BodyRuntime implements LinkBody {
   private onWelcome(peer: LinkPeer, frame: LinkWelcome): void {
     this.session = frame.session;
     this.timezone = frame.core.timezone;
-    this.botName = frame.core.name;
+    this.facts = { ...this.facts, botName: frame.core.name, language: frame.core.language };
+    this.api = frame.api;
     this.retryMs = RETRY_FIRST_MS;
     this.online = true;
     this.everOnline = true;
@@ -512,7 +515,6 @@ class BodyRuntime implements LinkBody {
 
   private async startWorld(params: CoreRequests['start'][0]): Promise<null> {
     this.applyLive(params);
-    this.botName = params.botName;
     this.timezone = params.timezone;
     if (this.running) return null;
     const ctx = this.context();
@@ -639,7 +641,7 @@ class BodyRuntime implements LinkBody {
       id: this.options.definition.id,
       cfg: this.cfg as unknown as WorldSection,
       get timezone() { return runtime.timezone; },
-      get botName() { return runtime.botName; },
+      get botName() { return runtime.facts.botName; },
       get botDir() { return runtime.dirs.botDir; },
       get packageDir() { return runtime.dirs.packageDir; },
       get dataDir() { return runtime.dirs.dataDir; },
@@ -742,6 +744,12 @@ class BodyRuntime implements LinkBody {
         const tools = linkTools(this.world.tools());
         this.lastTools = JSON.stringify(tools);
         await this.request('refresh', { tools });
+      },
+      language: () => this.facts.language,
+      coreApi: () => {
+        const { coreUrl, token } = this.options;
+        if (coreUrl) return { url: coreUrl(), headers: token ? { authorization: `Bearer ${token}` } : {} };
+        return this.api ?? null;
       },
       get cognition() { return runtime.cognition ? cognition : undefined; },
       log: this.log,

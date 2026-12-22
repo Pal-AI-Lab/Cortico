@@ -14,7 +14,7 @@ import { createBot, SHUTDOWN_TOTAL_MS } from './bot.ts';
 import { createDeployment, ensureDeployment, listBots, loadDeployment } from './deploy.ts';
 import { buildListing, type BotDefaults } from './deploy-listing.ts';
 import { secretReader } from './core/secrets.ts';
-import { announceDataDir, webUiUrlOf, consumeBootFlags, listensOnEveryInterface, startsPaused, providerAtBoot } from './boot.ts';
+import { announceDataDir, announceStarted, announceStartFailure, EXIT_ON_LOOP_EXIT_ENV, startFailure, webUiUrlOf, consumeBootFlags, listensOnEveryInterface, startsPaused, providerAtBoot } from './boot.ts';
 import { extensionIconFile, extensionsDir, importBotDefinition, loadExtensions, locateBotPackage, readInstalled, resolveExtensionEntry, type ActiveBotPackage } from './extensions.ts';
 import { parseExtensionManifest } from './extensions/manifest.ts';
 import { withWorlds } from './world.ts';
@@ -35,7 +35,7 @@ async function loadBotDefinition(
   if (!manifest) {
     throw new Error(`${resolve(deployDir, 'deployment.json')} 不存在`);
   }
-  const location = locateBotPackage(repoRoot(), manifest.bot, packageDir(manifest.bot));
+  const location = locateBotPackage(repoRoot(), manifest.bot, packageDir(manifest.bot), givenExtensions());
   const definition = await importBotDefinition(location, {
     treeHas: (id) => existsSync(resolve(packageDir(id), 'index.ts')),
   });
@@ -112,6 +112,12 @@ function packageAvatar(bot: string): string | null {
   return icon?.type === 'image/png' ? icon.file : null;
 }
 
+/** `--extension=<目录>` 给的扩展包,可以写几个:直接从那个目录加载,扩展目录里同名的让位。 */
+function givenExtensions(): string[] {
+  const prefix = '--extension=';
+  return process.argv.filter((a) => a.startsWith(prefix)).map((a) => resolve(a.slice(prefix.length)));
+}
+
 /** 命令行上 `--名=值` 的值;没给这个开关时为 null。 */
 function flagValue(name: string): string | null {
   const prefix = `--${name}=`;
@@ -174,6 +180,7 @@ async function main(): Promise<void> {
     reserved: builtinWorlds.map((m) => m.id),
     reservedProviders: providerModules.map((m) => m.id),
     ...(botPackage ? { activeBot: botPackage } : {}),
+    given: givenExtensions(),
   });
   registerProviderModules(extensions.providers);
   const definition = withWorlds(loadedDefinition, [...builtinWorlds, ...extensions.worlds]);
@@ -225,7 +232,12 @@ async function main(): Promise<void> {
   const paused = startsPaused();
   if (paused) bot.core.bus.setPaused(true);
 
-  const { port } = await bot.start();
+  const { port } = await bot.start().catch(async (err: unknown) => {
+    const failure = startFailure(err, cfg.web.port);
+    if (failure) await announceStartFailure(failure);
+    throw err;
+  });
+  announceStarted(port);
 
   console.log(`\n  Bot:       ${botName}${cfg.displayName && cfg.displayName !== botName ? ` (${cfg.displayName})` : ''}`);
   const webUiUrl = port === null ? null : webUiUrlOf(bot.webApp?.boundAddress ?? null, port);
@@ -240,7 +252,7 @@ async function main(): Promise<void> {
     console.log(slot.mounted ? `  World:    ${slot.id}` : `  World:    ${slot.id} · 未激活`);
   }
   for (const entry of bot.assembly.missing) {
-    console.log(`  World:    ${entry.id} 不可用: ${entry.reason}`);
+    console.log(`  World:    ${entry.id} 不可用: ${entry.reason(resolveLanguage(cfg.language))}`);
   }
   for (const ext of extensions.records) {
     console.log(ext.loaded
@@ -271,11 +283,11 @@ async function main(): Promise<void> {
   // 此时限覆盖整个关机流程；各步骤的时限由 bot.shutdown() 管理。
   const SHUTDOWN_GRACE_MS = SHUTDOWN_TOTAL_MS + 2_000;
   let shuttingDown = false;
-  const shutdown = async (sig: string) => {
+  const shutdown = async (sig: string, exitCode = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(`\n收到 ${sig}，正在关机…`);
-    let code = 0;
+    let code = exitCode;
     try {
       const report = await Promise.race([
         bot.shutdown(sig),
@@ -311,6 +323,9 @@ async function main(): Promise<void> {
   process.on('SIGHUP', () => void shutdown('SIGHUP(窗口被关闭)'));
   if (process.platform === 'win32') {
     process.on('SIGBREAK', () => void shutdown('SIGBREAK(Ctrl+Break)'));
+  }
+  if (process.env[EXIT_ON_LOOP_EXIT_ENV] === '1') {
+    bot.core.runlog.onWrite(({ event }) => { if (event === 'loop-exit') void shutdown('主循环异常退出', 1); });
   }
   const processLog = bot.core.runlog.logger('process');
   process.on('uncaughtException', (err) => {

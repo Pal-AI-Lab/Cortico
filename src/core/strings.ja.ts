@@ -3,6 +3,10 @@ import type { coreGroupEn, validationEn } from './strings.ts';
 export const coreGroupText: Partial<typeof coreGroupEn> = {
   title: 'イベントのバッチ化、推論、ログ',
   description: '',
+  language: {
+    title: '言語',
+    description: 'WebUI の既定の言語です。World がモデルに渡す文章もこれに従います。ブラウザーで選んだ言語があれば、そのブラウザーではそちらを使います。',
+  },
   displayName: {
     title: '表示名',
     description: 'WebUI のタイトルと、ボットが送るメッセージの送信者名に使います。WebUI にはすぐ反映され、マウント済みの World にはその World の再起動後に反映されます。',

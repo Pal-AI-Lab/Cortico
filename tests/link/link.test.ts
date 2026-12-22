@@ -246,10 +246,15 @@ describe('Cortico Link', () => {
     const port = await freePort();
     const { app, local, remote } = await startBot({ port });
     const world = phone();
-    attach(world, await pair(local, remote), cable(port));
+    attach(world, await pair(local, remote), cable(port), { coreUrl: () => remote });
     await vi.waitFor(() => expect(world.host).toBeTruthy());
     (app.core.config as unknown as { worlds: { phone: PhoneSection } }).worlds.phone.greeting = 'yo';
+    Object.assign(app.core.config, { language: 'ja', displayName: '改名了' });
     expect((await call(app, 'phone_echo', { word: '1' }) as ToolOutcome).text).toBe('yo 1 ');
+    expect(world.host.language!()).toBe('ja');
+    const { url, headers } = world.host.coreApi!()!;
+    expect(url).toBe(remote);
+    expect(await (await fetch(`${url}/api/status`, { headers })).json()).toMatchObject({ displayName: '改名了' });
     world.addTool();
     await world.host.refreshPrefix!();
     expect(instanceOf(app).tools().map((tool) => tool.name)).toContain('phone_extra');

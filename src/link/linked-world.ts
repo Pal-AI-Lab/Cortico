@@ -50,8 +50,9 @@ export interface LinkedWorldOptions {
   decl: LinkDeclaration;
   /** 存提示词模板的目录。 */
   dir: string;
-  /** 给模型看的回执用的语言。 */
-  language: Language;
+  /** 部署配置的语言;给模型看的回执用它。 */
+  language(): Language;
+  botName(): string;
   timezone: string;
   /** 本体所在的机器叫什么;同机时缺省。 */
   place?: () => string;
@@ -133,7 +134,7 @@ export class LinkedWorld {
   get mountedNow(): boolean { return this.host !== null; }
   /** 本体与 Core 不在同一台机器。 */
   get remote(): boolean { return this.options.supervisor === undefined; }
-  private get place(): string { return this.options.place?.() ?? linkText(this.options.language).thisMachine; }
+  private get place(): string { return this.options.place?.() ?? linkText(this.options.language()).thisMachine; }
 
   /** 换成新的一份声明;装配层随后重建前缀才到模型。 */
   redeclare(decl: LinkDeclaration): void {
@@ -232,14 +233,14 @@ export class LinkedWorld {
 
   private async wake(): Promise<void> {
     const { sleeper } = this;
-    if (!sleeper) throw new LinkClosedError(linkText(this.options.language).offlinePanel(this.place));
+    if (!sleeper) throw new LinkClosedError(linkText(this.options.language()).offlinePanel(this.place));
     try {
       await sleeper.request('wake', {}, { timeoutMs: WAKE_TIMEOUT_MS });
     } catch (err) {
       // 本体接上时占位的那条被顶掉,这个请求以断开收场
       if (!this.peer) throw err;
     }
-    if (!this.peer) throw new LinkClosedError(linkText(this.options.language).offlinePanel(this.place));
+    if (!this.peer) throw new LinkClosedError(linkText(this.options.language()).offlinePanel(this.place));
   }
 
   /** 不再需要本体的进程。别处 App 自己的本体不理会这一条。 */
@@ -273,14 +274,13 @@ export class LinkedWorld {
   private offline(language: Language): Error { return new Error(linkText(language).offlinePanel(this.place)); }
 
   private async startBody(): Promise<void> {
-    const { host, ctx } = this;
-    if (!host || !ctx) return;
+    if (!this.host) return;
     this.starting = true;
     try {
       const live = this.live();
       this.remember(live);
       this.startedInstance = this.instance;
-      await this.request('start', { ...live, botName: ctx.botName, language: this.options.language, timezone: this.options.timezone });
+      await this.request('start', { ...live, timezone: this.options.timezone });
       this.startError = null;
       this.note('state', { ...live, phase: this.phase, pending: [...this.undelivered] });
     } finally {
@@ -300,7 +300,7 @@ export class LinkedWorld {
     this.cancelNotice();
     try {
       if (this.peer && !this.parting) {
-        const out = await this.request('stop', { languages: ['zh', 'en', this.options.language] }, STOP_TIMEOUT_MS);
+        const out = await this.request('stop', { languages: ['zh', 'en', this.options.language()] }, STOP_TIMEOUT_MS);
         this.checks = out?.checks ?? null;
       }
     } finally {
@@ -330,7 +330,7 @@ export class LinkedWorld {
   }
 
   private async callTool(name: string, args: Record<string, unknown>, call: ToolCallContext): Promise<string | ToolOutcome> {
-    const t = linkText(this.options.language);
+    const t = linkText(this.options.language());
     if (!this.peer) return { text: t.notConnected(this.decl.label), failed: true };
     if (this.starting || this.startError) return { text: t.notRunning(this.decl.label), failed: true };
     this.pushLive();
@@ -473,7 +473,7 @@ export class LinkedWorld {
     this.output = false;
     const streams = [...this.streams.values()];
     this.streams.clear();
-    for (const socket of streams) socket.close(linkText(this.options.language).offlinePanel(this.place));
+    for (const socket of streams) socket.close(linkText(this.options.language()).offlinePanel(this.place));
     if (!this.host || this.noticed) return;
     this.noticeTimer = setTimeout(() => {
       this.noticeTimer = null;
@@ -520,7 +520,7 @@ export class LinkedWorld {
   /** 占位的那条也答得了的请求用它发。 */
   private either(): LinkPeer {
     const peer = this.peer ?? this.sleeper;
-    if (!peer) throw this.offline(this.options.language);
+    if (!peer) throw this.offline(this.options.language());
     return peer;
   }
 
@@ -555,7 +555,7 @@ export class LinkedWorld {
     } catch (err) {
       model = { error: errorText(err) };
     }
-    return { model, contextWindow, accepts };
+    return { model, contextWindow, accepts, botName: this.options.botName(), language: this.options.language() };
   }
 
   private remember(live: Partial<LinkLive>): void {

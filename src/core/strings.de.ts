@@ -3,6 +3,10 @@ import type { coreGroupEn, validationEn } from './strings.ts';
 export const coreGroupText: Partial<typeof coreGroupEn> = {
   title: 'Ereignis-Batching, Denkprozess und Protokollierung',
   description: '',
+  language: {
+    title: 'Sprache',
+    description: 'Standardsprache der WebUI; auch der Text, den das Modell von Worlds liest, richtet sich danach. Eine im Browser gewählte Sprache hat dort Vorrang.',
+  },
   displayName: {
     title: 'Anzeigename',
     description: 'Wird als WebUI-Titel und als Absendername der Nachrichten des Bots verwendet. Die WebUI übernimmt ihn sofort; eine eingehängte World erst bei ihrem Neustart.',

@@ -16,7 +16,7 @@ import type { StreamEvent } from '../protocol/open-responses/generated.ts';
 import type { Charge } from '../core/generation.ts';
 
 /** 预览期间两侧要完全相同;冻结成 `1.0` 之后主版本相同即可。 */
-export const LINK_VERSION = '1.0-preview.3';
+export const LINK_VERSION = '1.0-preview.4';
 
 /** 包清单 `cortico.link` 与本机实现的规范是不是同一个主版本;清单里不写预览号。 */
 export function supportsLink(declared: string): boolean {
@@ -143,6 +143,8 @@ export interface LinkWelcome {
   resumed: boolean;
   enabled: boolean;
   core: { id: string; name: string; version: string; language: Language; timezone: string };
+  /** 同机的本体打开 Core 的 HTTP 接口用;别处的本体用自己连过来的地址和 token。 */
+  api?: { url: string; headers: Record<string, string> };
 }
 
 /** Core 没存过 `hello.decl.hash` 那份声明:本体回 `decl`,Core 收下后才发 `welcome`。 */
@@ -170,6 +172,9 @@ export interface LinkFacts {
   model: string | { error: string };
   contextWindow: number | null;
   accepts: Record<string, boolean>;
+  /** Bot 的显示名与部署配置的语言。 */
+  botName: string;
+  language: Language;
 }
 
 /** 启动或重连时交给本体的现状。 */
@@ -193,7 +198,7 @@ export interface LinkToolReply extends Omit<ToolOutcome, 'blobs'> {
 export interface CoreRequests {
   /** 只发给 `asleep` 的连接:把本体起起来。本体接上后这条连接被顶掉;起不来时回错误。 */
   wake: [Record<string, never>, null];
-  start: [LinkLive & { botName: string; language: Language; timezone: string }, null];
+  start: [LinkLive & { timezone: string }, null];
   stop: [{ languages: Language[] }, { checks: Partial<Record<Language, readonly ShutdownExternalCheck[]>> } | null];
   tool: [{ name: string; args: Record<string, unknown>; role: string; callId: string | null; round: number | null }, LinkToolReply];
   env: [Record<string, never>, Record<string, string> | null];

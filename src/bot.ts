@@ -17,8 +17,8 @@ import type {
   ToolSchema,
 } from './core/types.ts';
 import type { LoadedConfig } from './core/config.ts';
-import { coreConfigGroup } from './core/config.ts';
-import { resolveLanguage, type Language } from './core/language.ts';
+import { coreConfigGroup, LANGUAGE_OPTIONS } from './core/config.ts';
+import { LANGUAGES, LANGUAGE_NAMES, resolveLanguage, type Language } from './core/language.ts';
 import { botText } from './strings.ts';
 import { updateJsonObject } from './config-file.ts';
 import { ONBOARDING_FLAG_FILE } from './deploy.ts';
@@ -923,10 +923,11 @@ export function createBot<C extends CoreConfig>(
   };
   // 默认语言用于 HTML 和未指定语言的请求。
 
-  const language = resolveLanguage(cfg.language);
+  const language = (): Language => resolveLanguage(cfg.language);
   const link = new LinkHost({
     dir: join(loaded.dataDir, 'link'),
     language, timezone: cfg.timezone,
+    api: () => core.api?.() ?? null,
     version: (JSON.parse(readTextFile(join(repoRoot(), 'package.json'))) as { version?: string }).version ?? '0',
     botName: () => cfg.displayName,
     log: () => core.runlog.logger('link'),
@@ -1008,10 +1009,10 @@ export function createBot<C extends CoreConfig>(
   const linkAssembly = {
     has: (id: string) => assembly.definitions.some((world) => world.id === id),
     enabled: (id: string) => (cfg as unknown as { worlds?: Record<string, WorldSection> }).worlds?.[id]?.enabled,
-    add: (world: WorldDefinition<WorldSection>, enable: boolean) => assembly.addDefinition(world, language, enable || undefined),
-    replace: (world: WorldDefinition<WorldSection>) => assembly.replaceDefinition(world, language),
+    add: (world: WorldDefinition<WorldSection>, enable: boolean) => assembly.addDefinition(world, language(), enable || undefined),
+    replace: (world: WorldDefinition<WorldSection>) => assembly.replaceDefinition(world, language()),
     remove: async (id: string) => {
-      if (assembly.slots.find((slot) => slot.id === id)?.mounted) await assembly.deactivate(id, language);
+      if (assembly.slots.find((slot) => slot.id === id)?.mounted) await assembly.deactivate(id, language());
       await assembly.removeDefinition(id, async () => '');
     },
   };
@@ -1055,7 +1056,7 @@ export function createBot<C extends CoreConfig>(
       llmManagers,
       webApp: opts.closeWeb ? webApp : null,
       log: core.runlog.logger('shutdown'),
-      language: opts.language ?? language,
+      language: opts.language ?? language(),
     }).then((report) => {
       instanceLock?.release();
       instanceLock = null;
@@ -1094,7 +1095,7 @@ export function createBot<C extends CoreConfig>(
       dataDir: loaded.dataDir,
       botDir: loaded.rootDir,
       blob: (handle) => core.resolveBlob(handle),
-      language,
+      get language() { return language(); },
       ...(cfg.web.host ? { host: cfg.web.host } : {}),
       allowedHosts: cfg.web.allowedHosts ?? [],
       password: loaded.secret(WEB_PASSWORD_SECRET) || (cfg.web.password ?? ''),
@@ -1125,6 +1126,7 @@ export function createBot<C extends CoreConfig>(
         },
 
         options: async (kind, language) => {
+          if (kind === LANGUAGE_OPTIONS) return LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }));
           const own = contribution.configOptions?.(kind, language);
           if (own?.length) return own;
           for (const def of assembly.definitions) {
@@ -1256,7 +1258,7 @@ export function createBot<C extends CoreConfig>(
       },
       getStatus: () => ({
         displayName: cfg.displayName,
-        modelConnection: providerHub.current(language),
+        modelConnection: providerHub.current(language()),
         startedAt,
         loop: core.loop.getStatus(),
         latestEventCursor: core.store.latestCursor(),
@@ -1287,7 +1289,11 @@ export function createBot<C extends CoreConfig>(
       });
 
       const port = app ? await app.start(cfg.web.port) : null;
-      if (port !== null) instanceLock.announce(webUiUrlOf(app!.boundAddress, port));
+      if (app && port !== null) {
+        const url = webUiUrlOf(app.boundAddress, port);
+        instanceLock.announce(url);
+        core.api = () => ({ url: url.replace(/\/$/, ''), headers: app.localCredential() });
+      }
       // 启动 Provider 不等待健康检查完成；健康轮询由托管器执行。
 
       const orphans = Object.entries(cfg.providers).filter(([, entry]) => !providerModules.some((m) => m.id === entry.kind)).map(([name, entry]) => `${name}(kind=${entry.kind})`);

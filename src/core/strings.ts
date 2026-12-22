@@ -13,6 +13,10 @@ import { coreGroupText as coreGroupRu, validationText as validationRu } from './
 const coreGroupZh = {
   title: "事件合批、推理与日志",
   description: "",
+  language: {
+    title: '语言',
+    description: 'WebUI 默认的语言;World 给模型看的文字也按它选。浏览器里选过语言的以浏览器的为准。',
+  },
   displayName: {
     title: '展示名',
     description: 'WebUI 标题与 bot 发出的消息用这个名字。WebUI 立刻跟上;已经挂载的 World 在自己重启后才跟上。',
@@ -54,6 +58,10 @@ const coreGroupZh = {
 export const coreGroupEn: typeof coreGroupZh = {
   title: "Event batching, reasoning and logging",
   description: "",
+  language: {
+    title: 'Language',
+    description: 'The WebUI\'s default language; Worlds also choose the text the model reads by it. A language picked in a browser wins there.',
+  },
   displayName: {
     title: 'Display name',
     description: 'Used for the WebUI title and as the sender name on messages the bot sends. The WebUI picks it up at once; a mounted World does so when that World restarts.',

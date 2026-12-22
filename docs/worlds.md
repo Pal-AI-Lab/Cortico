@@ -35,6 +35,8 @@ Core 通过 `WorldHost` 向 World 提供以下能力:
 | `withdrawPending?(cursor)` | 撤回本 World 一条未投递的事件;事件库追加撤回记录,重启不补投 |
 | `promotePending?(cursor, trigger)` | 让本 World 一条未投递的事件按 `flush`、`preempt` 或 `interrupt` 立即触发;暂停或闸门挡着时,放行后随整批投递,不打断 |
 | `refreshPrefix?()` | 工具表或环境提示词变了,请 Core 重建前缀;重建完才返回。同时到的请求合并成一次。工具 handler 里调它时不要等它返回 |
+| `language?()` | 部署配置的语言,每次现读;给模型看的文字按它选 |
+| `coreApi?()` | 这个 Core 的 HTTP 接口在 World 所在机器上的地址与每次请求要带的头,自己画管理界面的 World 用;能调的见 [webui.md](webui.md)「HTTP API 的公开范围」 |
 | `modelFacts` | 当前端点的模型名、接受的 MIME 与上下文窗口，每次调用按当前端点读取;未选端点或端点未选模型时 `accepts` 为 false |
 | `blob(handle)`、`reportUsage()`、`llmStalls?()` | 附件、用量上报、模型停滞查询 |
 | `cognition?` | 向 Persona 请求后台认知计算;Persona 未提供时该成员不存在 |

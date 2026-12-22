@@ -1078,8 +1078,8 @@ export class WebApp {
   private readonly webUiPages: WebUiPageRegistry;
   private readonly assets: WebUiAssets;
   private readonly webDistDir: string;
-  /** 默认语言:印在 `<html lang>` 上,没带语言的请求也用它。构造时定死。 */
-  private readonly language: Language;
+  /** 默认语言:印在 `<html lang>` 上,没带语言的请求也用它;部署配置改了随即跟上。 */
+  private get language(): Language { return this.deps.language ?? systemLanguage(); }
   private server: Server | null = null;
   /** 给别的设备用的监听;没开时为 null。 */
   private remote: Server | null = null;
@@ -1095,7 +1095,6 @@ export class WebApp {
     this.listenHost = deps.host ?? '127.0.0.1';
     this.allowedHosts = deps.allowedHosts ?? [];
     this.auth = new WebUiAuth(deps.password ?? '', join(deps.dataDir, AUTH_KEY_FILE), deps.failedLoginDelayMs);
-    this.language = deps.language ?? systemLanguage();
     this.webDistDir = deps.webDistDir ?? fileURLToPath(new URL('../../dist/web', import.meta.url));
     this.assets = new WebUiAssets(this.webDistDir, deps.log, () => this.extensionAssets());
     this.webUiPages = new WebUiPageRegistry({
@@ -1350,6 +1349,11 @@ export class WebApp {
   }
 
   /** HTTPS 下加 Secure;HttpOnly 使页面脚本读不到令牌。 */
+  /** 本机的程序调接口要带的头:设了访问密码时是一份登录态,没设时本机的请求不用凭据。 */
+  localCredential(): Record<string, string> {
+    return this.auth.enabled ? { cookie: `${SESSION_COOKIE}=${this.auth.issue()}` } : {};
+  }
+
   private sessionCookie(value: string, maxAgeSec: number, req: Request): string {
     const secure = this.overHttps(req);
     return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSec}${secure ? '; Secure' : ''}`;

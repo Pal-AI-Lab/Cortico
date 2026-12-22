@@ -15,6 +15,7 @@ export function place(dir: string, version: string): void {
   }));
   writeFileSync(join(pkgDir, 'webui.js'), `// ${version}`);
   writeFileSync(join(pkgDir, 'index.js'), `
+    let host;
     const tool = (name, handler) => ({ name, description: '', parameters: {}, tags: ['read'], handler });
     export default {
       id: 'demo', label: '演示', defaults: () => ({ enabled: false, greeting: 'hi' }),
@@ -22,10 +23,14 @@ export function place(dir: string, version: string): void {
         id: 'demo', envPromptVars: () => null,
         tools: () => [
           tool('demo_who', async () => JSON.stringify({ pid: process.pid, version: '${version}', greeting: ctx.cfg.greeting })),
+          tool('demo_status', async () => {
+            const { url, headers } = host.coreApi();
+            return String((await fetch(url + '/api/status', { headers })).status);
+          }),
           tool('demo_crash', async () => { process.exit(3); }),
         ],
         webUi: () => ({ label: '演示', panels: [{ id: 'main', title: 'Main' }], invoke: async () => ({ greeting: ctx.cfg.greeting, dataDir: ctx.dataDir }) }),
-        start: async () => {}, stop: async () => {},
+        start: async (given) => { host = given; }, stop: async () => {},
       }),
     };`);
 }

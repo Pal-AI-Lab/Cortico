@@ -13,7 +13,7 @@ import { declarationOf } from './declare.ts';
 import { readLinkPackage } from './package.ts';
 import type { ChildTask } from './process.ts';
 import { LINK_TOKEN_ENV } from './process.ts';
-import type { LinkDirs, LinkLog } from './protocol.ts';
+import { LINK_PATH, type LinkDirs, type LinkLog } from './protocol.ts';
 import { parentLink } from './transport-node.ts';
 import { webSocketLink } from './transport-ws.ts';
 
@@ -70,7 +70,7 @@ async function run(task: Extract<ChildTask, { mode: 'ipc' | 'socket' }>): Promis
     connect: task.mode === 'ipc' ? () => parentLink() : webSocketLink({ url: () => url }),
     reconnect: task.mode === 'socket',
     ...(token ? { token } : {}),
-    ...(task.mode === 'socket' ? { declHash: task.declHash, ...(task.appWorld ? { appWorld: true } : {}) } : {}),
+    ...(task.mode === 'socket' ? { coreUrl: () => url.replace(/^ws/, 'http').slice(0, -LINK_PATH.length), declHash: task.declHash, ...(task.appWorld ? { appWorld: true } : {}) } : {}),
     dirs: task.dirs,
     pickPath: (options, language) => nativePathPicker.pick(options as PathPickerOptions, language),
     onOfflineLog: printLog,

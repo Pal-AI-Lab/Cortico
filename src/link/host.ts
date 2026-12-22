@@ -39,10 +39,13 @@ export interface LinkAssembly {
 export interface LinkHostOptions {
   /** `<dataDir>/link`。 */
   dir: string;
-  language: Language;
+  /** 部署配置的语言,每次现读。 */
+  language(): Language;
   timezone: string;
   version: string;
   botName(): string;
+  /** 本机的程序打开 WebUI 服务用的地址与凭据;没开时为 null。 */
+  api(): { url: string; headers: Record<string, string> } | null;
   /** 定义在 Core 建好之前就要给装配层,日志到用时才取。 */
   log(): Logger;
   lifecycle(event: WorldLifecycleEvent): void;
@@ -105,8 +108,6 @@ export class LinkHost {
     return this.files;
   }
 
-  get language(): Language { return this.options.language; }
-
   /** 接上装配层,并把以前见过的别处的 World 登记回来;它们的本体随后自己连回来。 */
   async bind(assembly: LinkAssembly): Promise<void> {
     this.assembly = assembly;
@@ -146,8 +147,8 @@ export class LinkHost {
   }
 
   private worldOptions() {
-    const { dir, language, timezone, lifecycle } = this.options;
-    return { dir, language, timezone, lifecycle };
+    const { dir, timezone, language, botName, lifecycle } = this.options;
+    return { dir, timezone, language, botName, lifecycle };
   }
 
   // ── 连接 ──────────────────────────────────────────────────────────
@@ -178,7 +179,8 @@ export class LinkHost {
         peer.send({
           t: 'welcome', session: this.session, resumed: greeting.resume?.session === this.session,
           enabled: target.world.mountedNow || (this.assembly?.enabled(target.world.id) ?? target.appWorld),
-          core: { id: this.coreId, name: this.options.botName(), version: this.options.version, language: this.options.language, timezone: this.options.timezone },
+          core: { id: this.coreId, name: this.options.botName(), version: this.options.version, language: this.options.language(), timezone: this.options.timezone },
+          ...(target.hub === null || target.hub === LOCAL_HUB ? { api: this.options.api() ?? undefined } : {}),
         });
         target.world.attach(peer, greeting.instance, { held, asleep: greeting.asleep === true });
         void this.fetchAssets(target);
@@ -245,7 +247,7 @@ export class LinkHost {
     });
   }
 
-  private get t() { return linkText(this.options.language); }
+  private get t() { return linkText(this.options.language()); }
 
   private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean): Entry {
     const world = new LinkedWorld({

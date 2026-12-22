@@ -86,6 +86,8 @@ export interface ExtensionRecord {
   label?: string;
   /** 本体经 Link 在自己的进程里跑。 */
   linked?: true;
+  /** 启动时直接给了目录,不在扩展目录里;不能更新和卸载。 */
+  given?: true;
 }
 
 /** 一个经 Link 跑的 World 包:定义由 `LinkHost.local()` 给。 */
@@ -131,6 +133,13 @@ function readPackageJson(file: string): ExtensionPackageJson | null {
   } catch (e) {
     throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`);
   }
+}
+
+/** 直接给的包目录里那个包的名字。 */
+function givenName(pkgDir: string): string {
+  const name = readPackageJson(join(pkgDir, 'package.json'))?.name;
+  if (!name) throw new Error(`${pkgDir} 里没有带 name 的 package.json`);
+  return name;
 }
 
 /** 读取 extensions/package.json 的直接依赖；目录不存在时返回空列表。 */
@@ -233,16 +242,17 @@ export type BotPackageLocation =
 /**
  * `deployment.json` 的 `bot` 字段是包标识,两处找,仓内赢:`treeDir`(`bots/<bot>/`)下有
  * `index.ts` 就是仓内包;否则 `extensions/package.json` 的 dependencies 里有这个名字,且它的
- * manifest 是 `kind: "bot"`。都没有就报错,两处路径都列出来。
+ * manifest 是 `kind: "bot"`。`given` 是启动时直接给的包目录,排在扩展目录前面。都没有就报错,两处路径都列出来。
  */
-export function locateBotPackage(repoRoot: string, ref: string, treeDir: string): BotPackageLocation {
+export function locateBotPackage(repoRoot: string, ref: string, treeDir: string, given: readonly string[] = []): BotPackageLocation {
   const treeEntry = join(treeDir, 'index.ts');
   if (existsSync(treeEntry)) return { source: 'tree', pkgDir: treeDir, entry: treeEntry };
   const dir = extensionsDir(repoRoot);
-  if (!readInstalled(dir).some((p) => p.name === ref)) {
+  const at = given.find((candidate) => givenName(candidate) === ref);
+  if (!at && !readInstalled(dir).some((p) => p.name === ref)) {
     throw new Error(`找不到 bot 代码包「${ref}」:仓内没有 ${treeEntry},${dir} 下也没装叫这个名字的扩展。`);
   }
-  const pkgDir = join(dir, 'node_modules', ...ref.split('/'));
+  const pkgDir = at ?? join(dir, 'node_modules', ...ref.split('/'));
   const pkg = readPackageJson(join(pkgDir, 'package.json'));
   if (!pkg) throw new Error(`扩展「${ref}」登记在 ${dir} 的 package.json 里,但 node_modules 里没有它;在 extensions/ 下重新安装一次。`);
   const parsed = parseExtensionManifest(pkg);
@@ -364,8 +374,10 @@ async function linkDeclaration(dir: string, pkg: { name: string; spec: string; v
 }
 
 /** 校验并 import 一个已装的包;启动时与启动后追加走同一套检查,拒绝的原因写在 `record.reason`。 */
-async function loadPackage(dir: string, { name, spec }: { name: string; spec: string }, opts: PackageLoadOptions): Promise<PackageLoad> {
-  const pkgDir = join(dir, 'node_modules', ...name.split('/'));
+async function loadPackage(
+  dir: string, { name, spec, at }: { name: string; spec: string; /** 包目录;缺省在 `dir` 的 node_modules 下。 */ at?: string }, opts: PackageLoadOptions,
+): Promise<PackageLoad> {
+  const pkgDir = at ?? join(dir, 'node_modules', ...name.split('/'));
   const pkg = readPackageJson(join(pkgDir, 'package.json'));
   const record: ExtensionRecord = {
     name,
@@ -373,6 +385,7 @@ async function loadPackage(dir: string, { name, spec }: { name: string; spec: st
     version: pkg?.version ?? null,
     webUiClient: false,
     loaded: false,
+    ...(at ? { given: true as const } : {}),
     ...(pkg?.description ? { description: pkg.description } : {}),
   };
   if (!pkg) {
@@ -513,6 +526,8 @@ export async function loadExtensions(
     reserved?: Iterable<string>; reservedProviders?: Iterable<string>;
     /** 扩展目录;缺省见 `extensionsDir()`。 */
     dir?: string;
+    /** 另外加载这些目录里的扩展包;扩展目录里同名的不加载。 */
+    given?: readonly string[];
   } & Pick<PackageLoadOptions, 'activeBot' | 'linkedOnly' | 'log'> = {},
 ): Promise<ExtensionSet> {
   registerFrameworkResolver();
@@ -529,7 +544,9 @@ export async function loadExtensions(
   const webUiAssets: ExtensionWebUiAsset[] = [];
   const ownersFile = join(dir, WORLD_OWNERS_FILE);
   const priorOwners = readWorldOwners(ownersFile, opts.log);
-  for (const installed of readInstalled(dir)) {
+  const given = (opts.given ?? []).map((at) => ({ name: givenName(at), spec: `link:${at}`, at }));
+  const names = new Set(given.map(({ name }) => name));
+  for (const installed of [...given, ...readInstalled(dir).filter(({ name }) => !names.has(name))]) {
     const load = await loadPackage(dir, installed, { taken, activeBot: opts.activeBot, linkedOnly: opts.linkedOnly, log: opts.log });
     records.push(load.record);
     if (load.world) worlds.push(load.world);
@@ -973,6 +990,11 @@ export class ExtensionManager {
     for (const r of this.booted.records) {
       const spec = onDisk.get(r.name);
       onDisk.delete(r.name);
+      if (r.given) {
+        const { given: _given, reason, warnings, ...rest } = r;
+        out.push({ ...rest, reason: reason?.(language), warnings: warnings?.(language), installedVersion: r.version, state: r.loaded ? 'loaded' : 'failed', builtin: true });
+        continue;
+      }
       const pkg = spec === undefined ? null : packageAt(r.name);
       const installedVersion = spec === undefined ? undefined : pkg?.version ?? null;
       const state: ExtensionInfo['state'] = spec === undefined ? 'removed'
