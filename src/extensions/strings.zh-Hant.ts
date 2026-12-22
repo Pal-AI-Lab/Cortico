@@ -25,6 +25,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `宣告是 ${kind} 類,但預設匯出缺少 ${type} 的 ${members}。`,
   notInNodeModules: "node_modules 裡沒有這個套件;在 extensions/ 下重新安裝一次。",
   importFailed: (detail) => `匯入失敗: ${detail}`,
+  needsLink: '這個擴充功能不支援 Cortico Link，只能裝在 Core 那台機器上。',
   worldIdTaken: (id) => `World id「${id}」已被內建 World 或先載入的擴充功能佔用。`,
   providerIdTaken: (id) => `provider id「${id}」已被內建 provider 或先載入的擴充功能佔用。`,
   localPackageMissing: "本機套件遺失",

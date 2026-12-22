@@ -3,6 +3,7 @@
  * 启动时读取直接依赖并分别校验 manifest、默认导出、id 命名空间与 WebUI 页前缀。
  * 单包失败不阻止其他包加载。ESM 模块不会在运行时替换:本进程加载过的包换了版本或卸载后重装,
  * 以及新装的 provider 包和 bot 包,重启进程后才加载;没加载过的 World 包装上即加载。
+ * 清单里写了 `cortico.link` 的 World 包不进本进程:声明在子进程里取,本体由 `src/link/` 另起进程跑,装、更新、卸载都不用重启。
  * 仅导入 deployment.json 选定的 bot；其他 bot 包记为 idle，仓内同名 bot 优先。
  * 扩展包目录只读，避免修改 pnpm store 的硬链接文件；模板写入规则见 src/bot.ts。
  * 扩展提供包内相对产物路径，服务端校验后分配 URL，只提供已声明文件;文件内容在加载时读进内存。
@@ -34,6 +35,7 @@ import {
   parseExtensionManifest,
   type ExtensionWebUiAsset,
   type ExtensionKind,
+  type ExtensionManifest,
   type ExtensionPackageJson,
 } from './extensions/manifest.ts';
 import { registerFrameworkResolver } from './extensions/runtime.ts';
@@ -42,6 +44,8 @@ import { text } from './extensions/strings.ts';
 import { repoRoot } from './paths.ts';
 import { readJsonObject } from './config-file.ts';
 import { pageIdFor, type ContributingKind } from './web/shared/webui-protocol.ts';
+import { describePackage } from './link/process.ts';
+import { LINK_VERSION, supportsLink, type LinkDeclaration } from './link/protocol.ts';
 
 export const EXTENSIONS_DIRNAME = 'extensions';
 
@@ -80,6 +84,14 @@ export interface ExtensionRecord {
   /** 默认导出的 id:World id、provider id 或 bot id,按 kind 解释。 */
   worldId?: string;
   label?: string;
+  /** 本体经 Link 在自己的进程里跑。 */
+  linked?: true;
+}
+
+/** 一个经 Link 跑的 World 包:定义由 `LinkHost.local()` 给。 */
+export interface LinkedPackage {
+  pkgDir: string;
+  decl: LinkDeclaration;
 }
 
 export interface ExtensionSet {
@@ -88,6 +100,8 @@ export interface ExtensionSet {
   worldOwners: Record<string, string>;
   records: ExtensionRecord[];
   worlds: WorldDefinition<WorldSection>[];
+  /** `worlds` 里经 Link 跑的那些,按 World id。 */
+  linked: Map<string, LinkedPackage>;
   providers: ProviderModule[];
   /** 已加载的扩展里带浏览器端产物的那些;服务端据此分配 URL 并只发这几个文件。 */
   webUiAssets: ExtensionWebUiAsset[];
@@ -303,6 +317,7 @@ const importedPackageDirs = new Set<string>();
 interface PackageLoad {
   record: ExtensionRecord;
   world?: WorldDefinition<WorldSection>;
+  linked?: LinkedPackage;
   provider?: ProviderModule;
   webUiAsset?: ExtensionWebUiAsset;
 }
@@ -311,7 +326,41 @@ interface PackageLoadOptions {
   /** 各类已占用的 id;加载成功的包把自己的 id 加进去。 */
   taken: Record<Exclude<ExtensionKind, 'bot'>, Set<string>>;
   activeBot?: ActiveBotPackage;
+  /** 只收经 Link 跑的 World 包,别的不加载。 */
+  linkedOnly?: boolean;
   log?: Logger;
+}
+
+/** 清单声明的 Link 版本本框架认得、契约又是当前这一版的 World 包另起进程跑。 */
+function runsLinked({ kind, api, link }: ExtensionManifest): boolean {
+  return kind === 'world' && link !== undefined && supportsLink(link) && !isPreviousContract(kind, api);
+}
+
+/** 装配层要的定义在 `createBot` 里换成 `LinkHost.local()` 的那份;在那之前只用得到这几项。 */
+function linkedShell(decl: LinkDeclaration): WorldDefinition<WorldSection> {
+  return {
+    id: decl.id, label: decl.label,
+    defaults: () => structuredClone(decl.defaults),
+    create: () => { throw new Error(`「${decl.label}」要由 LinkHost 起`); },
+  };
+}
+
+const LINK_CACHE_DIRNAME = '.link';
+/** 不是从 registry 装的包,同一个版本号下内容会变。 */
+const LOCAL_SPEC = /^(?:link|file|workspace):/;
+
+/** 取一个包的声明;起子进程要几秒,从 registry 装的按版本号存着。 */
+async function linkDeclaration(dir: string, pkg: { name: string; spec: string; version?: string }, pkgDir: string): Promise<LinkDeclaration> {
+  if (LOCAL_SPEC.test(pkg.spec) || !pkg.version) return describePackage(pkgDir);
+  const file = join(dir, LINK_CACHE_DIRNAME, `${pkg.name.replace('/', '+')}@${pkg.version}.json`);
+  if (existsSync(file)) {
+    const cached = JSON.parse(readTextFile(file)) as { link: string; decl: LinkDeclaration };
+    if (cached.link === LINK_VERSION) return cached.decl;
+  }
+  const decl = await describePackage(pkgDir);
+  mkdirSync(join(dir, LINK_CACHE_DIRNAME), { recursive: true });
+  writeFileSync(file, JSON.stringify({ link: LINK_VERSION, decl }), 'utf8');
+  return decl;
 }
 
 /** 校验并 import 一个已装的包;启动时与启动后追加走同一套检查,拒绝的原因写在 `record.reason`。 */
@@ -369,6 +418,12 @@ async function loadPackage(dir: string, { name, spec }: { name: string; spec: st
     },
   } : {};
 
+  const linked = runsLinked(parsed.manifest);
+  if (opts.linkedOnly && !linked) {
+    record.reason = (language) => text(language).needsLink;
+    return { record };
+  }
+
   if (kind === 'bot') {
     if (opts.activeBot?.name !== name) {
       record.idle = true;
@@ -377,6 +432,29 @@ async function loadPackage(dir: string, { name, spec }: { name: string; spec: st
     record.worldId = opts.activeBot.id;
     record.loaded = true;
     return { record, ...assetFor(opts.activeBot.id) };
+  }
+
+  if (linked) {
+    let decl: LinkDeclaration;
+    try {
+      decl = await linkDeclaration(dir, { name, spec, version: pkg.version }, pkgDir);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      record.reason = (language) => text(language).importFailed(detail);
+      opts.log?.warn(`扩展的声明没有取到: ${name}`, { error: detail });
+      return { record };
+    }
+    record.linked = true;
+    record.worldId = decl.id;
+    if (opts.taken.world.has(decl.id)) {
+      record.reason = (language) => text(language).worldIdTaken(decl.id);
+      opts.log?.warn(`World id 已被占用,扩展未加载: ${name}`, { id: decl.id });
+      return { record };
+    }
+    opts.taken.world.add(decl.id);
+    record.label = decl.label;
+    record.loaded = true;
+    return { record, world: linkedShell(decl), linked: { pkgDir, decl }, ...assetFor(decl.id) };
   }
 
   const entry = resolveExtensionEntry(pkgDir, pkg);
@@ -431,10 +509,14 @@ async function loadPackage(dir: string, { name, spec }: { name: string; spec: st
  */
 export async function loadExtensions(
   repoRoot: string,
-  opts: { reserved?: Iterable<string>; reservedProviders?: Iterable<string>; activeBot?: ActiveBotPackage; log?: Logger } = {},
+  opts: {
+    reserved?: Iterable<string>; reservedProviders?: Iterable<string>;
+    /** 扩展目录;缺省见 `extensionsDir()`。 */
+    dir?: string;
+  } & Pick<PackageLoadOptions, 'activeBot' | 'linkedOnly' | 'log'> = {},
 ): Promise<ExtensionSet> {
   registerFrameworkResolver();
-  const dir = extensionsDir(repoRoot);
+  const dir = opts.dir ?? extensionsDir(repoRoot);
   const taken: PackageLoadOptions['taken'] = {
     world: new Set(opts.reserved ?? []),
     provider: new Set(opts.reservedProviders ?? []),
@@ -442,14 +524,16 @@ export async function loadExtensions(
   const reservedWorlds = new Set(taken.world);
   const records: ExtensionRecord[] = [];
   const worlds: WorldDefinition<WorldSection>[] = [];
+  const linked = new Map<string, LinkedPackage>();
   const providers: ProviderModule[] = [];
   const webUiAssets: ExtensionWebUiAsset[] = [];
   const ownersFile = join(dir, WORLD_OWNERS_FILE);
   const priorOwners = readWorldOwners(ownersFile, opts.log);
   for (const installed of readInstalled(dir)) {
-    const load = await loadPackage(dir, installed, { taken, activeBot: opts.activeBot, log: opts.log });
+    const load = await loadPackage(dir, installed, { taken, activeBot: opts.activeBot, linkedOnly: opts.linkedOnly, log: opts.log });
     records.push(load.record);
     if (load.world) worlds.push(load.world);
+    if (load.linked) linked.set(load.linked.decl.id, load.linked);
     if (load.provider) providers.push(load.provider);
     if (load.webUiAsset) webUiAssets.push(load.webUiAsset);
   }
@@ -463,7 +547,7 @@ export async function loadExtensions(
   }
   if (!priorOwners || JSON.stringify(priorOwners) !== JSON.stringify(worldOwners)) writeWorldOwners(ownersFile, worldOwners, opts.log);
   const bot = opts.activeBot && records.some((r) => r.loaded && r.kind === 'bot') ? opts.activeBot : undefined;
-  return { dir, records, worldOwners, worlds, providers, webUiAssets, ...(bot ? { bot } : {}) };
+  return { dir, records, worldOwners, worlds, linked, providers, webUiAssets, ...(bot ? { bot } : {}) };
 }
 
 // 装卸与搜索(WebUI 那一面)
@@ -742,6 +826,10 @@ export interface ExtensionManagerOptions {
   addWorld?: (definition: WorldDefinition<WorldSection>, language: Language) => Promise<void>;
   /** 装配里现有的 World id;启动后装上的 World 包与其中一个同名时不加载。 */
   takenWorldIds?: () => Iterable<string>;
+  /** 换上同一个 World 的新版定义;只用于经 Link 跑的包。 */
+  replaceWorld?: (definition: WorldDefinition<WorldSection>, language: Language) => Promise<void>;
+  /** 只装得了经 Link 跑的 World 包;Hub 用。 */
+  linkedOnly?: boolean;
 }
 
 /**
@@ -763,6 +851,8 @@ export class ExtensionManager {
   private readonly removeProvider?: ExtensionManagerOptions['removeProvider'];
   private readonly addWorld?: ExtensionManagerOptions['addWorld'];
   private readonly takenWorldIds?: ExtensionManagerOptions['takenWorldIds'];
+  private readonly replaceWorld?: ExtensionManagerOptions['replaceWorld'];
+  private readonly linkedOnly: boolean;
 
   constructor(
     private readonly repoRoot: string,
@@ -777,6 +867,8 @@ export class ExtensionManager {
     this.removeProvider = opts.removeProvider;
     this.addWorld = opts.addWorld;
     this.takenWorldIds = opts.takenWorldIds;
+    this.replaceWorld = opts.replaceWorld;
+    this.linkedOnly = opts.linkedOnly ?? false;
     this.registryUrl = opts.registry ? Promise.resolve(opts.registry.replace(/\/$/, '')) : null;
     this.fetchJson = opts.fetchJson ?? (async (url) => {
       let res: Response;
@@ -928,7 +1020,7 @@ export class ExtensionManager {
   /** 逐包检查 npm 的 latest，保留单包失败，跳过本机链接。 */
   async updates(language: Language = 'zh'): Promise<ExtensionUpdateResult> {
     const checks = readInstalled(this.dir)
-      .filter(({ spec }) => !/^(?:link|file|workspace):/.test(spec))
+      .filter(({ spec }) => !LOCAL_SPEC.test(spec))
       .map(async ({ name }) => {
         try {
           const installedVersion = readPackageJson(join(this.dir, 'node_modules', ...name.split('/'), 'package.json'))?.version;
@@ -1140,9 +1232,9 @@ export class ExtensionManager {
 
   /**
    * 装之前看一眼声明:本机目录读 package.json,npm 包读包文档。只解析 manifest,不导入包代码;
-   * `expectedKind` 给了就要求类别一致。
+   * `expectedKind` 给了就要求类别一致。`linked`:本体经 Cortico Link 跑,可以装在 Core 以外的机器上。
    */
-  async check(target: ExtensionInstallTarget, expectedKind?: ExtensionKind, language: Language = 'zh'): Promise<{ name: string; version: string; kind: ExtensionKind }> {
+  async check(target: ExtensionInstallTarget, expectedKind?: ExtensionKind, language: Language = 'zh'): Promise<{ name: string; version: string; kind: ExtensionKind; linked: boolean }> {
     const spec = this.installSpec(target);
     if ('path' in target) {
       const pkg = readPackageJson(join(spec, 'package.json'));
@@ -1152,26 +1244,28 @@ export class ExtensionManager {
       if (!pkg.name || !PACKAGE_NAME.test(pkg.name) || !pkg.version) throw extensionError((t) => t.noNameOrVersion);
       const { kind } = parsed.manifest;
       if (expectedKind && kind !== expectedKind) throw extensionError((t) => t.kindMismatch(kind));
-      return { name: pkg.name, version: pkg.version, kind };
+      return { name: pkg.name, version: pkg.version, kind, linked: runsLinked(parsed.manifest) };
     }
     const info = await this.packageInfo(target.name.trim(), target.version?.trim() || undefined, language);
     if (info.problems?.length) throw new Error(info.problems.join('\n'));
     if (!info.manifest) throw extensionError((t) => t.manifestUnusable);
     const { kind } = info.manifest;
     if (expectedKind && kind !== expectedKind) throw extensionError((t) => t.kindMismatch(kind));
-    return { name: info.name, version: info.version, kind };
+    return { name: info.name, version: info.version, kind, linked: runsLinked(info.manifest) };
   }
 
   /**
    * `pnpm add` 之后,构建脚本被跳过的包里是某个已装扩展直接依赖的,在 `allowBuilds` 里改成 true 并 `pnpm rebuild`:
    * 装扩展就是信任它和它列出的依赖。其余的仍不构建,在 `allowBuilds` 里写成待定值,回执列出包名与批准的命令。
-   * 这次新进 dependencies 的包随后经 `loadAdded()` 加载;`restartRequired` 为 false 表示它已在本进程加载。
+   * 这次新进 dependencies 的包随后经 `loadAdded()` 加载,经 Link 跑的包换版本经 `updateLinked()` 换上;
+   * `restartRequired` 为 false 表示现在跑的就是它。
    */
   async install(target: ExtensionInstallTarget, language: Language = 'zh'): Promise<ExtensionInstallResult> {
     const spec = this.installSpec(target);
+    if (this.linkedOnly && !(await this.check(target, 'world', language)).linked) throw extensionError((t) => t.needsLink);
     return this.exclusive(async () => {
       this.prepareDir();
-      const before = new Set(readInstalled(this.dir).map((p) => p.name));
+      const before = new Map(readInstalled(this.dir).map((p) => [p.name, p.spec]));
       const output = [await this.pnpm(['add', spec, LENIENT_BUILDS])];
       const skipped = pendingBuilds(this.dir);
       const direct = new Set(readInstalled(this.dir).flatMap(({ name }) =>
@@ -1182,8 +1276,10 @@ export class ExtensionManager {
       setAllowBuilds(this.dir, pending, UNDECIDED_BUILD);
       if (approve.length) output.push(await this.pnpm(['rebuild', ...approve]));
       if (pending.length) output.push(text(language).buildsPending(pending.join(' '), this.dir));
-      const added = readInstalled(this.dir).find((p) => !before.has(p.name));
-      const record = added ? await this.loadAdded(added, language) : null;
+      const installed = readInstalled(this.dir);
+      const added = installed.find((p) => !before.has(p.name));
+      const updated = added ? undefined : installed.find((p) => this.isTarget(p, target, before.get(p.name)));
+      const record = added ? await this.loadAdded(added, language) : updated ? await this.updateLinked(updated, language) : null;
       const t = text(language);
       const receipt = !record ? t.installed(spec)
         : record.loaded ? t.installedLoaded(spec, record.worldId!)
@@ -1206,16 +1302,53 @@ export class ExtensionManager {
     const parsed = parseExtensionManifest(pkg);
     if (parsed.ok && (parsed.manifest.kind !== 'world' || importedPackageDirs.has(realpathSync(pkgDir)))) return null;
     registerFrameworkResolver();
-    const load = await loadPackage(this.dir, installed, { taken: { world: new Set(this.takenWorldIds?.() ?? []), provider: new Set() } });
+    const load = await loadPackage(this.dir, installed, {
+      taken: { world: new Set(this.takenWorldIds?.() ?? []), provider: new Set() }, linkedOnly: this.linkedOnly,
+    });
     booted.records.push(load.record);
     if (load.world) {
       booted.worlds.push(load.world);
+      if (load.linked) booted.linked.set(load.world.id, load.linked);
       if (load.webUiAsset) booted.webUiAssets.push(load.webUiAsset);
       booted.worldOwners[load.world.id] = installed.name;
       writeWorldOwners(join(this.dir, WORLD_OWNERS_FILE), booted.worldOwners);
       await addWorld(load.world, language);
     }
     return load.record;
+  }
+
+  /** `pnpm add` 重装的是不是这一项;本机路径的包按路径或变了的 spec 认。 */
+  private isTarget({ name, spec }: { name: string; spec: string }, target: ExtensionInstallTarget, before: string | undefined): boolean {
+    if (!('path' in target)) return name === target.name.trim();
+    return spec !== before || readPackageJson(join(this.installSpec(target), 'package.json'))?.name === name;
+  }
+
+  /** 换上经 Link 跑的包的新版本,返回它的记录;要等重启的返回 null。 */
+  private async updateLinked(installed: { name: string; spec: string }, language: Language): Promise<ExtensionRecord | null> {
+    const { booted, replaceWorld } = this;
+    const at = booted.records.findIndex((record) => record.name === installed.name);
+    const old = booted.records[at];
+    if (!replaceWorld || !old?.linked || !old.loaded) return null;
+    const pkgDir = join(this.dir, 'node_modules', ...installed.name.split('/'));
+    const parsed = parseExtensionManifest(readPackageJson(join(pkgDir, 'package.json')) ?? {});
+    if (!parsed.ok || !runsLinked(parsed.manifest)) return null;
+    const id = old.worldId!;
+    const others = [...this.takenWorldIds?.() ?? []].filter((taken) => taken !== id);
+    const load = await loadPackage(this.dir, installed, { taken: { world: new Set(others), provider: new Set() }, linkedOnly: this.linkedOnly });
+    if (!load.world || load.world.id !== id) return null;
+    booted.records[at] = load.record;
+    booted.linked.set(id, load.linked!);
+    this.setAsset(id, load.webUiAsset);
+    await replaceWorld(load.world, language);
+    return load.record;
+  }
+
+  /** 一个 World 包的面板产物:换成这份,没有就拿掉。 */
+  private setAsset(worldId: string, asset: ExtensionWebUiAsset | undefined): void {
+    const { webUiAssets } = this.booted;
+    const at = webUiAssets.findIndex((entry) => entry.pageId === pageIdFor('world', worldId));
+    if (at >= 0) webUiAssets.splice(at, 1);
+    if (asset) webUiAssets.push(asset);
   }
 
   async uninstall(name: string, language: Language = 'zh'): Promise<string> {
@@ -1237,9 +1370,24 @@ export class ExtensionManager {
         ? this.removeProvider(providerId, remove)
         : ids.reduceRight<() => Promise<string>>((next, id) =>
           this.removeWorld ? () => this.removeWorld!(id, next) : next, remove)());
-      this.uninstalled.add(name);
+      const record = this.booted.records.find((entry) => entry.name === name);
+      if (record?.linked) this.forgetLinked(record);
+      else this.uninstalled.add(name);
       return `${text(language).uninstalled(name)}\n${output}`;
     });
+  }
+
+  /** 经 Link 跑的包卸载后本进程里什么都不留,重装时照新装的加载。 */
+  private forgetLinked(record: ExtensionRecord): void {
+    const { booted } = this;
+    booted.records.splice(booted.records.indexOf(record), 1);
+    if (!record.loaded) return;
+    const id = record.worldId!;
+    booted.linked.delete(id);
+    booted.worlds.splice(booted.worlds.findIndex((world) => world.id === id), 1);
+    this.setAsset(id, undefined);
+    delete booted.worldOwners[id];
+    writeWorldOwners(join(this.dir, WORLD_OWNERS_FILE), booted.worldOwners);
   }
 
   private installSpec(target: ExtensionInstallTarget): string {

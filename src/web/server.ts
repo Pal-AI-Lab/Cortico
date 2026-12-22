@@ -684,6 +684,8 @@ export interface WebAppLinkDeps {
   /** 面板里的路径选择框弹在 World 所在的机器上;World 在本机时为 null。 */
   pickPath(worldId: string, options: PathPickerOptions, language: Language): Promise<string | null> | null;
   icon(worldId: string): { bytes: Buffer; mime: string } | null;
+  /** 别处的 World 的面板产物。 */
+  webUiAssets(): readonly ExtensionWebUiAsset[];
   accept(ws: WebSocket, trusted: boolean): void;
   /** 远程端口开没开;改动写进部署配置。 */
   settings(): { enabled: boolean; port: number; host: string };
@@ -1149,7 +1151,7 @@ export class WebApp {
 
   /** 已加载扩展的浏览器端产物,每次现取:进程启动后加载的 World 包会往里加。 */
   private extensionAssets(): readonly ExtensionWebUiAsset[] {
-    return this.deps.extensions?.webUiAssets?.() ?? [];
+    return [...this.deps.extensions?.webUiAssets?.() ?? [], ...this.deps.link?.webUiAssets() ?? []];
   }
 
   /**
@@ -1654,12 +1656,19 @@ export class WebApp {
     await this.openRemote().catch((err: unknown) => this.deps.log.error('给其他设备用的端口没有打开', { err }));
   }
 
+  /** 别的设备填得了的地址;远程端口没开时为空。 */
+  private remoteAddresses(): string[] {
+    const at = this.remote?.address() as AddressInfo | undefined;
+    if (!at) return [];
+    return (WILDCARD_HOSTS.has(at.address) ? lanAddresses() : [at.address]).map((address) => `${address.includes(':') ? `[${address}]` : address}:${at.port}`);
+  }
+
   private linkState(): Record<string, unknown> {
     const { link } = this.deps;
     if (!link) return {};
     const { enabled, port } = link.settings();
     const at = this.remote ? (this.remote.address() as AddressInfo).port : null;
-    return { enabled, port: at ?? port, listening: at !== null, addresses: at === null ? [] : lanAddresses().map((address) => `${address}:${at}`), ...link.info(), hubs: link.hubs(), worlds: link.worlds() };
+    return { enabled, port: at ?? port, listening: at !== null, addresses: this.remoteAddresses(), ...link.info(), hubs: link.hubs(), worlds: link.worlds() };
   }
 
   /** 实际绑定的地址(未启动=null)。缺省 `127.0.0.1`,即局域网上没有这个端口。 */
@@ -1828,8 +1837,7 @@ export class WebApp {
       if (!this.remote) throw new LocalizedError((language) => serverText(language).linkClosed, 409);
       const { code, expiresAt } = link.createCode();
       const { id } = link.info();
-      const { port } = this.remote.address() as AddressInfo;
-      const addresses = lanAddresses().map((address) => `${address}:${port}`);
+      const addresses = this.remoteAddresses();
       return { code, expiresAt, addresses, uri: addresses[0] ? `cortico-link://${addresses[0]}?core=${id}&code=${code}` : null };
     }));
     app.post('/api/link/hubs/:id/remove', linkRoute((link, req) => link.removeHub(String(req.params.id))));

@@ -17,7 +17,7 @@ import { nowIso } from '../core/util.ts';
 import { fallbackLanguage } from './declare.ts';
 import { LinkClosedError, LinkRemoteError, type LinkPeer } from './peer.ts';
 import {
-  contentHash, ENV_TIMEOUT_MS, OUTBOX_LIMIT, STOP_TIMEOUT_MS,
+  contentHash, ENV_TIMEOUT_MS, OUTBOX_LIMIT, STOP_TIMEOUT_MS, WAKE_TIMEOUT_MS,
   type BodyNotes, type BodyPushes, type BodyRequests, type CoreNotes, type CoreRequests, type LinkDeclaration,
   type LinkDirs, type LinkFacts, type LinkLive, type LinkTool, type LinkToolReply,
 } from './protocol.ts';
@@ -29,6 +29,8 @@ const LIVE_SAMPLE_MS = 1000;
 const RENDER_TIMEOUT_MS = 2500;
 /** 断开这么久还没连回来才告诉 Persona:手机切一下后台、Hub 重启都在这之内。 */
 const DISCONNECT_NOTICE_MS = 5000;
+/** 只为面板起来的本体,最后一次用过之后再留这么久。 */
+const BORROW_MS = 5 * 60_000;
 /** 这么久没有页面按某种语言来读,就不再请本体算那种语言的状态。 */
 const LANGUAGE_IDLE_MS = 30_000;
 /** 启动时就告诉本体收不收的附件类型;别的由它问。 */
@@ -36,10 +38,10 @@ const COMMON_MIMES = [
   'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'audio/wav', 'audio/mpeg', 'video/mp4', 'application/pdf',
 ];
 
-/** 起停本体的一方。远处的本体由它自己的 Hub 起,没有这个。 */
+/** 在 Core 这台机器上起停本体的一方。别处的本体由那边起,没有这个。 */
 export interface BodySupervisor {
   /** 起本体并等它连上(`LinkedWorld.attach` 被调用过)。 */
-  start(): Promise<void>;
+  start(dirs: LinkDirs): Promise<void>;
   /** 本体的 World 停好之后收掉它的进程。 */
   stop(): Promise<void>;
 }
@@ -54,10 +56,8 @@ export interface LinkedWorldOptions {
   /** 本体所在的机器叫什么;同机时缺省。 */
   place?: () => string;
   supervisor?: BodySupervisor;
-  /** 同机子进程用的目录,由装配句柄给。 */
-  shareDirs?: boolean;
   /** World 没挂着时日志落在这里。 */
-  log: Logger;
+  log(): Logger;
   lifecycle(event: WorldLifecycleEvent): void;
 }
 
@@ -71,19 +71,27 @@ function calm(trigger: TriggerMode | undefined): TriggerMode | undefined {
 export class LinkedWorld {
   decl: LinkDeclaration;
   private tools: LinkTool[];
-  private promptDocs: Partial<Record<Language, PromptDocDecl[]>> = {};
+  /** 模板正文写成文件之后的提示词文档;第一次读到时才写。 */
+  private promptDocs: Partial<Record<Language, PromptDocDecl[]>> | null = null;
 
+  /** World 挂着时才有。 */
   private host: WorldHost | null = null;
+  /** 装配层最近一次造实例时给的句柄;没启用时面板也用得到它。 */
   private ctx: WorldContext<WorldSection> | null = null;
   private peer: LinkPeer | null = null;
+  /** 替没在跑的本体占着位置的那条连接(`LinkHello.asleep`)。 */
+  private sleeper: LinkPeer | null = null;
   private startError: string | null = null;
   private starting = false;
-  /** `start()` 正等着 supervisor 把本体起好;它自己随后启动 World。 */
-  private bringingUp = false;
+  /** 正在请人把本体起起来;接上之后由发起的一方接着做。 */
+  private arriving: Promise<void> | null = null;
+  private borrowTimer: ReturnType<typeof setTimeout> | null = null;
   private parting = false;
 
   /** 本体这次运行的 id 与它的可靠消息的去重记录。 */
   private instance = '';
+  /** 最近一次启动 World 时是哪次运行。 */
+  private startedInstance = '';
   private lastSeq = 0;
   private readonly replies = new Map<number, { v?: unknown; e?: string }>();
   private pushes: Promise<void> = Promise.resolve();
@@ -116,11 +124,11 @@ export class LinkedWorld {
   constructor(private readonly options: LinkedWorldOptions) {
     this.decl = options.decl;
     this.tools = options.decl.tools;
-    this.writePromptDocs();
   }
 
   get id(): string { return this.decl.id; }
-  get connected(): boolean { return this.peer !== null; }
+  /** 本体连着,或者那边有人随时能把它起起来。 */
+  get connected(): boolean { return this.peer !== null || this.sleeper !== null || this.options.supervisor !== undefined; }
   /** World 挂着,或者正在挂上。 */
   get mountedNow(): boolean { return this.host !== null; }
   /** 本体与 Core 不在同一台机器。 */
@@ -132,22 +140,28 @@ export class LinkedWorld {
     this.decl = decl;
     this.tools = decl.tools;
     this.web = {};
-    this.writePromptDocs();
+    this.promptDocs = null;
   }
 
   /** 模板正文存成文件:前缀和提示词编辑页都按路径读。文件名带内容标识,改了就是新文件。 */
-  private writePromptDocs(): void {
-    this.promptDocs = {};
+  private promptDocsIn(language: Language): PromptDocDecl[] {
+    const docs = this.promptDocs ??= this.writePromptDocs();
+    return docs[language] ?? docs[fallbackLanguage(language)] ?? [];
+  }
+
+  private writePromptDocs(): Partial<Record<Language, PromptDocDecl[]>> {
+    const out: Partial<Record<Language, PromptDocDecl[]>> = {};
     const dir = join(this.options.dir, 'prompts', this.decl.id);
     for (const [language, ui] of Object.entries(this.decl.webUi) as Array<[Language, LinkDeclaration['webUi']['zh']]>) {
       if (!ui.promptDocs?.length) continue;
       mkdirSync(dir, { recursive: true });
-      this.promptDocs[language] = ui.promptDocs.map(({ content, ...doc }) => {
+      out[language] = ui.promptDocs.map(({ content, ...doc }) => {
         const path = join(dir, `${contentHash(content)}.md`);
         writeFileSync(path, content);
         return { ...doc, path };
       });
     }
+    return out;
   }
 
   definition(): WorldDefinition<WorldSection> {
@@ -162,13 +176,14 @@ export class LinkedWorld {
   }
 
   private async optionsOf(kind: string, language: Language): Promise<Array<{ value: string; label: string }>> {
-    if (!this.peer) return [];
-    return this.request('options', { kind, language });
+    if (!this.connected) return [];
+    return (await this.reach(language)).request('options', { kind, language }) as Promise<Array<{ value: string; label: string }>>;
   }
 
   // ── 装配层拿到的实例 ──────────────────────────────────────────────
 
   private instanceFor(ctx: WorldContext<WorldSection>): World {
+    this.ctx = ctx;
     const has = (hook: LinkDeclaration['hooks'][number]): boolean => this.decl.hooks.includes(hook);
     return {
       id: this.decl.id,
@@ -196,18 +211,66 @@ export class LinkedWorld {
     this.startError = null;
     this.undelivered.clear();
     try {
-      if (this.options.supervisor && !this.peer) {
-        this.bringingUp = true;
-        try { await this.options.supervisor.start(); } finally { this.bringingUp = false; }
-      }
+      if (this.connected) await this.bringUp();
       if (this.peer) await this.startBody();
     } catch (err) {
       this.host = null;
-      this.ctx = null;
-      await this.options.supervisor?.stop().catch(() => undefined);
+      await this.release().catch(() => undefined);
       throw err;
     }
   }
+
+  /** 本体没在跑时请起它的一方起来,等它接上。别处的机器没连着时抛错。 */
+  private bringUp(): Promise<void> {
+    if (this.peer) return Promise.resolve();
+    return this.arriving ??= (async () => {
+      const { supervisor } = this.options;
+      if (supervisor) await supervisor.start(this.dirs());
+      else await this.wake();
+    })().finally(() => { this.arriving = null; });
+  }
+
+  private async wake(): Promise<void> {
+    const { sleeper } = this;
+    if (!sleeper) throw new LinkClosedError(linkText(this.options.language).offlinePanel(this.place));
+    try {
+      await sleeper.request('wake', {}, { timeoutMs: WAKE_TIMEOUT_MS });
+    } catch (err) {
+      // 本体接上时占位的那条被顶掉,这个请求以断开收场
+      if (!this.peer) throw err;
+    }
+    if (!this.peer) throw new LinkClosedError(linkText(this.options.language).offlinePanel(this.place));
+  }
+
+  /** 不再需要本体的进程。别处 App 自己的本体不理会这一条。 */
+  private async release(): Promise<void> {
+    if (this.borrowTimer) clearTimeout(this.borrowTimer);
+    this.borrowTimer = null;
+    if (this.options.supervisor) await this.options.supervisor.stop();
+    else if (!this.parting) this.note('idle', {});
+  }
+
+  /** 面板与动态选项用的本体:没启用时临时起来,过一阵没人用就收掉。 */
+  private async reach(language: Language): Promise<LinkPeer> {
+    if (!this.connected) throw this.offline(language);
+    await this.bringUp();
+    this.pushLive();
+    if (!this.host) this.borrow();
+    return this.peer!;
+  }
+
+  private borrow(): void {
+    if (this.borrowTimer) clearTimeout(this.borrowTimer);
+    this.borrowTimer = setTimeout(() => {
+      this.borrowTimer = null;
+      if (this.host || !this.peer) return;
+      if (this.streams.size) { this.borrow(); return; }
+      void this.release().catch((err: unknown) => this.logger.warn('本体的进程没有收掉', { err }));
+    }, BORROW_MS);
+    this.borrowTimer.unref?.();
+  }
+
+  private offline(language: Language): Error { return new Error(linkText(language).offlinePanel(this.place)); }
 
   private async startBody(): Promise<void> {
     const { host, ctx } = this;
@@ -216,10 +279,8 @@ export class LinkedWorld {
     try {
       const live = this.live();
       this.remember(live);
-      await this.request('start', {
-        ...live, botName: ctx.botName, language: this.options.language, timezone: this.options.timezone,
-        ...(this.options.shareDirs ? { dirs: this.dirsOf(ctx) } : {}),
-      });
+      this.startedInstance = this.instance;
+      await this.request('start', { ...live, botName: ctx.botName, language: this.options.language, timezone: this.options.timezone });
       this.startError = null;
       this.note('state', { ...live, phase: this.phase, pending: [...this.undelivered] });
     } finally {
@@ -227,7 +288,8 @@ export class LinkedWorld {
     }
   }
 
-  private dirsOf({ botDir, packageDir, dataDir, repoRoot }: WorldContext<WorldSection>): LinkDirs {
+  private dirs(): LinkDirs {
+    const { botDir, packageDir, dataDir, repoRoot } = this.ctx!;
     return { botDir, packageDir, dataDir, repoRoot };
   }
 
@@ -243,9 +305,8 @@ export class LinkedWorld {
       }
     } finally {
       this.host = null;
-      this.ctx = null;
       this.output = false;
-      await this.options.supervisor?.stop();
+      await this.release();
     }
   }
 
@@ -304,54 +365,61 @@ export class LinkedWorld {
     const decl = this.decl.webUi[language] ?? this.decl.webUi[base];
     const live = this.web[language] ?? this.web[base] ?? {};
     const lamp = this.startError ? { state: 'error' as const, hint: t.lampStartFailed(this.startError) }
-      : this.starting ? { state: 'loading' as const, hint: t.lampStarting }
+      : this.starting || this.arriving ? { state: 'loading' as const, hint: t.lampStarting }
         : this.peer ? { state: 'online' as const, hint: t.lampOnline(this.place) }
-          : { state: 'offline' as const, hint: t.lampOffline(this.place) };
+          : this.connected ? { state: 'offline' as const, hint: t.lampAsleep(this.place) }
+            : { state: 'offline' as const, hint: t.lampOffline(this.place) };
     const { promptDocs: _docs, storage, invoke, stream, ...rest } = decl;
-    const offline = (): Error => new Error(t.offlinePanel(this.place));
     return {
       ...rest,
       lamps: [{ label: t.lamp, ...lamp }, ...live.lamps ?? []],
       ...(live.badges ? { badges: live.badges } : {}),
       ...(live.links ? { links: live.links } : {}),
-      promptDocs: this.promptDocs[language] ?? this.promptDocs[base] ?? [],
+      promptDocs: this.promptDocsIn(language),
       ...(storage ? {
         storage: storage.map((part) => ({
           ...part,
           stat: () => live.storage?.[part.key] ?? '',
-          clear: async () => {
-            if (!this.peer) throw offline();
-            return this.request('storage-clear', { key: part.key, language });
-          },
+          clear: async () => (await this.reach(language)).request('storage-clear', { key: part.key, language }) as Promise<string>,
         })),
       } : {}),
       ...(invoke ? {
-        invoke: async (panel: string, method: string, args: unknown[]) => {
-          if (!this.peer) throw offline();
-          this.pushLive();
-          return this.request('panel', { panel, method, args, language });
-        },
+        invoke: async (panel: string, method: string, args: unknown[]) =>
+          (await this.reach(language)).request('panel', { panel, method, args, language }),
       } : {}),
       ...(stream ? { stream: (panel: string, socket: WorldStreamSocket) => this.openStream(panel, socket, language) } : {}),
     };
   }
 
   private openStream(panel: string, socket: WorldStreamSocket, language: Language): void {
-    if (!this.peer) { socket.close(linkText(language).offlinePanel(this.place)); return; }
     const conn = this.nextConn++;
-    this.streams.set(conn, socket);
-    socket.onMessage((text) => this.note('stream-data', { conn, text }));
-    socket.onClose(() => { if (this.streams.delete(conn)) this.note('stream-close', { conn }); });
-    this.note('stream-open', { conn, panel, language });
+    // 本体起来之前页面发来的先攒着
+    let early: string[] | null = [];
+    let closed = false;
+    socket.onMessage((text) => { if (early) early.push(text); else this.note('stream-data', { conn, text }); });
+    socket.onClose(() => { closed = true; if (this.streams.delete(conn)) this.note('stream-close', { conn }); });
+    this.reach(language).then(() => {
+      if (closed) return;
+      this.streams.set(conn, socket);
+      this.note('stream-open', { conn, panel, language });
+      for (const text of early!) this.note('stream-data', { conn, text });
+      early = null;
+    }, (err: unknown) => socket.close(errorText(err)));
   }
 
   // ── 连接 ──────────────────────────────────────────────────────────
 
   /**
    * 接上一条握过手的连接;旧的那条由调用方先关掉。World 挂着时随即(重新)启动本体,本体已经在跑时那一步
-   * 只更新它手上的现状。`held` 时不启动:装配层随后要(重新)挂上这个 World,由那一步启动。
+   * 只更新它手上的现状。`held` 时不启动:装配层随后要(重新)挂上这个 World,由那一步启动。`asleep` 时这条连接只替本体占着位置。
    */
-  attach(peer: LinkPeer, instance: string, held = false): void {
+  attach(peer: LinkPeer, instance: string, { held = false, asleep = false } = {}): void {
+    if (asleep) {
+      this.sleeper = peer;
+      if (this.host && !held) this.resume();
+      return;
+    }
+    this.sleeper = null;
     if (instance !== this.instance) {
       this.instance = instance;
       this.lastSeq = 0;
@@ -371,14 +439,21 @@ export class LinkedWorld {
     this.sampler ??= setInterval(() => this.pushLive(), LIVE_SAMPLE_MS);
     this.sampler.unref?.();
     this.pushLanguages();
-    if (!this.host || this.bringingUp || held) return;
-    void this.startBody().then(
+    if (this.host && !this.arriving && !held) this.resume();
+  }
+
+  /** World 挂着,那边(又)能用了:把它接着跑起来。 */
+  private resume(): void {
+    const before = this.startedInstance;
+    void (async () => {
+      await this.bringUp();
+      await this.startBody();
+    })().then(
       async () => {
         // 前缀是在本体不在时建的,没有它的环境段
         if (this.envMissing) await this.host?.refreshPrefix?.();
         if (this.noticed) this.reportReconnected();
-        // 同机的本体连接断开只会是进程没了,重起后的 World 从头开始
-        else if (this.options.supervisor) this.options.lifecycle({ kind: 'restarted', id: this.decl.id, label: this.decl.label });
+        else if (before && before !== this.startedInstance) this.options.lifecycle({ kind: 'restarted', id: this.decl.id, label: this.decl.label });
       },
       (err: unknown) => {
         if (err instanceof LinkClosedError) return;
@@ -390,6 +465,7 @@ export class LinkedWorld {
 
   /** 这条连接断了;不是当前那条时不管。 */
   detach(peer: LinkPeer): void {
+    if (this.sleeper === peer) this.sleeper = null;
     if (this.peer !== peer) return;
     this.peer = null;
     if (this.sampler) clearInterval(this.sampler);
@@ -418,7 +494,7 @@ export class LinkedWorld {
     this.noticed = false;
   }
 
-  private get logger(): Logger { return this.host?.log ?? this.options.log; }
+  private get logger(): Logger { return this.host?.log ?? this.options.log(); }
 
   private note<M extends keyof CoreNotes>(method: M, params: CoreNotes[M]): void {
     this.peer?.note(method, params);
@@ -434,21 +510,37 @@ export class LinkedWorld {
   }
 
   /** 取一份资产的字节。 */
-  asset(hash: string): Promise<Uint8Array> { return this.request('asset', { hash }); }
+  async asset(hash: string): Promise<Uint8Array> { return await this.either().request('asset', { hash }) as Uint8Array; }
 
   /** 在本体那台机器上弹出路径选择框。 */
-  pickPath(options: unknown, language: Language): Promise<string | null> { return this.request('pick-path', { options, language }); }
+  async pickPath(options: unknown, language: Language): Promise<string | null> {
+    return await this.either().request('pick-path', { options, language }) as string | null;
+  }
+
+  /** 占位的那条也答得了的请求用它发。 */
+  private either(): LinkPeer {
+    const peer = this.peer ?? this.sleeper;
+    if (!peer) throw this.offline(this.options.language);
+    return peer;
+  }
 
   // ── 现状 ──────────────────────────────────────────────────────────
 
   private live(): LinkLive {
-    const { host, ctx } = this;
-    if (!host || !ctx) throw new Error('World 没有挂载');
+    const { host } = this;
+    if (!host) throw new Error('World 没有挂载');
+    return {
+      ...this.settings(),
+      facts: this.facts(host),
+      caps: { cognition: host.cognition !== undefined },
+    };
+  }
+
+  private settings(): Pick<LinkLive, 'cfg' | 'secrets'> {
+    const ctx = this.ctx!;
     return {
       cfg: JSON.parse(JSON.stringify(ctx.cfg)) as Record<string, unknown>,
       secrets: Object.fromEntries(this.decl.secrets.map((name) => [name, ctx.secret(name)])),
-      facts: this.facts(host),
-      caps: { cognition: host.cognition !== undefined },
     };
   }
 
@@ -466,23 +558,22 @@ export class LinkedWorld {
     return { model, contextWindow, accepts };
   }
 
-  private remember(live: LinkLive): void {
-    this.last = {
-      cfg: JSON.stringify(live.cfg), secrets: JSON.stringify(live.secrets), facts: JSON.stringify(live.facts), caps: JSON.stringify(live.caps),
-    };
+  private remember(live: Partial<LinkLive>): void {
+    for (const [key, value] of Object.entries(live)) this.last[key as keyof LinkLive] = JSON.stringify(value);
   }
 
-  /** 配置、密钥、模型事实、可选能力变了的发给本体。 */
+  /** 配置、密钥、模型事实、可选能力变了的发给本体;World 没挂着时只有前两样。 */
   private pushLive(): void {
     this.pushLanguages();
-    if (!this.peer || !this.host || this.starting) return;
-    const live = this.live();
-    const before = this.last;
+    if (!this.peer || !this.ctx || this.starting) return;
+    const live: Partial<LinkLive> = this.host ? this.live() : this.settings();
+    const before = { ...this.last };
     this.remember(live);
-    if (this.last.cfg !== before.cfg) this.note('config', { cfg: live.cfg });
-    if (this.last.secrets !== before.secrets) this.note('secrets', { secrets: live.secrets });
-    if (this.last.facts !== before.facts) this.note('facts', live.facts);
-    if (this.last.caps !== before.caps) this.note('caps', live.caps);
+    const changed = (key: keyof LinkLive): boolean => live[key] !== undefined && this.last[key] !== before[key];
+    if (changed('cfg')) this.note('config', { cfg: live.cfg! });
+    if (changed('secrets')) this.note('secrets', { secrets: live.secrets! });
+    if (changed('facts')) this.note('facts', live.facts!);
+    if (changed('caps')) this.note('caps', live.caps!);
   }
 
   private pushLanguages(): void {
@@ -532,14 +623,15 @@ export class LinkedWorld {
     }
   }
 
-  private mounted(): { host: WorldHost; ctx: WorldContext<WorldSection> } {
-    if (!this.host || !this.ctx) throw new Error('World 没有启用');
-    return { host: this.host, ctx: this.ctx };
+  private mounted(): WorldHost {
+    if (!this.host) throw new Error('World 没有启用');
+    return this.host;
   }
 
   async onRequest(method: keyof BodyRequests, params: unknown): Promise<unknown> {
     type P<M extends keyof BodyRequests> = BodyRequests[M][0];
-    const { host, ctx } = this.mounted();
+    if (method === 'restart') { await this.ctx!.restart(); return null; }
+    const host = this.mounted();
     const own = (event: EventEnvelope): boolean => event.source === this.decl.id;
     switch (method) {
       case 'store': return this.readOwn(host.store, params as P<'store'>);
@@ -567,7 +659,6 @@ export class LinkedWorld {
       }
       case 'cognition': return await host.cognition?.request((params as P<'cognition'>).req) ?? { error: '宿主没有后台思考能力' };
       case 'llm-stalls': return await host.llmStalls?.((params as P<'llm-stalls'>).withinMs) ?? 0;
-      case 'restart': await ctx.restart(); return null;
       case 'refresh': this.tools = (params as P<'refresh'>).tools; await host.refreshPrefix?.(); return null;
       default: throw new Error(`unknown method ${String(method)}`);
     }
@@ -616,7 +707,14 @@ export class LinkedWorld {
 
   private async apply(method: keyof BodyPushes, params: unknown, late: boolean): Promise<unknown> {
     type P<M extends keyof BodyPushes> = BodyPushes[M][0];
-    const { host, ctx } = this.mounted();
+    // 这两样面板在 World 没启用时也会用
+    if (method === 'persist') { this.ctx!.persist((params as P<'persist'>).patch); return null; }
+    if (method === 'store-secret') {
+      const { name, value } = params as P<'store-secret'>;
+      this.ctx!.storeSecret(name, value);
+      return null;
+    }
+    const host = this.mounted();
     const triggerOf = (trigger: TriggerMode | undefined): { trigger?: TriggerMode } => {
       const chosen = late ? calm(trigger) : trigger;
       return chosen ? { trigger: chosen } : {};
@@ -655,12 +753,6 @@ export class LinkedWorld {
       case 'usage': {
         const { usage, opts } = params as P<'usage'>;
         host.reportUsage(usage, opts);
-        return null;
-      }
-      case 'persist': ctx.persist((params as P<'persist'>).patch); return null;
-      case 'store-secret': {
-        const { name, value } = params as P<'store-secret'>;
-        ctx.storeSecret(name, value);
         return null;
       }
       default: throw new Error(`unknown method ${String(method)}`);

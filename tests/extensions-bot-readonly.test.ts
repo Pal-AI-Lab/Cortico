@@ -65,7 +65,7 @@ beforeAll(async () => {
       records: [],
       worlds: [],
       providers: [],
-      webUiAssets: [],
+      linked: new Map(), webUiAssets: [],
       worldOwners: {},
       bot: { name: 'cortico-bot-fixture', id: definition.id },
     },

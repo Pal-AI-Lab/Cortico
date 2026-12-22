@@ -12,6 +12,7 @@ import { readTextFile } from '../core/util.ts';
 import type { ExtensionWebUiAsset } from '../extensions/manifest.ts';
 import { pageIdFor } from '../web/shared/webui-protocol.ts';
 import type { WorldDefinition, WorldSection } from '../world.ts';
+import { advertise } from './discovery.ts';
 import { LinkedWorld } from './linked-world.ts';
 import { Pairing, type LinkHub, type PairFailure } from './pairing.ts';
 import { LinkPeer, type LinkTransport } from './peer.ts';
@@ -42,7 +43,8 @@ export interface LinkHostOptions {
   timezone: string;
   version: string;
   botName(): string;
-  log: Logger;
+  /** 定义在 Core 建好之前就要给装配层,日志到用时才取。 */
+  log(): Logger;
   lifecycle(event: WorldLifecycleEvent): void;
 }
 
@@ -82,6 +84,7 @@ export class LinkHost {
   private readonly entries = new Map<string, Entry>();
   private assembly: LinkAssembly | null = null;
   private readonly peers = new Map<LinkPeer, string>();
+  private stopAdvertising: (() => void) | null = null;
 
   constructor(private readonly options: LinkHostOptions) {}
 
@@ -118,7 +121,7 @@ export class LinkHost {
         this.readAssets(entry);
         await assembly.add(entry.world.definition(), appWorld);
       } catch (err) {
-        this.options.log.warn('存下的 World 声明读不出,跳过', { file, err });
+        this.options.log().warn('存下的 World 声明读不出,跳过', { file, err });
       }
     }
   }
@@ -127,12 +130,12 @@ export class LinkHost {
 
   /** 一个声明支持 Link、装在 Core 这台机器上的包;返回给装配层的定义。 */
   local(pkgDir: string, decl: LinkDeclaration): WorldDefinition<WorldSection> {
-    const log = this.options.log.child(decl.id);
+    const log = () => this.options.log().child(decl.id);
     const supervisor = new LocalBody({
       pkgDir, label: decl.label, log,
       accept: (transport) => this.accept(transport, { local: decl.id }),
     });
-    const world: LinkedWorld = new LinkedWorld({ ...this.worldOptions(), decl, log, supervisor, shareDirs: true });
+    const world: LinkedWorld = new LinkedWorld({ ...this.worldOptions(), decl, log, supervisor });
     this.entries.set(decl.id, { world, hub: null, hash: '', peer: null, assets: {}, appWorld: false });
     return world.definition();
   }
@@ -177,7 +180,7 @@ export class LinkHost {
           enabled: target.world.mountedNow || (this.assembly?.enabled(target.world.id) ?? target.appWorld),
           core: { id: this.coreId, name: this.options.botName(), version: this.options.version, language: this.options.language, timezone: this.options.timezone },
         });
-        target.world.attach(peer, greeting.instance, held);
+        target.world.attach(peer, greeting.instance, { held, asleep: greeting.asleep === true });
         void this.fetchAssets(target);
       };
       /** 有新的一份声明时先接上连接,再让装配层挂上或换掉 World:挂上那一步就能启动本体、读到环境段。 */
@@ -246,7 +249,7 @@ export class LinkHost {
 
   private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean): Entry {
     const world = new LinkedWorld({
-      ...this.worldOptions(), decl, log: this.options.log.child(decl.id),
+      ...this.worldOptions(), decl, log: () => this.options.log().child(decl.id),
       place: () => hub.device || this.t.otherDevice,
     });
     const entry: Entry = { world, hub, hash, peer: null, assets: {}, appWorld };
@@ -285,7 +288,7 @@ export class LinkHost {
         mkdirSync(join(this.options.dir, 'assets'), { recursive: true });
         writeFileSync(this.assetFile(asset.hash), bytes);
       } catch (err) {
-        this.options.log.warn('面板产物没有取到,连上后再取', { world: entry.world.id, err });
+        this.options.log().warn('面板产物没有取到,连上后再取', { world: entry.world.id, err });
         return;
       }
     }
@@ -317,10 +320,17 @@ export class LinkHost {
     return { id: this.coreId, name: this.options.botName(), link: LINK_VERSION, version: this.options.version, pairing: this.pairing.open };
   }
 
+  /** 远程端口开着时在局域网里广播;只监听回环地址时不广播。 */
+  listening(port: number | null, host: string | undefined): void {
+    this.stopAdvertising?.();
+    this.stopAdvertising = port === null || host === '127.0.0.1' || host === '::1' || host === 'localhost' ? null
+      : advertise({ id: this.coreId, name: this.options.botName(), port }, this.options.log());
+  }
+
   pair(body: { code: string; app: LinkHub['app']; device: string }): { token: string; hub: string } | { failed: PairFailure } {
     const out = this.pairing.redeem(body.code, body.app, body.device);
     if ('failed' in out) return out;
-    this.options.log.info(`配对了一台设备:${body.app.name}(${body.device})`);
+    this.options.log().info(`配对了一台设备:${body.app.name}(${body.device})`);
     return { token: out.token, hub: out.hub.id };
   }
 

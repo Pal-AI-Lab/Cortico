@@ -11,11 +11,11 @@ import { childLink } from './transport-node.ts';
 
 export const LINK_TOKEN_ENV = 'CORTICO_LINK_TOKEN';
 
-/** 子进程的任务。`ipc`:本体经父进程的通道接上;`socket`:本体自己连到 Core 的地址。 */
+/** 子进程的任务。`ipc`:本体经父进程的通道接上;`socket`:本体自己连到 Core 的地址,`declHash` 是起它的一方已经报过的那份声明。 */
 export type ChildTask =
   | { mode: 'describe'; pkgDir: string }
-  | { mode: 'ipc'; pkgDir: string; dirs?: LinkDirs; appWorld?: true }
-  | { mode: 'socket'; pkgDir: string; url: string; dirs?: LinkDirs; appWorld?: true; exitWhenStopped?: true };
+  | { mode: 'ipc'; pkgDir: string; dirs: LinkDirs }
+  | { mode: 'socket'; pkgDir: string; dirs: LinkDirs; url: string; declHash: string; appWorld?: true };
 
 const CHILD_ENTRY = fileURLToPath(new URL('./child.ts', import.meta.url));
 /** 加载一个包并整理出声明的期限;重依赖的包冷启动要好几秒。 */
@@ -60,27 +60,30 @@ export function waitExit(child: ChildProcess, timeoutMs: number): Promise<boolea
 export interface LocalBodyOptions {
   pkgDir: string;
   label: string;
-  log: Logger;
+  log: () => Logger;
   /** 给这条连接握手;接到它的 `LinkedWorld` 上之后返回,被拒绝或断开时抛错。 */
   accept(transport: LinkTransport): Promise<void>;
 }
 
-/** Core 同机的本体:挂载时起进程,停用时收掉,意外退出后重起。 */
+/** Core 同机的本体:要用时起进程,用完收掉,意外退出后重起。 */
 export class LocalBody implements BodySupervisor {
   private child: ChildProcess | null = null;
   private wanted = false;
+  private dirs: LinkDirs | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly options: LocalBodyOptions) {}
 
-  async start(): Promise<void> {
+  async start(dirs: LinkDirs): Promise<void> {
+    this.dirs = dirs;
     this.wanted = true;
     await this.spawn();
   }
 
   private async spawn(): Promise<void> {
-    const { log, label } = this.options;
-    const child = forkBody({ mode: 'ipc', pkgDir: this.options.pkgDir });
+    const { label } = this.options;
+    const log = this.options.log();
+    const child = forkBody({ mode: 'ipc', pkgDir: this.options.pkgDir, dirs: this.dirs! });
     this.child = child;
     logChildStdio(child, log);
     let ready = false;
@@ -104,7 +107,7 @@ export class LocalBody implements BodySupervisor {
       this.restartTimer = null;
       if (!this.wanted) return;
       void this.spawn().catch((err: unknown) => {
-        this.options.log.error(`「${this.options.label}」没有重起成功,继续重试`, { err });
+        this.options.log().error(`「${this.options.label}」没有重起成功,继续重试`, { err });
         this.scheduleRestart();
       });
     }, RESTART_DELAY_MS);

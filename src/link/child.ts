@@ -2,9 +2,9 @@
  * 本体子进程的入口:加载一个声明支持 Cortico Link 的 World 包并跑它的本体。由 `process.ts` 起,Core 与 Hub 都用它。
  * 命令行给一个 `ChildTask` 的 JSON;token 走环境变量,不出现在进程列表里。
  */
-import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isWorldDefinition, extensionShapeMismatch } from '../extensions.ts';
+import { readTextFile } from '../core/util.ts';
 import { nativePathPicker } from '../web/path-picker.ts';
 import type { PathPickerOptions } from '../web/shared/path-picker.ts';
 import type { WorldDefinition, WorldSection } from '../world.ts';
@@ -19,8 +19,6 @@ import { webSocketLink } from './transport-ws.ts';
 
 /** 致命异常之后等 World 停下的期限;到期强制退出。 */
 const FATAL_STOP_MS = 15_000;
-
-const readText = (path: string): string => readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
 
 async function load(pkgDir: string): Promise<{ definition: WorldDefinition<WorldSection>; files: ReturnType<typeof readLinkPackage> }> {
   const files = readLinkPackage(pkgDir);
@@ -42,7 +40,7 @@ async function describe(pkgDir: string): Promise<void> {
     id: definition.id, cfg: definition.defaults(), timezone: 'UTC', botName: '', ...none,
     secret: () => '', storeSecret: () => undefined, persist: () => undefined, restart: async () => undefined,
   });
-  const decl = declarationOf(definition, world, { package: files.package, readFile: readText, secrets: files.secrets, assets: files.assets });
+  const decl = declarationOf(definition, world, { package: files.package, readFile: readTextFile, secrets: files.secrets, assets: files.assets });
   await new Promise<void>((done) => { process.send!(decl, undefined, undefined, () => done()); });
   process.exit(0);
 }
@@ -59,13 +57,21 @@ async function run(task: Extract<ChildTask, { mode: 'ipc' | 'socket' }>): Promis
   };
   const token = process.env[LINK_TOKEN_ENV];
   delete process.env[LINK_TOKEN_ENV];
+  let url = task.mode === 'socket' ? task.url : '';
+  if (task.mode === 'socket') {
+    process.on('message', (message: { url?: string }) => {
+      if (!message.url) return;
+      url = message.url;
+      body?.retry();
+    });
+  }
   body = runLinkBody({
-    definition, package: files.package, secrets: files.secrets, assets: files.assets, readFile: readText,
-    connect: task.mode === 'ipc' ? () => parentLink() : webSocketLink({ url: task.url }),
+    definition, package: files.package, secrets: files.secrets, assets: files.assets, readFile: readTextFile,
+    connect: task.mode === 'ipc' ? () => parentLink() : webSocketLink({ url: () => url }),
     reconnect: task.mode === 'socket',
     ...(token ? { token } : {}),
-    ...(task.appWorld ? { appWorld: true } : {}),
-    ...(task.dirs ? { dirs: task.dirs } : {}),
+    ...(task.mode === 'socket' ? { declHash: task.declHash, ...(task.appWorld ? { appWorld: true } : {}) } : {}),
+    dirs: task.dirs,
     pickPath: (options, language) => nativePathPicker.pick(options as PathPickerOptions, language),
     onOfflineLog: printLog,
     onState: (state, detail) => {
@@ -73,7 +79,7 @@ async function run(task: Extract<ChildTask, { mode: 'ipc' | 'socket' }>): Promis
       // 通道断了就是父进程没了,或者它请本体退出
       if (state === 'offline' || state === 'rejected') leave(state === 'rejected' ? 1 : 0, FATAL_STOP_MS);
     },
-    onStopped: () => { if (task.mode === 'socket' && task.exitWhenStopped) leave(0, FATAL_STOP_MS); },
+    onIdle: () => { if (task.mode === 'socket') leave(0, FATAL_STOP_MS); },
   });
   if (task.mode === 'socket') process.on('disconnect', () => leave(0, FATAL_STOP_MS));
   // 控制台的 Ctrl+C 同时发给父子两边;停不停由父进程说

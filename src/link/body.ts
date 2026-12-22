@@ -43,7 +43,9 @@ export interface LinkBodyOptions {
   /** 读 `promptDocs[].path`;World 没有提示词模板时可以不给。 */
   readFile?(path: string): string;
   assets?: BodyAssets;
-  /** 本体自己的目录;缺省用 Core 给的(同机子进程),都没有时是空串。 */
+  /** 起本体的一方已经替它报过声明时,那一份的标识;本体造出来的和那一份有出入时以那一份为准。 */
+  declHash?: string;
+  /** 交给 World 的目录;缺省都是空串。 */
   dirs?: LinkDirs;
   pickPath?(options: unknown, language: Language): Promise<string | null>;
   onState?(state: LinkBodyState, detail?: { code?: LinkRejectCode; message: string }): void;
@@ -51,8 +53,8 @@ export interface LinkBodyOptions {
   onOfflineLog?(log: LinkLog): void;
   /** false 时断了不重连:子进程的通道断开就是父进程没了。 */
   reconnect?: boolean;
-  /** Core 请 World 停下、并且停好之后调用。 */
-  onStopped?(): void;
+  /** World 停着、也没有面板在用它。 */
+  onIdle?(): void;
 }
 
 export interface LinkBody {
@@ -159,7 +161,7 @@ class BodyRuntime implements LinkBody {
   private secrets: Record<string, string> = {};
   private facts: LinkFacts = { model: { error: '还不知道当前模型' }, contextWindow: null, accepts: {} };
   private cognition = false;
-  private dirs: LinkDirs;
+  private readonly dirs: LinkDirs;
   private botName = '';
   private timezone = 'UTC';
 
@@ -216,8 +218,8 @@ class BodyRuntime implements LinkBody {
       ...(options.secrets ? { secrets: options.secrets } : {}),
       ...(options.assets ? { assets: options.assets } : {}),
     });
-    this.lastTools = JSON.stringify(this.declaration.tools);
-    this.declarationHash = contentHash(JSON.stringify(this.declaration));
+    this.lastTools = options.declHash ? '' : JSON.stringify(this.declaration.tools);
+    this.declarationHash = options.declHash ?? contentHash(JSON.stringify(this.declaration));
     void this.connect();
   }
 
@@ -391,8 +393,6 @@ class BodyRuntime implements LinkBody {
       case 'start': return this.serial(() => this.startWorld(params as P<'start'>));
       case 'stop': {
         const world = await this.serial(() => this.stopWorld(true));
-        // 等这一条的回执先发出去
-        setTimeout(() => this.options.onStopped?.(), 0);
         if (!world?.shutdownVerification) return null;
         return { checks: Object.fromEntries((params as P<'stop'>).languages.map((language) => [language, world.shutdownVerification!(language)])) };
       }
@@ -474,6 +474,7 @@ class BodyRuntime implements LinkBody {
       }
       case 'turn-ended': if (this.running) this.world.onTurnEnded?.((params as P<'turn-ended'>).context); return;
       case 'handoff-ended': if (this.running) this.world.onHandoffEnded?.(); return;
+      case 'idle': if (!this.running) this.options.onIdle?.(); return;
       case 'languages': this.languages = (params as P<'languages'>).languages; this.scheduleStatus(0); return;
       case 'stream-open': this.openStream(params as P<'stream-open'>); return;
       case 'stream-data': {
@@ -513,7 +514,6 @@ class BodyRuntime implements LinkBody {
     this.applyLive(params);
     this.botName = params.botName;
     this.timezone = params.timezone;
-    if (!this.options.dirs && params.dirs) this.dirs = params.dirs;
     if (this.running) return null;
     const ctx = this.context();
     this.options.definition.preflight?.(ctx);

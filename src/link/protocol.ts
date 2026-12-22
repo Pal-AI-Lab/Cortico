@@ -45,6 +45,8 @@ export const OUTBOX_LIMIT = 1000;
 export const ENV_TIMEOUT_MS = 3000;
 /** 停止 World 等回执的期限;Core 给 World `stop()` 20 秒,留 5 秒给收尾。 */
 export const STOP_TIMEOUT_MS = 15_000;
+/** 起本体等它接上的期限;重依赖的包冷启动要十几秒。 */
+export const WAKE_TIMEOUT_MS = 60_000;
 
 /** 附件里新带的字节或 Core 已有的句柄;形状同 `BlobInput`。 */
 export type LinkBlob =
@@ -127,6 +129,10 @@ export interface LinkHello {
   appWorld?: true;
   /** 重连时带上次 `welcome` 给的 session。 */
   resume?: { session: string };
+  /**
+   * Hub 替一个没在跑的本体占着位置:Core 知道这个 World 装在哪、能不能起,要用时发 `wake`,本体自己另开一条连接顶掉这一条。
+   */
+  asleep?: true;
 }
 
 export interface LinkWelcome {
@@ -174,7 +180,7 @@ export interface LinkLive {
   caps: { cognition: boolean };
 }
 
-/** 本体与 Core 在同一台机器、由 Core 起的子进程时才有;别处的本体用自己的目录。 */
+/** 交给 World 的目录;别处的本体用自己那台机器上的。 */
 export interface LinkDirs { botDir: string; packageDir: string; dataDir: string; repoRoot: string }
 
 export interface LinkToolReply extends Omit<ToolOutcome, 'blobs'> {
@@ -185,7 +191,9 @@ export interface LinkToolReply extends Omit<ToolOutcome, 'blobs'> {
 
 /** Core → 本体的请求:方法名 → [参数, 回值]。 */
 export interface CoreRequests {
-  start: [LinkLive & { botName: string; language: Language; timezone: string; dirs?: LinkDirs }, null];
+  /** 只发给 `asleep` 的连接:把本体起起来。本体接上后这条连接被顶掉;起不来时回错误。 */
+  wake: [Record<string, never>, null];
+  start: [LinkLive & { botName: string; language: Language; timezone: string }, null];
   stop: [{ languages: Language[] }, { checks: Partial<Record<Language, readonly ShutdownExternalCheck[]>> } | null];
   tool: [{ name: string; args: Record<string, unknown>; role: string; callId: string | null; round: number | null }, LinkToolReply];
   env: [Record<string, never>, Record<string, string> | null];
@@ -218,6 +226,8 @@ export interface CoreNotes {
   'stream-open': { conn: number; panel: string; language: Language };
   'stream-data': { conn: number; text: string };
   'stream-close': { conn: number };
+  /** World 停着,也没有面板在用本体:为这个 World 单独起的进程可以退出。 */
+  idle: Record<string, never>;
 }
 
 /** 事件里由 Core 填的字段不在内。 */

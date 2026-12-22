@@ -22,7 +22,7 @@ import { resolveLanguage, type Language } from './core/language.ts';
 import { botText } from './strings.ts';
 import { updateJsonObject } from './config-file.ts';
 import { ONBOARDING_FLAG_FILE } from './deploy.ts';
-import { announceShutdown, isSupervised, requestRestart, startsPaused } from './boot.ts';
+import { announceShutdown, isSupervised, requestRestart, startsPaused, webUiUrlOf } from './boot.ts';
 import { ExtensionManager, packageMetadata, type ExtensionSet } from './extensions.ts';
 import type { ExtensionPackageJson } from './extensions/manifest.ts';
 import { ExtensionMarket } from './extensions/market.ts';
@@ -903,7 +903,20 @@ export function createBot<C extends CoreConfig>(
   // 默认语言用于 HTML 和未指定语言的请求。
 
   const language = resolveLanguage(cfg.language);
-  const assembly = new WorldAssembly(loaded, definition.worlds ?? [], definition.declares ?? []);
+  const link = new LinkHost({
+    dir: join(loaded.dataDir, 'link'),
+    language, timezone: cfg.timezone,
+    version: (JSON.parse(readTextFile(join(repoRoot(), 'package.json'))) as { version?: string }).version ?? '0',
+    botName: () => cfg.displayName,
+    log: () => core.runlog.logger('link'),
+    lifecycle: (event) => notifyLifecycle(event),
+  });
+  /** 扩展集里经 Link 跑的 World,定义由 `link` 给;其余原样。 */
+  const runnable = (world: WorldDefinition<WorldSection>): WorldDefinition<WorldSection> => {
+    const linked = opts.extensions?.linked.get(world.id);
+    return linked ? link.local(linked.pkgDir, linked.decl) : world;
+  };
+  const assembly = new WorldAssembly(loaded, (definition.worlds ?? []).map(runnable), definition.declares ?? []);
   const parts = definition.build(loaded, assembly.mounted);
   if (parts.worlds?.length) assembly.addPrebuilt(parts.worlds);
   const contribution = parts.webUi ?? {};
@@ -971,14 +984,6 @@ export function createBot<C extends CoreConfig>(
   const llmManagers = new Map<string,{stop():Promise<unknown>}>([['providers',{stop:()=>core.providers.stopAll()}]]);
 
   let webApp: WebApp | null = null;
-  const link = new LinkHost({
-    dir: join(loaded.dataDir, 'link'),
-    language, timezone: cfg.timezone,
-    version: (JSON.parse(readTextFile(join(repoRoot(), 'package.json'))) as { version?: string }).version ?? '0',
-    botName: () => cfg.displayName,
-    log: core.runlog.logger('link'),
-    lifecycle: notifyLifecycle,
-  });
   const linkAssembly = {
     has: (id: string) => assembly.definitions.some((world) => world.id === id),
     enabled: (id: string) => (cfg as unknown as { worlds?: Record<string, WorldSection> }).worlds?.[id]?.enabled,
@@ -993,9 +998,14 @@ export function createBot<C extends CoreConfig>(
     builtins: (language) => builtinExtensions(assembly, opts.extensions!, language),
     decorate: extensionRuntimeState(assembly, (id) => core.isWorldVisible(id),
       (id) => Object.values(loaded.config.providers).some((entry) => entry.kind === id)),
-    removeWorld: (id, remove) => assembly.removeDefinition(id, remove),
+    removeWorld: async (id, remove) => {
+      const receipt = await assembly.removeDefinition(id, remove);
+      link.forgetLocal(id);
+      return receipt;
+    },
     removeProvider: (id, remove) => providerHub.removeModule(id, remove),
-    addWorld: (world, language) => assembly.addDefinition(world, language),
+    addWorld: (world, language) => assembly.addDefinition(runnable(world), language),
+    replaceWorld: (world, language) => assembly.replaceDefinition(runnable(world), language),
     takenWorldIds: () => assembly.definitions.map((world) => world.id),
   }) : undefined;
 
@@ -1168,6 +1178,7 @@ export function createBot<C extends CoreConfig>(
           return world?.remote ? world.pickPath(options, language) : null;
         },
         icon: (id) => link.icon(id),
+        webUiAssets: () => link.webUiAssets(),
         accept: (ws, trusted) => {
           link.accept(acceptedSocket(ws), { trusted }).catch((err: unknown) =>
             core.runlog.logger('link').info('一条连接没有接上或断开了', { reason: err instanceof Error ? err.message : String(err) }));
@@ -1177,7 +1188,7 @@ export function createBot<C extends CoreConfig>(
           cfg.link = { ...cfg.link, enabled };
           persistConfig(loaded, { 'link.enabled': enabled });
         },
-        listening: () => undefined,
+        listening: (port) => link.listening(port, cfg.link?.host),
       },
       ...(extensions ? { extensions, market: new ExtensionMarket({ dir: opts.extensions!.dir, log: core.runlog.logger('market') }) } : {}),
       debug: {
@@ -1254,6 +1265,7 @@ export function createBot<C extends CoreConfig>(
       });
 
       const port = app ? await app.start(cfg.web.port) : null;
+      if (port !== null) instanceLock.announce(webUiUrlOf(app!.boundAddress, port));
       // 启动 Provider 不等待健康检查完成；健康轮询由托管器执行。
 
       const orphans = Object.entries(cfg.providers).filter(([, entry]) => !providerModules.some((m) => m.id === entry.kind)).map(([name, entry]) => `${name}(kind=${entry.kind})`);
