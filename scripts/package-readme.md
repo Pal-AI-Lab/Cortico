@@ -13,6 +13,9 @@ import type { WorldDefinition } from 'cortico/world.ts';
 import type { EventEnvelope, WorldHost } from 'cortico/core/types.ts';
 ```
 
+`cortico/bots/cormini/` is the one bot open to other bots: a bot package can extend its Persona class.
+Its files are not a stable interface; a change to them is listed in the release notes.
+
 Inside a running instance those specifiers are resolved by the host's module hook to the
 framework that instance runs. This package supplies the same files to the editor, the type
 checker and the test runner. It has no entry point and starts nothing.

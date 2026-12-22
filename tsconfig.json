@@ -18,7 +18,7 @@
     "allowJs": true,
     "checkJs": true,
     // 运行时由 src/extensions/runtime.ts 解析相同前缀,vitest 使用对应 alias。
-    "paths": { "cortico/*": ["./src/*"] }
+    "paths": { "cortico/bots/*": ["./bots/*"], "cortico/*": ["./src/*"] }
   },
   "include": ["src/**/*.ts", "bots/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "templates/**/*.ts", "bin/**/*.mjs"],
   // 浏览器源码由 tsconfig.web.json 检查。exclude 只限制初始文件表,

@@ -279,7 +279,7 @@ export function dryMountProvider(mod: ProviderModule, opts: ProviderDryMountOpti
     currentEntry: () => entry,
     secret: () => '',
     readBlob: () => null,
-    keepThinking: () => false,
+    keepThinking: () => true,
     log: nullLogger(),
   };
   try {

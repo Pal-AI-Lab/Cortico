@@ -1,12 +1,13 @@
 /**
- * 生成 npm 发布包 dist/package：框架源码、发布清单、README 与 LICENSE。
- * 默认只生成目录;--pack 产出 tarball,--publish 发布。清单缺少源码用到的第三方包时退出码为 1。
+ * 生成 npm 发布包 dist/package：框架源码、公开给别的 bot 继承的仓内 bot、发布清单、README 与 LICENSE。
+ * 默认只生成目录;--pack 产出 tarball,--publish 发布,npm 标签按版本号取(`distTag`)。清单缺少源码用到的第三方包时退出码为 1。
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readTextFile } from '../src/core/util.ts';
+import { PUBLIC_BOT } from '../src/extensions/runtime.ts';
 
 /** 发布包的名字;与扩展代码里 `cortico/<src 下路径>` 的前缀一致。 */
 export const PACKAGE_NAME = 'cortico';
@@ -32,6 +33,14 @@ export const PUBLISHED_DEPENDENCIES = [
 
 /** 扩展的 WebUI 面板用框架的 UI 套件渲染,测试里也会加载它;模板不碰 WebUI,闭包追不到。 */
 const HOST_ENTRIES = ['web/client/ui/index.ts'] as const;
+
+/** 公开的仓内 bot 在包里与仓库里的目录,`cortico/bots/<名>/*` 解析到它。 */
+const PUBLIC_BOT_DIR = `bots/${PUBLIC_BOT}`;
+
+/** 发到 npm 的哪个标签:带预发布号的版本(`0.3.0-beta.1`)是 next,不带版本范围的安装装不到它;其余是 latest。 */
+export function distTag(version: string): 'latest' | 'next' {
+  return version.includes('-') ? 'next' : 'latest';
+}
 
 export interface RootPackageJson {
   version: string;
@@ -65,7 +74,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '..');
 const STAGING_DIR = join(REPO_ROOT, 'dist', 'package');
 const REPO_URL = 'https://github.com/Pal-AI-Lab/Cortico';
 
-/** 发布清单。`./*` 把 `cortico/core/types.ts` 解析到包内的 `src/core/types.ts`。 */
+/** 发布清单。`./*` 把 `cortico/core/types.ts` 解析到包内的 `src/core/types.ts`,公开的 bot 另有自己的一条。 */
 export function buildManifest(root: RootPackageJson): PublishManifest {
   const dependencies: Record<string, string> = {};
   for (const name of PUBLISHED_DEPENDENCIES) {
@@ -85,8 +94,8 @@ export function buildManifest(root: RootPackageJson): PublishManifest {
     bugs: { url: `${REPO_URL}/issues` },
     keywords: ['cortico', 'agent', 'persona', 'bot', 'framework', 'typescript'],
     engines: root.engines,
-    exports: { './package.json': './package.json', './*': './src/*' },
-    files: ['src', 'README.md', 'LICENSE'],
+    exports: { './package.json': './package.json', [`./${PUBLIC_BOT_DIR}/*`]: `./${PUBLIC_BOT_DIR}/*`, './*': './src/*' },
+    files: ['src', PUBLIC_BOT_DIR, 'README.md', 'LICENSE'],
     dependencies,
   };
 }
@@ -121,7 +130,7 @@ export function corticoEntries(dir: string): string[] {
 }
 
 /**
- * 扩展会走到的框架入口:模板用到的说明符、内建 provider 模块与 {@link HOST_ENTRIES}。
+ * 扩展会走到的框架入口:模板用到的说明符、内建 provider 模块、公开的 bot 与 {@link HOST_ENTRIES};路径相对 `src/`。
  * 内建 provider 由 `providers/registry.ts` 按目录扫描动态 import,静态闭包追不到,这里照同一规则列出。
  */
 export function contractEntries(repoRoot: string): string[] {
@@ -129,7 +138,7 @@ export function contractEntries(repoRoot: string): string[] {
   const providers = readdirSync(providersDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(providersDir, entry.name, 'index.ts')))
     .map((entry) => `providers/${entry.name}/index.ts`);
-  return [...new Set([...corticoEntries(join(repoRoot, 'templates', 'extension')), ...providers, ...HOST_ENTRIES])].sort();
+  return [...new Set([...corticoEntries(join(repoRoot, 'templates', 'extension')), ...providers, `../${PUBLIC_BOT_DIR}/index.ts`, ...HOST_ENTRIES])].sort();
 }
 
 /** 包名部分:`@scope/name/sub` 取 `@scope/name`,`name/sub` 取 `name`。 */
@@ -150,6 +159,7 @@ export function importClosure(srcDir: string, entries: readonly string[]): { fil
     for (const spec of importSpecifiers(readTextFile(file))) {
       if (spec.startsWith('node:')) continue;
       if (spec.startsWith('.')) queue.push(resolve(dirname(file), spec));
+      else if (spec.startsWith(`${PACKAGE_NAME}/bots/`)) queue.push(resolve(srcDir, '..', spec.slice(PACKAGE_NAME.length + 1)));
       else if (spec.startsWith(`${PACKAGE_NAME}/`)) queue.push(resolve(srcDir, spec.slice(PACKAGE_NAME.length + 1)));
       else externals.add(packageOf(spec));
     }
@@ -166,6 +176,7 @@ function stage(manifest: PublishManifest): void {
   rmSync(STAGING_DIR, { recursive: true, force: true });
   mkdirSync(STAGING_DIR, { recursive: true });
   cpSync(join(REPO_ROOT, 'src'), join(STAGING_DIR, 'src'), { recursive: true });
+  cpSync(join(REPO_ROOT, PUBLIC_BOT_DIR), join(STAGING_DIR, PUBLIC_BOT_DIR), { recursive: true });
   cpSync(join(REPO_ROOT, 'LICENSE'), join(STAGING_DIR, 'LICENSE'));
   cpSync(join(REPO_ROOT, 'scripts', 'package-readme.md'), join(STAGING_DIR, 'README.md'));
   writeFileSync(join(STAGING_DIR, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -192,7 +203,7 @@ async function main(): Promise<void> {
 
   const argv = process.argv.slice(2);
   if (argv.includes('--pack')) process.exit(npm(['pack', '--pack-destination', join(REPO_ROOT, 'dist')]));
-  if (argv.includes('--publish')) process.exit(npm(['publish', '--access', 'public']));
+  if (argv.includes('--publish')) process.exit(npm(['publish', '--access', 'public', '--tag', distTag(manifest.version)]));
   console.log('加 --pack 产出 tarball,--publish 发布。');
 }
 

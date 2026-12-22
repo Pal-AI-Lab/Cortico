@@ -1,0 +1,9 @@
+{
+  "name": "cortico-fixture-bot-extends-cormini",
+  "version": "1.0.0",
+  "description": "继承 Cormini 的 bot 包",
+  "type": "module",
+  "main": "./index.js",
+  "keywords": ["cortico-bot"],
+  "cortico": { "kind": "bot", "api": 7 }
+}

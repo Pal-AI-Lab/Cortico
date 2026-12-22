@@ -31,6 +31,7 @@ export interface ProviderHost {
   secret(name: string): string;
   /** 按句柄取回附件字节(渲染层把附件升格成内容分片时用);读不到 → null */
   readBlob(handle: string): Buffer | null;
+  /** @deprecated 恒为 true;历史思维链一律回传。只为已发布的 provider 扩展保留。 */
   keepThinking(): boolean;
   log: Logger;
 }

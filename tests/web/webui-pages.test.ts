@@ -623,6 +623,25 @@ describe('浏览器扩展资源', () => {
     });
   });
 
+  it('bot 声明 basedOn 时 Persona 页与 Memory 页用那个仓内 bot 的产物,自己有产物时用自己的', async () => {
+    const persona = { webUi: () => ({ panels: [{ id: 'p', title: 'P' }], memory: { panels: [{ id: 'm', title: 'M' }] } }) } as unknown as Persona;
+    const sources = (basedOn?: string) => deriveWebUiPageSources(facts(), { assembly: WorldAssembly.ofInstances([]), persona },
+      { id: 'derived', label: 'Derived', ...(basedOn ? { basedOn } : {}) });
+    const clients = async (webDistDir: string, basedOn?: string) => {
+      let got: unknown;
+      await withApp({ webUiPageSources: sources(basedOn), webDistDir }, async (base) => {
+        const m = await manifestOf(base);
+        got = [byId(m, 'persona:derived')?.client, byId(m, 'memory:derived')?.client];
+        expect(JSON.stringify(m)).not.toContain('assetsOf');
+      });
+      return got;
+    };
+    const base = { js: '/assets/providers/persona-cormini.js' }, own = { js: '/assets/providers/persona-derived.js' };
+    expect(await clients(distWith('based', { 'persona:cormini': base }), 'cormini')).toEqual([base, base]);
+    expect(await clients(distWith('based', { 'persona:cormini': base }))).toEqual([undefined, undefined]);
+    expect(await clients(distWith('both', { 'persona:cormini': base, 'persona:derived': own }), 'cormini')).toEqual([own, own]);
+  });
+
   it('没构建过不是错误:provider 照常出现,只是没有 client', async () => {
     await withApp({ webUiPageSources: soleSource }, async (base) => {
       const p = byId(await manifestOf(base), 'world:demo');

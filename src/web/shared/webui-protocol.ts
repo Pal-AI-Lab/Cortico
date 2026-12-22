@@ -321,6 +321,8 @@ export interface WebUiPageContribution {
   prefixDrifted?: boolean;
   /** 运行中出现、不在定义自描述里的工具名与事件 type;照常生效。没有时省略。 */
   undeclared?: WebUiUndeclared;
+  /** 本页没有自己的面板产物时,用这个页 id 的产物。只在服务端用,不进 manifest。 */
+  assetsOf?: string;
 }
 
 export interface WebUiUndeclared {

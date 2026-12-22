@@ -1,5 +1,6 @@
 import type { NativeChatMessage } from './native-types.ts';
 import type { ToolSchema } from '../../core/types.ts';
+/** @deprecated 框架自己不再调用;只为 import 它的已发布 provider 扩展保留。 */
 export function dropPastThinking(messages: NativeChatMessage[]): NativeChatMessage[] {
   return messages.map((m) =>
     m.role === 'assistant' && m.reasoning_content && !m.head

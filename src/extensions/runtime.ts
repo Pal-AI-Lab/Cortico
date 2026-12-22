@@ -1,5 +1,6 @@
 /**
- * 将扩展的 cortico/<路径> 导入映射到框架 src/<路径>。
+ * 将扩展的 cortico/<路径> 导入映射到框架 src/<路径>,cortico/bots/cormini/<路径> 映射到仓内 bots/cormini/<路径>。
+ * bots/ 下其余的包是具体的 bot,不给引用。
  * 使用同步 module.registerHooks 与 tsx 的解析链协作；映射后继续调用下一个解析器，
  * 使最终 URL 与框架内部导入一致，保留共享模块实例。扩展须使用 type=module。
  * 上一版契约的包 import 改过名的模块时,路径先经 previous-contract.ts 换成新名。
@@ -14,7 +15,21 @@ import { previousContractModulePath } from './previous-contract.ts';
 const PREFIX = `${FRAMEWORK_SPECIFIER}/`;
 /** `src/` 的 URL:本文件在 `src/extensions/`。 */
 const SRC_URL = new URL('../', import.meta.url);
+/** 别的 bot 包可以引用、继承的仓内 bot;路径里 `bots/<名>/` 之后的部分原样取。 */
+export const PUBLIC_BOT = 'cormini';
+const BOTS = 'bots/';
+const BOTS_URL = new URL('../../bots/', import.meta.url);
 const FLAG = Symbol.for('cortico.extensions.resolver');
+
+/** `cortico/` 之后的路径对应的文件 URL。 */
+function frameworkUrl(path: string): string {
+  if (!path.startsWith(BOTS)) return new URL(path, SRC_URL).href;
+  const rest = path.slice(BOTS.length);
+  if (!rest.startsWith(`${PUBLIC_BOT}/`)) {
+    throw new Error(`${PREFIX}${path} 不能引用:bots/ 下只有 ${PREFIX}${BOTS}${PUBLIC_BOT}/ 对扩展公开`);
+  }
+  return new URL(rest, BOTS_URL).href;
+}
 
 /** 重复注册无效。 */
 export function registerFrameworkResolver(): void {
@@ -27,7 +42,7 @@ export function registerFrameworkResolver(): void {
         const path = specifier.slice(PREFIX.length);
         const mapped = previousContractModulePath(path, context.parentURL) ?? path;
         noteBuiltinImport(mapped, specifier, context.parentURL);
-        return next(new URL(mapped, SRC_URL).href, context);
+        return next(frameworkUrl(mapped), context);
       }
       return next(specifier, context);
     },

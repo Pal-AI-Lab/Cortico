@@ -39,14 +39,13 @@ export interface UsageSnapshot {
 }
 
 /**
- * 上下文预算。两个来源合成一份:core 在 `loop.context` 报物理上限、上游数过的
- * 部分与摘除思维链开关;Persona在顶层 `context` 报自己的阶段预算与软预警线。
+ * 上下文预算。两个来源合成一份:core 在 `loop.context` 报物理上限与上游数过的
+ * 部分;Persona在顶层 `context` 报自己的阶段预算与软预警线。
  */
 export interface ContextBudget {
   /** Persona 的阶段预算;圈的分母取它与 hardTokens 中较小的一个 */
   maxTokens?: number;
   softRatio?: number;
-  keepPastThinking?: boolean;
   /** 模型一次请求能收的输入上限;窗口未知时 null */
   hardTokens?: number | null;
   /** estTokens 里上游数过的部分;整份估算时 0 */

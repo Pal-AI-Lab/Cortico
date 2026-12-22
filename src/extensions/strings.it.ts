@@ -10,6 +10,8 @@ export const text: Partial<typeof en> = {
   apiTooOld: (kind, api, expected) => `L'estensione è scritta per il contratto ${kind} v${api}; il contratto ${kind} di questo framework è v${expected}. Va aggiornata l'estensione.`,
   previousContract: (kind, api, expected, url) => `L'estensione è scritta per il contratto ${kind} v${api}; questo framework è alla v${expected}. Viene caricata tramite un livello di transizione che la prossima versione principale di Cortico rimuoverà. Quando l'autore l'avrà aggiornata secondo ${url} e pubblicata, passa alla nuova versione.`,
   apiTooNew: (kind, api, expected) => `L'estensione richiede il contratto ${kind} v${api}; il contratto ${kind} di questo framework arriva solo a v${expected}. Va aggiornato il framework.`,
+  frameworkTooOld: (needed, have) => `L'estensione richiede Cortico ${needed} o successivo; qui è in esecuzione ${have}.`,
+  frameworkRangeBad: (got) => `engines.cortico deve avere la forma ">=0.3.0" ed è ${got}; ignorato.`,
   clientPath: (got) => `cortico.webUiClient deve essere un percorso relativo nel pacchetto (senza .., senza / iniziale, solo / come separatore); valore attuale: ${got}.`,
   clientNotJs: "cortico.webUiClient deve puntare a un .js / .mjs già compilato; i browser non eseguono TypeScript.",
   styleWithoutClient: "cortico.webUiStyle richiede webUiClient: il foglio di stile viene iniettato con il bundle del pannello.",

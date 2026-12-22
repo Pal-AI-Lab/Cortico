@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions/manifest.ts, src/extensions/runtime.ts, src/extensions/importer.ts, src/extensions/builtin-imports.ts, src/extensions/dry-mount.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, src/extensions.ts, src/extensions/author-guide.ts, src/extensions/previous-contract.ts -->
+<!-- Owner: src/extensions/manifest.ts, src/framework-version.ts, src/extensions/runtime.ts, src/extensions/importer.ts, src/extensions/builtin-imports.ts, src/extensions/dry-mount.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, src/extensions.ts, src/extensions/author-guide.ts, src/extensions/previous-contract.ts -->
 
 # src/extensions
 
@@ -36,7 +36,7 @@ World 调用 `create()` / `tools()` / `webUi()`,provider 调用 `create()`,bot �
 `pnpm describe:extension` 写文件,`pnpm check:extension` 核对包里那份一致;规则见
 [docs/extensions.md](../../docs/extensions.md)「自描述」。
 
-`parseExtensionManifest(pkg, language)` 只做解析与校验,不碰文件系统;装载器与
+`parseExtensionManifest(pkg, language, framework)` 只做解析与校验,不读包里的文件;`framework` 缺省取 `src/framework-version.ts` 读到的本框架版本;装载器与
 `pnpm check:extension <dir>` 共用它。问题与警告按 `language` 成文,扩展页的装载原因按请求语言现取。`api` 与这一类的契约版本不等时不加载,扩展页说明哪一边旧;上一版契约是例外。
 上一版契约(`PREVIOUS_CONTRACT_VERSIONS`)例外:给 warning、照常加载,`previous-contract.ts` 把旧接口名接到新名上,
 覆盖的范围写在它的模块头;Cortico 下一个大版本删除它。`check:extension` 对上一版契约判失败。

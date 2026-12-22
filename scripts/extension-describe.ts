@@ -3,7 +3,8 @@
  * package.json 的 cortico 块。内容来自默认导出的 describe 与干装载结果,见 src/extensions/describe-export.ts。
  * 定义没写 describe 或构造失败时退出码为 1。
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -68,7 +69,8 @@ async function main(): Promise<void> {
       console.log(`package.json files does not list ${target}; npm publish leaves it out unless a pattern there covers it.`);
     }
   } finally {
-    rmSync(scratchDir, { recursive: true, force: true });
+    // bot 的 build() 可能还有 git 子进程在 Memory 目录里跑;Windows 上它退出之前这个目录删不掉
+    await rm(scratchDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

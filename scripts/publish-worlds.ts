@@ -4,14 +4,15 @@
  * `cortico/<src 下路径>`,面板打成 `dist/webui.js`(+ `.css`)。框架里已内建同 id 的 World 时,
  * 装上的包按 id 冲突不加载。
  *
- * 扩展清单没有「最低框架版本」,契约版本不变时旧应用照样提示更新,包引用了它没有的框架文件就加载失败。
- * `src/world-engine/` 是 v0.2.21 之后才有的:`bundleEngine` 的 World 把用到的引擎代码打进包里;
- * 带 `hold` 的 World 照常生成，`--publish` 时跳过并列出原因。
+ * 包引用了宿主没有的框架文件就加载失败。`bundleEngine` 的 World 把用到的引擎代码打进包里;`needsOwnFramework` 的 World
+ * 在 engines.cortico 里要求同版本以上的框架。v0.2.22 及更早的宿主不认 engines.cortico,照样提示更新，
+ * 所以会弄坏它们的 World 带 `hold`:照常生成，`--publish` 时跳过并列出原因。
  *
  * 默认只生成目录;--pack 产出 tarball,--publish 发布。参数里列出 id 时只处理这几个。
  * `--version=<v>` 覆盖包版本，给两次框架发版之间单独重发某个 World 用(如 `0.2.8-0`:高于已发的 0.2.7,
  * 低于下一次框架发版的 0.2.8)。
- * 包名在 npm 上已有占位版本,版本号可能低于占位版,所以发布显式带 `--tag latest`。
+ * npm 标签按框架版本取:预发布版发到 next,正式版发到 latest;`--version=` 单独重发的版本带后缀,仍跟框架版本走。
+ * 包名在 npm 上已有占位版本,版本号可能低于占位版,所以每次都显式带标签。
  */
 import * as esbuild from 'esbuild';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EXTENSION_API_VERSIONS, FRAMEWORK_SPECIFIER } from '../src/extensions/manifest.ts';
 import { DEFAULT_DESCRIBE_FILE, exportDescribe } from '../src/extensions/describe-export.ts';
-import type { RootPackageJson } from './publish-package.ts';
+import { distTag, type RootPackageJson } from './publish-package.ts';
 import { readTextFile } from '../src/core/util.ts';
 
 export interface WorldPackageSpec {
@@ -32,6 +33,8 @@ export interface WorldPackageSpec {
   readmeNote?: string;
   /** 把 World 用到的 `src/world-engine/` 文件打进包里，不从宿主取。 */
   bundleEngine?: true;
+  /** engines.cortico 要求框架不低于包自己的版本;预发布版按它的正式版号写。 */
+  needsOwnFramework?: true;
   /** 暂不发布的原因和恢复的条件;npm 上留着上一次发的版本。 */
   hold?: string;
 }
@@ -57,15 +60,17 @@ export const WORLD_PACKAGES: readonly WorldPackageSpec[] = [
     id: 'qq',
     description: 'Cortico World: QQ group and private chats through a OneBot v11 forward WebSocket, with a draft-and-confirm gate on replies',
     keywords: ['qq', 'onebot'],
-    hold: '留在 0.2.21:之后只有搬进引擎子进程的改动，新包在 v0.2.21 及更早的宿主上加载不了。'
-      + '下次有要发给用户的 QQ 改动时恢复:改成 bundleEngine,并把 core/host-async.ts 一起打进包。',
+    needsOwnFramework: true,
+    hold: '留在 0.2.21:之后只有搬进引擎子进程的改动，新包在 v0.2.21 及更早的宿主上加载不了，而它们不认 engines.cortico,会提示更新。'
+      + '有要发给用户的 QQ 改动时恢复。',
   },
   {
     id: 'bilibili',
     description: 'Cortico World: read-only Bilibili live room — danmaku, gifts, super chats and guard events, with a local transparent overlay',
     keywords: ['bilibili', 'live-streaming'],
-    hold: '留在 0.2.21:打包引擎代码也不行，v0.2.21 及更早的 Core 不等异步的候选投影，弹幕只归档、模型看不到。'
-      + '扩展清单能声明最低框架版本、市场据此拦下旧宿主之后恢复。',
+    needsOwnFramework: true,
+    hold: '留在 0.2.21:v0.2.21 及更早的 Core 不等异步的候选投影，弹幕只归档、模型看不到，而它们不认 engines.cortico,会提示更新。'
+      + '这些版本没人用了之后恢复。',
   },
   {
     id: 'websearch',
@@ -259,7 +264,7 @@ async function stageWorld(spec: WorldPackageSpec, root: RootPackageJson): Promis
     homepage: `${REPO_URL}/tree/main/src/worlds/${id}#readme`,
     bugs: { url: `${REPO_URL}/issues` },
     keywords: ['cortico-world', 'cortico', ...spec.keywords],
-    engines: root.engines,
+    engines: { ...root.engines, ...(spec.needsOwnFramework ? { cortico: `>=${root.version.replace(/-.*$/, '')}` } : {}) },
     main: './src/index.ts',
     cortico,
     files: ['src', ...(existsSync(join(out, 'dist')) ? ['dist'] : []), DEFAULT_DESCRIBE_FILE, 'README.md', 'LICENSE'],
@@ -299,6 +304,7 @@ async function main(): Promise<void> {
   }
   const version = argv.find((a) => a.startsWith('--version='))?.slice('--version='.length);
   const root = JSON.parse(readTextFile(join(REPO_ROOT, 'package.json'))) as RootPackageJson;
+  const tag = distTag(root.version);
   if (version) root.version = version;
   const specs = WORLD_PACKAGES.filter((s) => ids.length === 0 || ids.includes(s.id));
   const staged: { name: string; out: string; hold?: string }[] = [];
@@ -320,7 +326,7 @@ async function main(): Promise<void> {
       results.push(`${name}@${root.version} 已在 registry 上,跳过`);
       continue;
     }
-    if (npm(out, ['publish', '--access', 'public', '--tag', 'latest']) !== 0) {
+    if (npm(out, ['publish', '--access', 'public', '--tag', tag]) !== 0) {
       report([...results, `${name}@${root.version} 发布失败`]);
       process.exit(1);
     }

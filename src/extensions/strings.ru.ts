@@ -10,6 +10,8 @@ export const text: Partial<typeof en> = {
   apiTooOld: (kind, api, expected) => `Расширение написано для контракта ${kind} v${api}, а контракт ${kind} в этом framework — v${expected}. Обновите расширение.`,
   previousContract: (kind, api, expected, url) => `Расширение написано для контракта ${kind} v${api}, а этот framework — v${expected}. Оно загружается через переходный слой, который следующая основная версия Cortico удалит. Когда автор обновит его по ${url} и опубликует, обновитесь до новой версии.`,
   apiTooNew: (kind, api, expected) => `Расширению нужен контракт ${kind} v${api}, а контракт ${kind} в этом framework доходит только до v${expected}. Обновите framework.`,
+  frameworkTooOld: (needed, have) => `Расширению нужен Cortico ${needed} или новее, а запущен ${have}.`,
+  frameworkRangeBad: (got) => `engines.cortico должен иметь вид ">=0.3.0", а сейчас ${got}; значение пропущено.`,
   clientPath: (got) => `cortico.webUiClient должен быть относительным путём внутри пакета (без .., без / в начале, только / как разделитель); сейчас ${got}.`,
   clientNotJs: "cortico.webUiClient должен указывать на собранный .js / .mjs; браузеры не выполняют TypeScript.",
   styleWithoutClient: "cortico.webUiStyle задаётся вместе с webUiClient: стили внедряются вместе с bundle панели.",

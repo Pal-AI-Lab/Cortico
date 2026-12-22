@@ -157,7 +157,6 @@ function makeEnv(worlds: World[]): {
     ...CORE_DEFAULTS,
     web: { ...CORE_DEFAULTS.web, port: 0 },
     paths: { memory: 'workspace', data: 'data' },
-    context: { ...CORE_DEFAULTS.context },
     loop: { softCap: 8, hardCap: 16 },
   };
   const loaded: LoadedConfig<TestConfig> = {

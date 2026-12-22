@@ -42,6 +42,17 @@ describe('cortico/* 解析', () => {
     expect(child.stdout.trim()).toBe('function');
   });
 
+  it('bot 包经 cortico/bots/cormini/ 继承 Cormini,拿到的是框架那一份;别的仓内 bot 引用不到', () => {
+    installFixture(root, 'bot-extends-cormini');
+    const script = join(repoRoot, 'tests/fixtures/extensions/child-public-bot.mjs');
+    const child = spawnSync(process.execPath, ['--import', 'tsx', '--import', RESOLVER_URL, script, root], { cwd: repoRoot, encoding: 'utf8' });
+    expect(child.stderr).toBe('');
+    expect(JSON.parse(child.stdout)).toEqual({
+      id: 'derived', sameClass: true, persona: 'Derived', isCormini: true,
+      refused: 'cortico/bots/cortiv/index.ts 不能引用:bots/ 下只有 cortico/bots/cormini/ 对扩展公开',
+    });
+  });
+
   it('childExecArgv:父进程的加载器照抄,末尾挂上解析器本身', () => {
     const argv = childExecArgv();
     expect(argv.slice(-2)).toEqual(['--import', RESOLVER_URL]);

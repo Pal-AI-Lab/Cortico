@@ -21,7 +21,6 @@ export interface ResponsesProviderOptions {
   /** Merged into every request body last, so vendor-specific fields (`service_tier`, ...) win. */
   extraBody?: Record<string, unknown>;
   media?: ResponsesInputOptions['media'];
-  keepThinking?: () => boolean;
   reasoningReplay?: ReasoningReplay;
   syntheticReasoningText?: string;
   /** Plaintext replay only; default true. */
@@ -84,7 +83,7 @@ export class ResponsesProvider extends OpenAIHttpClient {
 
   protected override buildResponseBody(request: Request, options: GenerateOptions): Record<string, unknown> {
     return buildResponsesBody(request, options, {
-      media: this.opts.media, keepThinking: this.opts.keepThinking, reasoningReplay: this.opts.reasoningReplay,
+      media: this.opts.media, reasoningReplay: this.opts.reasoningReplay,
       syntheticReasoningText: this.opts.syntheticReasoningText, sendSyntheticReasoning: this.opts.sendSyntheticReasoning,
     }, this.opts.extraBody);
   }
