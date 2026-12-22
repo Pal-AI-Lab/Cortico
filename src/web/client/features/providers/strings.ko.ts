@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   restartPending: "공급자 유형이 변경되었습니다. 프로세스를 다시 시작하면 적용됩니다.",
   test: '연결 테스트', testOk: '테스트 성공', testFailed: '테스트 실패',
   keyEmpty: 'API Key 입력', fetchModels: '모델 목록 가져오기', noModels: '서비스가 모델을 반환하지 않았습니다.',
+  keyMoved: "주소의 스킴, 호스트 또는 포트가 바뀌어 저장된 키를 새 주소로 보내지 않습니다. 다시 입력하거나 ‘저장된 키 사용’을 선택하세요.",
+  keepKey: '저장된 키 사용',
   reasoning: '추론 강도', temperature: '온도', maxTokens: '최대 출력 token', context: '컨텍스트 한도', tier: '서비스 등급', images: '이미지 허용', yes: '예', no: '아니요',
   catalogNoWindow: '모델 목록에 이 모델의 컨텍스트 한도가 없습니다. 공급자 문서를 보고 직접 입력하세요.',
   catalogMaxOutput: (tokens: number) => `모델 목록에 나온 최대 출력은 ${tokens} token입니다.`,

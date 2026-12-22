@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeCfg, makeTmpDir } from '../core/helpers.ts';
@@ -28,6 +28,76 @@ function fixture() {
 }
 const entry = { kind: 'openai-responses-compat', baseUrl: 'https://model.test', spec: { model: 'test-model', thinking: false } };
 
+describe('the stored key goes only to the origin it was saved for', () => {
+  const moved = { ...entry, baseUrl: 'https://other.test' };
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+  const authorization = () => {
+    const sent: Array<string | null> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(new Headers(init.headers).get('authorization'));
+      return new Response(JSON.stringify({ data: [{ id: 'listed-model' }] }), { status: 200 });
+    });
+    return sent;
+  };
+
+  it('a save to another origin needs a new key or moveSecret; another path on the same origin does not', () => {
+    const { hub, root } = fixture();
+    let saved = hub.save(null, { name: 'Alpha', entry, secretValue: 'first-key' }, 'en');
+    const save = (address: string, key: { secretValue?: string; moveSecret?: boolean } = {}) =>
+      (saved = hub.save('Alpha', { name: 'Alpha', entry: { ...saved.entry, baseUrl: address }, expectedRevision: saved.revision, ...key }, 'en'));
+    save('https://model.test/v2');
+    expect(() => save('https://other.test')).toThrow(expect.objectContaining({ status: 409, message: text('en').keyForOtherAddress }));
+    expect(() => save('https://model.test:8443')).toThrow(text('en').keyForOtherAddress);
+    expect(hub.detail('Alpha', 'en').entry.baseUrl).toBe('https://model.test/v2');
+    expect(save('https://other.test', { moveSecret: true }).secretConfigured).toBe('file');
+    save('https://third.test', { secretValue: 'third-key' });
+    expect(readFileSync(join(root, 'Alpha', '.env'), 'utf8')).toBe(`${saved.entry.secret}=third-key\n`);
+  });
+
+  it('a copy on another origin does not take the source\'s key over', () => {
+    const { hub, root } = fixture();
+    const source = hub.save(null, { name: 'Source', entry, secretValue: 'source-key' }, 'en');
+    const copy = { name: 'Copy', entry: { ...source.entry, baseUrl: moved.baseUrl }, copyFrom: { name: source.name, revision: source.revision } };
+    expect(() => hub.save(null, copy, 'en')).toThrow(text('en').keyForOtherAddress);
+    expect(existsSync(join(root, 'Copy'))).toBe(false);
+    hub.save(null, { ...copy, moveSecret: true }, 'en');
+    expect(readFileSync(join(root, 'Copy', '.env'), 'utf8')).toContain('source-key');
+  });
+
+  it('an unsaved address is listed, and probed by a panel, without the stored key', async () => {
+    const { hub } = fixture();
+    const saved = hub.save(null, { name: 'Alpha', entry, secretValue: 'first-key' }, 'en');
+    const draft = { ...saved.entry, baseUrl: moved.baseUrl, spec: { model: 'test-model', thinking: true } };
+    const sent = authorization();
+    await expect(hub.action('Alpha', 'models', 'en', { entry: draft })).rejects.toMatchObject({ status: 409 });
+    await expect(hub.preview('Alpha', draft, 'reasoning', 'detect', [{ name: 'Alpha' }], 'en')).rejects.toMatchObject({ status: 409 });
+    expect(sent).toEqual([]);
+    await hub.action('Alpha', 'models', 'en', { entry: draft, secretValue: 'typed-key' });
+    await hub.action('Alpha', 'models', 'en', { entry: draft, moveSecret: true });
+    expect(sent).toEqual(['Bearer typed-key', 'Bearer first-key']);
+    await hub.preview('Alpha', draft, 'reasoning', 'detect', [{ name: 'Alpha' }], 'en', { secretValue: 'typed-key' }).catch(() => {});
+    expect(new Set(sent.slice(2))).toEqual(new Set(['Bearer typed-key']));
+  });
+
+  it('settings saved outside the editor are refused and keep the key; a .invalid address receives nothing', () => {
+    const { hub, settings, cfg } = fixture();
+    const saved = hub.save(null, { name: 'Alpha', entry, secretValue: 'first-key' }, 'en');
+    expect(() => settings.save('Alpha', { ...saved.entry, baseUrl: moved.baseUrl }, 'en')).toThrow(text('en').keyForOtherAddress);
+    expect(() => settings.setConfig(`llm.${entry.kind}.Alpha.connection`, { 'providers.Alpha.baseUrl': moved.baseUrl }, 'en')).toThrow(text('en').keyForOtherAddress);
+    expect(cfg.providers.Alpha.baseUrl).toBe(entry.baseUrl);
+    settings.save('Alpha', { ...saved.entry, baseUrl: 'https://plan.invalid' }, 'en');
+    expect(hub.detail('Alpha', 'en').secretConfigured).toBe('file');
+    expect(() => settings.save('Alpha', saved.entry, 'en')).toThrow(text('en').keyForOtherAddress);
+  });
+
+  it('a key from the process environment serves any address', () => {
+    const { hub } = fixture();
+    const saved = hub.save(null, { name: 'Alpha', entry: { ...entry, secret: 'FIXTURE_ENDPOINT_KEY' }, secretValue: 'first-key' }, 'en');
+    vi.stubEnv('FIXTURE_ENDPOINT_KEY', 'env-key');
+    expect(hub.save('Alpha', { name: 'Alpha', entry: { ...saved.entry, baseUrl: moved.baseUrl }, expectedRevision: saved.revision }, 'en').entry.baseUrl).toBe(moved.baseUrl);
+  });
+});
+
 it('withdraws a provider before package removal, rejects stale editors, and restores registration on failure', async () => {
   const module = { ...providerModule(entry.kind), id: 'fixture-removable', title: 'Fixture' };
   registerProviderModules([module]);
@@ -44,7 +114,7 @@ it('withdraws a provider before package removal, rejects stale editors, and rest
     expect(source.contribute('en')).toBeNull();
     expect(() => hub.save(null, { name: 'Late', entry: input }, 'en')).toThrow();
     expect(() => settings.save('Late', input, 'en')).toThrow();
-    expect(() => registry.preview('Late', input)).toThrow();
+    expect(() => registry.previewRegistry('Late', input).resolve('Late')).toThrow();
     await expect(page.invoke!('reasoning', 'state', [{ name: 'Late' }])).rejects.toThrow('Unknown provider module');
     expect(existsSync(join(root, 'Late'))).toBe(false);
     release(); await rejected;

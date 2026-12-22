@@ -4,6 +4,7 @@ import { get, post } from '../../core/api.ts';
 import { Lifecycle } from '../../core/lifecycle.ts';
 import { configField, type ConfigGroup } from '../config/view.ts';
 import { validateProviderName } from '../../../../providers/name.ts';
+import { leavesOrigin, originOf } from '../../../../providers/origin.ts';
 import { connectionPath, type Detail, type Editing, type ListedModel, type Module } from './types.ts';
 import { pricingEditor } from './pricing.ts';
 import { measureReflow } from '../../core/motion.ts';
@@ -28,7 +29,7 @@ type Property = NonNullable<ConfigGroup['schema']['properties']>[string];
 type Schema = ReadonlyMap<string, Property>;
 const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
-const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
+const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue, moveSecret: editing.moveSecret });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
 let modelLists = 0;
 
@@ -62,6 +63,11 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   let panelHost: ReturnType<NonNullable<FeatureContext['webUiPageHost']>> | null = null;
   /** The model field's way of showing a spec a module panel changed. */
   let syncSpec: (() => void) | null = null;
+  /** The address the stored key belongs to; null when no key is in the endpoint's file. */
+  const keyAddress = saved ? (saved.secretConfigured === 'file' ? saved.entry.baseUrl : null) : editing.copyFrom?.keyAddress ?? null;
+  const keyMoves = () => keyAddress !== null && leavesOrigin(keyAddress, editing.entry.baseUrl);
+  /** The key field's way of following the address. */
+  let syncKey: (() => void) | null = null;
   /** The cost field's way of showing the module's price of the model and address the form now holds. */
   let refreshPrices: (() => void) | null = null;
   /** The module's own prices for what the form holds, read again when the model or the address changes. */
@@ -107,7 +113,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   const identity = saved?.name ?? 'draft';
   const prefix = `providers.${identity}.`;
   /** The probe and the model list run on what the form holds, key included, before anything is saved. */
-  const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
+  const keyBody = () => ({ ...(editing.secretValue ? { secretValue: editing.secretValue } : {}), ...(editing.moveSecret ? { moveSecret: true } : {}) });
+  const draftBody = () => ({ entry: editing.entry, ...keyBody() });
   const disposePanels = () => { for (const handle of panelHandles.splice(0)) handle.dispose(); };
   /** Marks a control by its message; the popover opens when the person leaves the control. */
   function checked(key: string, el: HTMLElement, validate: () => string | null) {
@@ -238,13 +245,26 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   function frameworkField(body: HTMLElement, box: HTMLElement, name: ConnectionField, module: Module, spec: Spec, framework: Schema) {
     switch (name) {
       case 'baseUrl':
-        field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => { editing.entry.baseUrl = value; pricesChanged(); defaultsChanged(); }, value => {
+        field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => {
+          // the choice to send the stored key was made for the origin the form held then
+          if (originOf(value) !== originOf(editing.entry.baseUrl)) delete editing.moveSecret;
+          editing.entry.baseUrl = value; syncKey?.(); pricesChanged(); defaultsChanged();
+        }, value => {
           try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? null : S.required; } catch { return S.required; }
         });
         return;
       case 'key': {
-        const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; }, undefined, 'password');
-        key.placeholder = saved?.secretConfigured !== 'none' && saved ? '••••••••' : S.keyEmpty;
+        const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; syncKey?.(); }, value => !value && keyMoves() && !editing.moveSecret ? S.required : null, 'password');
+        const keep = ui.checkbox(S.keepKey, { checked: editing.moveSecret, onChange: on => { if (on) editing.moveSecret = true; else delete editing.moveSecret; syncKey?.(); errors.get('key')?.(); change(); } });
+        const moved = ui.h('div', 'connection-key-moved'); moved.append(ui.h('p', 'tdesc', S.keyMoved), keep.el); body.append(moved);
+        syncKey = () => {
+          const moves = keyMoves();
+          moved.hidden = !moves || !!editing.secretValue;
+          keep.setChecked(editing.moveSecret === true);
+          if (!moves) key.setAttribute('aria-invalid', 'false');
+          key.placeholder = saved && saved.secretConfigured !== 'none' && (!moves || editing.moveSecret) ? '••••••••' : S.keyEmpty;
+        };
+        syncKey();
         return;
       }
       case 'secret':
@@ -315,7 +335,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */
   async function test(button: HTMLButtonElement) {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
-    const failed = errors.get('baseUrl')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
+    const failed = errors.get('baseUrl')?.() ?? errors.get('key')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
     button.disabled = true;
     try {
@@ -341,7 +361,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     if (gen !== rendering || lifecycle.disposed) return;
     defaultPrices = prices;
     const reflow = animate ? measureReflow(form, '.connection-step', stepKey) : null;
-    disposePanels(); unsetChoices.clear(); syncSpec = null; syncImages = null; refreshPrices = null; contextInput = windowNote = outputNote = null;
+    disposePanels(); unsetChoices.clear(); syncKey = null; syncSpec = null; syncImages = null; refreshPrices = null; contextInput = windowNote = outputNote = null;
     errors.clear(); form.replaceChildren();
     const identityCard = ui.sheet({ title: S.basic }); identityCard.el.classList.add('connection-identity'); form.append(identityCard.el);
     const basic = identityCard.body;
@@ -422,7 +442,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         saveConnection: () => save(saveButton ?? host),
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
-          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, entry: editing.entry, panel: context.panelId, method, args }, opts);
+          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, ...draftBody(), panel: context.panelId, method, args }, opts);
           if (before === JSON.stringify(editing.entry) && JSON.stringify(reply.entry) !== before) {
             if (reply.entry.spec) Object.assign(spec, reply.entry.spec);
             editing.entry = { ...reply.entry, spec }; syncSpec?.(); change();
@@ -445,7 +465,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       first.el.focus(); problem(first.el, first.message); return false;
     }
     saving = true;
-    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...keyBody() }, opts);
     try {
       let result: Detail;
       try { result = await send(); } catch (error) {

@@ -225,7 +225,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const used = new Set(state.providers.map(item => item.name.toLowerCase()));
     const base = ((validateProviderName(source.name) ? 'Connection' : source.name) + '-Copy').slice(0, 56); let candidate = base; let number = 2;
     while (used.has(candidate.toLowerCase())) candidate = `${base}-${number++}`;
-    newDraft = { original: null, copyFrom: { name: source.name, revision: source.revision }, name: candidate, entry: structuredClone(source.entry), secretValue: '', raw: {} };
+    newDraft = { original: null, copyFrom: { name: source.name, revision: source.revision, ...(source.secretConfigured === 'file' ? { keyAddress: source.entry.baseUrl } : {}) }, name: candidate, entry: structuredClone(source.entry), secretValue: '', raw: {} };
     drafts.set(newDraft);
     await select(NEW_DRAFT_ID, true);
   }
