@@ -925,7 +925,10 @@ export class ExtensionManager {
     return { dir: this.dir, platform: process.platform, extensions: this.decorate ? all.map((item) => this.decorate!(item, language)) : all };
   }
 
-  /** 逐包检查 npm 的 latest，保留单包失败，跳过本机链接。 */
+  /**
+   * 逐包检查 npm 的 latest，保留单包失败，跳过本机链接。latest 要求更新的框架时,改列本框架装得了的最新正式版;
+   * 没有比已装的更新的就不列。
+   */
   async updates(language: Language = 'zh'): Promise<ExtensionUpdateResult> {
     const checks = readInstalled(this.dir)
       .filter(({ spec }) => !/^(?:link|file|workspace):/.test(spec))
@@ -936,9 +939,14 @@ export class ExtensionManager {
           const info = await this.packageInfo(name, undefined, language);
           const newer = newerVersion(info.version, installedVersion);
           if (newer === null) throw extensionError((t) => t.versionIncomparable(installedVersion, info.version));
-          return newer ? { update: {
-            name, installedVersion, latestVersion: info.version, problems: info.problems ?? [],
-          } } : {};
+          if (!newer) return {};
+          if (info.history.find((entry) => entry.version === info.version)?.needsFramework) {
+            const usable = info.history
+              .filter((entry) => !entry.problems && !entry.version.includes('-') && newerVersion(entry.version, installedVersion))
+              .reduce<string | null>((best, { version }) => (best === null || newerVersion(version, best) ? version : best), null);
+            return usable ? { update: { name, installedVersion, latestVersion: usable, problems: [] } } : {};
+          }
+          return { update: { name, installedVersion, latestVersion: info.version, problems: info.problems ?? [] } };
         } catch (err) {
           return { error: { name, error: errorText(err, language) } };
         }
@@ -1094,7 +1102,7 @@ export class ExtensionManager {
         const manifest = parseExtensionManifest(doc.versions![version], language);
         return {
           version, date,
-          ...(manifest.ok ? {} : { problems: manifest.reasons }),
+          ...(manifest.ok ? {} : { problems: manifest.reasons, ...(manifest.needsFramework ? { needsFramework: manifest.needsFramework } : {}) }),
           ...(manifest.ok && manifest.warnings.length ? { warnings: manifest.warnings } : {}),
         };
       });

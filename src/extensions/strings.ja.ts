@@ -10,6 +10,8 @@ export const text: Partial<typeof en> = {
   apiTooOld: (kind, api, expected) => `拡張機能は ${kind} 契約 v${api} 向けですが、このフレームワークの ${kind} 契約は v${expected} です。拡張機能の更新が必要です。`,
   previousContract: (kind, api, expected, url) => `拡張機能は ${kind} 契約 v${api} 向けで、このフレームワークは v${expected} です。移行用の互換層で読み込んでいますが、Cortico の次のメジャーバージョンから読み込まれなくなります。作者が ${url} に沿って更新・公開したら、新しいバージョンに更新してください。`,
   apiTooNew: (kind, api, expected) => `拡張機能は ${kind} 契約 v${api} を必要としますが、このフレームワークの ${kind} 契約は v${expected} までです。フレームワークの更新が必要です。`,
+  frameworkTooOld: (needed, have) => `拡張機能は Cortico ${needed} 以降を必要としますが、実行中は ${have} です。`,
+  frameworkRangeBad: (got) => `engines.cortico は ">=0.3.0" の形で書きます。現在は ${got} なので無視しました。`,
   clientPath: (got) => `cortico.webUiClient はパッケージ内の相対パスにしてください(.. を含まず、/ で始めず、区切りは / のみ)。現在の値は ${got} です。`,
   clientNotJs: "cortico.webUiClient はビルド済みの .js / .mjs を指す必要があります。ブラウザーは TypeScript を実行しません。",
   styleWithoutClient: "cortico.webUiStyle は webUiClient と一緒に指定してください。スタイルはパネルの bundle と一緒に注入されます。",

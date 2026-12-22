@@ -4,12 +4,14 @@
  * previous-contract.ts 过渡)。
  * webUiClient 和 webUiStyle 是预构建产物的包内相对路径；服务端分配 URL。
  * 包必须使用 type=module，使扩展与框架通过同一 ESM 解析方式共享模块实例。
+ * engines.cortico 写最低框架版本(`>=x.y.z`),本框架更旧时解析不通过。
  * 扩展市场读的 tags、locales、screenshots 这里只校验形状,不合格给 warning;合格的 locales 还给本机包的显示名用。
  */
 
 import type { Language } from '../core/language.ts';
 import { text } from './strings.ts';
 import { isPreviousContract, renamePreviousManifestFields, UPGRADING_URL } from './previous-contract.ts';
+import { frameworkVersion, isOlderFramework, minimumFramework } from '../framework-version.ts';
 
 export type ExtensionKind = 'world' | 'provider' | 'bot';
 export const EXTENSION_KINDS: readonly ExtensionKind[] = ['world', 'provider', 'bot'];
@@ -78,7 +80,11 @@ export interface ExtensionPackageJson {
 
 export type ExtensionManifestResult =
   | { ok: true; manifest: ExtensionManifest; warnings: string[] }
-  | { ok: false; reasons: string[]; warnings: string[] };
+  | {
+      ok: false; reasons: string[]; warnings: string[];
+      /** 本框架比 engines.cortico 要求的旧时,要求的版本。 */
+      needsFramework?: string;
+    };
 
 /** 包内相对路径仅使用 /；拒绝绝对路径、盘符、.. 段和开头的分隔符。 */
 export function isSafeRelativeFile(p: unknown): p is string {
@@ -103,8 +109,10 @@ function isLocales(v: unknown): boolean {
     && Object.entries(entry).every(([key, value]) => (key === 'displayName' || key === 'description') && typeof value === 'string'));
 }
 
-/** reasons 与 warnings 按 `language` 给。 */
-export function parseExtensionManifest(pkg: ExtensionPackageJson, language: Language = 'zh'): ExtensionManifestResult {
+/** reasons 与 warnings 按 `language` 给。`framework` 是本框架的版本,为 null 时不核对 engines.cortico。 */
+export function parseExtensionManifest(
+  pkg: ExtensionPackageJson, language: Language = 'zh', framework: string | null = frameworkVersion(),
+): ExtensionManifestResult {
   const t = text(language);
   const reasons: string[] = [];
   const warnings: string[] = [];
@@ -131,6 +139,12 @@ export function parseExtensionManifest(pkg: ExtensionPackageJson, language: Lang
   if (!kindOk) {
     reasons.push(t.kindBad(EXTENSION_KINDS.map((k) => `"${k}"`), JSON.stringify(kind)));
   }
+
+  const range = pkg.engines?.[FRAMEWORK_SPECIFIER];
+  const minimum = minimumFramework(range);
+  if (range !== undefined && minimum === null) warnings.push(t.frameworkRangeBad(JSON.stringify(range)));
+  const needsFramework = minimum !== null && framework !== null && isOlderFramework(framework, minimum) ? minimum : undefined;
+  if (needsFramework) reasons.push(t.frameworkTooOld(needsFramework, framework!));
 
   const api = m.api;
   // kind 认不出时不比版本:每一类的契约版本各走各的,不知道是哪一类就没有可比的数。
@@ -178,7 +192,7 @@ export function parseExtensionManifest(pkg: ExtensionPackageJson, language: Lang
     }
   }
 
-  if (reasons.length) return { ok: false, reasons, warnings };
+  if (reasons.length) return { ok: false, reasons, warnings, ...(needsFramework ? { needsFramework } : {}) };
   return {
     ok: true,
     warnings,

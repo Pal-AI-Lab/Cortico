@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
+<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/framework-version.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
 
 # 扩展
 
@@ -81,7 +81,7 @@ World 卸载成功后从本进程的装配里撤下,配置组、配置候选值�
 更新会向 `extensions/` 执行 `pnpm add`，重启进程后加载新版，不需要先卸载。
 详情的历史版本可安装 registry 中仍存在的任一版本，经 check 后 `pnpm add name@version`，重启后生效；配置与 Memory 不随包回退。
 包文档里每个历史版本按自己的 manifest 判断契约兼容(`history[].problems`),不兼容的版本不能装,原因写在那一行。
-契约不兼容的新版不能更新。
+契约不兼容的新版不能更新;要求更新的框架的新版见「写一个 World 扩展」的 `engines.cortico`。
 `link:` 本机扩展不查 npm；registry 查询失败的包显示错误，不算已是最新。连接失败和读正文时断线的错误里都带出错的主机和底层错误码
 (例如证书不符时的 `ERR_TLS_CERT_ALTNAME_INVALID`)。
 搜索、详情和检查更新用安装时的 registry:在 `extensions/` 里跑 `pnpm config get registry`,
@@ -194,6 +194,11 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
 npm 市场里还没装的包都是默认头像。bot 包的 png 图标
 在 `pnpm start --new` 新建部署时复制成部署的 `avatar.png`,之后头像以部署里的那份为准。路径不合格时给出
 warning 并忽略。
+
+`engines.cortico` 可选,写最低框架版本,只认 `">=0.3.0"` 这一种写法,别的写法给出 warning 并忽略。本框架更旧时:安装前的检查拦下,
+已装的不加载,历史版本里那一行不能装,三处都写明要求的版本和现在的版本;检查更新改列本框架装得了的最新正式版,没有就不提示。
+预发布版按它的正式版号算,`0.3.0-beta.1` 满足 `>=0.3.0`。Cortico v0.2.22 及更早不认这个字段,照常提示更新。
+`check:extension` 用检出的框架版本核对。
 
 以下字段可选,加载扩展不读它们:
 
