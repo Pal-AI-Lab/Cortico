@@ -25,6 +25,7 @@ function phone() {
   const seen: { phases: RunPhase[]; settled: Array<[number[], string]>; output: string[]; starts: number; stops: number } =
     { phases: [], settled: [], output: [], starts: 0, stops: 0 };
   let host: WorldHost | null = null;
+  let given: WorldContext<PhoneSection> | null = null;
   let extraTool = false;
   let release: (() => void) | null = null;
   const definition: WorldDefinition<PhoneSection> = {
@@ -32,7 +33,7 @@ function phone() {
     defaults: () => ({ enabled: false, greeting: 'hi' }),
     configOptions: (kind) => (kind === 'phone.voice' ? [{ value: 'a', label: '甲' }] : []),
     describe: { tools: [], events: [] },
-    create: (ctx: WorldContext<PhoneSection>): World => ({
+    create: (ctx: WorldContext<PhoneSection>): World => (given = ctx, {
       id: 'phone',
       envPromptVars: () => ({ 'phone.place': '客厅' }),
       tools: () => [
@@ -55,13 +56,14 @@ function phone() {
       outputTap: (): OutputTap => ({ silent: true, onEvent: (event) => { seen.output.push(event.type); } }),
       onRunPhase: (phase) => { seen.phases.push(phase); },
       onEventsSettled: (events, outcome) => { seen.settled.push([events.map((event) => event.cursor), outcome]); },
-      start: async (given) => { host = given; seen.starts++; },
+      start: async (lent) => { host = lent; seen.starts++; },
       stop: async () => { host = null; seen.stops++; },
     }),
   };
   return {
     definition: definition as unknown as WorldDefinition<WorldSection>, seen,
     get host() { return host!; },
+    get ctx() { return given!; },
     release: () => release?.(),
     addTool: () => { extraTool = true; },
   };
@@ -252,9 +254,15 @@ describe('Cortico Link', () => {
     Object.assign(app.core.config, { language: 'ja', displayName: '改名了' });
     expect((await call(app, 'phone_echo', { word: '1' }) as ToolOutcome).text).toBe('yo 1 ');
     expect(world.host.language!()).toBe('ja');
+    // 经接口改的和暂停当场就到,不等每秒一次的比对
+    const startedAt = Date.now();
+    await post(`${local}/api/config`, { group: 'core', values: { displayName: '又改名了' } });
+    await post(`${local}/api/run/pause`);
+    await vi.waitFor(() => expect([world.host.paused!(), world.ctx.botName]).toEqual([true, '又改名了']), { interval: 10 });
+    expect(Date.now() - startedAt).toBeLessThan(500);
     const { url, headers } = world.host.coreApi!()!;
     expect(url).toBe(remote);
-    expect(await (await fetch(`${url}/api/status`, { headers })).json()).toMatchObject({ displayName: '改名了' });
+    expect(await (await fetch(`${url}/api/status`, { headers })).json()).toMatchObject({ displayName: '又改名了' });
     world.addTool();
     await world.host.refreshPrefix!();
     expect(instanceOf(app).tools().map((tool) => tool.name)).toContain('phone_extra');

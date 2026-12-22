@@ -165,7 +165,7 @@ async function main(): Promise<void> {
   // 查询失败不提示，与 WebUI 字标下的更新提示一致。
   let summaryPrinted = false;
   let releaseNotice: string | null = null;
-  void checkFrameworkRelease().then(({ currentVersion, update }) => {
+  if (process.env.CORTICO_RELEASE_CHECK !== '0') void checkFrameworkRelease().then(({ currentVersion, update }) => {
     if (!update) return;
     const line = `  ⚠ Cortico ${update.version} 已发布，本地是 ${currentVersion}:${update.url}`;
     if (summaryPrinted) console.log(line);

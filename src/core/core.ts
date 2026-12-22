@@ -623,6 +623,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
       llmStalls: async (withinMs) => this.loop.llmStalls(withinMs),
       refreshPrefix: async () => { if (lease.active && this.started) await this.loop.reloadSystemPrefix(); },
       language: () => resolveLanguage(this.loaded.config.language),
+      paused: () => this.bus.isPaused(),
       coreApi: () => this.api?.() ?? null,
       // 每次访问重新检查 Persona 开关，关闭后 getter 立即返回 undefined。
       get cognition(): CognitionHost | undefined {

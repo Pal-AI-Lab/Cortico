@@ -172,9 +172,10 @@ export interface LinkFacts {
   model: string | { error: string };
   contextWindow: number | null;
   accepts: Record<string, boolean>;
-  /** Bot 的显示名与部署配置的语言。 */
+  /** Bot 的显示名、部署配置的语言、事件投递是否暂停着。 */
   botName: string;
   language: Language;
+  paused: boolean;
 }
 
 /** 启动或重连时交给本体的现状。 */

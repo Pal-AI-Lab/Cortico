@@ -797,6 +797,8 @@ export interface WorldHost {
   refreshPrefix?(): Promise<void>;
   /** 部署配置的语言,每次现读:给模型看的文字和没有请求语言时给人看的文字按它选。 */
   language?(): Language;
+  /** 事件投递暂停着。 */
+  paused?(): boolean;
   /**
    * 这个 Core 的 HTTP 接口(docs/webui.md 的公开范围)在 World 所在的机器上怎么打开,每次请求都带上 `headers`。自己画管理界面的
    * World 用它;WebUI 没开时为 null。

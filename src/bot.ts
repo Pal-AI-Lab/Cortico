@@ -958,6 +958,7 @@ export function createBot<C extends CoreConfig>(
     },
     onWorldFailed: (failure) => assembly.failed(failure),
   });
+  core.bus.onPauseChanged = () => link.sync();
   undeclared.tools('persona', definition.describe?.tools, parts.persona.ownToolNames?.() ?? []);
 
   // 运行中读取失败的事件从主循环建前缀时发出,钩子的异常不能穿过主循环
@@ -1122,7 +1123,9 @@ export function createBot<C extends CoreConfig>(
           if (!group) return botText(language).config.unknownGroup(groupId);
           const root = cfg as unknown as Record<string, unknown>;
           for (const [path, v] of Object.entries(values)) setConfigPath(root, path, v);
-          return botText(language).config.updated(group.schema.title, persistConfig(loaded, values));
+          const written = persistConfig(loaded, values);
+          link.sync();
+          return botText(language).config.updated(group.schema.title, written);
         },
 
         options: async (kind, language) => {

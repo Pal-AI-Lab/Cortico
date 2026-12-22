@@ -370,6 +370,9 @@ export class LinkHost {
 
   worldOf(id: string): LinkedWorld | undefined { return this.entries.get(id)?.world; }
 
+  /** 配置或暂停状态刚变:当场告诉连着的本体,不等下一次比对。 */
+  sync(): void { for (const { world } of this.entries.values()) world.sync(); }
+
   /** 关机流程开始时调:之后停 World 只断开别处的本体,不让它们停。 */
   part(): void { for (const { world } of this.entries.values()) world.part(); }
 

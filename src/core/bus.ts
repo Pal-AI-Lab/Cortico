@@ -161,9 +161,14 @@ export class WakeBus {
   }
 
   /** 人工暂停/继续(WebUI);继续时积压一次性投递 */
+  /** 暂停或继续时调用。 */
+  onPauseChanged: (() => void) | null = null;
+
   setPaused(v: boolean): void {
-    if (v !== this.paused) this.log.emit('info', v ? '总线已暂停:事件照常落库,不投递' : '总线继续', { event: v ? 'paused' : 'resumed', data: { queued: this.queue.length } });
+    const changed = v !== this.paused;
+    if (changed) this.log.emit('info', v ? '总线已暂停:事件照常落库,不投递' : '总线继续', { event: v ? 'paused' : 'resumed', data: { queued: this.queue.length } });
     this.paused = v;
+    if (changed) this.onPauseChanged?.();
     if (!this.paused && (this.ready || this.queue.length > 0)) {
       this.deliver(this.bypassGateOnce);
     }

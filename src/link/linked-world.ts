@@ -23,7 +23,7 @@ import {
 } from './protocol.ts';
 import { linkText } from './strings.ts';
 
-/** 连着的时候多久比对一次配置、密钥、模型事实,变了就发。 */
+/** 连着的时候多久比对一次配置、密钥、模型事实,变了就发;经 `sync()` 知道变了的当场发。 */
 const LIVE_SAMPLE_MS = 1000;
 /** 延迟事件渲染等本体的期限,短于主循环等它的 3 秒。 */
 const RENDER_TIMEOUT_MS = 2500;
@@ -555,12 +555,15 @@ export class LinkedWorld {
     } catch (err) {
       model = { error: errorText(err) };
     }
-    return { model, contextWindow, accepts, botName: this.options.botName(), language: this.options.language() };
+    return { model, contextWindow, accepts, botName: this.options.botName(), language: this.options.language(), paused: host.paused?.() ?? false };
   }
 
   private remember(live: Partial<LinkLive>): void {
     for (const [key, value] of Object.entries(live)) this.last[key as keyof LinkLive] = JSON.stringify(value);
   }
+
+  /** Core 那边刚改了配置或状态:现在就比对一次。 */
+  sync(): void { this.pushLive(); }
 
   /** 配置、密钥、模型事实、可选能力变了的发给本体;World 没挂着时只有前两样。 */
   private pushLive(): void {

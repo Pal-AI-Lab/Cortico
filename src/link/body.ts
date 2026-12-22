@@ -161,7 +161,7 @@ class BodyRuntime implements LinkBody {
   /** 配置段的活对象:World 拿着它的引用,更新都就地改。 */
   private readonly cfg: Plain;
   private secrets: Record<string, string> = {};
-  private facts: LinkFacts = { model: { error: '还不知道当前模型' }, contextWindow: null, accepts: {}, botName: '', language: 'zh' };
+  private facts: LinkFacts = { model: { error: '还不知道当前模型' }, contextWindow: null, accepts: {}, botName: '', language: 'zh', paused: false };
   private api: LinkWelcome['api'];
   private cognition = false;
   private readonly dirs: LinkDirs;
@@ -746,6 +746,7 @@ class BodyRuntime implements LinkBody {
         await this.request('refresh', { tools });
       },
       language: () => this.facts.language,
+      paused: () => this.facts.paused,
       coreApi: () => {
         const { coreUrl, token } = this.options;
         if (coreUrl) return { url: coreUrl(), headers: token ? { authorization: `Bearer ${token}` } : {} };
