@@ -473,46 +473,19 @@ describe('上下文占用 · 纯计算', () => {
     expect(looser.maxTokens).toBe(1000);
   });
 
-  it('标准 Item 的分类使用运行时估算，包含加密推理并完整移除历史 reasoning Item',async()=>{
+  it('标准 Item 的分类使用运行时估算，包含加密推理',async()=>{
     const entries=[message('system','prefix'),record({type:'reasoning',id:'r',summary:[],encrypted_content:'opaque'.repeat(100),content:[{type:'reasoning_text',text:'think'}]}),functionCall('c','inspect','{}'),functionResult('c','done')];
-    const input={messages:entries,toolSchemas:[],status:{context:{keepPastThinking:true}}};
+    const input={messages:entries,toolSchemas:[],status:{context:{}}};
     expect(cx.computeCtx(input).total).toBe(estimateMessagesTokens(entries));
-    input.status.context.keepPastThinking=false;
-    expect(cx.computeCtx(input).total).toBe(estimateMessagesTokens(entries.filter(entry=>entry.item.type!=='reasoning')));
-    expect(cx.computeCtx(input).strippedThinking).toBe(estimateMessagesTokens([entries[1]]));
   });
 
-  it('computeCtx:丢弃历史思维链时按丢弃后算,并报出省下的量', () => {
-    const messages = records([
-      { role: 'system', content: 'sys' },
-      { role: 'assistant', content: '', reasoning_content: '很长的一段思考' },
-      { role: 'assistant', content: '', reasoning_content: '最近这轮' },
-    ]);
-    const dropped = cx.computeCtx({
-      messages,
-      toolSchemas: [],
-      status: { context: { keepPastThinking: false } },
-    });
-    expect(dropped.cats.find((c: Any) => c.key === 'reasoning').tok).toBe(0);
-    expect(dropped.keepOn).toBe(false);
-    expect(dropped.strippedThinking).toBe(estimateMessagesTokens(messages.filter(entry => entry.item.type === 'reasoning')));
-
-    // 保留是缺省:占用里照常计思维链,省下的量为 0
-    const kept = cx.computeCtx({ messages, toolSchemas: [], status: { context: {} } });
-    expect(kept.cats.find((c: Any) => c.key === 'reasoning').tok).toBe(
-      estimateMessagesTokens(messages.filter(entry => entry.item.type === 'reasoning')),
-    );
-    expect(kept.keepOn).toBe(true);
-    expect(kept.strippedThinking).toBe(0);
-  });
-
-  it('fork 继承的合成开头保留推理，空系统 Item 的结构开销仍计入上下文', () => {
+  it('fork 继承的合成开头连同推理计入开头一类，空系统 Item 的结构开销仍计入上下文', () => {
     const reasoning = responseTimelineFixture().entries[4];
     const synthetic = { ...reasoning, context: { ...reasoning.context, head: true as const } };
     const session = [message('system', ''), synthetic, reasoning];
-    const result = cx.computeCtx({ messages: session, toolSchemas: [], status: { context: { keepPastThinking: false } } });
-    expect(result.total).toBe(estimateMessagesTokens(session.slice(0, 2)));
-    expect(result.strippedThinking).toBe(estimateMessagesTokens([reasoning]));
+    const result = cx.computeCtx({ messages: session, toolSchemas: [], status: { context: {} } });
+    expect(result.total).toBe(estimateMessagesTokens(session));
+    expect(result.cats.find((cat: Any) => cat.key === 'reasoning').tok).toBe(estimateMessagesTokens([reasoning]));
     expect(result.cats.find((cat: Any) => cat.key === 'head').tok).toBe(estimateMessagesTokens([synthetic]));
   });
 });

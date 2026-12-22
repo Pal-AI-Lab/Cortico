@@ -1267,10 +1267,6 @@ export interface CoreConfig {
   cancelRetryWaitOnProviderSwitch: boolean;
   /** provider 配置格式版本，保存配置时写入。 */
   providerSchemaVersion?: number;
-  context: {
-    /** 是否在请求中保留 provider 支持回传的历史推理内容；不改变已保存的 session。 */
-    keepPastThinking: boolean;
-  };
   batching: {
     /** debounce 批距末次事件到达的等待时间。 */
     quietGapMs: number;

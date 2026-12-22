@@ -2,7 +2,7 @@ import { messages as legacyMessages } from './fixture-protocol.ts';
 import { FixtureHandoffResult as ContextHandoffResult } from './fixture-protocol.ts';
 /**
  * 合成开头在请求的 system 前缀之后插入，不写入持久 session，每次请求向 Persona 现取。
- * Core 丢弃 system 项、补齐工具配对;dropPastThinking 保留 head 项;Responses 仅回传来源兼容的
+ * Core 丢弃 system 项、补齐工具配对;Responses 仅回传来源兼容的
  * encrypted_content，不回传明文推理或内部 head 标记。
  */
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,6 @@ import { JsonlEventStore } from '../../src/core/event-store.ts';
 import { CoreState } from '../../src/core/state.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import { estimateMessagesTokens } from './fixture-util.ts';
-import { dropPastThinking } from '../../src/providers/transport/history.ts';
 import { responsesInput } from '../../src/providers/transport/responses-input.ts';
 import { record, type Item } from '../../src/protocol/open-responses/context.ts';
 import { records } from './fixture-protocol.ts';
@@ -285,25 +284,16 @@ describe("合成开头:不同传输的请求内容", () => {
     { role: 'assistant', content: '新回复', reasoning_content: '新思维链' },
   ];
 
-  it('dropPastThinking 豁免 head 标记的消息', () => {
-    const out = dropPastThinking(history);
-    expect(out[2].reasoning_content).toBe(HEAD_THINKING);
-    expect(out[4].reasoning_content).toBe('');
-    expect(out[6].reasoning_content).toBe('');
-  });
-
   it('Responses 传输:明文思维链没有线上形态,开头与否都不出线;标记字段不出线', () => {
     const context = records(history);
     const request = { model: 'm', input: [] as never[] };
-    for (const keep of [true, false]) {
-      const { input, instructions } = responsesInput(request, { context }, { keepThinking: () => keep });
-      expect(instructions).toBe('sys');
-      expect(input.some((item) => item.type === 'reasoning')).toBe(false);
-      for (const item of input) expect('head' in item).toBe(false);
-    }
+    const { input, instructions } = responsesInput(request, { context });
+    expect(instructions).toBe('sys');
+    expect(input.some((item) => item.type === 'reasoning')).toBe(false);
+    for (const item of input) expect('head' in item).toBe(false);
   });
 
-  it('Responses 传输:签名载荷按 origin 回灌;开头豁免 keepThinking,其余按开关', () => {
+  it('Responses 传输:签名载荷按 origin 回灌', () => {
     const origin = { instance: 'i', module: 'openai-responses-compat', model: 'm', compatibilityDomain: 'd' };
     const reasoning = (id: string, meta: Record<string, unknown>) =>
       record({ type: 'reasoning', id, summary: [], content: [], encrypted_content: 'sig-' + id } as never, { origin, ...meta } as never);
@@ -313,8 +303,6 @@ describe("合成开头:不同传输的请求内容", () => {
       reasoning('foreign', { origin: { ...origin, model: 'other' } }),
     ];
     const request = { model: 'm', input: [] as never[] };
-    const ids = (keep: boolean) => responsesInput(request, { context, origin }, { keepThinking: () => keep }).input.map((item) => item.id);
-    expect(ids(true)).toEqual(['first', 'later']);
-    expect(ids(false)).toEqual(['first']);
+    expect(responsesInput(request, { context, origin }).input.map((item) => item.id)).toEqual(['first', 'later']);
   });
 });

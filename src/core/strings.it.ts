@@ -24,10 +24,6 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     suffix: 'elementi',
     description: 'Consegna quando eventi esterni e candidati raggiungono questo numero; gli elementi a rendering differito e piggyback non contano.',
   },
-  keepPastThinking: {
-    title: 'Conserva ragionamento passato',
-    description: 'Consente al provider di reinviare il ragionamento passato compatibile. Se disattivato, le richieste lo omettono. Le sessioni salvate non cambiano.',
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: "Termina l'attesa del nuovo tentativo al cambio di provider",
     description: "Se attivato, cambiare il provider attivo termina l'attesa di una richiesta al modello in attesa di un nuovo tentativo, e il batch ripete la richiesta tramite il nuovo provider. Una richiesta in fase di generazione non viene toccata.",

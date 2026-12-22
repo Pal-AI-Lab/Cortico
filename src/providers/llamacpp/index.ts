@@ -93,7 +93,6 @@ export default {
         apiKey,
         log: host.log,
         media,
-        keepThinking: host.keepThinking,
       }), { media, contextOverflow: isContextOverflow, log: host.log }),
       handlesRefusedAttachments: true,
     };

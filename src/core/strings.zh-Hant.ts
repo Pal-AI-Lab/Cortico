@@ -24,10 +24,6 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     suffix: '條',
     description: '外部事件和候選達到此數量時立即投遞；不計延遲算繪項目和 piggyback 項目。',
   },
-  keepPastThinking: {
-    title: '保留歷史思維鏈',
-    description: '啟用後，provider 可回傳相容的歷史推理；關閉後請求不含歷史推理。已儲存的 session 不變。',
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: '切換供應商時結束重試等待',
     description: '啟用後，更換目前供應商時，正在等待重試的模型請求不再等待，由這一批改用新供應商重新請求；正在生成的請求不受影響。',

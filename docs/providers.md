@@ -100,12 +100,11 @@ WebUI 保存的 `secret` 遵循环境变量名格式 `[A-Za-z_][A-Za-z0-9_]*`。
 `POST <baseUrl>/responses`,每次请求重放完整上下文。整条响应为 `completed` 时,没带 `status` 的
 `function_call` 项补成 `completed`;响应未完成时原样交给 Core,Core 不执行这些调用。历史推理按
 `options.reasoningReplay` 回传:
-`encrypted`(默认)只回 `encrypted_content`,且只回来源实例、模块、兼容域与模型均匹配的项,受
-`keepPastThinking` 控制;`plaintext` 把推理文字以 `reasoning_text` 回传、不带签名块(没有文字只有签名块的项按 `encrypted` 的来源规则),最后一条 user 消息之后的
-那一轮不受 `keepPastThinking` 约束,没有记录来源的工具调用前补一项合成推理(`options.sendSyntheticReasoning`
+`encrypted`(默认)只回 `encrypted_content`,且只回来源实例、模块、兼容域与模型均匹配的项;`plaintext` 把推理文字以 `reasoning_text` 回传、不带签名块(没有文字只有签名块的项按 `encrypted` 的来源规则),没有记录来源的工具调用前补一项合成推理(`options.sendSyntheticReasoning`
 为 false 时不补;探测的明文一侧始终补)。签名块要靠
 `include` 取回,所以只有 `encrypted` 形态的请求带 `include: ['reasoning.encrypted_content']`;
-不认 `include` 的端点因此只在这一形态上会拒收整条请求。项的 `id` 是签发它的服务端的资源 id:来源实例、
+不认 `include` 的端点因此只在这一形态上会拒收整条请求。端点哪种推理都不收回时,用 `encrypted` 并把
+`options.extraBody` 写成 `{ "include": [] }`:拿不到签名块,之后的请求就不带推理。项的 `id` 是签发它的服务端的资源 id:来源实例、
 模块或兼容域与本次请求不同的 message、function_call、function_call_output 出线时不带 `id`,
 `call_id` 照带;同一来源和没有记录来源的项(Core 合成的 `msg_` / `fc_` / `fco_`)保留 `id`。function_call 的 `name`
 是模型写出的字符串，其中 `[a-zA-Z0-9_.-]` 以外的字符出线时换成 `_`(端点遇到一个不收的字符就拒收整条请求);
@@ -127,8 +126,7 @@ session 记录不改，调用执行没有仍由回执说明。模块的 `detect`
 ## 内建 llamacpp
 
 `POST <baseUrl>/chat/completions`,思维链是模板开关(`chat_template_kwargs.enable_thinking`),
-回执里的 `reasoning_content` 归一成推理项,历史里的随每次请求照原样发回;
-`keepPastThinking` 关时只留合成开头那一条,思维链关时一条不带。两种用法由 `options.runtime` 有无
+回执里的 `reasoning_content` 归一成推理项,历史里的随每次请求照原样发回,思维链关时一条不带。两种用法由 `options.runtime` 有无
 决定:
 
 - **外部**:连接独立运行的 llama-server。通过 `/health` 检查状态、`/props?model=`

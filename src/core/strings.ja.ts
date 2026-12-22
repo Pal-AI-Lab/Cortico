@@ -24,10 +24,6 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     suffix: '件',
     description: '外部イベントと候補がこの件数に達するとすぐに配信します。後から本文を生成する項目と piggyback 項目は数えません。',
   },
-  keepPastThinking: {
-    title: '過去の思考を保持',
-    description: '有効にすると、プロバイダーは互換性のある過去の推論を送り返せます。無効にすると、リクエストに過去の推論を含めません。保存済みのセッションは変わりません。',
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: 'プロバイダー切り替え時にリトライ待機を終了',
     description: '有効にすると、現在のプロバイダーを切り替えたとき、リトライ待機中のモデルリクエストは待機をやめ、そのバッチが新しいプロバイダーで再リクエストします。生成中のリクエストには影響しません。',

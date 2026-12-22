@@ -42,7 +42,7 @@ effort 收任意非空串)、`serviceTiers`、`create(name, entry, host)`。可�
 
 `ProviderHost` 给实例:`stateDir`(`<部署根>/providers/<端点名>/`,归实例独占)、`repoRoot`、
 `resource()`、`currentEntry()`、`secret(name)`(进程环境优先,否则现读 `stateDir/.env`)、
-`readBlob()`、`keepThinking()`、`log`。
+`readBlob()`、`log`;`keepThinking()` 恒为 true,只为已发布的扩展保留。
 
 ## 注册与解析
 

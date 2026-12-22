@@ -1,6 +1,6 @@
 /** Stateless native Responses input: the whole context is replayed on every request. */
 import type { Request } from '../../protocol/open-responses/index.ts';
-import { inputItem, itemText, type ContextRecord } from '../../protocol/open-responses/context.ts';
+import { inputItem, itemText } from '../../protocol/open-responses/context.ts';
 import type { GenerateOptions } from '../../core/generation.ts';
 import { requestContext } from './native-input.ts';
 import { imageBlobs, type CompatMediaOptions } from './history.ts';
@@ -35,8 +35,6 @@ const INVALID_NAME_CHARS = /[^a-zA-Z0-9_.-]/g;
 
 export interface ResponsesInputOptions {
   media?: CompatMediaOptions;
-  /** Whether past reasoning re-enters the context; the first synthetic turn is exempt. */
-  keepThinking?: () => boolean;
   /** Default `encrypted`. */
   reasoningReplay?: ReasoningReplay;
   /** Plaintext replay only; defaults to `SYNTHETIC_REASONING_TEXT`. Endpoints reject an empty one. */
@@ -48,9 +46,9 @@ export interface ResponsesInputOptions {
 /**
  * Encrypted replay: a reasoning item re-enters only with `encrypted_content` and when the recorded
  * instance, module, compatibility domain and model match this request. Plaintext replay: a reasoning
- * item re-enters as `reasoning_text` without its signed block, one with no text only by the encrypted rule; the turn after the last user message is always replayed, earlier
- * turns follow `keepThinking`; unless `sendSyntheticReasoning` is false, a function call without an
- * origin gets a synthetic reasoning item when none already precedes it. System and developer text is joined into instructions.
+ * item re-enters as `reasoning_text` without its signed block, one with no text only by the encrypted
+ * rule; unless `sendSyntheticReasoning` is false, a function call without an origin gets a synthetic
+ * reasoning item when none already precedes it. System and developer text is joined into instructions.
  * An item recorded from another instance, module or compatibility domain goes out without its
  * optional `id`, since another server rejects ids it did not issue; `call_id` stays, and items
  * without a recorded origin keep theirs.
@@ -66,9 +64,7 @@ export function responsesInput(
   const input: Item[] = [];
   const systems = request.instructions ? [request.instructions] : [];
   const plaintext = opts.reasoningReplay === 'plaintext';
-  const entries = requestContext(request, options);
-  const roundStart = plaintext ? lastUserMessage(entries) : -1;
-  entries.forEach((entry, index) => {
+  for (const entry of requestContext(request, options)) {
     const item = entry.item;
     const owner = entry.context.origin;
     const current = options.origin;
@@ -77,22 +73,20 @@ export function responsesInput(
     if (item.type === 'reasoning') {
       if (plaintext) {
         const text = itemText(item);
-        if (!entry.context.head && index < roundStart && opts.keepThinking?.() === false) return;
         const wire = inputItem(entry) as Item;
         if (text) {
           wire.content = [{ type: 'reasoning_text', text }];
           delete wire.encrypted_content;
-        } else if (!item.encrypted_content || !sameService || owner?.model !== request.model) return;
+        } else if (!item.encrypted_content || !sameService || owner?.model !== request.model) continue;
         input.push(wire);
-        return;
+        continue;
       }
-      if (!item.encrypted_content) return;
-      if (!entry.context.head && opts.keepThinking?.() === false) return;
-      if (!sameService || owner?.model !== request.model) return;
+      if (!item.encrypted_content) continue;
+      if (!sameService || owner?.model !== request.model) continue;
     }
     if (item.type === 'message' && (item.role === 'system' || item.role === 'developer')) {
       systems.push(typeof item.content === 'string' ? item.content : item.content.map(part => 'text' in part ? part.text : '').join(''));
-      return;
+      continue;
     }
     if (plaintext && opts.sendSyntheticReasoning !== false && item.type === 'function_call' && !entry.context.origin && input.at(-1)?.type !== 'reasoning')
       input.push({
@@ -114,15 +108,6 @@ export function responsesInput(
       wire[field] = parts;
     }
     input.push(wire);
-  });
-  return { input, instructions: systems.length ? systems.join('\n') : undefined };
-}
-
-/** Index of the last user message, -1 when there is none. */
-function lastUserMessage(entries: readonly ContextRecord[]): number {
-  for (let index = entries.length - 1; index >= 0; index--) {
-    const item = entries[index].item;
-    if (item.type === 'message' && item.role === 'user') return index;
   }
-  return -1;
+  return { input, instructions: systems.length ? systems.join('\n') : undefined };
 }

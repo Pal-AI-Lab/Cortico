@@ -24,10 +24,6 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     suffix: 'Einträge',
     description: 'Ausliefern, sobald externe Ereignisse und Kandidaten diese Anzahl erreichen; verzögert gerenderte und piggyback-Einträge zählen nicht.',
   },
-  keepPastThinking: {
-    title: 'Früheren Denkprozess behalten',
-    description: 'Erlaubt dem Anbieter, kompatiblen früheren Denkprozess erneut zu senden. Ist die Option deaktiviert, enthalten Anfragen keinen früheren Denkprozess. Gespeicherte Sessions bleiben unverändert.',
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: 'Wartezeit vor erneutem Versuch beim Anbieterwechsel beenden',
     description: 'Ist die Option aktiviert, beendet ein Wechsel des aktiven Anbieters die Wartezeit einer Modellanfrage, die auf einen erneuten Versuch wartet; der Batch fragt über den neuen Anbieter erneut an. Eine Anfrage, die gerade generiert, bleibt unberührt.',
