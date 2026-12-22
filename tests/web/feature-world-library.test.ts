@@ -109,6 +109,8 @@ function stub(over: Any = {}) {
       over.onUninstall?.(JSON.parse(init.body));
       body = { ok: true, result: '已卸载 x。' };
     }
+    else if (u === '/api/link') body = { enabled: true, port: 1, listening: true, addresses: [], pairing: false, hubs: [], worlds: over.linked ?? [] };
+    else if (u.startsWith('/api/link/worlds/') && u.endsWith('/remove')) { const id = u.split('/')[4]; over.linked = over.linked.filter((world: Any) => world.id !== id); over.worlds = over.worlds.filter((world: Any) => world.id !== id); body = { ok: true }; }
     else if (u === '/api/run/lifecycle')
       body = LIFE;
     else if (u === '/api/run/restart')
@@ -1245,6 +1247,61 @@ describe('World library and catalog', () => {
     $('[data-slot="power"]', row).click(); await flush();
     expect($('.modal')).toBeNull();
     expect(calls.some((call: Any) => call.url === '/api/worlds/activation')).toBe(false);
+  });
+  describe('a World on another device', () => {
+    const CAPS = { worlds: true, extensions: true, worldActivation: true, worldVisibility: true, link: true };
+    const linked = (connected: boolean, id = 'pocket') => ({ id, package: { name: 'found-mod', version: '3.0.0' }, connected, hub: { id: 'h1', app: 'App', device: '小米 17' } });
+    const world = (id: string) => ({ id, label: id, status: 'active', visible: true });
+    const rowOf = (root: Any, id: string) => $(`.world-blade[data-world="${id}"]`, root);
+    const openMine = async (over: Any) => {
+      // The extension list calls a World without a package on this computer built in.
+      const builtin = { name: 'builtin:world:pocket', spec: 'builtin', version: '1.0.0', kind: 'world', webUiClient: false, loaded: true, worldId: 'pocket', label: 'pocket', state: 'loaded', builtin: true, enabled: true };
+      over.list ??= { dir: '', extensions: [builtin] };
+      const page = await openWorlds(over, CAPS);
+      page.ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+      return page;
+    };
+    it('can be switched like an extension, and is uninstalled on its device while that one is connected', async () => {
+      const { root } = await openMine({ worlds: [world('pocket')], linked: [linked(true)] });
+      const row = rowOf(root, 'pocket');
+      expect(row.textContent).toContain('在「小米 17」上 · 在线');
+      expect($('[data-slot="power"]', row).getAttribute('aria-disabled')).toBeNull();
+      expect($('.iobtn-remove', row).getAttribute('aria-disabled')).toBe('true');
+      expect($('.iobtn-remove', row).title).toContain('小米 17');
+      expect($('.world-avatar img', row.parentElement).getAttribute('src')).toContain('/api/link/worlds/pocket/icon');
+    });
+    it('says its actions wait for the device, and can be taken off while the device is away', async () => {
+      const { root } = await openMine({ worlds: [world('pocket'), world('other')], linked: [linked(false)] });
+      expect(rowOf(root, 'pocket').textContent).toContain('等「小米 17」连上');
+      $('.iobtn-remove', rowOf(root, 'pocket')).click(); await flush();
+      expect(calls.some((call: Any) => call.url.endsWith('/remove'))).toBe(false);
+      answer(true); await flush(100);
+      expect(calls.some((call: Any) => call.method === 'POST' && call.url === '/api/link/worlds/pocket/remove')).toBe(true);
+      expect($$('.world-blade', root).map((row: Any) => row.dataset.key)).toEqual(['world:other']);
+    });
+    it('shows up when a device brings it in while the page is open', async () => {
+      vi.useFakeTimers();
+      try {
+        const over: Any = { worlds: [world('other')], linked: [], list: { dir: '', extensions: [] } };
+        const { root } = await openMine(over);
+        expect(rowOf(root, 'pocket')).toBeNull();
+        over.worlds = [world('other'), world('pocket')]; over.linked = [linked(true)];
+        await vi.advanceTimersByTimeAsync(3000); await flush(100);
+        expect(rowOf(root, 'pocket').textContent).toContain('小米 17');
+      } finally { vi.useRealTimers(); }
+    });
+    it('is marked in the market, with nothing to install, update or switch versions with', async () => {
+      const { root } = await openWorlds({ worlds: [world('pocket')], linked: [linked(true)] }, CAPS);
+      const card = cardOf(root, 'found-mod');
+      expect(card.textContent).toContain('装在「小米 17」');
+      expect($('.extension-get', card)).toBeNull();
+      card.click(); await flush(100);
+      const detail = $('.extension-detail');
+      expect(detail.textContent).toContain('更新和卸载要在「小米 17」上操作');
+      expect($('.extension-get', detail)).toBeNull();
+      expect($('.extension-history', detail).textContent).toContain('3.1.0');
+      expect($('.extension-version-action', detail)).toBeNull();
+    });
   });
   it('hands the layout this window kept to a deployment that has none, and leaves the old record', async () => {
     const legacy = JSON.stringify({ top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod'] } } });

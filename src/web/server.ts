@@ -1207,6 +1207,7 @@ export class WebApp {
       extensions: !!this.deps.extensions,
       avatar: !!this.deps.botDir,
       auth: this.auth.enabled,
+      link: !!this.deps.link,
     };
   }
 

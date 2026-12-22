@@ -1,15 +1,17 @@
 import { pageIntro } from '../../ui/page.ts';
 import { mountAppearance } from '../appearance/index.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
+import { mountDevices } from './devices.ts';
 import { mountGeneral } from './general.ts';
 import { S } from './strings.ts';
 
 interface SettingSection {
   id: string;
   label: string;
-  description: string;
+  description?: string;
   need?: string;
-  mount(ctx: FeatureContext): void | Promise<void>;
+  /** `shown`:这一分区现在选中着。 */
+  mount(ctx: FeatureContext, shown: () => boolean): void | Promise<void>;
 }
 
 const SECTIONS: readonly SettingSection[] = [
@@ -25,6 +27,12 @@ const SECTIONS: readonly SettingSection[] = [
     description: S.appearanceDesc,
     mount: (ctx) => mountAppearance(ctx, { embedded: true }),
   },
+  {
+    id: 'devices',
+    label: S.devices,
+    need: 'link',
+    mount: mountDevices,
+  },
 ];
 
 export function mountSettings(ctx: FeatureContext): void {
@@ -37,8 +45,10 @@ export function mountSettings(ctx: FeatureContext): void {
   const content = ui.h('div', 'settings-content');
   const visible = SECTIONS.filter((section) => !section.need || ctx.capabilities[section.need] === true);
   const mounted: Array<{ button: HTMLButtonElement; section: HTMLElement }> = [];
+  let current = '';
 
   const select = (id: string): void => {
+    current = id;
     for (const item of mounted) {
       const active = item.section.id === `settings-${id}`;
       item.section.classList.toggle('active', active);
@@ -51,7 +61,7 @@ export function mountSettings(ctx: FeatureContext): void {
     const section = ui.h('section', 'settings-section');
     section.id = `settings-${spec.id}`;
     const heading = ui.h('div', 'settings-section-head');
-    heading.append(ui.h('h2', null, spec.label), ui.h('p', null, spec.description));
+    heading.append(ui.h('h2', null, spec.label), ...(spec.description ? [ui.h('p', null, spec.description)] : []));
     const body = ui.h('div', 'settings-section-body');
     section.append(heading, body);
     content.appendChild(section);
@@ -65,7 +75,7 @@ export function mountSettings(ctx: FeatureContext): void {
     mounted.push({ button: jump, section });
 
     const child = { ...ctx, root: body };
-    void Promise.resolve(spec.mount(child)).catch(ctx.onError);
+    void Promise.resolve(spec.mount(child, () => current === spec.id)).catch(ctx.onError);
   }
 
   layout.append(index, content);

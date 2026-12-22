@@ -1,4 +1,4 @@
-<!-- Owner: src/core/language.ts, src/web/server.ts, src/web/auth.ts, src/web/diagnostics.ts, src/web/world-layout-store.ts, src/web/shared/world-layout.ts, src/web/shared/webui-protocol.ts, src/web/client/main.ts, src/web/client/core/world-nav.ts, src/web/client/features/worlds/index.ts, src/web/client/shell/index.ts, src/web/client/core/language.ts, src/web/client/features/live/onboarding.ts, src/web/client/features/settings/general.ts -->
+<!-- Owner: src/core/language.ts, src/web/server.ts, src/web/auth.ts, src/web/diagnostics.ts, src/web/world-layout-store.ts, src/web/shared/world-layout.ts, src/web/shared/webui-protocol.ts, src/web/client/main.ts, src/web/client/core/world-nav.ts, src/web/client/features/worlds/index.ts, src/web/client/shell/index.ts, src/web/client/core/language.ts, src/web/client/features/live/onboarding.ts, src/web/client/features/settings/general.ts, src/web/client/features/settings/devices.ts -->
 
 # WebUI
 
@@ -18,6 +18,10 @@ WebSocket 改用子协议 `['cortico', 'token.<token>']`,登录页配对的走 C
 
 原来的端口只对本机来的请求免登录。`web.host` 设成非回环地址又没设访问密码时,从别的设备打开要先填配对码;设了密码的照旧用密码登录。
 配对码在 WebUI 的「其他设备」页或 `pnpm pair` 生成。Cortico 不做加密:经不可信的网络时在前面架 HTTPS 反向代理。
+
+设置 →「其他设备」是这个开关、配对码和已配对设备的页面。配对码连同二维码、可填的地址和剩余时间一起显示，到服务端报告没有
+有效的配对码为止:被用掉时点名新设备，过期或输错太多次时说明已失效。移除一台设备会让它的 token 失效，并拿掉它带来的 World。
+这一页、「我的 World」与扩展市场都读 `GET /api/link`,每 3 秒一次，页面隐藏时不读。
 
 协议与断线时的行为见 [src/link/README.md](../src/link/README.md)。
 
@@ -49,7 +53,7 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 | `world` | World 总览 | World 激活、停用、重启和状态 |
 | `extensions` | 扩展 | 安装、删除、npm 搜索与官方索引（标签、徽标、评分与评论、能力摘要、自描述与更新日志）、更新检查与安装历史版本（见 [extensions.md](extensions.md)） |
 | `prompts` | 系统提示词 | 前缀各段的模板;完整前缀按已保存文件渲染 |
-| `settings` / `appearance` | 设置 | 语言、外观;入口是左栏底部那颗齿轮,不占左栏的行 |
+| `settings` / `appearance` | 设置 | 语言、外观、其他设备;入口是左栏底部那颗齿轮,不占左栏的行 |
 
 控制台页在部署目录里还挂着 `.onboarding` 标记时(自建部署写下的一次性开关,见
 [deployment.md](deployment.md))多出一组开场引导:
@@ -77,6 +81,10 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 World 留在原位照常运行，名称旁换成重启进程的入口;「待生效」只放启动后新装、尚未加载的包和已卸载的包。
 没有扩展包的头像定位到对应 World 行。
 拖动头像会移动整行，松手不打开详情；头像图片禁用浏览器原生拖拽。
+
+经 Cortico Link 装在别的设备上的 World,在「我的 World」里标出设备名与在不在线。它在那台设备上更新和卸载;设备离线时
+可以从这里拿掉(`POST /api/link/worlds/:id/remove`),那边还装着它的话，下次连上时重新出现。扩展市场里同名的包标出所在设备，
+不给安装、更新与换版本的按钮。
 
 左栏三组:Core(框架自己的页)、Persona & Memory(Persona 页、Memory 页、系统提示词)、World(总览与各实例)。
 左栏顶上是框架字标,底部是这一台 bot 的头像与展示名(`displayName`),展示名下面写运行中或已暂停。

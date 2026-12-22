@@ -64,6 +64,15 @@ const zh = {
   importedMissing: (n: number) => `已导入分组；其中 ${n} 个扩展在这台电脑上还没安装，安装后会回到原来的位置`,
   importFailed: (msg: string) => `导入分组失败: ${msg}`,
   loading: '加载中…',
+  onDevice: (device: string) => `在「${device}」上`,
+  linkOnline: '在线',
+  linkOffline: '离线',
+  offlineNote: (device: string) => `等「${device}」连上，这个 World 的工具和操作才能用。`,
+  uninstallOnDevice: (device: string) => `它装在「${device}」上，要到那边卸载。`,
+  takeOff: '拿掉',
+  takeOffTitle: (name: string) => `拿掉「${name}」？`,
+  takeOffBody: (device: string) => `它会从这里消失。「${device}」上如果还装着它，下次连上时会重新出现。`,
+  takeOffFailed: (msg: string) => `拿掉失败: ${msg}`,
 };
 
 export const en: typeof zh = {
@@ -121,6 +130,15 @@ export const en: typeof zh = {
   importedMissing: (n: number) => `Groups imported; ${n} ${n === 1 ? 'extension is' : 'extensions are'} not installed on this computer and will return to ${n === 1 ? 'its' : 'their'} place once installed`,
   importFailed: (msg: string) => `Failed to import groups: ${msg}`,
   loading: 'Loading…',
+  onDevice: (device: string) => `On ${device}`,
+  linkOnline: 'online',
+  linkOffline: 'offline',
+  offlineNote: (device: string) => `This World’s tools and actions work once ${device} connects.`,
+  uninstallOnDevice: (device: string) => `Installed on ${device}; uninstall it there.`,
+  takeOff: 'Remove from here',
+  takeOffTitle: (name: string) => `Remove "${name}" from here?`,
+  takeOffBody: (device: string) => `It disappears from this list. If it is still installed on ${device}, it comes back the next time that device connects.`,
+  takeOffFailed: (msg: string) => `Failed to remove it: ${msg}`,
 };
 
 export const S = pick({

@@ -1,3 +1,5 @@
+import { Pairing } from '../src/link/pairing.ts';
+import { LINK_VERSION } from '../src/link/protocol.ts';
 import { ProviderHub } from '../src/providers/webui/hub.ts';
 import { ProviderSettings } from '../src/providers/webui/settings.ts';
 import { ProviderRegistry } from '../src/providers/registry.ts';
@@ -12,6 +14,7 @@ import { functionCall, functionResult, message } from '../src/protocol/open-resp
  *   CORTICO_PORT=9000 npx tsx scripts/dev-webui.ts
  *   CORTICO_DEV_MINIMAL=1 npx tsx scripts/dev-webui.ts   → 只挂框架级那一套(见下方 MINIMAL)
  *   CORTICO_DEV_PASSWORD=xxx npx tsx scripts/dev-webui.ts → 带访问密码起,用来看登录页
+ * 设置的「其他设备」里生成的配对码能用:对同一地址 POST /api/link/pair,新设备就进列表。
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -1224,6 +1227,36 @@ const devExtensions: ExtensionInfo[] = [
   { name: 'cortico-world-weather', spec: 'link:../cortico-world-weather', version: '0.0.1', kind: 'world', description: '本机开发中的天气播报 (dev 假数据)', webUiClient: false, loaded: false, state: 'pending-restart' },
 ];
 
+/**
+ * 其他设备的假数据:配对走真的 `Pairing`,远程端口只监听回环地址。手机带来的 World 连着,书房电脑带来的断着;
+ * 后者的包也在扩展市场的假命中里。
+ */
+const devPairing = new Pairing(join(tmpData, 'hubs.json'));
+const devPair = (app: string, version: string, device: string): string => {
+  const out = devPairing.redeem(devPairing.createCode().code, { id: app.toLowerCase(), name: app, version }, device);
+  if ('failed' in out) throw new Error(`假设备没有配对上: ${out.failed}`);
+  return out.hub.id;
+};
+const devLinked: Array<{ world: World; package: { name: string; version: string }; hub: string; connected: boolean }> = MINIMAL ? [] : [
+  { id: 'pocket', label: '随身手机', package: { name: 'cortico-world-pocket', version: '0.1.0' }, hub: devPair('示例手机 App', '0.1.0', '小米 17'), device: '小米 17', connected: true },
+  { id: 'matrix', label: 'Matrix 房间', package: { name: 'cortico-world-matrix', version: '0.7.1' }, hub: devPair('Cortico Hub', '0.3.0', '书房的电脑'), device: '书房的电脑', connected: false },
+].map(({ id, label, device, connected, ...rest }) => {
+  worldLabels[id] = label;
+  return {
+    ...rest, connected,
+    world: devFakeWorld(id, () => [], [
+      { label: '连接', state: connected ? 'online' : 'offline', hint: connected ? `在${device}上运行，经 Cortico Link 连接` : `${device}没有连接` },
+    ], [], [], `(dev) ${label}的环境提示词假数据。`, () => []),
+  };
+});
+if (!MINIMAL) devPair('Cortico WebUI', '', 'Win32');
+const devRemoteWorlds = (): World[] => [...devFakeWorlds, ...devLinked.map(({ world }) => world)];
+let devLinkEnabled = !MINIMAL;
+const devTakeOff = (keep: (entry: (typeof devLinked)[number]) => boolean): void => {
+  devLinked.splice(0, devLinked.length, ...devLinked.filter(keep));
+};
+const devLinkIcon = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2f7d62"/><rect x="21" y="12" width="22" height="40" rx="4" fill="#fff"/></svg>');
+
 /** 启动后装上并加载的 World(dev):扩展页记为已加载,World 总览列为未激活。 */
 const devAddedWorlds: Array<{ id: string; label: string }> = [];
 
@@ -1450,7 +1483,7 @@ const app = new WebApp({
     },
   },
   // 通过 World 声明适配页面,invoke 使用假数据。
-  webUiPageSources: () => [...devWebUiPageSources(), ...devPersonaPageSources(), ...[...worlds, ...devFakeWorlds].map((m) => ({
+  webUiPageSources: () => [...devWebUiPageSources(), ...devPersonaPageSources(), ...[...worlds, ...devRemoteWorlds()].map((m) => ({
     id: pageIdFor('world', m.id),
     contribute: (language: Language) => {
       const c = ioPageContribution(m.id, worldLabels[m.id] ?? m.id, {
@@ -1470,7 +1503,7 @@ const app = new WebApp({
   }))],
   providers: devHub,
   worlds: async () => [
-    ...(await Promise.all([...worlds, ...devFakeWorlds].map(async (m) => {
+    ...(await Promise.all([...worlds, ...devRemoteWorlds()].map(async (m) => {
       const decl = m.webUi?.();
       return {
         id: m.id,
@@ -1644,6 +1677,33 @@ const app = new WebApp({
     },
   },
   onboarding: { dismiss: () => { onboardingPending = false; } },
+  link: {
+    info: () => ({ id: 'dev', name: devCfg.displayName, link: LINK_VERSION, version: '0.0.0-dev', pairing: devPairing.open }),
+    pair: ({ code, app: from, device }) => {
+      const out = devPairing.redeem(code, from, device);
+      return 'failed' in out ? out : { token: out.token, hub: out.hub.id };
+    },
+    authorize: (token) => devPairing.authorize(token),
+    createCode: () => devPairing.createCode(),
+    cancelCode: () => devPairing.cancelCode(),
+    hubs: () => devPairing.hubs().map((hub) => {
+      const own = devLinked.filter((entry) => entry.hub === hub.id);
+      return { ...hub, worlds: own.map(({ world }) => world.id), connected: own.some(({ connected }) => connected) };
+    }),
+    removeHub: async (id) => { devPairing.remove(id); devTakeOff((entry) => entry.hub !== id); },
+    worlds: () => devLinked.map(({ world, package: pkg, connected, hub: id }) => {
+      const hub = devPairing.hubs().find((item) => item.id === id)!;
+      return { id: world.id, package: pkg, connected, hub: { id, app: hub.app.name, device: hub.device } };
+    }),
+    removeWorld: async (id) => devTakeOff((entry) => entry.world.id !== id),
+    pickPath: () => null,
+    icon: (id) => (id === 'pocket' ? { bytes: devLinkIcon, mime: 'image/svg+xml' } : null),
+    webUiAssets: () => [],
+    accept: (ws) => ws.close(),
+    settings: () => ({ enabled: devLinkEnabled, port: 0, host: '127.0.0.1' }),
+    setEnabled: (enabled) => { devLinkEnabled = enabled; },
+    listening: () => {},
+  },
 
   run: {
     pause: () => { paused = true; },
@@ -1690,5 +1750,6 @@ const app = new WebApp({
 
 const actual = await app.start(port);
 app.markReady();
+await app.startLink();
 console.log(`\n[dev-webui] 假数据面板已启动: http://127.0.0.1:${actual}/`);
 console.log('[dev-webui] Ctrl-C 退出。数据全是假的,不连真 API/core。\n');

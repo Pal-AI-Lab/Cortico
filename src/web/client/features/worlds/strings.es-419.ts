@@ -55,4 +55,13 @@ export const S: Partial<typeof en> = {
   importedMissing: (n: number) => `Grupos importados; ${n} ${n === 1 ? 'extensión no está instalada' : 'extensiones no están instaladas'} en esta computadora y ${n === 1 ? 'volverá a su' : 'volverán a su'} lugar al instalarse`,
   importFailed: (msg: string) => `No se pudieron importar los grupos: ${msg}`,
   loading: 'Cargando…',
+  onDevice: (device: string) => `En ${device}`,
+  linkOnline: 'en línea',
+  linkOffline: 'sin conexión',
+  offlineNote: (device: string) => `Las herramientas y acciones de este World funcionarán cuando ${device} se conecte.`,
+  uninstallOnDevice: (device: string) => `Está instalado en ${device}; desinstálalo allí.`,
+  takeOff: 'Quitar de aquí',
+  takeOffTitle: (name: string) => `¿Quitar “${name}” de aquí?`,
+  takeOffBody: (device: string) => `Desaparece de esta lista. Si sigue instalado en ${device}, volverá a aparecer la próxima vez que se conecte.`,
+  takeOffFailed: (msg: string) => `No se pudo quitar: ${msg}`,
 };

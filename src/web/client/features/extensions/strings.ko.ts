@@ -176,6 +176,8 @@ export const S: Partial<typeof en> = {
   osOnly: (names: string) => `${names} 전용`,
   osExcept: (names: string) => `${names} 미지원`,
   osUnsupported: (current: string) => `현재 시스템(${current})을 지원하지 않습니다`,
+  onDevice: (device: string) => `${device}에 설치됨`,
+  onDeviceNote: (device: string) => `업데이트와 제거는 ${device}에서 하세요.`,
   supersededBy: '{}(으)로 대체됨',
   tagIssuePrefix: '[tags]',
   changelogLink: '변경 기록',

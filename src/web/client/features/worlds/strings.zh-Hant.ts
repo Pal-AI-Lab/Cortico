@@ -55,4 +55,13 @@ export const S: Partial<typeof en> = {
   importedMissing: (n: number) => `已匯入分組；其中 ${n} 個擴充在這台電腦上還沒安裝，安裝後會回到原來的位置`,
   importFailed: (msg: string) => `匯入分組失敗: ${msg}`,
   loading: '載入中…',
+  onDevice: (device: string) => `在「${device}」上`,
+  linkOnline: '在線',
+  linkOffline: '離線',
+  offlineNote: (device: string) => `等「${device}」連上，這個 World 的工具和操作才能用。`,
+  uninstallOnDevice: (device: string) => `它裝在「${device}」上，要到那邊解除安裝。`,
+  takeOff: '拿掉',
+  takeOffTitle: (name: string) => `拿掉「${name}」？`,
+  takeOffBody: (device: string) => `它會從這裡消失。「${device}」上如果還裝著它，下次連上時會重新出現。`,
+  takeOffFailed: (msg: string) => `拿掉失敗: ${msg}`,
 };
