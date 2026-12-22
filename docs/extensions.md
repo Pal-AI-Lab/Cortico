@@ -113,13 +113,18 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
   另一种语言用到时再读。Pages 刚换代、旧代的文件已经删了(404)时重读一次指针。
 - 详情 `d/<包名>.<哈希>.json`、评论快照 `c/<包名>.<哈希>.json` 与媒体 `a/<哈希>.<扩展名>` 按内容哈希命名,读到后核对哈希,
   对不上(镜像回了错误页、被截断)当作读取失败,不存。
-- 每个文件 8 秒没回算失败;连不上、超时或回 404 以外的非 2xx 时抛错,写出主机与原因。
+- 每个文件 8 秒没回算失败。JSON 在源那里连不上、超时、回 404 以外的非 2xx 或读不成时,改经 GitHub contents API 读索引仓
+  `market-data` 分支上的同一路径(`v2/…`,5 秒);指针是从那里读到的时候,这一代的其余 JSON 也先问它。contents API 不带令牌时
+  每个 IP 每小时 60 次,扩展市场登录了 GitHub 时带上令牌(每小时 5000 次)。媒体不在那条分支上,只从源读。
+  两处都失败时抛错,依次写出每一处的主机与原因。
 
 读到的一代写进扩展目录的 `market/generation.json`,详情、评论快照与媒体存进 `market/files/`;`files/` 里 30 天没用过的
 在读到新数据后删掉(一个进程一天最多清一次)。缓存写不进去(磁盘满、目录只读)只记日志,这次读到的照常用。
-读不到时用本进程上次读到的,再用 `generation.json`,拉黑照常生效,`index.stale` 是这次读取失败的原因,扩展市场提示内容
-可能已过期;一代都没读到过时 `GET /api/extensions/search` 改列 npm 搜索的结果(没有标签与徽标),`index.error` 是原因,
-`npm` 为 true。
+读不到时用本进程上次读到的,再用 `generation.json` 与 Cortico 目录下 `dist/market-snapshot.json` 里生成得晚的那份,拉黑照常
+生效,`index.stale` 是这次读取失败的原因,扩展市场提示内容可能已过期。手上有一代时,新数据 3 秒没读完就先用手上的,
+`index.stale` 写明还没读完,读完的供下一次用。`dist/market-snapshot.json` 由打包应用的一方在打包时用
+`scripts/market-snapshot.ts` 现取,从源码运行时没有这份。
+一代都没有时 `GET /api/extensions/search` 改列 npm 搜索的结果(没有标签与徽标),`index.error` 是原因,`npm` 为 true。
 
 `GET /api/extensions/search` 的回应多一个 `index`(按界面语言取好的标签词表、`newDays`、统计窗口 `window` 与生成时间
 `generated`),每条结果按市场数据补字段:

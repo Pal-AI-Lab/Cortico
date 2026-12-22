@@ -58,6 +58,10 @@ const SETTINGS_FILE = 'market.json';
  * 市场数据的发布站:索引仓的 Action 生成、部署到 GitHub Pages,站点下的 `v2/` 是这一版格式,见索引仓 DESIGN.md「v2 数据分发」。
  */
 const PAGES_BASE = `https://${REPO_OWNER.toLowerCase()}.github.io/${REPO_NAME}`;
+/** 发布站连不上时读 JSON 的另一处:索引仓的这条分支,目录结构与站点相同,没有媒体;经 contents API 读。 */
+const DATA_BRANCH = 'market-data';
+/** 随应用带的一代在仓根 `dist/` 下的文件名,`scripts/market-snapshot.ts` 在打包时生成。 */
+export const SNAPSHOT_FILE = 'market-snapshot.json';
 /** 扩展目录下的缓存:最近一次读到的一代(`generation.json`)与按内容命名的详情、评论快照与媒体(`files/`)。 */
 const CACHE_DIR = 'market';
 const GENERATION_CACHE_FILE = `${CACHE_DIR}/generation.json`;
@@ -71,12 +75,17 @@ const DAY_MS = 24 * 60 * 60_000;
 const SCHEMA = 2;
 /** 指针隔 5 分钟重读;读时带上时间参数,绕过 GitHub Pages 前面 10 分钟的 CDN 缓存。 */
 const POINTER_CACHE_MS = 5 * 60_000;
-/** 市场列表要等首屏文件回来才出;连不上的机器不卡到系统的连接超时,8 秒没回就用缓存或退回 npm。 */
+/** 首屏文件从站点读的期限;到期改问 contents API。 */
 const SITE_TIMEOUT_MS = 8000;
+/**
+ * 手上有上次读到的数据时,市场列表最多等新数据这么久,到时先用手上的,新数据读完供下次用。
+ * 与 npm 下载统计的期限同一个值(`src/extensions.ts` 的 DOWNLOADS_TIMEOUT_MS):搜索本来就等它。
+ */
+const REFRESH_WAIT_MS = 3000;
 /** 媒体文件的路径:按内容哈希命名,扩展名决定类型。 */
 const MEDIA_PATH = /^a\/[0-9a-f]{16}\.(webp|webm|svg|png|jpg|jpeg)$/;
 const MEDIA_TYPES: Record<string, string> = { webp: 'image/webp', webm: 'video/webm', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
-/** `fetchIndexFile` 的两处来源各有超时;contents API 是最后一处,多给 2 秒。 */
+/** `fetchIndexFile` 先问的 raw 与两种读法最后问的 contents API 的期限;contents API 是最后一处,多给 2 秒。 */
 const RAW_TIMEOUT_MS = 3000;
 const API_TIMEOUT_MS = 5000;
 /** 评论一页最多几条顶层评论;每页都随 `pageSize` 回给前端,前端拿它和 `total` 算出一共几页。 */
@@ -531,39 +540,56 @@ export interface IndexFileOptions {
   fetch?: typeof fetch;
 }
 
+/** 同一个文件的一处来源。 */
+interface Source { url: string; headers: Record<string, string>; timeoutMs: number }
+
+function contentsSource(path: string, ref: string, token?: string): Source {
+  return {
+    url: `${CONTENTS_API}/${path}?ref=${ref}`,
+    headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'Cortico', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    timeoutMs: API_TIMEOUT_MS,
+  };
+}
+
 /**
- * 读索引仓 main 上的一个 JSON 文件。先问 `base`(raw 的 CDN 不限次数);连不上、超时、回非 2xx 或正文不是 JSON 时
- * 改问 GitHub contents API。404 是文件不存在,回 null,不再往下问。两处都失败时抛错,依次写出每一处的主机与原因。
+ * 依次问各处,给第一处读成的内容与它的序号。连不上、超时、回 404 以外的非 2xx 或正文读不出时问下一处;404 是文件不存在,
+ * 内容为 null,不再往下问。都失败时抛错,依次写出每一处的主机与原因。
  */
-export async function fetchIndexFile(path: string, opts: IndexFileOptions = {}): Promise<unknown> {
-  const fetchImpl = opts.fetch ?? fetch;
-  const sources = [
-    { url: `${opts.base ?? RAW_BASE}/${path}`, headers: {}, timeoutMs: RAW_TIMEOUT_MS },
-    {
-      url: `${CONTENTS_API}/${path}?ref=main`,
-      headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'Cortico', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
-      timeoutMs: API_TIMEOUT_MS,
-    },
-  ];
+async function readFirst<T>(fetchImpl: typeof fetch, sources: readonly Source[], read: (res: Response) => Promise<T>): Promise<{ value: T | null; from: Source }> {
   const failures: string[] = [];
-  for (const { url, headers, timeoutMs } of sources) {
+  for (const from of sources) {
+    const { url, headers, timeoutMs } = from;
     let res: Response;
     try { res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) }); } catch (err) { failures.push(fetchFailure(url, err)); continue; }
-    if (res.status === 404) return null;
+    if (res.status === 404) return { value: null, from };
     if (!res.ok) {
       // 额度用完时 GitHub 回 403 或 429,剩余次数在这个头里
       const limited = res.headers.get('x-ratelimit-remaining') === '0' ? ' (x-ratelimit-remaining: 0)' : '';
       failures.push(`${new URL(url).host}: ${res.status} ${res.statusText}${limited}`);
       continue;
     }
-    try { return await res.json(); } catch (err) { failures.push(fetchFailure(url, err)); }
+    try { return { value: await read(res), from }; } catch (err) { failures.push(fetchFailure(url, err)); }
   }
   throw new Error(failures.join('; '));
+}
+
+/**
+ * 读索引仓 main 上的一个 JSON 文件。先问 `base`(raw 的 CDN 不限次数);连不上、超时、回非 2xx 或正文不是 JSON 时
+ * 改问 GitHub contents API。404 是文件不存在,回 null,不再往下问。两处都失败时抛错,依次写出每一处的主机与原因。
+ */
+export async function fetchIndexFile(path: string, opts: IndexFileOptions = {}): Promise<unknown> {
+  const sources = [
+    { url: `${opts.base ?? RAW_BASE}/${path}`, headers: {}, timeoutMs: RAW_TIMEOUT_MS },
+    contentsSource(path, 'main', opts.token),
+  ];
+  return (await readFirst(opts.fetch ?? fetch, sources, (res) => res.json() as Promise<unknown>)).value;
 }
 
 export interface ExtensionMarketOptions {
   /** 扩展目录:令牌文件与索引缓存放在这里 */
   dir: string;
+  /** 随应用带的一代;文件不在时当作没带。 */
+  snapshotFile?: string;
   log: Logger;
   fetch?: typeof fetch;
 }
@@ -571,9 +597,12 @@ export interface ExtensionMarketOptions {
 /** 官方索引、GitHub 登录、投票与评论;WebUI 的扩展页经它读写索引仓。 */
 export class ExtensionMarket {
   private readonly dir: string;
+  private readonly snapshotFile: string | undefined;
   private readonly log: Logger;
   private readonly fetch: typeof fetch;
-  /** 当前用的一代(来自网络或缓存文件)与读到的时间;`stale` 是最近一次读失败的原因，失败后续用的这段时间里每个请求都带上它 */
+  /** 最近一次读指针时站点没读成、由 contents API 给的:这一代的其余文件先问它,不再逐个等站点超时。 */
+  private siteDown = false;
+  /** 当前用的一代(来自网络、缓存文件或随应用带的)与读到的时间;`stale` 是最近一次读失败的原因，失败后续用的这段时间里每个请求都带上它 */
   private current: { generation: Generation; atMs: number; stale?: unknown } | null = null;
   /** 正在读的那一次,同时来的请求共用 */
   private reading: Promise<{ generation: Generation; stale?: unknown }> | null = null;
@@ -584,6 +613,7 @@ export class ExtensionMarket {
 
   constructor(opts: ExtensionMarketOptions) {
     this.dir = opts.dir;
+    this.snapshotFile = opts.snapshotFile;
     this.log = opts.log;
     this.fetch = opts.fetch ?? fetch;
   }
@@ -591,8 +621,8 @@ export class ExtensionMarket {
   /**
    * 市场列表:当前一代 `list.json` 里这一类的包,显示名与简介按 `authorLanguage` 取 `text.<zh|en>.json`,
    * 补上认证、官方说明、取代与讨论帖地址;`installed` 是已装的包名。
-   * 这次读不到时用上次读到的一代(内存或缓存文件),`index.stale` 是原因;从没读到过时改用 `npmSearch`
-   * 列 npm 上的包(没有标签与徽标),`index.error` 是原因,`npm` 为 true。
+   * 这次读不到、或 `REFRESH_WAIT_MS` 内没读完时用手上的一代(内存、缓存文件或随应用带的),`index.stale` 是原因;
+   * 一代都没有时改用 `npmSearch` 列 npm 上的包(没有标签与徽标),`index.error` 是原因,`npm` 为 true。
    */
   async list(kind: ExtensionKind, npmSearch: () => Promise<ExtensionSearchHit[]>, installed: ReadonlySet<string>, language: Language): Promise<{ hits: ExtensionSearchHit[]; index: MarketIndex; npm?: boolean }> {
     let read: { generation: Generation; stale?: unknown };
@@ -760,7 +790,7 @@ export class ExtensionMarket {
     return saved ? { file, type } : { body, type };
   }
 
-  /** 已装包被官方拉黑时的原因;按最近一次读到的一代,本进程还没读过时读缓存文件。 */
+  /** 已装包被官方拉黑时的原因;按最近一次读到的一代,本进程还没读过时按缓存文件或随应用带的。 */
   blocked(name: string, language: Language): string | undefined {
     const rules = (this.current ??= this.cached())?.generation.rules;
     const reason = rules && this.blockedEntry(rules, name);
@@ -940,25 +970,47 @@ export class ExtensionMarket {
     writeAtomic(join(this.dir, name), JSON.stringify(value) + '\n');
   }
 
-  /** 缓存文件里的一代;没有或格式不认识时 null。 */
+  /** 缓存文件里的与随应用带的两代里生成得晚的那个;没有或格式不认识的不算,都没有时 null。 */
   private cached(): { generation: Generation; atMs: number; stale?: unknown } | null {
-    try {
-      const generation = this.readJsonFile<Generation>(GENERATION_CACHE_FILE);
-      if (generation?.pointer.schema !== SCHEMA) return null;
-      return { generation, atMs: 0 };
-    } catch { return null; }
+    const found = [join(this.dir, GENERATION_CACHE_FILE), this.snapshotFile].flatMap((file) => {
+      if (!file || !existsSync(file)) return [];
+      try {
+        const generation = JSON.parse(readTextFile(file)) as Generation;
+        return generation.pointer.schema === SCHEMA ? [generation] : [];
+      } catch { return []; }
+    });
+    const [first, second] = found;
+    if (!first) return null;
+    return { generation: second && second.pointer.generated > first.pointer.generated ? second : first, atMs: 0 };
+  }
+
+  /** 当前一代的首屏数据,两种语言的显示名都在;读不全时抛。 */
+  snapshot(): Promise<Generation> { return this.fetchGeneration(undefined, ['zh', 'en']); }
+
+  /**
+   * 当前一代。内存里的不到 `POINTER_CACHE_MS` 直接用,过了就重读(`refresh`)。手上有一代时最多等 `REFRESH_WAIT_MS`,
+   * 到时先给手上的,`stale` 写明还没读完;`patient` 为 true 时等到读完。手上一代都没有、又读不到时抛。
+   */
+  private async load(language?: 'zh' | 'en', patient = false): Promise<{ generation: Generation; stale?: unknown }> {
+    const kept = this.current ??= this.cached();
+    if (kept && Date.now() - kept.atMs < POINTER_CACHE_MS) return { generation: kept.generation, ...(kept.stale === undefined ? {} : { stale: kept.stale }) };
+    const reading = this.refresh(kept, language);
+    if (!kept || patient) return reading;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<{ generation: Generation; stale: unknown }>((resolve) => {
+      timer = setTimeout(() => resolve({ generation: kept.generation, stale: marketError((t) => t.marketSlow(REFRESH_WAIT_MS / 1000), 504) }), REFRESH_WAIT_MS);
+    });
+    try { return await Promise.race([reading, late]); } finally { clearTimeout(timer); }
   }
 
   /**
-   * 当前一代。内存里的不到 `POINTER_CACHE_MS` 直接用;过了就重读 `pointer.json`,代没变只续时间,变了读齐首屏文件、
-   * 写进缓存文件。读不到时用内存里或缓存文件里的那一代,`stale` 是这次的错误;都没有才抛。
+   * 重读 `pointer.json`:代没变只续时间,变了读齐首屏文件、写进缓存文件。读不到时续用 `kept`,`stale` 是这次的错误;
+   * 没有 `kept` 才抛。
    */
-  private load(language?: 'zh' | 'en'): Promise<{ generation: Generation; stale?: unknown }> {
-    const kept = this.current ??= this.cached();
-    if (kept && Date.now() - kept.atMs < POINTER_CACHE_MS) return Promise.resolve({ generation: kept.generation, ...(kept.stale === undefined ? {} : { stale: kept.stale }) });
+  private refresh(kept: { generation: Generation } | null, language: 'zh' | 'en' | undefined): Promise<{ generation: Generation; stale?: unknown }> {
     return this.reading ??= (async () => {
       try {
-        const generation = await this.fetchGeneration(kept?.generation, language);
+        const generation = await this.fetchGeneration(kept?.generation, language ? [language] : []);
         if (generation !== kept?.generation) this.saveGeneration(generation);
         this.current = { generation, atMs: Date.now() };
         this.prune();
@@ -977,10 +1029,10 @@ export class ExtensionMarket {
 
   /**
    * 读 `pointer.json`(带时间参数,不吃 CDN 的缓存)。代和统计都和 `known` 一样就回 `known`;只有统计变了只读统计文件;
-   * 代变了并行读这一代的首屏文件与统计,显示名与简介只读 `language` 那份(没给时先不读,`textOf` 用到再补)。
+   * 代变了并行读这一代的首屏文件与统计,显示名与简介只读 `languages` 里的(没列的由 `textOf` 用到再补)。
    * Pages 刚换代、旧代的文件没了时重读一次指针。
    */
-  private async fetchGeneration(known: Generation | undefined, language: 'zh' | 'en' | undefined, retry = true): Promise<Generation> {
+  private async fetchGeneration(known: Generation | undefined, languages: ReadonlyArray<'zh' | 'en'>, retry = true): Promise<Generation> {
     const pointer = this.checkSchema(await this.fetchSite(`pointer.json?t=${Date.now()}`, 'json') as PointerFile | null, 'pointer.json');
     if (!/^[0-9a-f]{12}$/.test(pointer.generation) || !/^[0-9a-f]{12}$/.test(pointer.stats)) throw marketError((t) => t.indexMissing('pointer.json'), 502);
     const sameGeneration = pointer.generation === known?.pointer.generation;
@@ -991,13 +1043,13 @@ export class ExtensionMarket {
     };
     try {
       if (sameGeneration) return { ...known, pointer, stats: await this.fetchStats(pointer) };
-      const [list, rules, feed, stats, text] = await Promise.all([
+      const [list, rules, feed, stats, ...texts] = await Promise.all([
         part<ListFile>('list'), part<RulesFile>('rules'), part<FeedFile>('feed'), this.fetchStats(pointer),
-        language ? part<TextFile>(`text.${language}`) : undefined,
+        ...languages.map((language) => part<TextFile>(`text.${language}`)),
       ]);
-      return { pointer, list, rules, feed, stats, text: text ? { [language!]: text } : {} };
+      return { pointer, list, rules, feed, stats, text: Object.fromEntries(languages.map((language, i) => [language, texts[i]])) };
     } catch (err) {
-      if (retry && err instanceof LocalizedError && err.status === 404) return this.fetchGeneration(known, language, false);
+      if (retry && err instanceof LocalizedError && err.status === 404) return this.fetchGeneration(known, languages, false);
       throw err;
     }
   }
@@ -1068,17 +1120,21 @@ export class ExtensionMarket {
     return value;
   }
 
-  /** 源站上 `v2/<path>` 的内容;404 是 null。连不上、超时或回别的非 2xx 时抛错,写出主机与原因。 */
+  /**
+   * `v2/<path>` 的内容;404 是 null。媒体只问源站;JSON 在源站读不成时经 contents API 读索引仓的 `DATA_BRANCH` 分支,
+   * API 不带令牌时每个 IP 每小时 60 次,撑不住媒体。都读不成时抛错,写出每一处的主机与原因。
+   */
   private async fetchSite(path: string, as: 'json'): Promise<unknown>;
   private async fetchSite(path: string, as: 'bytes'): Promise<Buffer | null>;
   private async fetchSite(path: string, as: 'json' | 'bytes'): Promise<unknown> {
-    const url = `${this.indexBase().base}/v2/${path}`;
-    path = path.replace(/\?.*$/, '');
-    let res: Response;
-    try { res = await this.fetch(url, { signal: AbortSignal.timeout(SITE_TIMEOUT_MS) }); } catch (err) { throw new Error(fetchFailure(url, err)); }
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`${new URL(url).host}: ${res.status} ${res.statusText}`);
-    try { return as === 'json' ? await res.json() : Buffer.from(await res.arrayBuffer()); } catch (err) { throw new Error(fetchFailure(url, err)); }
+    const site: Source = { url: `${this.indexBase().base}/v2/${path}`, headers: {}, timeoutMs: SITE_TIMEOUT_MS };
+    const file = path.replace(/\?.*$/, '');
+    const pointer = file === 'pointer.json';
+    const api = contentsSource(`v2/${file}`, DATA_BRANCH, this.token()?.token);
+    const sources = MEDIA_PATH.test(file) ? [site] : this.siteDown && !pointer ? [api, site] : [site, api];
+    const { value, from } = await readFirst<unknown>(this.fetch, sources, async (res) => (as === 'json' ? await res.json() : Buffer.from(await res.arrayBuffer())));
+    if (pointer) this.siteDown = from === api;
+    return value;
   }
 
   /**
@@ -1086,7 +1142,7 @@ export class ExtensionMarket {
    * 不在列表里或没有这个文件时 null。站上已经没有这个文件(刚换代,旧的删了)时重读一次指针再找。
    */
   private async hashed<T extends { schema: number }>(name: string, dir: 'd' | 'c', retry = true): Promise<T | null> {
-    const { list, stats } = (await this.load()).generation;
+    const { list, stats } = (await this.load(undefined, !retry)).generation;
     const hash = dir === 'd' ? list.packages.find((p) => p.name === name)?.detail : stats.packages[name]?.comments;
     if (!hash || !/^[0-9a-f]{12}$/.test(hash)) return null;
     const path = `${dir}/${fileName(name)}.${hash}.json`;
