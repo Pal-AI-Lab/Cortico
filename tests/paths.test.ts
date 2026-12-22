@@ -125,6 +125,21 @@ describe('resolveMainRepoRoot:worktree 指回主仓库', () => {
     }
   });
 
+  it('随应用带的一份没有自己的 .git:放在别的仓库里也返回它自己', () => {
+    const outer = tempRoot('paths-outer-');
+    try {
+      execFileSync('git', ['init', '-q', outer], { stdio: ['ignore', 'ignore', 'ignore'] });
+    } catch {
+      return;
+    }
+    const staged = join(outer, 'build', 'cortico');
+    mkdirSync(staged, { recursive: true });
+    expect(resolveMainRepoRoot(staged)).toBe(staged);
+    // 子模块:.git 是文件,指向上级仓库的 modules/
+    writeFileSync(join(staged, '.git'), 'gitdir: ../../.git/modules/vendor/cortico\n', 'utf8');
+    expect(resolveMainRepoRoot(staged)).toBe(staged);
+  });
+
   it('不在 git 仓里就回退到传进来的检出根', () => {
     const dir = tempRoot('paths-nogit-');
     // 临时目录可能落在某个仓库里(极少见);那种情况下这条断言无意义,跳过
