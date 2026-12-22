@@ -1,5 +1,6 @@
 /** 将主题 token 写为 documentElement 的 CSS 变量，并更新明暗标记与 theme-color。 */
 
+import { toDisposable, type Disposable } from '../../shared/client-panel.ts';
 import {
   THEME_TOKENS,
   type ThemeAppearance,
@@ -52,6 +53,24 @@ export function applyPalette(
   if (opts.schemeId) root.dataset.themeScheme = opts.schemeId;
   root.style.colorScheme = opts.appearance;
   applyThemeColorMeta(doc, palette.paper);
+}
+
+/** `applyPalette` 写在文档根上的明暗。 */
+export function colorModeOf(doc: Document): ThemeAppearance {
+  return doc.documentElement.dataset.colorMode === 'dark' ? 'dark' : 'light';
+}
+
+/** 明暗变了才调用 `fn`；重写成同一个值不算。 */
+export function watchColorMode(doc: Document, fn: (mode: ThemeAppearance) => void): Disposable {
+  let last = colorModeOf(doc);
+  const observer = new MutationObserver(() => {
+    const now = colorModeOf(doc);
+    if (now === last) return;
+    last = now;
+    fn(now);
+  });
+  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-color-mode'] });
+  return toDisposable(() => observer.disconnect());
 }
 
 /** 读取语义色的计算值；缺少合法颜色时回退到 --ink-dim。 */

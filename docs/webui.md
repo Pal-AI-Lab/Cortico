@@ -92,7 +92,9 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `memory` / `world:<id>`),`/api/storage` 原样回它;不同归属可以有同名 key,manifest 的 `storageParts` 与清除接口都按归属和 key 一起认。
 
 面板带 `slot` 就没有自己的页签,由同页某块面板调 `ctx.mountSlot(slot, 容器, 作用域)` 挂进去,
-同一插槽的多块按声明顺序排,作用域进子面板的 `ctx.scope`;返回的句柄结束这一批。`llm:*` 页的面板
+同一插槽的多块按声明顺序排,作用域进子面板的 `ctx.scope`;返回的句柄结束这一批。
+插槽名 `header` 归宿主:面板挂在标题行右侧、外链与宿主按钮之后,和标题行一样高,最多占一半宽,超出的裁掉;
+同一页换页签时留着,离开这一页时卸载,挂不上时槽位留空。`llm:*` 页的面板
 不走插槽:端点编辑页按声明顺序把它们挂成段落,作用域 `instance` 是端点名(见 [providers.md](providers.md))。
 
 面板的实现来自贡献方的客户端 bundle。`src/worlds/<id>/webui/client.ts`(Persona 是
@@ -101,13 +103,24 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 只用来摆放端点编辑页自带的段落(见 [providers.md](providers.md));名字不认识或声明在 `llm:*` 以外的页上,
 这一块显示错误卡。
 
+一页的页签,扩展的面板按声明顺序在前,宿主的在后,依次是「配置」「环境提示词」(World 以外的页是「提示词模板」)「数据清理」
+「工具表」,有内容的才有。宿主页签的名字由宿主定,提示词文档的 `title` 只在页内显示。
+
+扩展的样式表(`webUiStyle`)只对这一页各面板的 `ctx.root` 与 `ctx.ui` 打开的浮层生效,离开这一页就撤下;页头、宿主页签、
+错误卡、别的页和直接加到 `document.body` 上的元素都选不中。规则放在 `@scope` 里(要 Chrome 118、Safari 17.4、Firefox 146 以上):
+
+- `:scope` 是 `ctx.root` 或浮层自己。CSS 变量写在 `:scope` 上,`:root`、`html`、`body` 选不中。
+- 要按页面外的状态选择时带上 `:scope`:`html[data-color-mode="dark"] :scope .card`。按明暗取颜色也可以用 `light-dark()`。
+- 顶层的 `@import` 忽略,`@keyframes`、`@font-face` 的名字仍是全局的。
+
 面板通过 `ctx`(`src/web/shared/client-panel.ts`)访问宿主:`invoke` /
 `invokeBinary` 调用本面板的数据接口,`stream` 订阅推送。通过 `interval` / `timeout` / `frame` / `own`
 登记的资源在卸载时释放;`memo` 按页面和面板隔离本地状态,`guardLeave` 检查是否允许离开,
 `pickPath` 打开本机路径选择器,`setConfig` 写配置组,`mountSlot` 挂本页声明到某插槽的面板,
 端点编辑页里的面板还有 `saveConnection`(像操作员按「保存」那样保存正在编辑的端点),
-`ui` 提供界面组件(`sheet`、`table`、
-`log`、`toast`、`confirm`、`drawer`、`lightbox`、`promptInput`…)。面板不碰 `document.body`,不直连
+`colorMode` 给出界面当前的明暗与切换通知,`ui` 提供界面组件(`sheet`、`table`、
+`log`、`toast`、`confirm`、`drawer`、`dialog`、`lightbox`、`promptInput`…)。`colorMode` 与 `ui.dialog` 是可选成员,
+Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 `/api/`,不用裸定时器。
 
 ## HTTP API 的公开范围
