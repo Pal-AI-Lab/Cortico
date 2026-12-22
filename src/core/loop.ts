@@ -208,7 +208,6 @@ const STALL_ALERT_THRESHOLD = 5;
 /** 不能注册为工具的名称；模型返回的同名调用不写入 session。 */
 export const RESERVED_FRAME_NAMES = new Set<string>([EXTERNAL_EVENT_FRAME]);
 
-/** 事件正文的位置元数据；各事件 text 用换行拼接，base 是事件块在整条正文中的起点。 */
 /** `ModelFailure` 里上游正文的截断长度,与失败日志的 `body` 相同。 */
 const FAILURE_BODY_CHARS = 500;
 
@@ -225,6 +224,7 @@ function modelFailure(error: unknown, count: number): ModelFailure {
   };
 }
 
+/** 事件正文的位置元数据；各事件 text 用换行拼接，base 是事件块在整条正文中的起点。 */
 function frameEventRefs(events: EventEnvelope[], base: number): FrameEventRef[] {
   let start = base;
   return events.map((e) => {

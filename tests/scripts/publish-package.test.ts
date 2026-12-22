@@ -7,6 +7,7 @@ import {
   buildManifest,
   contractEntries,
   corticoEntries,
+  distTag,
   importClosure,
   missingDependencies,
   type RootPackageJson,
@@ -18,6 +19,10 @@ const TEMPLATES = join(REPO_ROOT, 'templates', 'extension');
 const root = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as RootPackageJson;
 
 describe('publish-package', () => {
+  it('带预发布号的版本发到 next 标签,正式版发到 latest', () => {
+    expect(['0.3.0-beta.1', '0.3.0-rc.2', '0.3.0'].map(distTag)).toEqual(['next', 'next', 'latest']);
+  });
+
   it('exports 把模板用到的每个说明符解析到包内文件', () => {
     const pattern = buildManifest(root).exports['./*'] as string;
     const entries = corticoEntries(TEMPLATES);

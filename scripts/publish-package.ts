@@ -1,6 +1,6 @@
 /**
  * 生成 npm 发布包 dist/package：框架源码、公开给别的 bot 继承的仓内 bot、发布清单、README 与 LICENSE。
- * 默认只生成目录;--pack 产出 tarball,--publish 发布。清单缺少源码用到的第三方包时退出码为 1。
+ * 默认只生成目录;--pack 产出 tarball,--publish 发布,npm 标签按版本号取(`distTag`)。清单缺少源码用到的第三方包时退出码为 1。
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -36,6 +36,11 @@ const HOST_ENTRIES = ['web/client/ui/index.ts'] as const;
 
 /** 公开的仓内 bot 在包里与仓库里的目录,`cortico/bots/<名>/*` 解析到它。 */
 const PUBLIC_BOT_DIR = `bots/${PUBLIC_BOT}`;
+
+/** 发到 npm 的哪个标签:带预发布号的版本(`0.3.0-beta.1`)是 next,不带版本范围的安装装不到它;其余是 latest。 */
+export function distTag(version: string): 'latest' | 'next' {
+  return version.includes('-') ? 'next' : 'latest';
+}
 
 export interface RootPackageJson {
   version: string;
@@ -198,7 +203,7 @@ async function main(): Promise<void> {
 
   const argv = process.argv.slice(2);
   if (argv.includes('--pack')) process.exit(npm(['pack', '--pack-destination', join(REPO_ROOT, 'dist')]));
-  if (argv.includes('--publish')) process.exit(npm(['publish', '--access', 'public']));
+  if (argv.includes('--publish')) process.exit(npm(['publish', '--access', 'public', '--tag', distTag(manifest.version)]));
   console.log('加 --pack 产出 tarball,--publish 发布。');
 }
 
