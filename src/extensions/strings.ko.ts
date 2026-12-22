@@ -44,7 +44,7 @@ export const text: Partial<typeof en> = {
   worldInUse: "실행 중인 World입니다. 비활성화한 후 제거하세요.",
   providerInUse: "이 공급자를 사용하는 공급자 인스턴스가 남아 있습니다. 삭제한 후 제거하세요.",
   botInUse: "이 배포가 사용 중인 bot 패키지라 제거할 수 없습니다.",
-  uninstalled: (name) => `${name}을(를) 제거했습니다. 프로세스를 다시 시작하면 적용됩니다.`,
+  uninstalled: (name) => `${name}을(를) 제거했습니다.`,
   badPathChars: "경로에 허용되지 않는 문자가 있습니다.",
   dirMissing: (path) => `디렉터리가 없습니다: ${path}`,
   badVersion: (version) => `올바른 버전이 아닙니다: ${version}`,

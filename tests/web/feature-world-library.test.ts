@@ -840,7 +840,8 @@ describe('provider page tabs', () => {
     $('.extension-erase', drawer).click(); await flush(); answer(true); await flush();
     expect($('.extension-market-card', market)).toBeNull();
     expect($('.extension-detail')).toBeNull();
-    expect(restart().hidden).toBe(false);
+    // An uninstall is complete at once: nothing waits for a restart any more.
+    expect(restart().hidden).toBe(true);
   });
   it('installs a provider from a catalog card and shows it under the installed filter', async () => {
     const hit = { ...HITS.hits[0], kind: 'provider', name: 'found-provider' };
@@ -908,9 +909,18 @@ describe('World library and catalog', () => {
     const old = { name: 'older', state: 'pending-restart', kind: 'world' };
     const latest = { name: 'newest', state: 'pending-restart', kind: 'world' };
     const items = worldLibrary(worlds, [...LIST.extensions, old, latest], ['newest']);
-    expect(items.map((item: Any) => item.key)).toEqual(['newest', 'delta-mod', 'older', 'alpha-mod', 'world:builtin', 'beta-mod', 'epsilon-mod']);
+    expect(items.map((item: Any) => item.key)).toEqual(['newest', 'older', 'alpha-mod', 'world:builtin', 'beta-mod', 'epsilon-mod']);
     expect(items.find((item: Any) => item.key === 'alpha-mod').world).toBe(worlds[0]);
     expect(items[0].world).toBeUndefined();
+  });
+  it('leaves out an uninstalled package, also while the World list still has its World', () => {
+    const removed = LIST.extensions.find((item: Any) => item.state === 'removed') as Any;
+    expect(worldLibrary([{ id: removed.worldId, status: 'inactive' }], [removed])).toEqual([]);
+  });
+  it('puts a package installed again after its uninstall among those waiting for the restart, not among the updates', async () => {
+    const again = { ...LIST.extensions[0], enabled: false, state: 'pending-restart' };
+    const { root } = await openWorlds({ list: { extensions: [again] }, worlds: [] });
+    expect($$('.world-pending-group .world-blade', root).map((row: Any) => row.dataset.key)).toEqual(['alpha-mod']);
   });
   it('keeps the same avatars and scroll position when the library expands into management rows', async () => {
     const { root, ctx } = await openWorlds();
@@ -994,7 +1004,7 @@ describe('World library and catalog', () => {
     expect($('.world-workspace-status', root).textContent).toBe('');
     expect($('.world-library-item', root).getAttribute('aria-label')).toBe('found-mod');
     const group = $('.world-pending-group', root);
-    expect($$('.world-library-entry', group)).toHaveLength(2);
+    expect($$('.world-library-entry', group)).toHaveLength(1);
     expect(group.lastElementChild.className).toBe('world-restart-row');
     expect($('.world-restart-footer .extension-restart', group.lastElementChild)).not.toBeNull();
     expect($('.world-ready-list .world-blade', root).dataset.state).toBe('attached');

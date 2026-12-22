@@ -176,7 +176,7 @@ describe('/api/extensions', () => {
 
   it('卸载:{ name };缺参 400', async () => {
     uninstalled.length = 0;
-    expect((await post('/api/extensions/uninstall', { name: 'a' })).body).toMatchObject({ ok: true, restartRequired: true });
+    expect((await post('/api/extensions/uninstall', { name: 'a' })).body).toMatchObject({ ok: true, restartRequired: false });
     expect(uninstalled).toEqual(['a']);
     expect((await post('/api/extensions/uninstall', {})).status).toBe(400);
     expect((await post('/api/extensions/uninstall', { name: 'running' })).status).toBe(409);

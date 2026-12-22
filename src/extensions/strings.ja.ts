@@ -44,7 +44,7 @@ export const text: Partial<typeof en> = {
   worldInUse: "この World は実行中です。無効にしてからアンインストールしてください。",
   providerInUse: "このプロバイダーを使うプロバイダーインスタンスが残っています。削除してからアンインストールしてください。",
   botInUse: "このデプロイがこの bot パッケージを使用中のため、アンインストールできません。",
-  uninstalled: (name) => `${name} をアンインストールしました。プロセスの再起動後に反映されます。`,
+  uninstalled: (name) => `${name} をアンインストールしました。`,
   badPathChars: "パスに使えない文字が含まれています。",
   dirMissing: (path) => `ディレクトリがありません: ${path}`,
   badVersion: (version) => `有効なバージョンではありません: ${version}`,

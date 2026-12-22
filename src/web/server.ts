@@ -2278,8 +2278,8 @@ export class WebApp {
       if (!name) { res.status(400).json({ error: serverText(this.languageOf(req)).missingPackage }); return; }
       try {
         const result = await src.uninstall(name, this.languageOf(req));
-        this.deps.log.warn('扩展已卸载(重启后消失)', { name });
-        res.json({ ok: true, result, restartRequired: true });
+        this.deps.log.warn('扩展已卸载', { name });
+        res.json({ ok: true, result, restartRequired: false });
       } catch (err) {
         const error = this.errorText(err, req);
         this.deps.log.error('扩展卸载失败', { name, error });

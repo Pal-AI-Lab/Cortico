@@ -1651,7 +1651,7 @@ const app = new WebApp({
       const added = devAddedWorlds.findIndex((world) => world.id === p.worldId);
       if (added >= 0) devAddedWorlds.splice(added, 1);
       if (p.loaded) p.state = 'removed'; else devExtensions.splice(devExtensions.indexOf(p), 1);
-      return `已卸载 ${name}。重启进程后生效。(dev)`;
+      return `已卸载 ${name}。(dev)`;
     },
   },
   onboarding: { dismiss: () => { onboardingPending = false; } },
