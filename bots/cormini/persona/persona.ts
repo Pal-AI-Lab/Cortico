@@ -614,7 +614,7 @@ export class Cormini implements Persona {
     return reason === 'restarted' ? '[system] 进程重启,session 已续上。' : '[system] session 已开始。';
   }
 
-  /** World 装卸、可见性变化、启动失败与运行中出错只报一句;工具与环境提示词的增减随前缀重载自然体现。 */
+  /** World 装卸、可见性变化、启动失败、运行中出错与远处的本体断开、恢复只报一句;工具与环境提示词的增减随前缀重载自然体现。 */
   onWorldLifecycle(event: WorldLifecycleEvent): void {
     this.core?.injectInternal(this.worldLifecycleNotice(event), 'notice');
   }
@@ -622,6 +622,11 @@ export class Cormini implements Persona {
   protected worldLifecycleNotice(event: WorldLifecycleEvent): string {
     if (event.kind === 'start-failed') return `[system] World 「${event.label}」启动失败,本次运行里没有它:${event.reason}`;
     if (event.kind === 'failed') return `[system] World 「${event.label}」运行中出错,已卸载,本次运行里没有它:${event.reason}`;
+    if (event.kind === 'disconnected') return `[system] World 「${event.label}」断开了,连回来之前它的工具调用都会失败。`;
+    if (event.kind === 'reconnected') {
+      const missed = [event.replayed ? `断开期间的 ${event.replayed} 条事件随后送到` : '', event.dropped ? `另有 ${event.dropped} 条没有存下` : ''].filter(Boolean).join(',');
+      return `[system] World 「${event.label}」连回来了${missed ? `,${missed}` : ''}。`;
+    }
     const what = event.kind === 'visibility'
       ? (event.visible ? '重新对你可见' : '已对你隐藏,它的事件不再送到你这里')
       : event.kind === 'mounted' ? '已激活'
@@ -863,7 +868,7 @@ export class Cormini implements Persona {
     if (taps.length === 1) return taps[0];
     return {
       onEvent: (event) => { for (const t of taps) t.onEvent(event); },
-      externalizes: (event) => taps.some((t) => (t.externalizes?.(event) ?? defaultExternalizes(event))),
+      externalizes: (event) => taps.some((t) => !t.silent && (t.externalizes?.(event) ?? defaultExternalizes(event))),
       onRoundEnd: () => { for (const t of taps) t.onRoundEnd?.(); },
       onAbort: (reason) => { for (const t of taps) t.onAbort?.(reason); },
     };

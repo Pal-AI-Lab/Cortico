@@ -61,7 +61,9 @@ export interface WorldDefinition<S extends WorldSection = WorldSection> {
    * 未知 kind 返回空数组，框架继续查询其他 World；当前值不在表中时由 WebUI 补入。
    * Persona 的选项由 Bot WebUiContribution 提供。
    */
-  configOptions?(kind: string, language: Language): Array<{ value: string; label: string }>;
+  configOptions?(kind: string, language: Language):
+    | Array<{ value: string; label: string }>
+    | Promise<Array<{ value: string; label: string }>>;
   create(ctx: WorldContext<S>): World;
   /**
    * 自描述:全部工具与会推出的事件,给人和扩展市场看,不进提示词。实例的 `tools()` 返回其中的子集;
@@ -415,14 +417,14 @@ export class WorldAssembly {
 
   /**
    * 登记进程启动后加载的定义,与它的激活、停用、卸载按 ID 排队。配置段里缺的键按定义默认值补上,
-   * `enabled` 缺省取 bot 是否声明过这个 World;构造失败与构造函数一样记入 missing。
+   * `enabled` 缺省取 `enable`,也就是 bot 是否声明过这个 World;构造失败与构造函数一样记入 missing。
    * `enabled` 为 true 时随即激活:激活被拒时 `enabled` 写回 false,理由记在槽位上。
    * 已有同 id 的预建实例时只登记定义。
    */
-  addDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh'): Promise<void> {
+  addDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh', enable = this.declared.has(def.id)): Promise<void> {
     return this.queued(def.id, async () => {
       const sections = ((this.loaded.config as unknown as { worlds?: Record<string, WorldSection> }).worlds ??= {});
-      const section = deepMerge({ ...def.defaults(), enabled: this.declared.has(def.id) }, sections[def.id]);
+      const section = deepMerge({ ...def.defaults(), enabled: enable }, sections[def.id]);
       if (this.removedDefinitions.delete(def.id)) this.worlds.splice(this.worlds.findIndex((entry) => entry.id === def.id), 1);
       this.worlds.push(def);
       const declaredOnly = this.missing.findIndex((entry) => entry.id === def.id);
@@ -439,6 +441,32 @@ export class WorldAssembly {
         const detail = error instanceof Error ? error.message : String(error);
         this.persist(def.id, { enabled: false });
         slot.failure = () => detail;
+      }
+    });
+  }
+
+  /**
+   * 换掉同 id 的定义,与它的激活、停用按 ID 排队:挂着的先停下旧实例,换上之后按 `enabled` 再起。配置段里缺的键按新定义的
+   * 默认值补上。激活被拒时 `enabled` 不变,理由记在槽位上。
+   */
+  replaceDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh'): Promise<void> {
+    return this.queued(def.id, async () => {
+      const slot = this.slot(def.id, language);
+      if (slot.mounted) await this.mountHost().unmount(slot.id);
+      slot.mounted = false;
+      this.worlds.splice(this.worlds.findIndex((entry) => entry.id === def.id), 1, def);
+      const sections = (this.loaded.config as unknown as { worlds: Record<string, WorldSection> }).worlds;
+      const section = sections[def.id];
+      if (section) for (const [key, value] of Object.entries(def.defaults())) if (!(key in section)) (section as unknown as Record<string, unknown>)[key] = value;
+      const fresh = this.slotFor(def);
+      this.slots.splice(this.slots.indexOf(slot), 1, ...(fresh ? [fresh] : []));
+      if (!fresh || !this.section(def).enabled) return;
+      try {
+        await this.activateNow(def.id, language);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        this.persist(def.id, { enabled: true });
+        fresh.failure = () => detail;
       }
     });
   }

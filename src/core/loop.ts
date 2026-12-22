@@ -1284,7 +1284,7 @@ export class MainLoop {
         if (event.type === 'response.created') setAnchors({ resp: event.response.id });
         if (ttftMs === null && ('delta' in event || event.type === 'response.output_item.added')) ttftMs = Date.now() - roundStart;
         if (!tap) return;
-        const tappedEffect = tap.externalizes ? tap.externalizes(event) : defaultExternalizes(event);
+        const tappedEffect = tap.silent ? false : tap.externalizes ? tap.externalizes(event) : defaultExternalizes(event);
         if (tappedEffect || (event.type === 'response.output_item.done' && event.item?.type === 'function_call' && event.item.status === 'completed')) flight.externalized = true;
         eager?.onEvent(event);
         try { tap.onEvent(event); } catch (error) { log.warn('outputTap.onEvent异常', { err: error }); }

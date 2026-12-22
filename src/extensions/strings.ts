@@ -33,6 +33,8 @@ const zh = {
   keywordMissing: (keyword: string) => `keywords 里没有 "${keyword}":发布到 npm 后 WebUI 的搜索找不到它(本地安装不受影响)。`,
   describeBad: (got: string) => `cortico.describe 必须是包内相对路径,指向 .json,现在是 ${got};已忽略。`,
   tagsBad: (got: string) => `cortico.tags 必须是字符串数组,现在是 ${got}。`,
+  linkBad: (got: string) => `cortico.link 要写成 "1.0" 这样的版本号，而且只有 World 包能声明，现在是 ${got}。`,
+  secretsBad: (got: string) => `cortico.secrets 必须是字符串数组，现在是 ${got}。`,
   localesBad: (got: string) => `cortico.locales 必须是 { zh?, en? } 对象,每项只含字符串 displayName 与 description,现在是 ${got}。`,
   screenshotsBad: (got: string) => `cortico.screenshots 必须是字符串数组,现在是 ${got}。`,
   // ── 装载 ───────────────────────────────────────────────────────────
@@ -100,6 +102,8 @@ export const en: typeof zh = {
   keywordMissing: (keyword) => `keywords does not include "${keyword}": WebUI search will not find the package on npm (local installs are unaffected).`,
   describeBad: (got) => `cortico.describe must be a relative path inside the package pointing to a .json file; got ${got}. Ignored.`,
   tagsBad: (got) => `cortico.tags must be an array of strings; got ${got}.`,
+  linkBad: (got) => `cortico.link must be a version such as "1.0", and only a World package can declare it; got ${got}.`,
+  secretsBad: (got) => `cortico.secrets must be an array of strings; got ${got}.`,
   localesBad: (got) => `cortico.locales must be a { zh?, en? } object whose entries hold only string displayName and description; got ${got}.`,
   screenshotsBad: (got) => `cortico.screenshots must be an array of strings; got ${got}.`,
   shapeMismatch: (kind, type, members) => `Declared as a ${kind} extension, but the default export lacks ${type}'s ${members}.`,

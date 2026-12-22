@@ -54,6 +54,10 @@ export interface ExtensionManifest {
   webUiStyle?: string;
   /** 包内相对路径,`.json`;`pnpm describe:extension` 生成的自描述文件。 */
   describe?: string;
+  /** World 支持的 Cortico Link 版本,如 `1.0`:本体跑在 Core 进程之外,可以在另一台设备上。 */
+  link?: string;
+  /** 经 Link 运行时本体从 `ctx.secret` 读的密钥名。 */
+  secrets?: readonly string[];
 }
 
 /** package.json 里我们会看的字段。 */
@@ -171,6 +175,11 @@ export function parseExtensionManifest(pkg: ExtensionPackageJson, language: Lang
   if (m.locales !== undefined && !isLocales(m.locales)) warnings.push(t.localesBad(JSON.stringify(m.locales)));
   if (m.screenshots !== undefined && !isStringArray(m.screenshots)) warnings.push(t.screenshotsBad(JSON.stringify(m.screenshots)));
 
+  const link = kind === 'world' && typeof m.link === 'string' && /^\d+\.\d+$/.test(m.link) ? m.link : undefined;
+  if (m.link !== undefined && link === undefined) warnings.push(t.linkBad(JSON.stringify(m.link)));
+  const secrets = isStringArray(m.secrets) ? m.secrets as string[] : undefined;
+  if (m.secrets !== undefined && !secrets) warnings.push(t.secretsBad(JSON.stringify(m.secrets)));
+
   if (kindOk) {
     const keyword = EXTENSION_KEYWORDS[kind as ExtensionKind];
     if (!(pkg.keywords ?? []).includes(keyword)) {
@@ -191,6 +200,8 @@ export function parseExtensionManifest(pkg: ExtensionPackageJson, language: Lang
       ...(typeof client === 'string' ? { webUiClient: client } : {}),
       ...(typeof style === 'string' ? { webUiStyle: style } : {}),
       ...(describe ? { describe } : {}),
+      ...(link ? { link } : {}),
+      ...(secrets ? { secrets } : {}),
     },
   };
 }

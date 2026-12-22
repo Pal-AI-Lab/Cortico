@@ -25,8 +25,8 @@
 <body>
 <form id="login" autocomplete="on">
   <h1 data-t="title"></h1>
-  <p data-t="hint"></p>
-  <label for="password" data-t="label"></label>
+  <p id="hint"></p>
+  <label for="password" id="label"></label>
   <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
   <button type="submit" data-t="submit"></button>
   <div id="error" role="alert"></div>
@@ -39,12 +39,27 @@
   try { saved = localStorage.getItem('cortico.webui.language'); } catch { /* storage blocked */ }
   const zh = (saved || document.documentElement.lang).toLowerCase().startsWith('zh');
   const T = zh
-    ? { title: 'Cortico WebUI', hint: '这个 WebUI 设置了访问密码。', label: '密码', submit: '登录', wrong: '密码不对。', failed: '登录失败:' }
-    : { title: 'Cortico WebUI', hint: 'This WebUI is protected by an access password.', label: 'Password', submit: 'Sign in', wrong: 'Wrong password.', failed: 'Sign-in failed: ' };
+    ? { title: 'Cortico WebUI', hint: '这个 WebUI 设置了访问密码。', label: '密码', submit: '登录', wrong: '密码不对。', failed: '登录失败:',
+        pairHint: '从别的设备打开要先配对。在运行 Cortico 的那台电脑上生成配对码:WebUI 的「其他设备」页，或者命令 cortico pair。', pairLabel: '配对码', pairWrong: '配对码不对、已经用过或过期了。', wait: '刚输错过，稍等再试。' }
+    : { title: 'Cortico WebUI', hint: 'This WebUI is protected by an access password.', label: 'Password', submit: 'Sign in', wrong: 'Wrong password.', failed: 'Sign-in failed: ',
+        pairHint: 'Opening it from another device needs pairing. Create a pairing code on the computer that runs Cortico: the "Other devices" page of its WebUI, or the command cortico pair.', pairLabel: 'Pairing code', pairWrong: 'The code is wrong, already used or expired.', wait: 'A wrong code was just entered; try again in a moment.' };
   document.title = (zh ? '登录' : 'Sign in') + ' · Cortico';
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
   const form = document.getElementById('login');
   const input = document.getElementById('password');
+  // With no password set the page asks for a pairing code instead
+  let pairing = false;
+  const describe = () => {
+    document.getElementById('hint').textContent = pairing ? T.pairHint : T.hint;
+    document.getElementById('label').textContent = pairing ? T.pairLabel : T.label;
+    if (!pairing) return;
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.autocomplete = 'one-time-code';
+    input.maxLength = 6;
+  };
+  describe();
+  fetch('/api/auth/status').then((res) => res.json()).then((status) => { pairing = status.pairing === true; describe(); }).catch(() => {});
   const button = form.querySelector('button');
   const error = document.getElementById('error');
   form.addEventListener('submit', async (event) => {
@@ -52,13 +67,15 @@
     button.disabled = true;
     error.textContent = '';
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(pairing ? '/api/link/pair' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: input.value }),
+        body: JSON.stringify(pairing
+          ? { code: input.value.trim(), app: { id: 'webui', name: 'Cortico WebUI', version: '' }, device: navigator.platform || 'browser', cookie: true }
+          : { password: input.value }),
       });
       if (res.ok) { location.reload(); return; }
-      error.textContent = res.status === 401 ? T.wrong : T.failed + 'HTTP ' + res.status;
+      error.textContent = res.status === 401 ? T.wrong : res.status === 403 ? T.pairWrong : res.status === 429 ? T.wait : T.failed + 'HTTP ' + res.status;
     } catch (err) {
       error.textContent = T.failed + String(err);
     }
