@@ -2,7 +2,8 @@
  * 检查扩展的 manifest、入口导入、导出结构、WebUI 产物与构造契约。
  * 有检查失败时退出码为 1;不启动扩展或验证外部服务。
  */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -192,7 +193,8 @@ async function main(): Promise<void> {
     for (const m of described.warnings) warn(m);
     for (const m of described.failures) fail(m);
   } finally {
-    rmSync(scratchDir, { recursive: true, force: true });
+    // bot 的 build() 可能还有 git 子进程在 Memory 目录里跑;Windows 上它退出之前这个目录删不掉
+    await rm(scratchDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 
   for (const line of await authorGuide(pkgDir, pkg)) console.log(line);
