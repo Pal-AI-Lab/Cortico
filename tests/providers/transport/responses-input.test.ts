@@ -1,6 +1,6 @@
 /**
  * Responses 无状态重放的思维链形态。加密形态的规则由 tests/core/session-head.test.ts 覆盖;
- * 这里是明文形态:推理项以 reasoning_text 出线,当前轮不受 keepThinking 约束,本地合成的调用前补一项;
+ * 这里是明文形态:推理项以 reasoning_text 出线,本地合成的调用前补一项;
  * 另有别的端点记下的项出线时 id 的去留，以及调用名里端点不收的字符。
  */
 import { describe, expect, it } from 'vitest';
@@ -20,8 +20,8 @@ const reasoning = (id: string, text: string, meta: Record<string, unknown> = {},
     ...(encrypted ? { encrypted_content: encrypted } : {}),
   } as never, meta as never);
 
-const replay = (context: ContextRecord[], keep = true, form: (typeof REASONING_REPLAYS)[number] = 'plaintext') =>
-  responsesInput(request, { context, origin }, { keepThinking: () => keep, reasoningReplay: form }).input;
+const replay = (context: ContextRecord[], form: (typeof REASONING_REPLAYS)[number] = 'plaintext') =>
+  responsesInput(request, { context, origin }, { reasoningReplay: form }).input;
 
 const reasoningItems = (input: Item[]) => input.filter((item) => item.type === 'reasoning');
 
@@ -65,21 +65,6 @@ describe('responsesInput 明文形态', () => {
     expect(items[3]).toMatchObject({ encrypted_content: 'sig2' });
   });
 
-  it('keepThinking 关:最后一条 user 消息之后的推理照回,之前的不回,开头豁免', () => {
-    const context = [
-      reasoning('head', '开场', { head: true }),
-      message('user', '第一问'),
-      reasoning('past', '上一轮'),
-      message('assistant', '上一答'),
-      message('user', '第二问'),
-      reasoning('current', '这一轮'),
-      functionCall('c1', 'tool', '{}', { origin }),
-      functionResult('c1', 'done'),
-    ];
-    expect(reasoningItems(replay(context, false)).map((item) => item.id)).toEqual(['head', 'current']);
-    expect(reasoningItems(replay(context, true)).map((item) => item.id)).toEqual(['head', 'past', 'current']);
-  });
-
   it('没有 origin 的调用前补一项合成推理;模型自己的调用和已有推理在前的调用不补', () => {
     const context = [
       message('user', 'hi'),
@@ -112,7 +97,7 @@ describe('responsesInput 明文形态', () => {
   it('加密形态(默认)不补合成推理,明文推理项不出线', () => {
     const context = [message('user', 'hi'), reasoning('r1', '想', { origin }), functionCall('evf_1', 'external_event_frame', '{}'), functionResult('evf_1', 'x')];
     for (const form of [undefined, 'encrypted'] as const) {
-      const input = responsesInput(request, { context, origin }, { keepThinking: () => true, ...(form ? { reasoningReplay: form } : {}) }).input;
+      const input = responsesInput(request, { context, origin }, form ? { reasoningReplay: form } : {}).input;
       expect(input.map((item) => item.type)).toEqual(['message', 'function_call', 'function_call_output']);
     }
   });
@@ -127,7 +112,7 @@ describe('responsesInput 跨端点的项 id', () => {
       functionCall('call_b', 'look', '{}', { origin: { ...origin, model: 'other' } }),
       functionResult('call_b', 'x'),
     ];
-    const input = replay(context, true, 'encrypted');
+    const input = replay(context, 'encrypted');
     expect(input[1]).not.toHaveProperty('id');
     expect(input[1].call_id).toBe('call_a');
     expect(input[2].id).toBe(context[2].item.id);
@@ -144,7 +129,7 @@ describe('responsesInput 历史调用的名字', () => {
       functionCall('call_b', 'pet.say-2', '{}', { origin }),
       functionResult('call_b', 'ok'),
     ];
-    const input = replay(context, true, 'encrypted');
+    const input = replay(context, 'encrypted');
     expect(input[1]).toMatchObject({ type: 'function_call', name: 'app__pet_say', call_id: 'call_a', arguments: '{"text":"hi"}' });
     expect(input[2]).toMatchObject({ type: 'function_call_output', call_id: 'call_a', output: '[unknown tool]' });
     expect(input[3]).toMatchObject({ name: 'pet.say-2', call_id: 'call_b' });

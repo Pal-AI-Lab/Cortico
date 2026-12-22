@@ -1,5 +1,5 @@
 import { message, type ContextRecord } from 'cortico/protocol/open-responses/context.ts';
-import { hasRole, withoutPastReasoning } from 'cortico/protocol/open-responses/context-helpers.ts';
+import { hasRole } from 'cortico/protocol/open-responses/context-helpers.ts';
 /** 交接快照进入串行后台整理队列；surface 结果通过 onEmergence 写入 MEMORY 3 并投递事件。 */
 import type { ForkOptions, CoreApi, Logger, ToolDef } from 'cortico/core/types.ts';
 import type { BotConfig } from '../../index.ts';
@@ -116,12 +116,11 @@ export class Dream {
       while (head < closed.length && hasRole(closed[head], 'system')) head++;
       const systemMsgs = closed.slice(0, head);
       const dynamic = closed.slice(head);
-      const view = cfg.context.keepPastThinking ? dynamic : withoutPastReasoning(dynamic);
       const fixedTokens = estimateMessagesTokens([...systemMsgs, guide]);
       const dynamicBudget = Math.max(0, cfg.context.maxTokens - fixedTokens - DREAM_RESERVE_TOKENS);
       let inherited: ContextRecord[] = dynamic;
-      if (estimateMessagesTokens(view) > dynamicBudget) {
-        inherited = rebuildTail(view, dynamicBudget);
+      if (estimateMessagesTokens(dynamic) > dynamicBudget) {
+        inherited = rebuildTail(dynamic, dynamicBudget);
         // 单条消息仍超预算时放弃动态尾,保证 fork 不超过上下文上限。
         if (estimateMessagesTokens(inherited) > dynamicBudget) inherited = [];
       }

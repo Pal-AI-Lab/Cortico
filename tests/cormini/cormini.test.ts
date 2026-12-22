@@ -37,7 +37,6 @@ beforeAll(async () => {
     web: { ...CORE_DEFAULTS.web, port: 0 },
     paths: { memory: 'workspace', data: 'data' },
     batching: { quietGapMs: 30, minBatchAgeMs: 0, maxBatchAgeMs: 300, maxBatchSize: 100 },
-    context: { ...CORE_DEFAULTS.context },
   };
   const loaded: LoadedConfig<CoreConfig> = {
     config,

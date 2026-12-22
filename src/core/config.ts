@@ -71,12 +71,6 @@ export function coreConfigGroup(language: Language): ConfigGroup {
           'x-hot': true,
           description: t.maxBatchSize.description,
         },
-        'context.keepPastThinking': {
-          type: 'boolean',
-          title: t.keepPastThinking.title,
-          'x-hot': true,
-          description: t.keepPastThinking.description,
-        },
         cancelRetryWaitOnProviderSwitch: {
           type: 'boolean',
           title: t.cancelRetryWaitOnProviderSwitch.title,
@@ -121,7 +115,6 @@ export const CORE_DEFAULTS = {
   web: { port: 7777, theme: 'mint' },
   paths: { memory: 'memory', data: 'data' },
   batching: { quietGapMs: 2500, minBatchAgeMs: 0, maxBatchAgeMs: 15000, maxBatchSize: 100 },
-  context: { keepPastThinking: true },
   logging: { file: 'debug' as const, stdout: 'info' as const, areas: '' },
 } as const;
 

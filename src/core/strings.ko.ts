@@ -24,10 +24,6 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     suffix: '개',
     description: '외부 이벤트와 후보가 이 개수에 이르면 바로 전달합니다. 나중에 본문을 생성하는 항목과 piggyback 항목은 세지 않습니다.',
   },
-  keepPastThinking: {
-    title: '이전 추론 유지',
-    description: '켜면 공급자가 호환되는 이전 추론을 다시 보낼 수 있습니다. 끄면 요청에 이전 추론을 넣지 않습니다. 저장된 세션은 바뀌지 않습니다.',
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: '공급자 전환 시 재시도 대기 종료',
     description: '켜면 현재 공급자를 바꿀 때 재시도를 기다리던 모델 요청이 대기를 끝내고, 해당 배치가 새 공급자로 다시 요청합니다. 생성 중인 요청에는 영향을 주지 않습니다.',

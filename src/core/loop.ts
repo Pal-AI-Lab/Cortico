@@ -1,5 +1,5 @@
 import { message, record, functionCall, functionResult, responseRecords, withText, type ContextRecord, type Item } from '../protocol/open-responses/context.ts';
-import { hasRole, textOf, withoutPastReasoning, responseRequest, usageCounters } from '../protocol/open-responses/context-helpers.ts';
+import { hasRole, textOf, responseRequest, usageCounters } from '../protocol/open-responses/context-helpers.ts';
 import type { StreamEvent } from '../protocol/open-responses/index.ts';
 import { GenerationError, type ResponseClient, type TokenMeters } from './generation.ts';
 /**
@@ -177,7 +177,6 @@ export interface LoopStatus {
     hardTokens: number | null;
     /** estTokens 里上游数过的那部分;整份估算时 0。 */
     countedTokens: number;
-    keepPastThinking: boolean;
   };
   batchesHandled: number;
   roundsLastBatch: number;
@@ -360,7 +359,7 @@ export class MainLoop {
    * 最近成功请求的输入与输出 token 总数，覆盖前 records 条（含响应）。
    * 新增条目使用本地估算，下次成功后更新计数；上下文整体重写后失效。
    */
-  private anchor: { records: number; tokens: number; reasoningTokens: number } | null = null;
+  private anchor: { records: number; tokens: number } | null = null;
   /** 见 SessionInfo.openingTokens。 */
   private openingTokens: number | null = null;
   /** 交接后还没有响应留在 session 里。 */
@@ -1459,7 +1458,7 @@ export class MainLoop {
       for (const entry of assistant) session.append(entry);
       this.newInput.length = 0;
       if (meters && meters.input !== null && meters.output !== null) {
-        this.anchor = { records: session.records.length, tokens: meters.input + meters.output, reasoningTokens: meters.reasoning ?? 0 };
+        this.anchor = { records: session.records.length, tokens: meters.input + meters.output };
       }
       this.noteOpening(outbound, meters?.input ?? null);
       if (tap) {
@@ -1673,17 +1672,11 @@ export class MainLoop {
     }
   }
 
-  /** 按请求内容估算，排除不会回传的历史推理。 */
-  private estimateOutbound(msgs: readonly ContextRecord[]): number {
-    const view = this.d.cfg.context.keepPastThinking ? msgs : withoutPastReasoning(msgs);
-    return this.d.context.estimateTokens(view);
-  }
-
   /** 交接后第一次有响应留在 session 里时，记下那次请求的输入；input 为 null 时取本地估算。 */
   private noteOpening(outbound: readonly ContextRecord[], input: number | null): void {
     if (!this.openingPending) return;
     this.openingPending = false;
-    this.openingTokens = input ?? this.estimateOutbound(outbound) + this.estimateTools();
+    this.openingTokens = input ?? this.d.context.estimateTokens(outbound) + this.estimateTools();
   }
 
   /** 工具表随每次请求发出，不在 session 记录里。 */
@@ -1693,23 +1686,22 @@ export class MainLoop {
 
   /**
    * 使用上次成功请求的 token 计数，加上此后新增条目的本地估算。
-   * 禁用历史推理时扣除上次输出中的推理量；无上游计数时估算完整请求，含合成首轮对话与工具表。
+   * 无上游计数时估算完整请求，含合成首轮对话与工具表。
    */
   estTokens(): number {
     const { anchor } = this;
     const records = this.d.session.records;
     if (anchor && records.length >= anchor.records) {
-      const keep = this.d.cfg.context.keepPastThinking;
-      return anchor.tokens - (keep ? 0 : anchor.reasoningTokens) + this.estimateOutbound(records.slice(anchor.records));
+      return anchor.tokens + this.d.context.estimateTokens(records.slice(anchor.records));
     }
-    return this.estimateOutbound(this.outboundMessages()) + this.estimateTools();
+    return this.d.context.estimateTokens(this.outboundMessages()) + this.estimateTools();
   }
 
   /** 上游已计数的部分；全部由本地估算时为 0。 */
   private countedTokens(): number {
     const { anchor } = this;
     if (!anchor || this.d.session.records.length < anchor.records) return 0;
-    return anchor.tokens - (this.d.cfg.context.keepPastThinking ? 0 : anchor.reasoningTokens);
+    return anchor.tokens;
   }
 
   /** 主 session 的计数与物理上限(sessionInfo 查询面的数据源)。 */
@@ -2236,7 +2228,6 @@ export class MainLoop {
       context: {
         hardTokens: this.d.context.hardTokens(),
         countedTokens: this.countedTokens(),
-        keepPastThinking: this.d.cfg.context.keepPastThinking,
       },
       batchesHandled: this.batchesHandled,
       roundsLastBatch: this.roundsLastBatch,

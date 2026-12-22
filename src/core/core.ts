@@ -169,7 +169,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
         const bytes = this.resolveBlob(handle)?.bytes;
         return bytes ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
       },
-      keepThinking: () => cfg.context.keepPastThinking,
+      keepThinking: () => true,
       log: this.log.child('llm'),
     });
     this.llm = deps.llm ?? this.makeProviderRouter();

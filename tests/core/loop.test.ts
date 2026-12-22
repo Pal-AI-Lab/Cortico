@@ -1997,18 +1997,6 @@ describe('MainLoop user事件协议', () => {
     }
   });
 
-  it('丢弃历史思维链时,锚点那一发的推理量从下一发输入里扣掉', async () => {
-    rig = makeRig({ cfgPatch: (cfg) => { cfg.context = { ...cfg.context, keepPastThinking: false }; } });
-    try {
-      rig.llm.usage = { promptTokens: 5000, completionTokens: 300, cacheHitTokens: 0, cacheMissTokens: 5000, reasoningTokens: 120 };
-      rig.start();
-      await until(() => rig.loop.getStatus().context.countedTokens > 0);
-      expect(rig.loop.contextGauge().estTokens).toBe(5180);
-    } finally {
-      await rig.cleanup();
-    }
-  });
-
   it('上游拒绝"输入超过上下文":本批结束即交接,不等下一次计数', async () => {
     let handoffs = 0;
     rig = makeRig({

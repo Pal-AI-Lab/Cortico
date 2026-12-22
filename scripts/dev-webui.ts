@@ -1427,7 +1427,7 @@ const app = new WebApp({
     latestEventCursor: store.latestCursor(),
     onboardingPending,
     memo: { residentCap: cfg.memo.residentCap, activeCap: cfg.memo.activeCap },
-    context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio, keepPastThinking: cfg.context.keepPastThinking },
+    context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio },
     displayName: devCfg.displayName,
     startedAt: '2026-07-19T09:00:00+08:00',
   }),
