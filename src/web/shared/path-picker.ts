@@ -13,6 +13,11 @@ export interface PathPickerOptions {
   extensions?: string[];
 }
 
+/** 选择请求的体。`page` 是发起选择的页;World 装在别的设备上时,选择框弹在那台设备上。 */
+export interface PathPickerRequest extends PathPickerOptions {
+  page?: string;
+}
+
 export interface PathPicker {
   /** 返回主机绝对路径；用户取消时返回 null。缺省标题、文件类型标签与报错按 `language`。 */
   pick(options: PathPickerOptions, language: Language): Promise<string | null>;

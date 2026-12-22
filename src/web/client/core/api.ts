@@ -15,7 +15,7 @@ import { WebUiInvokeError } from '../../shared/client-panel.ts';
 import type { ConfigValue } from '../../../core/config-schema.ts';
 import {
   PATH_PICKER_ROUTE,
-  type PathPickerOptions,
+  type PathPickerRequest,
   type PathPickerResponse,
 } from '../../shared/path-picker.ts';
 import { languageHeaders } from './language.ts';
@@ -143,9 +143,9 @@ export async function postBlob<T>(
   }, opts));
 }
 
-/** 打开运行 WebApp 的主机上的本机路径选择器。 */
-export async function pickPath(options: PathPickerOptions, opts?: RequestOptions): Promise<string | null> {
-  const response = await post<PathPickerResponse>(PATH_PICKER_ROUTE, options, opts);
+/** 打开路径选择器:弹在 Core 那台机器上,`page` 的 World 装在别的设备上时弹在那台设备上。 */
+export async function pickPath(request: PathPickerRequest, opts?: RequestOptions): Promise<string | null> {
+  const response = await post<PathPickerResponse>(PATH_PICKER_ROUTE, request, opts);
   return response.path;
 }
 

@@ -153,6 +153,7 @@ function pathField(
   current: string,
   onChange: () => void,
   signal?: AbortSignal,
+  page?: string,
 ): ConfigField {
   const spec = prop['x-path']!;
   const input = ui.input({ type: 'text', value: current, onChange });
@@ -167,6 +168,7 @@ function pathField(
         currentPath: input.value.trim() || undefined,
         recommendedDir: spec.recommendedDir,
         extensions: spec.extensions,
+        page,
       }, signal ? { signal } : undefined).then((selected) => {
         if (!selected || signal?.aborted) return;
         input.value = selected;
@@ -233,13 +235,14 @@ function numberInput(inp: HTMLInputElement): { read: () => number; write: (n: nu
   };
 }
 
-/** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。 */
+/** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。`page` 见 `ConfigViewDeps`。 */
 export function configField(
   ui: WebUi,
   prop: ConfigProperty,
   val: unknown,
   onChange?: () => void,
   signal?: AbortSignal,
+  page?: string,
 ): ConfigField {
   const changed = (): void => onChange?.();
   const text = (v: unknown): string => (v == null ? '' : String(v));
@@ -262,7 +265,7 @@ export function configField(
       return { node: sel, read: () => sel.value, write: (v) => { sel.value = v == null ? first : String(v); } };
     }
     if (prop['x-path']) {
-      return pathField(ui, prop, text(val), changed, signal);
+      return pathField(ui, prop, text(val), changed, signal, page);
     }
     const inp = ui.input({ type: 'text', value: text(val), onChange: changed });
     return { node: inp, read: () => inp.value, write: (v) => { inp.value = text(v); } };
@@ -385,6 +388,8 @@ export interface ConfigViewDeps {
    * （框架自己的）。取舍放在调用方，视图本身不认识任何一个 owner。
    */
   filter?(group: ConfigGroup): boolean;
+  /** 所在的 WebUI 页;选路径时随请求发出,World 装在别的设备上时选择框弹在那台设备上。 */
+  page?: string;
   /** 一条也不剩时说什么。默认那句是给设置页的措辞。 */
   emptyText?: string;
   /** 是否显示组的 owner 标签。 */
@@ -561,7 +566,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
               const cell = ui.h('label', 'configcell');
               const name = ui.h('span', 'configcell-name', keyName(key));
               if (name.textContent !== key) name.appendChild(ui.h('span', 'en', key));
-              const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id), signal);
+              const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id), signal, deps.page);
               cell.append(name, field.node);
               if (prop['x-suffix']) cell.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
               if (prop['x-hot'] === false) cell.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
@@ -588,7 +593,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
           } else {
-            const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id), signal);
+            const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id), signal, deps.page);
             const fieldWrap = ui.h('div', 'tfield');
             fieldWrap.appendChild(field.node);
             if (prop['x-suffix']) fieldWrap.appendChild(ui.h('span', 'tunit', prop['x-suffix']));

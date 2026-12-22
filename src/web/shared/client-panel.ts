@@ -72,7 +72,7 @@ export interface WebUiPanelContext {
   /** 面板卸载时发送小型清理 POST；该请求不随面板的 abort signal 取消。 */
   notifyOnUnmount?(method: string, args?: unknown[]): void;
 
-  /** 打开服务端主机的本机文件/目录选择器。取消返回 null。 */
+  /** 打开本机文件/目录选择器,弹在本页 World 所在的机器上;其余页弹在服务端主机上。取消返回 null。 */
   pickPath(options: PathPickerOptions): Promise<string | null>;
 
   /** 按配置组写回已声明字段；校验、热更新与持久化均走框架配置面。 */
