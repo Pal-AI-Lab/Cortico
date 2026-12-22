@@ -26,6 +26,7 @@ import { announceShutdown, isSupervised, requestRestart, startsPaused } from './
 import { ExtensionManager, packageMetadata, type ExtensionSet } from './extensions.ts';
 import type { ExtensionPackageJson } from './extensions/manifest.ts';
 import { ExtensionMarket } from './extensions/market.ts';
+import type { PUBLIC_BOT } from './extensions/runtime.ts';
 import { WorldAssembly, type WorldDefinition, type WorldDeclaration, type WorldSection } from './world.ts';
 import { Core, type WorldStopFailure } from './core/core.ts';
 import { UndeclaredNames } from './undeclared-names.ts';
@@ -68,6 +69,11 @@ export const WEB_PASSWORD_SECRET = 'CORTICO_WEB_PASSWORD';
 export interface BotDefinition<C extends CoreConfig = CoreConfig> {
   /** WebUI 页 id `persona:<id>` 与产物键取它;仓内包的 id 与目录同名。 */
   id: string;
+  /**
+   * 这个 bot 的 Persona 继承自哪个公开的仓内 bot。包自己没有面板产物时,Persona 页与 Memory 页用那个 bot 的;
+   * 自己有产物时只用自己的。
+   */
+  basedOn?: typeof PUBLIC_BOT;
   /** Memory 系统的名字,作 Memory 页的标题;缺省回落到 persona.memory 的类名,再缺省是 Memory。 */
   memoryName?: string;
   /** 框架默认值与 Persona 默认值；World 默认段由 withWorlds() 补充。 */
@@ -814,7 +820,7 @@ export function deriveWebUiPageSources(
    * bot 标识、展示名、Memory 名与配置组;配置组归入 Persona 页面。
    * 展示名是这一台 bot 的名字(底栏头像旁边那个),Persona 页的标题另取 Persona 的类名。
    */
-  bot?: { id: string; label: string; memoryName?: string; configGroups?: PersonaConfigGroups },
+  bot?: { id: string; label: string; basedOn?: string; memoryName?: string; configGroups?: PersonaConfigGroups },
 
   extra?: (language: Language) => WebUiPageContribution[],
 ): () => WebUiPageSource[] {
@@ -860,6 +866,7 @@ export function deriveWebUiPageSources(
     if (bot && selfId) {
       // Persona 页写 Persona 的名字:一台 bot 的展示名是部署给的,类名才是这一层的身份。
       const personaLabel = (persona && personaClassName(persona)) || bot.label;
+      const assetsOf = bot.basedOn ? { assetsOf: pageIdFor('persona', bot.basedOn) } : {};
       const botConfig = (language: Language): WebUiPageContribution[] => {
         const claimedGroups = [...personaConfigGroups(bot.configGroups, language)];
         return claimedGroups.length ? [{ id: selfId, kind: 'persona', label: personaLabel, config: claimedGroups }] : [];
@@ -875,14 +882,17 @@ export function deriveWebUiPageSources(
             language,
           );
           const undeclared = parts.undeclared?.of('persona');
-          return page && undeclared ? { ...page, undeclared } : page;
+          return page && { ...page, ...assetsOf, ...(undeclared ? { undeclared } : {}) };
         },
       });
       if (persona) {
         const memoryLabel = bot.memoryName ?? memoryClassName(persona) ?? 'Memory';
         sources.push({
           id: pageIdFor('memory', bot.id),
-          contribute: (language) => memoryPageContribution(bot.id, memoryLabel, persona, language),
+          contribute: (language) => {
+            const page = memoryPageContribution(bot.id, memoryLabel, persona, language);
+            return page && { ...page, ...assetsOf };
+          },
         });
       }
     }
@@ -1099,6 +1109,7 @@ export function createBot<C extends CoreConfig>(
         {
           id: definition.id,
           label: cfg.displayName || definition.id,
+          ...(definition.basedOn ? { basedOn: definition.basedOn } : {}),
           ...(definition.memoryName ? { memoryName: definition.memoryName } : {}),
 
           ...(contribution.configGroups ? { configGroups: contribution.configGroups } : {}),

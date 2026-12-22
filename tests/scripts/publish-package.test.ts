@@ -28,6 +28,16 @@ describe('publish-package', () => {
     }
   });
 
+  it('公开的 bot 随包发出去,说明符解析到包内文件', () => {
+    const { exports, files } = buildManifest(root);
+    expect(files).toContain('bots/cormini');
+    const inPackage = (exports['./bots/cormini/*'] as string).replace('*', 'persona/persona.ts');
+    expect(existsSync(join(REPO_ROOT, inPackage))).toBe(true);
+    // 继承它的包连带用到它自己引用的框架文件
+    const { files: closure } = importClosure(SRC, contractEntries(REPO_ROOT));
+    expect(closure).toContain(join(REPO_ROOT, 'bots', 'cormini', 'persona', 'persona.ts'));
+  });
+
   it('清单声明了契约闭包触及的每个第三方包', () => {
     const { externals } = importClosure(SRC, contractEntries(REPO_ROOT));
     expect(externals.length).toBeGreaterThan(0);

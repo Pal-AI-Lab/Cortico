@@ -9,7 +9,10 @@ const longTmp = realpathSync.native(tmpdir());
 export default defineConfig({
   // 与根 tsconfig 的 paths 同形:仓内 bot 包以 `cortico/<src 下路径>` import 框架。
   resolve: {
-    alias: [{ find: /^cortico\//, replacement: fileURLToPath(new URL('./src/', import.meta.url)) }],
+    alias: [
+      { find: /^cortico\/bots\//, replacement: fileURLToPath(new URL('./bots/', import.meta.url)) },
+      { find: /^cortico\//, replacement: fileURLToPath(new URL('./src/', import.meta.url)) },
+    ],
   },
   test: {
     include: ['tests/**/*.test.ts', 'templates/extension/*/tests/*.test.ts'],

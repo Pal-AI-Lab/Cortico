@@ -227,7 +227,7 @@ export default { id: 'discord', label: 'Discord', defaults: () => ({ ... }), cre
 corepack pnpm add -D cortico
 ```
 
-npm 上的 `cortico` 装下来就是框架的 `src/`,没有入口,启动不了 bot。它的版本跟着框架走;
+npm 上的 `cortico` 装下来就是框架的 `src/` 与 `bots/cormini/`,没有入口,启动不了 bot。它的版本跟着框架走;
 按你写扩展时的版本钉住范围。仓库根的 `pnpm publish:package` 生成它。
 
 WebUI 面板可选。自定义面板的 `src/webui/client.ts` 默认导出 `{ panels: { <id>: { mount(ctx) } } }`,
@@ -300,13 +300,24 @@ layout: [
 (`"main": "./index.ts"`),框架经 tsx 跑它。
 
 在部署的 `deployment.json` 中将 `bot` 设为包名即可引用。存在同名 `bots/<名>/` 时优先使用仓内版本。
+不用从头写 Persona 时可以继承 Cormini:`cortico/bots/cormini/` 下的文件都能引用。
+
+```ts
+import cormini, { type CorminiConfig } from 'cortico/bots/cormini/index.ts';
+import { Cormini } from 'cortico/bots/cormini/persona/persona.ts';
+```
+
+定义里写 `basedOn: 'cormini'`,包自己没有面板产物时 Persona 页与 Memory 页就用 Cormini 的面板;自己带了
+`webUiClient` 时只用自己的,页面声明的每个面板都要在里面。Cormini 的类与文件不承诺不变,改动写进发布说明。
+仓内别的 bot(`cortiv`、`corti-soulmate`)引用不到,import 时报错。
+
 一个进程只跑一个 bot,所以装了好几个 bot 包也只 import 被引用的那一个,其余在扩展市场上标
 「已装,本部署未用」。bot 的 `id` 不得与仓内 `bots/` 任一目录同名:WebUI 面板产物按
 `persona:<id>` 找,撞名会拿到仓内那份。
 
 `memoryName` 是 Memory 页的标题;缺省回落到 `persona.memory` 的类名,`check:extension` 对缺名的包给警告。
 
-包目录只读。`promptDocs` 里没给 `deploymentPath` 的模板在 WebUI 里能看不能存;要让部署者改,
+包目录只读。`promptDocs` 里没给 `deploymentPath` 的模板,文件在 Memory 目录或部署目录下的照常能存,在包里或框架里的在 WebUI 里能看不能存;要让部署者改,
 在声明里给出部署侧的覆盖路径(通常在 `loaded.rootDir` 下)。bot 要挂的 World 若也是扩展,
 在 `declares` 里声明 id 即可,没装时是灰卡。
 

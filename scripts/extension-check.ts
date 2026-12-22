@@ -13,7 +13,7 @@ import {
   extensionAssetUrl,
   type ExtensionPackageJson,
 } from '../src/extensions/manifest.ts';
-import { registerFrameworkResolver } from '../src/extensions/runtime.ts';
+import { PUBLIC_BOT, registerFrameworkResolver } from '../src/extensions/runtime.ts';
 import { isPreviousContract, UPGRADING_URL } from '../src/extensions/previous-contract.ts';
 import { collectToolNames, dryMountBot, dryMountProvider, dryMountWorld, type DryMountReport } from '../src/extensions/dry-mount.ts';
 import { checkDescribe } from '../src/extensions/describe-export.ts';
@@ -136,8 +136,14 @@ async function main(): Promise<void> {
     if (builtin.includes(id)) fail(`${noun} id "${id}" matches a built-in ${noun}; the loader refuses to load it.`);
   }
 
+  const basedOn = manifest.kind === 'bot' ? (exported as BotDefinition<CoreConfig>).basedOn : undefined;
+  if (basedOn !== undefined && basedOn !== PUBLIC_BOT) {
+    fail(`basedOn is "${String(basedOn)}": only "${PUBLIC_BOT}" is open to other bots.`);
+  }
   if (manifest.webUiClient === undefined) {
-    ok('No browser bundle declared (cortico.webUiClient); the WebUI shows the generic panel.');
+    ok(basedOn === PUBLIC_BOT
+      ? `No browser bundle declared (cortico.webUiClient); the Persona and Memory pages use the bundle of bots/${PUBLIC_BOT}.`
+      : 'No browser bundle declared (cortico.webUiClient); the WebUI shows the generic panel.');
   } else {
     const js = extensionPackageFile(pkgDir, manifest.webUiClient);
     if (!js) {

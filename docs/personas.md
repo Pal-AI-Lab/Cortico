@@ -46,13 +46,15 @@ Persona 工具,Core 只认 `ToolDef.endsTurn`。仓内 bot 的 Persona 工具声
 ## Bot 定义
 
 包代码通过 `cortico/<src 下的路径>` 导入框架,如 `cortico/bot.ts`、`cortico/core/types.ts`。
-仓内包和扩展包使用相同的导入路径。
+仓内包和扩展包使用相同的导入路径。`cormini` 是公开给别的 bot 继承的,扩展包从 `cortico/bots/cormini/` 引用它;
+它的类与文件不承诺不变,改动写进发布说明。`cortiv`、`corti-soulmate` 不公开。
 
 `bots/<名>/index.ts` 默认导出 `BotDefinition`:
 
 | 字段 | 含义 |
 |---|---|
 | `id` | 包 id;仓内包与目录同名 |
+| `basedOn` | 可选,`'cormini'`:Persona 继承自它,自己没有面板产物时用它的 |
 | `memoryName` | 可选,Memory 页的标题 |
 | `defaults()` | bot 默认配置,可包含 World 段。启动器用 `withWorlds()` 补充内建与扩展 World 中缺失的默认段,保留此处已有的段 |
 | `declares` | 默认启用的 World id;未安装时显示为不可用。已安装但未声明的 World 默认关闭,部署可自行启用 |
@@ -87,7 +89,7 @@ Persona 工具,Core 只认 `ToolDef.endsTurn`。仓内 bot 的 Persona 工具声
 
 ## 添加 Bot
 
-- 继承:像 `cortiv` 那样 `class CortiV extends Cormini`,差异写成独立类的行为(覆写时机钩子、
+- 继承:像 `cortiv` 那样 `class CortiV extends Cormini`(扩展包从 `cortico/bots/cormini/persona/persona.ts` 取它),差异写成独立类的行为(覆写时机钩子、
   前缀段、交接策略),不给基类加构造开关。
 - 复制:要改记忆结构或 session 形态时,复制 `bots/cormini/` 整个目录再改 `persona/`。
 
