@@ -25,7 +25,7 @@ import { ONBOARDING_FLAG_FILE } from './deploy.ts';
 import { announceShutdown, isSupervised, requestRestart, startsPaused } from './boot.ts';
 import { ExtensionManager, packageMetadata, type ExtensionSet } from './extensions.ts';
 import type { ExtensionPackageJson } from './extensions/manifest.ts';
-import { ExtensionMarket } from './extensions/market.ts';
+import { ExtensionMarket, SNAPSHOT_FILE } from './extensions/market.ts';
 import { WorldAssembly, type WorldDefinition, type WorldDeclaration, type WorldSection } from './world.ts';
 import { Core, type WorldStopFailure } from './core/core.ts';
 import { UndeclaredNames } from './undeclared-names.ts';
@@ -1127,7 +1127,7 @@ export function createBot<C extends CoreConfig>(
       onboarding: {
         dismiss: () => { try { unlinkSync(join(loaded.rootDir, ONBOARDING_FLAG_FILE)); } catch { /* 已经删过 */ } },
       },
-      ...(extensions ? { extensions, market: new ExtensionMarket({ dir: opts.extensions!.dir, log: core.runlog.logger('market') }) } : {}),
+      ...(extensions ? { extensions, market: new ExtensionMarket({ dir: opts.extensions!.dir, snapshotFile: join(repoRoot(), 'dist', SNAPSHOT_FILE), log: core.runlog.logger('market') }) } : {}),
       debug: {
         sessionMessages: () => core.session.records,
         sessionHead: () => core.loop.sessionHead(),

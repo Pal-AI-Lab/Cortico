@@ -1,6 +1,6 @@
 /**
  * 扩展市场:按代读市场数据(列表、风险、编辑内容、媒体、详情)、缓存与换源、设备码登录、投票与评论。
- * GitHub 由一个按地址与 GraphQL 操作分派的假 fetch 代替:Pages 站点与镜像各是一份内存里的文件表,
+ * GitHub 由一个按地址与 GraphQL 操作分派的假 fetch 代替:Pages 站点、数据分支与镜像各是一份内存里的文件表,
  * OAuth 端点与讨论区状态也在内存里。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -8,13 +8,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExtensionMarket, GITHUB_TOKEN_FILE } from '../../src/extensions/market.ts';
+import { ExtensionMarket, GITHUB_TOKEN_FILE, SNAPSHOT_FILE } from '../../src/extensions/market.ts';
+import { writeMarketSnapshot } from '../../scripts/market-snapshot.ts';
 import { LocalizedError } from '../../src/core/language.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import type { ExtensionComment, ExtensionPackageDetail, ExtensionSearchHit } from '../../src/web/server.ts';
 
 const PAGES = 'https://pal-ai-lab.github.io/cortico-extensions';
 const MIRROR = 'https://mirror.example.invalid/market';
+const CONTENTS = 'https://api.github.com/repos/Pal-AI-Lab/cortico-extensions/contents';
 
 const bi = (zh: string, en: string) => ({ zh, en });
 const hit = (name: string, extra: Partial<ExtensionSearchHit> = {}): ExtensionSearchHit => ({
@@ -27,9 +29,13 @@ interface Discussion { id: string; number: number; title: string; reactions: Rec
 function fakeGithub(viewer = 'me') {
   const raw = new Map<string, unknown>();
   const mirror = new Map<string, unknown>();
+  /** 数据分支;没放文件时这条路也不通 */
+  const branch = new Map<string, unknown>();
+  const authorizations: Array<string | null> = [];
   const discussions: Discussion[] = [];
   const calls: string[] = [];
   let pagesDown = false;
+  let pagesGate: Promise<void> | null = null;
   let pollsBeforeGrant = 1;
   const node = (id: string) => discussions.find((d) => d.id === id)!;
   const gqlComment = (c: ExtensionComment & { minimized?: boolean }) => ({ id: c.id, body: c.body, createdAt: c.createdAt, isMinimized: !!c.minimized, author: { login: c.author } });
@@ -39,8 +45,14 @@ function fakeGithub(viewer = 'me') {
     // 指针带时间参数绕过 CDN 缓存;内存站点按不带参数的路径找
     const file = (files: Map<string, unknown>, path: string) => { path = path.replace(/\?.*$/, ''); return files.has(path) ? json(files.get(path)) : new Response('404: Not Found', { status: 404 }); };
     if (url.startsWith(`${PAGES}/`)) {
+      await pagesGate;
       if (pagesDown) throw new TypeError('fetch failed');
       return file(raw, url.slice(PAGES.length + 1));
+    }
+    if (url.startsWith(`${CONTENTS}/`) && url.endsWith('?ref=market-data')) {
+      if (!branch.size) throw new TypeError('fetch failed');
+      authorizations.push(new Headers(init?.headers).get('authorization'));
+      return file(branch, url.slice(CONTENTS.length + 1));
     }
     if (url.startsWith(`${MIRROR}/`)) return file(mirror, url.slice(MIRROR.length + 1));
     if (url === 'https://github.com/login/device/code') {
@@ -91,7 +103,9 @@ function fakeGithub(viewer = 'me') {
     fetch: fetch as unknown as typeof globalThis.fetch,
     /** 每次请求的地址 */
     urls: () => fetch.mock.calls.map(([input]) => String(input)),
-    raw, mirror, discussions, calls,
+    raw, mirror, branch, authorizations, discussions, calls,
+    /** 站点的回应等它放行 */
+    set pagesGate(value: Promise<void>) { pagesGate = value; },
     set pagesDown(value: boolean) { pagesDown = value; },
     set pollsBeforeGrant(value: number) { pollsBeforeGrant = value; },
     addDiscussion(title: string, number: number): Discussion {
@@ -193,8 +207,8 @@ const FEED = {
 };
 
 /** 在内存站点上放好一代:`pointer.json` 指向 `generation` 与统计文件,首屏文件放进 `g/<代>/`。 */
-function publish(site: Map<string, unknown>, generation = GEN, list: unknown = LIST, feed: unknown = FEED, stats: unknown = STATS) {
-  site.set('v2/pointer.json', { schema: 2, generation, stats: hash12(stats), generated: '2026-12-18T00:00:00Z' });
+function publish(site: Map<string, unknown>, generation = GEN, list: unknown = LIST, feed: unknown = FEED, stats: unknown = STATS, generated = '2026-12-18T00:00:00Z') {
+  site.set('v2/pointer.json', { schema: 2, generation, stats: hash12(stats), generated });
   site.set(`v2/s/stats.${hash12(stats)}.json`, stats);
   site.set(`v2/g/${generation}/list.json`, list);
   site.set(`v2/g/${generation}/rules.json`, RULES);
@@ -365,6 +379,107 @@ describe('市场列表', () => {
     expect((await market.list('world', npmSearch(), NONE, 'en')).hits).toHaveLength(2);
     expect(market.setIndexBase('')).toEqual({ configured: null, base: PAGES });
     expect(() => market.setIndexBase('ftp://mirror.example.invalid')).toThrow(LocalizedError);
+  });
+});
+
+describe('站点读不到时', () => {
+  const NEWER = { ...LIST, packages: [entry('cortico-world-newer')] };
+  /** 把 `site` 当时的数据存成随应用带的那份 */
+  const ship = async (publishTo: (site: Map<string, unknown>) => void) => {
+    const github = fakeGithub();
+    publishTo(github.raw);
+    return (await writeMarketSnapshot(dir, { fetch: github.fetch })).file;
+  };
+
+  it('JSON 改从数据分支读,指针落到分支后其余文件不再先等站点;登录了 GitHub 时带上令牌;媒体只问站点', async () => {
+    signIn();
+    const github = fakeGithub();
+    github.pagesDown = true;
+    publish(github.branch);
+    const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
+    const { hits, index } = await market.list('world', npmSearch(), NONE, 'en');
+    expect(hits.map((h) => h.name)).toEqual(['cortico-world-a', '@scope/cortico-world-x']);
+    expect(index.stale).toBeUndefined();
+    expect(github.urls().filter((url) => url.startsWith(PAGES))).toHaveLength(1);
+    expect(new Set(github.authorizations)).toEqual(new Set(['Bearer tok']));
+    const before = github.urls().length;
+    await expect(market.file('a/1111111111111111.webp')).rejects.toThrow('pal-ai-lab.github.io: fetch failed');
+    expect(github.urls().slice(before)).toEqual([`${PAGES}/v2/a/1111111111111111.webp`]);
+  });
+
+  it('站点恢复后重读指针时回到站点', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const github = fakeGithub();
+      github.pagesDown = true;
+      publish(github.branch);
+      const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
+      await market.list('world', npmSearch(), NONE, 'en');
+      github.pagesDown = false;
+      publish(github.raw, OTHER_GEN, NEWER);
+      vi.setSystemTime(Date.now() + 6 * 60_000);
+      const before = github.urls().length;
+      expect((await market.list('world', npmSearch(), NONE, 'en')).hits.map((h) => h.name)).toEqual(['cortico-world-newer']);
+      expect(github.urls().slice(before).every((url) => url.startsWith(PAGES))).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('从没读到过、两处都不通时用随应用带的一代:标签、拉黑与风险照常,两种语言的显示名都在,index.stale 写出两处的原因', async () => {
+    const snapshotFile = await ship((site) => publish(site));
+    expect(snapshotFile).toBe(join(dir, 'dist', SNAPSHOT_FILE));
+    const github = fakeGithub();
+    github.pagesDown = true;
+    const market = new ExtensionMarket({ dir, snapshotFile, log: nullLogger(), fetch: github.fetch });
+    expect(market.blocked('cortico-world-bad', 'en')).toBe('Malicious code');
+    const search = npmSearch();
+    const { hits, index, npm } = await market.list('world', search, NONE, 'en');
+    expect(search).not.toHaveBeenCalled();
+    expect(npm).toBeUndefined();
+    expect(hits[0]).toMatchObject({ name: 'cortico-world-a', displayName: 'A', tags: ['plain', 'red', 'blue'] });
+    expect(index.stale).toContain('pal-ai-lab.github.io: fetch failed');
+    expect(index.stale).toContain('api.github.com: fetch failed');
+    expect((await market.list('world', search, NONE, 'zh')).hits[0]).toMatchObject({ displayName: '甲' });
+    expect(await market.risk('cortico-world-bad', 'en')).toEqual({ warnings: [], blocked: 'Malicious code' });
+  });
+
+  it('随应用带的与缓存文件里的取生成得晚的', async () => {
+    const github = fakeGithub();
+    publish(github.raw);
+    await new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch }).list('world', npmSearch(), NONE, 'en');
+    github.pagesDown = true;
+    const names = async (generated: string) => {
+      const snapshotFile = await ship((site) => publish(site, OTHER_GEN, NEWER, FEED, STATS, generated));
+      const { hits } = await new ExtensionMarket({ dir, snapshotFile, log: nullLogger(), fetch: github.fetch }).list('world', npmSearch(), NONE, 'en');
+      return hits.map((h) => h.name);
+    };
+    expect(await names('2026-12-19T00:00:00Z')).toEqual(['cortico-world-newer']);
+    expect(await names('2026-12-17T00:00:00Z')).toEqual(['cortico-world-a', '@scope/cortico-world-x']);
+  });
+
+  it('站点回得慢时先给手上的一代并写明还没读完,读完后下一次就是新的', async () => {
+    const snapshotFile = await ship((site) => publish(site));
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      const github = fakeGithub();
+      publish(github.raw, OTHER_GEN, NEWER);
+      let open!: () => void;
+      github.pagesGate = new Promise((done) => { open = done; });
+      const market = new ExtensionMarket({ dir, snapshotFile, log: nullLogger(), fetch: github.fetch });
+      const first = market.list('world', npmSearch(), NONE, 'en');
+      await vi.advanceTimersByTimeAsync(3000);
+      const { hits, index } = await first;
+      expect(hits.map((h) => h.name)).toEqual(['cortico-world-a', '@scope/cortico-world-x']);
+      expect(index.stale).toBe('not finished within 3 seconds; still reading in the background');
+      open();
+      const next = await market.list('world', npmSearch(), NONE, 'en');
+      expect(next.hits.map((h) => h.name)).toEqual(['cortico-world-newer']);
+      expect(next.index.stale).toBeUndefined();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('首屏文件读不全时不写随应用带的那份', async () => {
+    await expect(ship((site) => { publish(site); site.delete(`v2/g/${GEN}/text.en.json`); })).rejects.toThrow('text.en.json');
+    expect(existsSync(join(dir, 'dist', SNAPSHOT_FILE))).toBe(false);
   });
 });
 
