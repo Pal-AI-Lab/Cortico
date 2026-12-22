@@ -37,6 +37,7 @@ import {
   type ExtensionPackageJson,
 } from './extensions/manifest.ts';
 import { registerFrameworkResolver } from './extensions/runtime.ts';
+import { builtinImportsOf, collectBuiltinImports } from './extensions/builtin-imports.ts';
 import { adaptBotDefinition, adaptProviderModule, adaptWorldDefinition, isPreviousContract } from './extensions/previous-contract.ts';
 import { text } from './extensions/strings.ts';
 import { repoRoot } from './paths.ts';
@@ -251,6 +252,7 @@ export async function importBotDefinition(
   opts: { treeHas: (id: string) => boolean },
 ): Promise<BotDefinition<CoreConfig>> {
   registerFrameworkResolver();
+  collectBuiltinImports();
   importedPackageDirs.add(realpathSync(location.pkgDir));
   const mod = (await import(pathToFileURL(location.entry).href)) as { default?: unknown };
   if (!isBotDefinition(mod.default)) {
@@ -380,7 +382,8 @@ async function loadPackage(dir: string, { name, spec }: { name: string; spec: st
   }
 
   const entry = resolveExtensionEntry(pkgDir, pkg);
-  importedPackageDirs.add(realpathSync(pkgDir));
+  const realDir = realpathSync(pkgDir);
+  importedPackageDirs.add(realDir);
   let exported: unknown;
   try {
     exported = ((await import(pathToFileURL(entry).href)) as { default?: unknown }).default;
@@ -389,6 +392,8 @@ async function loadPackage(dir: string, { name, spec }: { name: string; spec: st
     record.reason = (language) => text(language).importFailed(detail);
     opts.log?.warn(`扩展导入失败: ${name}`, { entry, error: detail });
     return { record };
+  } finally {
+    for (const found of builtinImportsOf(realDir)) opts.log?.warn(`扩展引用了内建实现的文件: ${name}`, { ...found });
   }
 
   if (kind === 'world') {
@@ -434,6 +439,7 @@ export async function loadExtensions(
   opts: { reserved?: Iterable<string>; reservedProviders?: Iterable<string>; activeBot?: ActiveBotPackage; log?: Logger } = {},
 ): Promise<ExtensionSet> {
   registerFrameworkResolver();
+  collectBuiltinImports();
   const dir = extensionsDir(repoRoot);
   const taken: PackageLoadOptions['taken'] = {
     world: new Set(opts.reserved ?? []),
@@ -888,10 +894,13 @@ export class ExtensionManager {
         : r.loaded ? 'loaded' : r.idle ? 'idle' : 'failed';
       const author = pkg ? packageAuthor(pkg) : undefined;
       const pkgDir = join(this.dir, 'node_modules', ...r.name.split('/'));
+      // 引用内建实现的记录每次现取:运行中才执行的 import() 也算
+      const builtin = pkg ? builtinImportsOf(realpathSync(pkgDir)) : [];
+      const warnings = [...r.warnings?.(language) ?? [], ...builtin.map(({ file, specifier }) => text(language).builtinImport(file, specifier))];
       out.push({
         ...r,
         reason: r.reason?.(language),
-        warnings: r.warnings?.(language),
+        warnings: warnings.length ? warnings : undefined,
         ...(pkg ? { metadata: packageMetadata(pkg, language) } : {}),
         ...(author ? { author } : {}),
         ...(pkg && extensionIconFile(pkgDir, pkg) ? { icon: true } : {}),

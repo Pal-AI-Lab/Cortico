@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/framework-version.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
+<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/framework-version.ts, src/extensions/runtime.ts, src/extensions/builtin-imports.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
 
 # 扩展
 
@@ -234,6 +234,24 @@ corepack pnpm add -D cortico
 
 npm 上的 `cortico` 装下来就是框架的 `src/` 与 `bots/cormini/`,没有入口,启动不了 bot。它的版本跟着框架走;
 按你写扩展时的版本钉住范围。仓库根的 `pnpm publish:package` 生成它。
+
+`src/` 下的路径都可以 import,没有公开入口清单;框架改到的文件写进发布说明,不另作兼容。常用的几处:
+
+| 要什么 | 从哪里 import |
+|---|---|
+| World、宿主与事件的类型,工具函数 | `cortico/world.ts`、`cortico/core/types.ts`、`cortico/core/util.ts` |
+| 异步读事件库与附件 | `cortico/core/host-async.ts` |
+| provider 的接口与基类 | `cortico/providers/base.ts` |
+| Responses 与 Chat 的客户端基类、模型目录 | `cortico/providers/transport/responses.ts`、`cortico/providers/transport/chat.ts` |
+| 端点编辑页的配置组与面板声明 | `cortico/providers/webui/config.ts`、`cortico/providers/webui/types.ts` |
+
+例外是内建的具体实现:`cortico/worlds/<id>/` 下的文件,以及 `cortico/providers/llamacpp/`、
+`cortico/providers/openai-responses-compat/` 下的文件。它们随框架改动或移走,有的发行版不带。用到的代码放进自己的包;
+只用到类型时写 `import type`。扩展包里的文件在运行时 import 了它们,扩展照常加载,运行日志记一条 warn,扩展页在这个扩展上
+列出文件和路径;`check:extension` 同样给警告,不判失败。
+
+发起 import 的文件属于哪个扩展包,看它所在目录往上最近一个带 `cortico` 块的 package.json。仓内 `bots/`、框架脚本和装配框架的
+宿主不属于扩展包。用相对路径或绝对路径 import 框架文件不经过模块钩子,看不到。
 
 WebUI 面板可选。自定义面板的 `src/webui/client.ts` 默认导出 `{ panels: { <id>: { mount(ctx) } } }`,
 用 esbuild 打成 `dist/webui.js`(+ `.css`),路径写进 manifest;浏览器侧对 `cortico/*` 只能

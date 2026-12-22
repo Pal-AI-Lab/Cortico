@@ -4,7 +4,7 @@ import { GenerationError, unknownMeters, type ProviderAttempt } from '../../src/
 import { FixtureStream, FixtureTap as OutputTap } from './fixture-protocol.ts';
 import type { ResponseClient } from '../../src/core/generation.ts';
 import type { Request } from '../../src/protocol/open-responses/index.ts';
-import { ResponsesProvider } from '../../src/providers/openai-responses-compat/native.ts';
+import { ResponsesProvider } from '../../src/providers/transport/responses.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';

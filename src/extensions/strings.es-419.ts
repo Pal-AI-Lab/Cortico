@@ -25,6 +25,7 @@ export const text: Partial<typeof en> = {
   shapeMismatch: (kind, type, members) => `Se declaró como extensión ${kind}, pero a la exportación predeterminada le faltan ${members} de ${type}.`,
   notInNodeModules: "El paquete no está en node_modules; vuelve a instalarlo en extensions/.",
   importFailed: (detail) => `Falló la importación: ${detail}`,
+  builtinImport: (file, specifier) => `${file} importa ${specifier}, un archivo de un World integrado o de un provider integrado. Versiones futuras pueden cambiarlo o moverlo, y algunas distribuciones no lo incluyen. El autor debería poner el código que necesita dentro del paquete; si solo usa tipos, basta con import type.`,
   worldIdTaken: (id) => `El id de World "${id}" ya lo usa un World integrado o una extensión cargada antes.`,
   providerIdTaken: (id) => `El id de provider "${id}" ya lo usa un provider integrado o una extensión cargada antes.`,
   localPackageMissing: "Falta el paquete local",

@@ -1,0 +1,9 @@
+{
+  "name": "cortico-fixture-imports-builtin",
+  "version": "1.0.0",
+  "description": "运行时 import 内建 World 文件的扩展",
+  "type": "module",
+  "main": "./index.js",
+  "keywords": ["cortico-world"],
+  "cortico": { "kind": "world", "api": 6 }
+}
