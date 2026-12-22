@@ -1,7 +1,7 @@
 /** 装配 Core、Persona、World 与 WebUI；具体 bot 的配置和行为由 BotDefinition 提供。 */
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import type {
   ConfigGroup,
   CoreConfig,
@@ -330,9 +330,20 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
   ];
 }
 
+/** 路径归这份部署:在 Memory 目录下,或在部署目录下而不在包目录里。 */
+function ownedByDeployment(loaded: LoadedConfig<CoreConfig>): (path: string) => boolean {
+  const under = (dir: string, path: string): boolean => {
+    const rel = relative(dir, path);
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  };
+  const packageDir = loaded.packageDir ?? loaded.rootDir;
+  return (path) => under(loaded.memoryDir, path) || (under(loaded.rootDir, path) && !under(packageDir, path));
+}
+
 /**
  * 环境提示词按 World、bot 包、部署的顺序覆盖，WebUI 只写部署覆盖文件。
- * Persona 声明 deploymentPath 时写该路径，否则读写 path；扩展包中的模板只读，避免修改 pnpm store 的硬链接。
+ * Persona 声明 deploymentPath 时写该路径，否则读写 path。给了 `writable`(扩展包来源的 bot)时，Persona 的模板
+ * 只有它放行的路径能写:包里的与框架里的都只读，避免修改 pnpm store 的硬链接。
  */
 function derivePrompts<C extends CoreConfig>(
   parts: BotParts<C>,
@@ -340,7 +351,7 @@ function derivePrompts<C extends CoreConfig>(
   contribution: WebUiContribution,
   timezone: string,
   dirs: EnvPromptDirs,
-  packageReadOnly: boolean,
+  writable: ((path: string) => boolean) | null,
 ): WebAppPromptDeps | undefined {
   // 同 key 采用第一个声明；装配层优先于 Persona。
   // 标题与说明按请求语言读取；key 与路径必须保持一致。
@@ -436,10 +447,10 @@ function derivePrompts<C extends CoreConfig>(
     write: (key, content, baseRevision, language) => {
       const t = botText(language).prompts;
       const doc = docOf(key, language);
-      if (packageReadOnly && doc.scope === 'persona' && !doc.deploymentPath) {
+      const { readPath, writePath, origin } = sourceOf(doc);
+      if (writable && doc.scope === 'persona' && !doc.deploymentPath && !writable(writePath)) {
         throw new Error(t.packageReadOnly(doc.title));
       }
-      const { readPath, writePath, origin } = sourceOf(doc);
       if (baseRevision) {
         const cur = revisionOf(readSource(readPath));
         if (cur !== baseRevision) throw new PromptRevisionConflict(t.conflict(doc.title));
@@ -1182,7 +1193,7 @@ export function createBot<C extends CoreConfig>(
         ...(contribution.status?.() ?? {}),
       }),
       log: core.runlog.logger('webui'),
-      prompts: derivePrompts(parts, assembly, contribution, cfg.timezone, promptDirs, opts.extensions?.bot !== undefined),
+      prompts: derivePrompts(parts, assembly, contribution, cfg.timezone, promptDirs, opts.extensions?.bot ? ownedByDeployment(loaded) : null),
 
       worldActivation: {
         set: (id, enabled, language) => (enabled ? assembly.activate(id, language) : assembly.deactivate(id, language)),
