@@ -284,6 +284,33 @@ it('saved keys show a masked placeholder without staging a replacement secret', 
   expect(calls.find(call => call.path.endsWith('/save'))?.body).not.toHaveProperty('secretValue');
 });
 
+it('an address on another origin asks for the key again or for leave to use the saved one, and forgets that leave when the origin changes', async () => {
+  const { root, calls } = await fixture(['Alpha'], 'Alpha', { secretConfigured: 'file' });
+  const url = root.querySelector('[aria-label="API 地址"]') as HTMLInputElement;
+  const key = root.querySelector('[aria-label="API Key"]') as HTMLInputElement;
+  const ask = root.querySelector('.connection-key-moved') as HTMLElement;
+  const keep = ask.querySelector('input') as HTMLInputElement;
+  const press = async (label: string) => { ([...root.querySelectorAll('button')].find(button => button.textContent === label) as HTMLButtonElement).click(); await flush(); };
+  const type = (input: HTMLInputElement, value: string) => { input.value = value; input.dispatchEvent(new Event('input')); };
+  const saves = () => calls.filter(call => call.path.endsWith('/save')).map(call => call.body);
+  type(url, 'https://model.test/v2'); expect(ask.hidden).toBe(true);
+  type(url, 'https://other.test'); expect(ask.hidden).toBe(false);
+  expect(key.placeholder).toBe('输入 API Key');
+  await press('保存'); await press('测试连接');
+  expect(calls.some(call => /\/(?:save|test)$/.test(call.path))).toBe(false);
+  expect(key.getAttribute('aria-invalid')).toBe('true');
+  keep.checked = true; keep.dispatchEvent(new Event('change'));
+  expect(key.placeholder).toBe('••••••••');
+  await press('测试连接');
+  expect(calls.find(call => call.path.endsWith('/test'))!.body).toMatchObject({ entry: { baseUrl: 'https://other.test' }, moveSecret: true });
+  type(url, 'https://third.test'); expect(keep.checked).toBe(false);
+  type(key, 'typed-key'); expect(ask.hidden).toBe(true);
+  await press('保存');
+  expect(saves()).toHaveLength(1);
+  expect(saves()[0]).toMatchObject({ entry: { baseUrl: 'https://third.test' }, secretValue: 'typed-key' });
+  expect(saves()[0]).not.toHaveProperty('moveSecret');
+});
+
 it('the protocol section edits maxRetryAfterMs in seconds; a blank field leaves the key out of the saved entry', async () => {
   const connection = { id: 'llm.sample.Alpha.connection', owner: 'provider:sample', schema: { type: 'object', title: 'Alpha', properties: {
     'providers.Alpha.maxRetryAfterMs': { type: 'integer', nullable: true, title: '重试等待上限', 'x-scale': 1000, 'x-suffix': 's' } } } };

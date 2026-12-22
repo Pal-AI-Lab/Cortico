@@ -1,4 +1,4 @@
-<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/openai-responses-compat/native.ts, src/providers/llamacpp/config.ts, src/providers/llamacpp/options.ts, src/providers/llamacpp/native.ts, src/providers/llamacpp/huggingface.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/pricebook.ts, src/core/generation.ts (PriceSnapshot, priceUsage) -->
+<!-- Owner: src/providers/base.ts, src/providers/webui/hub.ts, src/providers/hub-api.ts, src/providers/name.ts, src/providers/origin.ts, src/providers/registry.ts, src/providers/webui/settings.ts, src/providers/webui/config.ts, src/providers/openai-responses-compat/config.ts, src/providers/openai-responses-compat/native.ts, src/providers/llamacpp/config.ts, src/providers/llamacpp/options.ts, src/providers/llamacpp/native.ts, src/providers/llamacpp/huggingface.ts, src/providers/transport/responses-input.ts, src/providers/transport/native-input.ts, src/providers/transport/attachment-fallback.ts, src/providers/transport/response-http.ts, src/providers/pricebook.ts, src/core/generation.ts (PriceSnapshot, priceUsage) -->
 
 # Provider
 
@@ -40,6 +40,10 @@ provider 模块不预设任何模型名;端点
 当前部署的那一项。这个角标一次只显示一种状态,优先级依次是:有问题(端点不可用,或被另一个正在运行的部署使用;
 悬停显示原因,点开卡片)、草稿、当前、可设为当前。选了它但没在运行的部署不算问题,运行起来后才会显示。
 卡片悬停时出现复制和删除;新卡片排在最前,保存后卡片留在原来的位置。
+
+`.env` 里的密钥只发往存它时的地址。地址的协议、主机或端口变了,保存、「测试连接」「获取模型列表」和要连端点的面板都要带新密钥
+(`secretValue`),或带 `moveSecret: true` 沿用已存的(编辑页在 API Key 下面给出这个勾选),两样都没带回 409。复制端点时改了地址也一样。
+经配置接口或模块面板直接改地址会被拒绝,已存的密钥不动。进程环境里的密钥不受限制;改到 `.invalid` 结尾的地址不算,那里收不到请求。
 
 字段改动随手暂存在浏览器,切走再回来接着编,「放弃更改」丢掉暂存;保存时整条端点
 一次写入配置与密钥;暂存不进共享配置,API Key 不写入浏览器。保存带上读取时的 revision,配置或密钥

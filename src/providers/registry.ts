@@ -93,10 +93,6 @@ export class ProviderRegistry {
     return new ProviderRegistry(() => ({ [name]: entry }), this.host, this.modules, secrets);
   }
 
-  preview(name: string, entry: LLMProviderEntry): ProviderInstance {
-    return this.previewRegistry(name, entry).resolve(name);
-  }
-
   resolve(name: string): ProviderInstance {
     const raw = this.entries()[name];
     if (!raw) throw new Error(`没有这个 LLM provider: ${name}`);
