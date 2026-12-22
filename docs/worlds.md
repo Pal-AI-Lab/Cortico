@@ -1,4 +1,4 @@
-<!-- Owner: src/core/types.ts (World, WorldHost), src/world.ts, src/worlds/index.ts, src/undeclared-names.ts -->
+<!-- Owner: src/core/types.ts (World, WorldHost), src/world.ts, src/worlds/index.ts, src/undeclared-names.ts, src/link/ -->
 
 # World
 
@@ -17,7 +17,7 @@ World 不直接访问 Memory 或调用 Persona 的工具。
 | `tools()` | 这个 World 暴露的工具;组工具表时抛错,这个 World 被卸载,挂载前抛错则不挂载 |
 | `start(host)` / `stop()` | 启动与停止;运行中挂载时先调用 `start`,成功后加入挂载表 |
 | `webUi?()` | WebUI 页声明(见 [webui.md](webui.md)) |
-| `outputTap?()` | 主 session 输出流的接收器(演出、字幕);这一刻没有接收器时返回 `undefined` |
+| `outputTap?()` | 主 session 输出流的接收器(演出、字幕);这一刻没有接收器时返回 `undefined`。接收器只看不对外说时写 `silent: true`,输出不因它算作已经说出口 |
 | `onHandoffEnded?()`、`onTurnEnded?(context?)` | 交接结束与主循环一轮结束的通知;一轮因回复截断而结束时，`onTurnEnded` 带一个说明原因的参数(`IncompleteTurnContext`);隐藏的 World 不接收 |
 | `onEventsSettled?(events, outcome)` | 本 World 的事件写入主 session(`delivered`)或被操作者清空队列丢弃(`discarded`) |
 | `onRunPhase?(phase)` | 主循环的 `RunPhase`(`idle`、`delivering`、`model`、`tools`、`backoff`、`handoff`,轮序号,执行中的工具名)改变时同步调用;隐藏的 World 不接收 |
@@ -31,9 +31,10 @@ Core 通过 `WorldHost` 向 World 提供以下能力:
 | `pushDeferred(e, { trigger })` | 投递时生成正文;`render` 返回 null、抛错或超时时不存储、不投递 |
 | `pushCandidate?(spec, { trigger })` | 先归档原始事件,在投递时选择内容并生成正文;原始事件与投影事件的 `blobs` 同 `pushEvent` 落库。`project` 可以返回 Promise,期限同 `pushDeferred` 的 `render`,超时或抛错时这一组候选只保留归档 |
 | `store`、`drainPendingEvents(filter)` | 读事件库;消费待投递事件(一次性) |
-| `storeAsync?`、`blobAsync?(handle)` | `store`、`blob` 的异步形式,查询与结果相同。本体跑在引擎子进程里的 World 只有这两个可用 |
+| `storeAsync?`、`blobAsync?(handle)` | `store`、`blob` 的异步形式,查询与结果相同。本体不在 Core 进程里的 World 只有这两个可用 |
 | `withdrawPending?(cursor)` | 撤回本 World 一条未投递的事件;事件库追加撤回记录,重启不补投 |
 | `promotePending?(cursor, trigger)` | 让本 World 一条未投递的事件按 `flush`、`preempt` 或 `interrupt` 立即触发;暂停或闸门挡着时,放行后随整批投递,不打断 |
+| `refreshPrefix?()` | 工具表或环境提示词变了,请 Core 重建前缀;重建完才返回。同时到的请求合并成一次。工具 handler 里调它时不要等它返回 |
 | `modelFacts` | 当前端点的模型名、接受的 MIME 与上下文窗口，每次调用按当前端点读取;未选端点或端点未选模型时 `accepts` 为 false |
 | `blob(handle)`、`reportUsage()`、`llmStalls?()` | 附件、用量上报、模型停滞查询 |
 | `cognition?` | 向 Persona 请求后台认知计算;Persona 未提供时该成员不存在 |
@@ -119,8 +120,8 @@ bot 的 `index.ts` 在 `declares` 中列出默认启用的 World id。声明但�
 [extensions.md](extensions.md)「装完即加载」):补配置段、构造实例、建槽位,`enabled` 为 true 的随即激活。`removeDefinition` 与它们按 ID 排队,拒绝已挂载的 World,
 先把 `enabled` 写成 false 再删包,删包失败时恢复;定义导入失败的 World 也能这样移除。定义实例在停用或重启时重新构造;
 预建实例重启时复用现有对象,停用后不能通过 `activate` 重新挂载。
-生命周期事件(激活、停用、重启、可见性、启动期 `start()` 抛错、运行中读取 `envPromptVars()` 或 `tools()` 失败而卸载)转给
-`Persona.onWorldLifecycle`;启动期初始挂载与 `start()` 失败的激活不报。启动期 `start()` 抛错与运行中读取失败都不改 `enabled`,
+生命周期事件(激活、停用、重启、可见性、启动期 `start()` 抛错、运行中读取 `envPromptVars()` 或 `tools()` 失败而卸载、
+经 Cortico Link 的本体断开满 5 秒与连回来)转给 `Persona.onWorldLifecycle`;启动期初始挂载与 `start()` 失败的激活不报。启动期 `start()` 抛错与运行中读取失败都不改 `enabled`,
 WebUI 的未激活卡片显示理由。激活或重启期间读取失败而卸载的 World 只报 `failed`,操作返回错误并保留理由,
 激活的回滚 `enabled`。
 
@@ -128,6 +129,19 @@ WebUI 的未激活卡片显示理由。激活或重启期间读取失败而卸�
 装配层在 World 挂载时对照 `describe.tools` 检查 `tools()` 的工具名,经 Core 的 `onWorldPush` 对照
 `describe.events` 检查 `pushEvent`、`pushDeferred`、`pushCandidate` 的事件 type;不在声明里的照常生效,
 每个名字在 `worlds.<id>` 下记一条 warn,World 页列出(`src/undeclared-names.ts`)。
+
+## 在自己的进程里跑
+
+World 的本体可以经 Cortico Link 跑在 Core 之外:Core 起的子进程,或另一台设备。扩展包在清单里写 `cortico.link` 就按这种方式跑
+(见 [extensions.md](extensions.md)「在自己的进程里跑」),World 的写法不变。连接到外部应用的 World 推荐这样做:它崩溃、卡住都不影响 Core,
+换版本不用重启。实现与断线时的行为见 [src/link/README.md](../src/link/README.md)。
+
+这样跑的 World 不能:
+
+- 用同步的 `host.store`、`host.blob`,改用 `storeAsync`、`blobAsync`;`storeAsync` 只读得到自己来源的事件。
+- 读没有列在 `cortico.secrets` 里的密钥。
+- 按 `ctx.botDir`、`ctx.packageDir` 去读 Core 那边的文件:本体在别的机器上时,四个目录都是那台机器上的。
+- 拿到 Core 的内部对象:import 到的 `cortico/*` 是自己进程里的另一份。
 
 ## 环境提示词
 

@@ -46,7 +46,7 @@ World 已挂载,供应商被已配置的供应实例引用,bot 包是这份部�
 ### 装完即加载
 
 Node 的 ESM 模块缓存不替换已经 import 的代码,同一个包在一个进程里只加载一次。`POST /api/extensions/install` 在
-`pnpm add` 之后加载这次新进 dependencies 的包,条件是两条都满足:
+`pnpm add` 之后加载这次新进 dependencies 的包,条件是两条都满足(清单写了 `cortico.link` 的包不受这两条限制,重装和换版本也当场生效):
 
 - manifest 的 `kind` 是 `world`。provider 包和 bot 包重启进程后加载。
 - 本进程没加载过它:包名在本进程没有加载记录,且 `node_modules/<包>` 链到的真实目录没被本进程 import 过。
@@ -194,6 +194,22 @@ WebUI 面板的 js、css 在加载扩展时读进内存，待重启期间页面�
 npm 市场里还没装的包都是默认头像。bot 包的 png 图标
 在 `pnpm start --new` 新建部署时复制成部署的 `avatar.png`,之后头像以部署里的那份为准。路径不合格时给出
 warning 并忽略。
+
+### 在自己的进程里跑
+
+World 包的清单写 `"link": "1.0"`(支持的 Cortico Link 版本),它的本体就跑在自己的进程里:装、换版本、卸载都不用重启 Core,
+也能装在另一台电脑的 Hub 上。`"secrets": ["DISCORD_TOKEN"]` 列出它经 `ctx.secret` 读的全部密钥名。
+
+```jsonc
+"cortico": { "kind": "world", "api": 6, "link": "1.0", "secrets": ["DISCORD_TOKEN"] }
+```
+
+代码要守的几条见 [worlds.md](worlds.md)「在自己的进程里跑」。另外两件和进程有关:
+
+- 装上之后框架会在子进程里导入一次包、造一个不启动的实例来读声明,所以构造函数里不能开端口、连网络。
+- 包只能在某些系统上跑时,在 package.json 里写 npm 的 `os` 字段。
+
+主版本与框架认得的不同时,包照旧加载进 Core 进程。
 
 以下字段可选,加载扩展不读它们:
 

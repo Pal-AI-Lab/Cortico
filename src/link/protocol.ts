@@ -16,7 +16,7 @@ import type { StreamEvent } from '../protocol/open-responses/generated.ts';
 import type { Charge } from '../core/generation.ts';
 
 /** 预览期间两侧要完全相同;冻结成 `1.0` 之后主版本相同即可。 */
-export const LINK_VERSION = '1.0-preview.2';
+export const LINK_VERSION = '1.0-preview.3';
 
 /** 包清单 `cortico.link` 与本机实现的规范是不是同一个主版本;清单里不写预览号。 */
 export function supportsLink(declared: string): boolean {

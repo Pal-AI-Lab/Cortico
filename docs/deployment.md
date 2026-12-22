@@ -95,6 +95,20 @@ pnpm start <部署名>
 子进程通过 IPC 消息或 `data/.restart-request` 文件请求重启，启动器接受任一方式。
 没有重启请求时，崩溃、非零退出和信号退出均不触发自动重启。
 
+## 把 World 放在另一台电脑上
+
+Core 在没有屏幕的服务器上、游戏在自己的电脑上时,在那台电脑上跑一个 Hub。两台机器都装好 Cortico(版本可以不同,Cortico Link 的版本要一样):
+
+```bash
+pnpm pair                              # 在 Core 那台:打开远程端口,打出配对码和地址
+pnpm hub pair 192.168.1.5:17790 123456 # 在自己的电脑上:配对
+pnpm hub add cortico-world-example     # 装一个支持 Cortico Link 的 World
+pnpm hub                               # 一直运行
+```
+
+装好的 World 出现在 Core 的 World 页上,在那里启用、改配置;更新和卸载只能在装它的那台电脑上做。Hub 断开时 World 仍挂着,它的工具回失败回执,
+期间的事件攒在本体那边,连回来补上。`pnpm hub --help` 列出其余命令。
+
 ## 关机
 
 SIGINT / SIGTERM / SIGHUP（Windows 另加 SIGBREAK）和未捕获异常触发分步关机。先暂停事件投递，再等正在进行的扩展安装或卸载，

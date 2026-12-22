@@ -30,6 +30,7 @@
 | `web.host` | `127.0.0.1` | WebUI 监听地址;`0.0.0.0` 或 `::` 监听所有网卡。`--host=` 覆盖本次运行 |
 | `web.allowedHosts` | `[]` | 回环名与监听地址之外还接受的 Host 名(域名、反向代理对外的名字),可带端口;作 Origin 时同样放行 |
 | `web.password` | 空 | WebUI 访问密码;空时不要求登录。密钥 `CORTICO_WEB_PASSWORD` 非空时优先。不进 WebUI 的配置表单(见 [webui.md](webui.md)) |
+| `link.enabled`、`link.port`、`link.host` | `false`、`17790`、`0.0.0.0` | 给别的设备用的端口(见 [webui.md](webui.md)「从别的设备连」);开关在 WebUI 的「其他设备」页 |
 | `web.theme` | `mint` | WebUI 默认配色方案 id(`mint` / `navigator` / `crab-daisy`);外观页选过一次之后以 `theme.json` 为准 |
 | `paths.memory`、`paths.data` | `memory`、`data` | Memory 与运行数据目录,相对部署目录 |
 | `batching` | `quietGapMs 2500`、`minBatchAgeMs 0`、`maxBatchAgeMs 15000`、`maxBatchSize 100` | 事件合批投递 |
