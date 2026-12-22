@@ -945,6 +945,22 @@ export interface RunPhase {
   retryAt?: string;
   /** 进入当前 state 的时刻(ISO,部署时区)。 */
   enteredAt: string;
+  /** 主循环最近一次模型请求失败了;从失败起到下一次成功之前的每个阶段都带。被新输入或关机取消的不算失败。 */
+  failure?: ModelFailure;
+}
+
+/** 主循环一次失败的模型请求。 */
+export interface ModelFailure {
+  /** 连续失败的次数,跨批累计,成功一次归零;进程重启后从头数。 */
+  count: number;
+  /** HTTP 状态;没连上或流内失败时为 0。 */
+  status: number;
+  /** 抛出的错误自己的消息,provider 补充的说明在这里。 */
+  message: string;
+  /** 上游回的正文,截到 500 字符;没有正文时缺省。 */
+  body?: string;
+  /** 最内层错误的消息(如 `getaddrinfo ENOTFOUND …`);错误没有 cause 时缺省。 */
+  cause?: string;
 }
 
 /** 一轮因回复截断而结束：模型服务回的 Response 是 incomplete,且没有要执行的工具调用。 */

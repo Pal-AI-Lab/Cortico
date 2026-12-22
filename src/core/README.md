@@ -98,7 +98,8 @@ piggyback 只入队，随后续唤醒一起投递。
 `backoff`(带 `retryAt`)、`handoff`,其余时刻是 `idle`;一批的轮次结束即回到 `idle`,批末钩子在
 `idle` 下运行。`running` 按开始顺序列出执行中的工具,含流式提前执行的调用。state 或 round 改变、
 工具开始或结束时同步通知可见 World 的 `onRunPhase` 与 WebUI 的订阅,异常记 warn;`getStatus().phase`
-返回当前值。暂停与投递闸门不进入 `RunPhase`,由 `paused`、`scheduleBlocked` 报告。
+返回当前值。模型请求失败后,到下一次成功之前的每个阶段都带 `failure`(连续失败次数、HTTP 状态、错误消息、
+上游正文与最内层原因);不重试的失败直接回到 `idle`,原因从那时的 `failure` 读。暂停与投递闸门不进入 `RunPhase`,由 `paused`、`scheduleBlocked` 报告。
 
 参数不是合法 JSON 时返回 `TOOL_FAILED_BAD_ARGS`，不执行工具；未知工具返回 `UNKNOWN_TOOL`；
 handler 抛错，或返回值既不是字符串也不是带字符串 text 的对象，都转为失败回执。有 `outputTap` 时 `EagerDispatch` 可提前执行完整的工具调用，遵守
