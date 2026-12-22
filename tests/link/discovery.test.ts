@@ -5,7 +5,8 @@ import { advertise, findCores } from '../../src/link/discovery.ts';
 import { LINK_VERSION } from '../../src/link/protocol.ts';
 
 it('广播出来的 Core 带 id、名字、版本和端口;名字超长时截短实例名,记录里的名字不变', async () => {
-  const options = { interface: '127.0.0.1', bind: '127.0.0.1', port: 20_000 + Math.floor(Math.random() * 20_000), loopback: true };
+  // 除 Windows 外,绑在 127.0.0.1 上的套接字收不到发往组播地址的包
+  const options = { interface: '127.0.0.1', bind: process.platform === 'win32' ? '127.0.0.1' : '0.0.0.0', port: 20_000 + Math.floor(Math.random() * 20_000), loopback: true };
   const name = '小可'.repeat(20);
   const stop = advertise({ id: 'abcdef0123456789', name, port: 17790 }, nullLogger(), options);
   try {
