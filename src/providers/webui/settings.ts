@@ -20,6 +20,7 @@ import type { WebUiPageSource } from '../../web/webui-pages.ts';
 import { providerModules, type ProviderRegistry } from '../registry.ts';
 import type { ProviderAvailability, ProviderModule } from '../base.ts';
 import { endpointAvailability, validateEntry } from '../configuration.ts';
+import { leavesOrigin } from '../origin.ts';
 import { GenerationError, type ResponseClient } from '../../core/generation.ts';
 import { readTextFile } from '../../core/util.ts';
 import { responseRequest } from '../../protocol/open-responses/context-helpers.ts';
@@ -104,7 +105,9 @@ export class ProviderSettings {
       if (!path.startsWith(prefix)) throw new Error(S.groupOutOfScope);
       setByPath(next as unknown as Record<string, unknown>, path.slice(prefix.length), value);
     }
-    this.persist(name, validateEntry(this.module(next.kind), next, language));
+    const entry = validateEntry(this.module(next.kind), next, language);
+    if (this.storedKeyMoves(name, entry)) throw new Error(S.keyForOtherAddress);
+    this.persist(name, entry);
     return S.saved;
   }
 
@@ -132,7 +135,18 @@ export class ProviderSettings {
     const prior = this.config.providers[name];
     if (prior && prior.kind !== entry.kind && this.modules.some((m) => m.id === prior.kind))
       throw new Error(text(language).kindChange);
-    this.persist(name, validateEntry(module, entry, language));
+    const next = validateEntry(module, entry, language);
+    if (this.storedKeyMoves(name, next)) throw new Error(text(language).keyForOtherAddress);
+    this.persist(name, next);
+  }
+
+  /**
+   * Whether `entry` would send the key in endpoint `name`'s `.env` to another origin than the saved
+   * address. A key from the process environment is the operator's own choice for any address.
+   */
+  storedKeyMoves(name: string, entry: LLMProviderEntry): boolean {
+    const saved = this.config.providers[name];
+    return !!saved && this.secretStatus(name, entry) === 'file' && leavesOrigin(saved.baseUrl, entry.baseUrl);
   }
 
   /** 密钥值优先来自进程环境，其次为端点 .env；未配置变量名时没有来源。 */
