@@ -107,7 +107,7 @@ describe('llamacpp Chat 请求', () => {
     expect(off).not.toHaveProperty('tools');
   });
 
-  it('历史思维链默认回传;keepPastThinking 关时只留合成开头;思维链关时一条不带', () => {
+  it('历史思维链随请求回传;思维链关时一条不带', () => {
     const history: NativeChatMessage[] = [
       { role: 'user', content: '开场' },
       { role: 'assistant', content: '开场白', reasoning_content: '开头的思考', head: true },
@@ -122,8 +122,6 @@ describe('llamacpp Chat 请求', () => {
 
     expect(reasoning(buildLlamaCppRequestBody(spec, history)))
       .toEqual([null, '开头的思考', null, '上一轮的思考', '这一轮的思考', null]);
-    expect(reasoning(buildLlamaCppRequestBody(spec, history, undefined, undefined, { keepThinking: false })))
-      .toEqual([null, '开头的思考', null, null, null, null]);
     expect(reasoning(buildLlamaCppRequestBody({ ...spec, thinking: false }, history)))
       .toEqual([null, null, null, null, null, null]);
   });

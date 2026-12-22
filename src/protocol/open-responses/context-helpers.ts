@@ -7,9 +7,6 @@ export function hasRole(entry: ContextRecord, role: string): boolean {
   return entry.item.type === 'message' && entry.item.role === role;
 }
 export function textOf(entry: ContextRecord): string { return itemText(entry.item); }
-export function withoutPastReasoning(entries: readonly ContextRecord[]): ContextRecord[] {
-  return entries.filter(entry => entry.item.type !== 'reasoning' || entry.context.head);
-}
 export function responseRequest(spec: ModelSpec, context: readonly ContextRecord[], tools: readonly ToolSchema[] = []): Request {
   return {
     model: spec.model, input: context.map(inputItem),

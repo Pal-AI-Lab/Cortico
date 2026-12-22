@@ -24,10 +24,6 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
     suffix: 'itens',
     description: 'Entrega quando os eventos externos e os candidatos atingem esta quantidade; itens de renderização adiada e piggyback não contam.',
   },
-  keepPastThinking: {
-    title: 'Manter raciocínio anterior',
-    description: 'Permite que o provedor reenvie o raciocínio anterior compatível. Quando desativado, as requisições omitem o raciocínio anterior. As sessões salvas não mudam.',
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: 'Encerrar a espera de nova tentativa ao trocar de provedor',
     description: 'Quando ativado, trocar o provedor ativo encerra a espera de uma requisição ao modelo que aguarda nova tentativa, e o lote refaz a requisição pelo novo provedor. Uma requisição que está gerando não é afetada.',

@@ -83,16 +83,13 @@ export interface ContextBreakdown {
   hardTokens: number | null;
   /** 软预警线(阶段预算 × 软阈值比例);Persona 没报则 null */
   softTokens: number | null;
-  keepOn: boolean;
-  /** 摘除历史思维链省掉的量(只用于脚注) */
-  strippedThinking: number;
   /** 工具表里有几个工具(脚注里印) */
   toolCount: number;
 }
 
 export interface ContextInput {
   messages: readonly ContextRecord[];
-  /** messages 之外的合成开头；估算包含其 reasoning，不应用历史思维链摘除规则。 */
+  /** messages 之外的合成开头；估算包含其 reasoning。 */
   head?: readonly ContextRecord[];
   toolSchemas: readonly ToolSchemaDoc[];
   status: StatusSnapshot | null;
@@ -111,7 +108,6 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
   const known = [budgetTokens, hardTokens].filter((n): n is number => n !== null);
   const maxTokens = known.length ? Math.min(...known) : null;
   const softTokens = budgetTokens !== null && typeof cx.softRatio === 'number' ? Math.round(budgetTokens * cx.softRatio) : null;
-  const keepOn = cx.keepPastThinking !== false;
   const tok: Record<string, number> = {};
   for (const c of CTX_CATS) tok[c.key] = 0;
 
@@ -144,14 +140,11 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
 
   const first = msgs[0].item;
   const rest = first.type === 'message' && first.role === 'system' ? msgs.slice(1) : msgs;
-  let strippedThinking = 0;
   for (const entry of rest) {
     const tokens = estimateMessagesTokens([entry]);
     if (entry.context.head) tok.head += tokens;
-    else if (entry.item.type === 'reasoning') {
-      if (keepOn) tok.reasoning += tokens;
-      else strippedThinking += tokens;
-    } else if (entry.item.type === 'function_call' || entry.item.type === 'function_call_output') {
+    else if (entry.item.type === 'reasoning') tok.reasoning += tokens;
+    else if (entry.item.type === 'function_call' || entry.item.type === 'function_call_output') {
       tok.toolIO += tokens;
     } else tok.dialogue += tokens;
   }
@@ -170,8 +163,6 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
     budgetTokens,
     hardTokens,
     softTokens,
-    keepOn,
-    strippedThinking,
     toolCount: input.toolSchemas.length,
   };
 }
@@ -211,7 +202,7 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
     ui.h(
       'div',
       'cx-sub',
-      S.ctxSub(d.maxTokens === null ? null : ui.fmt.percent(d.total / d.maxTokens), d.keepOn),
+      S.ctxSub(d.maxTokens === null ? null : ui.fmt.percent(d.total / d.maxTokens)),
     ),
   );
 
@@ -253,15 +244,6 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
     ),
   );
   foot.appendChild(footLine(ui, [{ b: S.footSchemaB }, S.footSchemaPost]));
-  if (!d.keepOn && d.strippedThinking > 0) {
-    foot.appendChild(
-      footLine(ui, [
-        S.footStrippedPre,
-        { b: ui.fmt.count(d.strippedThinking) },
-        S.footStrippedPost,
-      ]),
-    );
-  }
   if (d.budgetTokens !== null && d.softTokens !== null) {
     foot.appendChild(footLine(ui, [S.footSoftPre, { b: ui.fmt.count(d.softTokens) }, S.footSoftPost(ui.fmt.count(d.budgetTokens))]));
   }

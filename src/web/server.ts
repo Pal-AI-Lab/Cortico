@@ -380,9 +380,9 @@ export interface ExtensionPackageDetail {
   versionCount: number;
   /**
    * registry 包文档 versions 里的全部版本,按发布时间新的在前;`problems` 是这个版本装不了的理由,
-   * `warnings` 是装得了的版本的 manifest warning
+   * `warnings` 是装得了的版本的 manifest warning;`needsFramework` 是这个版本要求的、比本框架新的 Cortico 版本
    */
-  history: Array<{ version: string; date: string; problems?: string[]; warnings?: string[] }>;
+  history: Array<{ version: string; date: string; problems?: string[]; needsFramework?: string; warnings?: string[] }>;
   /** npm 上标了 deprecated 时是那句话 */
   deprecated?: string;
   /** package.json 的 cortico 块解析通过时给出 */

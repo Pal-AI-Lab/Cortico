@@ -7,6 +7,7 @@ import {
   buildManifest,
   contractEntries,
   corticoEntries,
+  distTag,
   importClosure,
   missingDependencies,
   type RootPackageJson,
@@ -18,6 +19,10 @@ const TEMPLATES = join(REPO_ROOT, 'templates', 'extension');
 const root = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as RootPackageJson;
 
 describe('publish-package', () => {
+  it('带预发布号的版本发到 next 标签,正式版发到 latest', () => {
+    expect(['0.3.0-beta.1', '0.3.0-rc.2', '0.3.0'].map(distTag)).toEqual(['next', 'next', 'latest']);
+  });
+
   it('exports 把模板用到的每个说明符解析到包内文件', () => {
     const pattern = buildManifest(root).exports['./*'] as string;
     const entries = corticoEntries(TEMPLATES);
@@ -26,6 +31,16 @@ describe('publish-package', () => {
       const inPackage = pattern.replace('*', entry);
       expect(existsSync(join(REPO_ROOT, inPackage)), inPackage).toBe(true);
     }
+  });
+
+  it('公开的 bot 随包发出去,说明符解析到包内文件', () => {
+    const { exports, files } = buildManifest(root);
+    expect(files).toContain('bots/cormini');
+    const inPackage = (exports['./bots/cormini/*'] as string).replace('*', 'persona/persona.ts');
+    expect(existsSync(join(REPO_ROOT, inPackage))).toBe(true);
+    // 继承它的包连带用到它自己引用的框架文件
+    const { files: closure } = importClosure(SRC, contractEntries(REPO_ROOT));
+    expect(closure).toContain(join(REPO_ROOT, 'bots', 'cormini', 'persona', 'persona.ts'));
   });
 
   it('清单声明了契约闭包触及的每个第三方包', () => {

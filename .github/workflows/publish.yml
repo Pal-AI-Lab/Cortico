@@ -2,6 +2,8 @@ name: Publish
 
 # 发布一个 GitHub release 就把同版本发到 npm。npm 端的 trusted publisher 只认这个文件名和
 # npm 环境;npm 环境要维护者批准才开跑,所以有写权限的人建 release 也发不出去。
+# 带预发布号的版本(v0.3.0-beta.1)发到 npm 的 next 标签,对应的 release 要勾 pre-release:
+# 框架更新提示读的是 releases/latest,GitHub 不把 pre-release 算进去。
 on:
   release:
     types: [published]
@@ -42,6 +44,16 @@ jobs:
           version=$(node -p "require('./package.json').version")
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: Check the release is marked pre-release exactly when its version is
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) expected=true ;; *) expected=false ;; esac
+          if [ "$PRERELEASE" != "$expected" ]; then
+            echo "$GITHUB_REF_NAME: the release's pre-release flag is $PRERELEASE, expected $expected"
             exit 1
           fi
 

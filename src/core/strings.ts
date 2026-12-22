@@ -34,10 +34,6 @@ const coreGroupZh = {
     suffix: '条',
     description: "外部事件和候选达到此数量时立即投递；不计延迟渲染项和 piggyback 项。",
   },
-  keepPastThinking: {
-    title: '保留历史思维链',
-    description: "启用后，provider 可回传兼容的历史推理；关闭后请求不含历史推理。已保存的 session 不变。",
-  },
   cancelRetryWaitOnProviderSwitch: {
     title: '切换供应商时结束重试等待',
     description: '启用后，更换当前供应商时，正在等待重试的模型请求不再等待，由这一批改用新供应商重新请求；正在生成的请求不受影响。',
@@ -78,10 +74,6 @@ export const coreGroupEn: typeof coreGroupZh = {
     title: 'Batch size limit',
     suffix: 'items',
     description: "Deliver when external events and candidates reach this count; deferred rendering and piggyback items are excluded.",
-  },
-  keepPastThinking: {
-    title: 'Keep past reasoning',
-    description: "Allow the provider to replay compatible past reasoning. When disabled, requests omit past reasoning. Saved sessions are unchanged.",
   },
   cancelRetryWaitOnProviderSwitch: {
     title: 'End the retry wait on a provider switch',

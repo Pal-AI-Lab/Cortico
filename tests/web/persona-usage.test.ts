@@ -129,11 +129,10 @@ describe('/api/config', () => {
 
     const hot = await postJ('/api/config', {
       group: 'core',
-      values: { 'batching.quietGapMs': 5000, 'context.keepPastThinking': false },
+      values: { 'batching.quietGapMs': 5000 },
     });
     expect(hot.status).toBe(200);
     expect(cfg.batching.quietGapMs).toBe(5000);
-    expect(cfg.context.keepPastThinking).toBe(false);
 
     expect((await postJ('/api/config', { group: PERSONA_CONFIG_GROUP.id, values: { 'dream.maxRounds': 4 } })).status).toBe(200);
     expect((await postJ('/api/config', { group: PERSONA_CONFIG_GROUP.id, values: { 'dream.maxRounds': 0 } })).status).toBe(400);

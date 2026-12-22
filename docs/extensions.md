@@ -1,4 +1,4 @@
-<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
+<!-- Owner: src/extensions.ts, src/bot.ts (extensionRuntimeState), src/world.ts (addDefinition, removeDefinition), src/extensions/manifest.ts, src/framework-version.ts, src/extensions/market.ts, src/extensions/describe.ts, src/extensions/describe-export.ts, scripts/extension-describe.ts, scripts/extension-check.ts, src/extensions/author-guide.ts -->
 
 # 扩展
 
@@ -81,7 +81,7 @@ World 卸载成功后从本进程的装配里撤下,配置组、配置候选值�
 更新会向 `extensions/` 执行 `pnpm add`，重启进程后加载新版，不需要先卸载。
 详情的历史版本可安装 registry 中仍存在的任一版本，经 check 后 `pnpm add name@version`，重启后生效；配置与 Memory 不随包回退。
 包文档里每个历史版本按自己的 manifest 判断契约兼容(`history[].problems`),不兼容的版本不能装,原因写在那一行。
-契约不兼容的新版不能更新。
+契约不兼容的新版不能更新;要求更新的框架的新版见「写一个 World 扩展」的 `engines.cortico`。
 `link:` 本机扩展不查 npm；registry 查询失败的包显示错误，不算已是最新。连接失败和读正文时断线的错误里都带出错的主机和底层错误码
 (例如证书不符时的 `ERR_TLS_CERT_ALTNAME_INVALID`)。
 搜索、详情和检查更新用安装时的 registry:在 `extensions/` 里跑 `pnpm config get registry`,
@@ -195,6 +195,11 @@ npm 市场里还没装的包都是默认头像。bot 包的 png 图标
 在 `pnpm start --new` 新建部署时复制成部署的 `avatar.png`,之后头像以部署里的那份为准。路径不合格时给出
 warning 并忽略。
 
+`engines.cortico` 可选,写最低框架版本,只认 `">=0.3.0"` 这一种写法,别的写法给出 warning 并忽略。本框架更旧时:安装前的检查拦下,
+已装的不加载,历史版本里那一行不能装,三处都写明要求的版本和现在的版本;检查更新改列本框架装得了的最新正式版,没有就不提示。
+预发布版按它的正式版号算,`0.3.0-beta.1` 满足 `>=0.3.0`。Cortico v0.2.22 及更早不认这个字段,照常提示更新。
+`check:extension` 用检出的框架版本核对。
+
 ### 在自己的进程里跑
 
 World 包的清单写 `"link": "1.0"`(支持的 Cortico Link 版本),它的本体就跑在自己的进程里:装、换版本、卸载都不用重启 Core,
@@ -243,7 +248,7 @@ export default { id: 'discord', label: 'Discord', defaults: () => ({ ... }), cre
 corepack pnpm add -D cortico
 ```
 
-npm 上的 `cortico` 装下来就是框架的 `src/`,没有入口,启动不了 bot。它的版本跟着框架走;
+npm 上的 `cortico` 装下来就是框架的 `src/` 与 `bots/cormini/`,没有入口,启动不了 bot。它的版本跟着框架走;
 按你写扩展时的版本钉住范围。仓库根的 `pnpm publish:package` 生成它。
 
 WebUI 面板可选。自定义面板的 `src/webui/client.ts` 默认导出 `{ panels: { <id>: { mount(ctx) } } }`,
@@ -316,13 +321,24 @@ layout: [
 (`"main": "./index.ts"`),框架经 tsx 跑它。
 
 在部署的 `deployment.json` 中将 `bot` 设为包名即可引用。存在同名 `bots/<名>/` 时优先使用仓内版本。
+不用从头写 Persona 时可以继承 Cormini:`cortico/bots/cormini/` 下的文件都能引用。
+
+```ts
+import cormini, { type CorminiConfig } from 'cortico/bots/cormini/index.ts';
+import { Cormini } from 'cortico/bots/cormini/persona/persona.ts';
+```
+
+定义里写 `basedOn: 'cormini'`,包自己没有面板产物时 Persona 页与 Memory 页就用 Cormini 的面板;自己带了
+`webUiClient` 时只用自己的,页面声明的每个面板都要在里面。Cormini 的类与文件不承诺不变,改动写进发布说明。
+仓内别的 bot(`cortiv`、`corti-soulmate`)引用不到,import 时报错。
+
 一个进程只跑一个 bot,所以装了好几个 bot 包也只 import 被引用的那一个,其余在扩展市场上标
 「已装,本部署未用」。bot 的 `id` 不得与仓内 `bots/` 任一目录同名:WebUI 面板产物按
 `persona:<id>` 找,撞名会拿到仓内那份。
 
 `memoryName` 是 Memory 页的标题;缺省回落到 `persona.memory` 的类名,`check:extension` 对缺名的包给警告。
 
-包目录只读。`promptDocs` 里没给 `deploymentPath` 的模板在 WebUI 里能看不能存;要让部署者改,
+包目录只读。`promptDocs` 里没给 `deploymentPath` 的模板,文件在 Memory 目录或部署目录下的照常能存,在包里或框架里的在 WebUI 里能看不能存;要让部署者改,
 在声明里给出部署侧的覆盖路径(通常在 `loaded.rootDir` 下)。bot 要挂的 World 若也是扩展,
 在 `declares` 里声明 id 即可,没装时是灰卡。
 

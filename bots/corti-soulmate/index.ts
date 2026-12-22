@@ -33,7 +33,7 @@ export type { QQConfigSection, WebSearchConfigSection };
  */
 export interface BotConfig extends CoreConfig {
   /** 阶段长度三项与首轮对话开关归 Persona,摘思维链归 core;同住 context 段。 */
-  context: CoreConfig['context'] & PersonaConfig['context'];
+  context: PersonaConfig['context'];
   loop: PersonaConfig['loop'];
   memo: PersonaConfig['memo'];
   tick: PersonaConfig['tick'];
@@ -58,7 +58,7 @@ export function composeDefaults(): BotConfig {
     paths: { ...CORE_DEFAULTS.paths },
     batching: { ...CORE_DEFAULTS.batching },
     // context 分属两方:阶段长度三项归Persona,摘思维链两项归 core 的 LLM 层
-    context: { ...PERSONA_DEFAULTS.context, ...CORE_DEFAULTS.context },
+    context: { ...PERSONA_DEFAULTS.context },
     loop: PERSONA_DEFAULTS.loop,
     memo: PERSONA_DEFAULTS.memo,
     tick: PERSONA_DEFAULTS.tick,

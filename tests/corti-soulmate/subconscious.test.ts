@@ -80,7 +80,7 @@ describe('交接后的梦', () => {
       snapshot[0],
       ...Array.from({ length: 40 }, (_, i) => ({ role: 'user' as const, content: `#${i} ` + 'x'.repeat(2000) })),
     ];
-    const { dream } = buildDream({ llm, cfgPatch: { context: { maxTokens: 20_000, keepRatio: 0.3, softRatio: 0.85, keepPastThinking: true, firstTurn: true } } });
+    const { dream } = buildDream({ llm, cfgPatch: { context: { maxTokens: 20_000, keepRatio: 0.3, softRatio: 0.85, firstTurn: true } } });
     await dream.schedule(records(long));
     const messages = llm.calls[0].messages;
     expect(messages[0]).toEqual(snapshot[0]);

@@ -73,7 +73,8 @@ async function exportFrom(kind: ExtensionKind, exported: unknown, opts: BotDryMo
   }
   const def = exported as BotDefinition<CoreConfig>;
   if (!def.describe) return null;
-  const config = def.defaults();
+  // 语言写定,与下面取文案的语言相同:按部署语言放初始文件的 bot,在哪台机器上导出都一样
+  const config = { ...def.defaults(), language: 'zh' as const };
   (config as { worlds?: unknown }).worlds ??= {};
   const parts = def.build(fakeLoadedConfig(config, opts), []);
   const decl = parts.persona.webUi?.('zh');

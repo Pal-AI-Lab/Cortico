@@ -1,6 +1,6 @@
 /**
- * 扩展包来源的 bot:框架从不往包目录写。Persona 的提示词模板没给 `deploymentPath` 的在
- * WebUI 里能读不能存;给了的照常写到部署侧。仓内 bot 不受影响(tests/cormini/definition.test.ts)。
+ * 扩展包来源的 bot:框架从不往包目录写。包里的提示词模板没给 `deploymentPath` 的在
+ * WebUI 里能读不能存;给了的照常写到部署侧,Memory 里的照常写原处。仓内 bot 不受影响(tests/cormini/definition.test.ts)。
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -92,6 +92,14 @@ describe('扩展包来源的 bot 的提示词模板', () => {
     expect(saved.status).toBe(400);
     expect(String(saved.body.error)).toContain('只读');
     expect(readFileSync(packedFile, 'utf8')).toBe('包里的模板\n');
+  });
+
+  it('Memory 里的那份没给 deploymentPath 也能存', async () => {
+    const before = (await getJ('/api/prompts')).body.prompts as Array<Record<string, string>>;
+    const revision = before.find((p) => p.key === 'constitution')!.revision;
+    const saved = await postJ('/api/prompts', { key: 'constitution', content: '新的自述\n', baseRevision: revision });
+    expect(saved.status).toBe(200);
+    expect(readFileSync(join(dir, 'workspace', 'CONSTITUTION.md'), 'utf8')).toBe('新的自述\n');
   });
 
   it('给了 deploymentPath 的写到部署侧,包内文件原样', async () => {

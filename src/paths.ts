@@ -4,7 +4,7 @@
  * 同一代码包可供多个部署使用。
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { readTextFile } from './core/util.ts';
 
@@ -35,11 +35,15 @@ export function repoRoot(): string {
 }
 
 /**
- * 根据 git --git-common-dir 解析主仓库根；worktree 使用共享 .git 的父目录。
- * Git 不可用或目录不属于仓库时返回 from。
+ * `from` 是 git worktree 时返回主仓库的根(`--git-common-dir` 的父目录),否则返回 `from`。
+ * 是不是 worktree 看它自己的 `.git`:只有 worktree 的是一个指向 `…/worktrees/<名>` 的文件。应用随带的一份
+ * 没有 `.git`,所在目录却可能属于别的仓库;子模块的 `.git` 指向上级仓库的 `modules/`。这两种都不问 git。
+ * 没装命令行工具的 macOS 上,/usr/bin/git 一被调用就弹出安装对话框。
  */
 export function resolveMainRepoRoot(from: string): string {
   try {
+    const link = resolve(from, '.git');
+    if (!statSync(link).isFile() || !/^gitdir:.*[\\/]worktrees[\\/]/m.test(readTextFile(link))) return from;
     const out = execFileSync('git', ['rev-parse', '--git-common-dir'], {
       cwd: from,
       encoding: 'utf8',
@@ -88,8 +92,7 @@ export function resolveDeploymentRoot(
 }
 
 /**
- * 部署根:所有部署目录的父目录。进程内解析一次。CORTICO_HOME 是绝对路径时不调 git:
- * 没装命令行工具的 macOS 上,/usr/bin/git 一被调用就弹出安装对话框。
+ * 部署根:所有部署目录的父目录。进程内解析一次。
  */
 export function deploymentRoot(): string {
   if (deploymentRootCache === null) {

@@ -104,7 +104,6 @@ export default {
       extraBody: options.extraBody,
       log: host.log,
       media,
-      keepThinking: host.keepThinking,
       reasoningReplay,
       syntheticReasoningText: options.syntheticReasoningText,
       sendSyntheticReasoning: options.sendSyntheticReasoning,

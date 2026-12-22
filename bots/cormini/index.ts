@@ -14,7 +14,7 @@ const HERE = resolve(import.meta.dirname);
 
 export interface CorminiConfig extends CoreConfig {
   /** 阶段长度三项与首轮对话开关归 Persona,摘思维链归 core;同住 context 段。 */
-  context: CoreConfig['context'] & ContextStagePolicy;
+  context: ContextStagePolicy;
   rounds: { soft: number; hard: number };
   /** null disables baseline wakeups. */
   tick: { intervalMinutes: number | null };
@@ -72,7 +72,7 @@ const definition: BotDefinition<CorminiConfig> = {
     paths: { memory: 'workspace', data: 'data' },
     batching: { ...CORE_DEFAULTS.batching },
     // session 阶段长度属于人格配置。
-    context: { ...CORMINI_CONTEXT_DEFAULTS, ...CORE_DEFAULTS.context },
+    context: { ...CORMINI_CONTEXT_DEFAULTS },
     tick: { intervalMinutes: null },
     rounds: { soft: 6, hard: 12 },
   } as unknown as CorminiConfig),

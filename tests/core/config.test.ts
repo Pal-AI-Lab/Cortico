@@ -20,9 +20,8 @@ function withConfig(json: unknown): { dir: string; cleanup: () => void } {
 describe("部署配置合并与默认值归属", () => {
   it("Core 默认配置不包含 Persona 参数", () => {
     expect(CORE_DEFAULTS.batching).toHaveProperty('quietGapMs');
-    expect(CORE_DEFAULTS.context.keepPastThinking).toBe(true);
     // Persona 的阶段预算、轮数和作息不属于 Core 默认值。
-    for (const key of ['models', 'loop', 'memo', 'tick', 'dream']) {
+    for (const key of ['context', 'models', 'loop', 'memo', 'tick', 'dream']) {
       expect(CORE_DEFAULTS, `core 不该持有 ${key}`).not.toHaveProperty(key);
     }
   });
@@ -36,8 +35,6 @@ describe("部署配置合并与默认值归属", () => {
     expect(cfg.activeProvider).toBe(CORE_DEFAULTS.activeProvider);
     expect(cfg.memo).toEqual(PERSONA_DEFAULTS.memo);
     expect(cfg.context.maxTokens).toBe(PERSONA_DEFAULTS.context.maxTokens);
-    // Persona 设置阶段预算，模型容量由 provider 配置决定。
-    expect(cfg.context.keepPastThinking).toBe(CORE_DEFAULTS.context.keepPastThinking);
     // Vision 默认值属于 QQ World，不是顶层配置段。
     expect(cfg.worlds.qq.vision).toEqual(VISION_DEFAULTS);
     expect(cfg.worlds.websearch.enabled).toBe(true);
