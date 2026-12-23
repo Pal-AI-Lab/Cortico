@@ -56,7 +56,7 @@ export interface LinkedWorldOptions {
   language(): Language;
   botName(): string;
   timezone: string;
-  /** 本体所在的机器叫什么;同机时缺省。 */
+  /** 本体所在的机器叫什么;与 Core 同机时缺省,这时连着不另点一盏灯。 */
   place?: () => string;
   supervisor?: BodySupervisor;
   /** World 没挂着时日志落在这里。 */
@@ -426,6 +426,8 @@ export class LinkedWorld {
     const base = fallbackLanguage(language);
     const decl = this.decl.webUi[language] ?? this.decl.webUi[base];
     const live = this.web[language] ?? this.web[base] ?? {};
+    // 断开之后它上次报的灯和徽标都不作数了;存储占用还是那么多
+    const now = this.peer ? live : {};
     const lamp = this.startError ? { state: 'error' as const, hint: t.lampStartFailed(this.startError) }
       : this.starting || this.arriving ? { state: 'loading' as const, hint: t.lampStarting }
         : this.peer ? { state: 'online' as const, hint: t.lampOnline(this.place) }
@@ -434,9 +436,10 @@ export class LinkedWorld {
     const { promptDocs: _docs, storage, invoke, stream, ...rest } = decl;
     return {
       ...rest,
-      lamps: [{ label: t.lamp, ...lamp }, ...live.lamps ?? []],
-      ...(live.badges ? { badges: live.badges } : {}),
-      ...(live.links ? { links: live.links } : {}),
+      // 同机的本体连着、或者只是没启用时,跑在自己的进程里是实现方式,不用告诉使用者
+      lamps: [...(this.options.place || lamp.state === 'error' || lamp.state === 'loading' || (this.host && !this.peer) ? [{ label: t.lamp, ...lamp }] : []), ...now.lamps ?? []],
+      ...(now.badges ? { badges: now.badges } : {}),
+      ...(now.links ? { links: now.links } : {}),
       promptDocs: this.promptDocsIn(language),
       ...(storage ? {
         storage: storage.map((part) => ({
