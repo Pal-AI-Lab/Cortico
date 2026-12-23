@@ -21,6 +21,7 @@ Cortico Link:World 的本体在 Core 之外的进程里跑,经一条带版本的
 | `process.ts`、`child.ts`、`package.ts` | 起本体的子进程、子进程的入口、读包 | |
 | `discovery.ts` | 局域网广播与发现(mDNS) | |
 | `hub.ts`、`hub-server.ts`、`hub-cli.ts` | 在没有 Core 的机器上装包、接 World;本机控制接口;`pnpm hub` | |
+| `hub-extensions.ts` | 控制接口的 `/api/extensions*`:两台机器上的扩展合成一份,App 的扩展页指到这里 | |
 | `strings.ts` | 回执、灯和拒绝理由的文字 | |
 
 标「能进网页」的文件不得引用 Node 的模块,`tests/link/browser-bundle.test.ts` 按浏览器平台打包来守。

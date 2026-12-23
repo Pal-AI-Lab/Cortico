@@ -25,7 +25,7 @@ const USAGE = `用法: pnpm hub [命令] [--dir=<目录>]
   pair <地址> <配对码>          和一个 Core 配对;地址和配对码在它的「其他设备」页上,或在那台机器上跑 pnpm pair
   forget                       忘掉配对过的 Core
   list                         装了哪些 World、连没连着
-  add <包名[@版本] 或目录>      装一个支持 Cortico Link 的 World 扩展
+  add <包名[@版本] 或目录>      装一个扩展:支持 Cortico Link 的 World 装在这台机器上,其余的装到 Core 那台
   remove <包名>                卸载
 
 --dir 缺省是 Cortico 目录下的 hub/,扩展、配对信息和 World 的数据都放在里面。`;

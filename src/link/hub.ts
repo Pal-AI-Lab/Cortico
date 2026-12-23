@@ -192,9 +192,19 @@ export class Hub {
     };
   }
 
-  private async callCore(path: string, init: RequestInit = {}): Promise<Response> {
-    const { address, token } = this.target!;
-    return fetch(`${address}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, ...init.headers }, signal: AbortSignal.timeout(PAIR_TIMEOUT_MS) });
+  /** 带着这台设备的 token 问 Core;还没配对或连不上时抛错。 */
+  async fetchCore(path: string, init: RequestInit = {}): Promise<Response> {
+    if (!this.target) throw new LocalizedError((language) => linkText(language).notPaired, 409);
+    const { address, token } = this.target;
+    try {
+      return await fetch(`${address}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, ...init.headers } });
+    } catch (err) {
+      throw new LocalizedError((language) => linkText(language).unreachable(address, errorText(err)), 502);
+    }
+  }
+
+  private callCore(path: string, init: RequestInit = {}): Promise<Response> {
+    return this.fetchCore(path, { ...init, signal: AbortSignal.timeout(PAIR_TIMEOUT_MS) });
   }
 
   /** 这台机器上已经没有的包,请 Core 不再列着它的 World。连不上时等下次。 */

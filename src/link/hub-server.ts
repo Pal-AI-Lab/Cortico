@@ -1,6 +1,7 @@
 /**
  * Hub 的本机控制接口:App 的界面和命令行用它装包、配对、看状态。只监听回环地址,每个请求都要带启动时生成的 token;
- * 装包等于在这台机器上运行代码,不能让随便哪个网页调到。扩展那几条的形状和 Core 的 `/api/extensions*` 一样。
+ * 装包等于在这台机器上运行代码,不能让随便哪个网页调到。扩展那几条的形状和 Core 的 `/api/extensions*` 一样;
+ * 配对之后是两台机器合起来的(`hub-extensions.ts`)。
  */
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -11,6 +12,7 @@ import type { ExtensionInstallTarget } from '../web/server.ts';
 import { WEBUI_LANGUAGE_HEADER } from '../web/shared/webui-protocol.ts';
 import { findCores } from './discovery.ts';
 import type { Hub } from './hub.ts';
+import { mergedExtensions } from './hub-extensions.ts';
 import { linkText } from './strings.ts';
 
 /** `GET /api/hub/find` 听多久广播。 */
@@ -70,6 +72,8 @@ export async function serveHub(hub: Hub, port = 0): Promise<HubServer> {
     return hub.pair(field(address), field(code), language);
   }));
   app.post('/api/hub/forget', route(() => hub.forget()));
+  const merged = mergedExtensions(hub, route, targetOf);
+  app.use((req, res, next) => { if (hub.state().target) merged(req, res, next); else next(); });
   app.get('/api/extensions', route((_req, language) => extensions.list(language)));
   app.get('/api/extensions/updates', route((_req, language) => extensions.updates(language)));
   app.get('/api/extensions/icon', route((req, _language, res) => {

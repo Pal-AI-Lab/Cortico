@@ -205,7 +205,12 @@ export interface ExtensionInfo {
   icon?: boolean;
   /** 官方索引拉黑了这个包时是原因,按请求语言 */
   blocked?: string;
+  /** 装在哪台机器上;只有经 Hub 看两台机器合起来的列表时才有。 */
+  place?: ExtensionPlace;
 }
+
+/** `core`:Core 那台机器;`hub`:这个 App 所在的机器,它的 World 经 Cortico Link 连到 Core。 */
+export type ExtensionPlace = 'core' | 'hub';
 
 /**
  * 搜索结果里的一条。`displayName` 与 `tags` 起的字段来自官方索引(见 `WebAppMarketDeps`),索引读不到时缺席;
@@ -559,7 +564,7 @@ export interface WebAppExtensionDeps {
   /** 已装包声明的图标文件;没有时 null。 */
   icon?(name: string): { file: string; type: string } | null;
   /** 安装前只读 manifest 的检查;给了 `kind` 就要求类别一致。 */
-  check?(target: ExtensionInstallTarget, kind: 'world' | 'provider' | 'bot' | undefined, language: Language): Promise<{ name: string; version: string; kind: string }>;
+  check?(target: ExtensionInstallTarget, kind: 'world' | 'provider' | 'bot' | undefined, language: Language): Promise<{ name: string; version: string; kind: string; linked?: boolean; os?: string[] }>;
   /**
    * 已加载扩展的浏览器端产物。服务端据此把页 id 映到 `/assets/extensions/<包>/<版本>/<文件>`
    * 并只发这几个文件;缺席 = 没有扩展带面板。每次请求现取,启动后加载的包排在后面。
