@@ -96,7 +96,10 @@ export function mergedExtensions(hub: Hub, route: Route, targetOf: TargetOf): Ro
   }));
   app.post('/api/extensions/install', route(async (req, language) => {
     const target = targetOf(req.body as Record<string, unknown>, language);
-    if ((await check(target, undefined, language)).place === 'core') return ask(language, '/api/extensions/install', target);
+    if ((await check(target, undefined, language)).place === 'core') {
+      const done = await ask<{ result: string; restartRequired: boolean }>(language, '/api/extensions/install', target);
+      return { ...done, result: `${linkText(language).installedOnCore(hub.state().target!.core.name)}\n${done.result}` };
+    }
     const { output, restartRequired } = await extensions.install(target, language);
     return { ok: true, result: output, restartRequired };
   }));

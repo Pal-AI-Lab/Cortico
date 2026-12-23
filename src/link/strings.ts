@@ -33,6 +33,7 @@ const zh = {
   coreCannotRun: (name: string, platform: string, linked: boolean) => (linked
     ? `${name} 已经装在 Core 那台机器上，新版本不能在那台的系统(${platform})上运行。先卸载，再装到这台机器上。`
     : `${name} 不支持 Cortico Link，只能装到 Core 那台机器上，但它不能在那台的系统(${platform})上运行。`),
+  installedOnCore: (core: string) => `装在 Core 那台机器上(${core})。`,
   hubCannotRun: (name: string, platform: string) => `${name} 不能在这台机器的系统(${platform})上运行。`,
 };
 
@@ -65,6 +66,7 @@ const en: typeof zh = {
   coreCannotRun: (name, platform, linked) => (linked
     ? `${name} is installed on the Core's machine, and this version does not run on that system (${platform}). Uninstall it first, then install it on this machine.`
     : `${name} does not support Cortico Link, so it can only be installed on the Core's machine, and it does not run on that system (${platform}).`),
+  installedOnCore: (core) => `Installed on the Core's machine (${core}).`,
   hubCannotRun: (name, platform) => `${name} does not run on this machine's system (${platform}).`,
 };
 

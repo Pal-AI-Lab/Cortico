@@ -81,7 +81,7 @@ it('支持 Link 的装在这台机器上,其余的带着设备的 token 装到 C
   expect(onCore).toEqual([]);
   expect(await listed()).toEqual({ [NAME]: 'hub', 'cortico-world-on-core': 'core' });
 
-  await call('/api/extensions/install', { name: 'cortico-world-plain' });
+  expect((await call<{ result: string }>('/api/extensions/install', { name: 'cortico-world-plain' })).result).toContain('机房');
   await call('/api/extensions/install', { name: 'cortico-world-on-core' });
   expect(onCore.map(({ body, token }) => [body, token])).toEqual([
     [{ name: 'cortico-world-plain' }, 'Bearer device-token'], [{ name: 'cortico-world-on-core' }, 'Bearer device-token'],
