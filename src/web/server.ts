@@ -1031,6 +1031,8 @@ function lanAddresses(): string[] {
 }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+/** 远程端口上不用凭据的几条:还没配对,或者要先确认对面是谁。App 的页面有自己的来源,照样放行。 */
+const OPEN_LINK_ROUTES = new Set(['/api/link/info', '/api/link/pair', '/api/link/prove']);
 /** 默认的 CSP:只限嵌框;个别响应(blob、图标)换成自己的。 */
 const FRAME_ANCESTORS = "frame-ancestors 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*";
 const WILDCARD_HOSTS = new Set(['0.0.0.0', '::', '[::]']);
@@ -1866,10 +1868,10 @@ export class WebApp {
       next();
     });
 
-    // 带 token 的请求与配对用的两条路由允许别的来源的页面;不带凭据,所以放行的来源不必点名
+    // 带 token 的请求与 OPEN_LINK_ROUTES 允许别的来源的页面;不带凭据,所以放行的来源不必点名
     app.use((req, res, next) => {
       const { origin } = req.headers;
-      const open = this.isRemote(req) && (req.path === '/api/link/info' || req.path === '/api/link/pair');
+      const open = this.isRemote(req) && OPEN_LINK_ROUTES.has(req.path);
       const preflight = req.method === 'OPTIONS' && req.headers['access-control-request-method'] !== undefined;
       if (origin === undefined || !this.deps.link || !(open || preflight || this.tokenHolder(req))) { next(); return; }
       res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1897,7 +1899,7 @@ export class WebApp {
         next();
         return;
       }
-      if (req.path === '/api/link/pair' || this.tokenHolder(req) || !isForeignOrigin(req.headers.origin, req.headers.host, this.allowedHosts)) {
+      if ((this.isRemote(req) && OPEN_LINK_ROUTES.has(req.path)) || this.tokenHolder(req) || !isForeignOrigin(req.headers.origin, req.headers.host, this.allowedHosts)) {
         next();
         return;
       }

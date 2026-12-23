@@ -237,10 +237,12 @@ describe('Cortico Link', () => {
     bot = null;
     const pending = spoken(world.host, '重启期间说的');
 
-    const second = await startBot({ port });
+    const lifecycle: WorldLifecycleEvent[] = [];
+    const second = await startBot({ port, lifecycle });
     expect(second.app.assembly.definitions.map((definition) => definition.id)).toContain('phone');
     expect(await pending).toMatchObject({ text: '重启期间说的' });
     await vi.waitFor(() => expect(JSON.stringify(second.app.core.session.records[0])).toContain('手机在 客厅。'));
+    expect(lifecycle).toEqual([]);
     expect(world.seen.starts).toBe(1);
     expect(world.seen.stops).toBe(0);
   }, 40_000);
@@ -337,6 +339,14 @@ describe('远程端口', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe('*');
     expect((await post(`${remote}/api/run/pause`, {}, { origin, authorization: `Bearer ${token}` })).status).toBe(200);
     expect((await post(`${remote}/api/run/pause`, {}, { origin })).status).toBe(403);
+    // 手机 App 的页面有自己的来源:不用凭据的几条照样放行,别的仍要 token
+    const app = 'http://coolink.localhost';
+    expect((await fetch(`${remote}/api/link/info`, { headers: { origin: app } })).headers.get('access-control-allow-origin')).toBe('*');
+    for (const path of ['pair', 'prove']) {
+      const answer = await post(`${remote}/api/link/${path}`, { code: '0', hub: 'x', nonce: 'y' }, { origin: app });
+      expect(answer.headers.get('access-control-allow-origin')).toBe('*');
+      expect(await answer.text()).not.toContain('跨站');
+    }
     const socket = new WebSocket(`${remote.replace('http', 'ws')}/ws/sessions`, ['cortico', `token.${token}`]);
     await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
     expect(socket.protocol).toBe('cortico');
@@ -360,6 +370,19 @@ describe('远程端口', () => {
     expect(JSON.parse(readFileSync(join(app.core.config ? dir : dir, 'config.json'), 'utf8'))).toMatchObject({ link: { enabled: false } });
   });
 });
+
+it('全新的部署,从没配对过:本机的本体直接连上来就挂好,没装上的不留半截记录', async () => {
+  const port = await freePort();
+  const { app, local } = await startBot({ port });
+  const connect = webSocketLink({ url: `${local.replace('http', 'ws')}${LINK_PATH}` });
+  const add = vi.spyOn(app.assembly, 'addDefinition').mockRejectedValueOnce(new Error('装配层出错'));
+  const world = phone();
+  attach(world, '', { connect });
+  // 第一次没装上,断开后本体自己重连,当成没见过的重新来
+  await vi.waitFor(() => expect(world.seen.starts).toBe(1), { timeout: 5000 });
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(app.assembly.slot('phone').mounted).toBe(true);
+}, 15_000);
 
 describe('不让过的', () => {
   /** 发一帧,回收到的第一帧;被关掉时回 'closed'。 */

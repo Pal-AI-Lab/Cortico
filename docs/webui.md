@@ -155,6 +155,7 @@ Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 | `GET /api/config`、`POST /api/config` | 配置组;POST 体 `{ group, values }`,按 schema 校验;`values` 里有组 schema 没声明的键时回 400、一项都不写，回执列出可写的键 |
 | `GET /api/config/options/:kind` | schema 里 `x-options` 为 `kind` 的配置项的当前候选值 |
 | `GET /api/blob?handle=` | 附件字节 |
+| `GET /api/events?from=&to=&limit=&source=` | 事件库里的事件(`EventEnvelope`),不分 World,按 `cursor` 从旧到新;回 `{ latest, events, hasMore? }`。不带 `from`、`to` 取最近的 `limit` 条(1–1000,缺省 100);带 `to` 取到它为止的最近 `limit` 条，往前翻页用;只带 `from` 从它起往后取，`hasMore` 说明后面还有，追新用。`source` 只要一个 World 的;`archive=1` 连只归档的原始事件一起给。各事件的 `type` 与 `meta` 由推它的 World 定，不在这里的承诺之内 |
 | `GET /api/worlds`、`POST /api/worlds/activation` | World 清单;运行中的 World 环境提示词渲染失败时仍是 `status: active`,`envPrompt` 为空,`envPromptError` 是原因,不影响其他条目。激活或停用,体 `{ id, enabled }` |
 | `POST /api/storage/clear?owner=&key=` | 清除一个存储部分;`owner` 与 `key` 取自各页 manifest 的 `storageParts`,Core 自己的对话历史是 `core` 的 `session`。省略 `owner` 时 `key` 须只有一个归属,有多个时回 409 |
 | `GET /api/worlds/layout`、`POST /api/worlds/layout` | 「我的 World」的布局;GET 回 `{ layout }`,没有记录时为 null,文件读不成时回 500。POST 体是 `{ top, groups }`(`src/web/shared/world-layout.ts`):`top` 是条目键与 `group:<id>` 的顺序,`groups[id]` 是 `{ name, collapsed?, items }`,条目键可以是没装上的扩展;同一个键出现两次、`group:<id>` 没有对应分组或形状不对时回 400、文件不动，成功回 `{ ok, layout }`。不改 World 的激活与可见性 |

@@ -231,10 +231,16 @@ export class LinkHost {
             known.hash = greeting.decl.hash;
           }
           const target = known ?? this.track(decl, greeting.decl.hash, hubOf(greeting)!, greeting.appWorld === true);
-          this.store(target);
-          attach(target, greeting, true);
-          if (known) await assembly.replace(target.world.definition());
-          else await assembly.add(target.world.definition(), target.appWorld);
+          try {
+            this.store(target);
+            attach(target, greeting, true);
+            if (known) await assembly.replace(target.world.definition());
+            else await assembly.add(target.world.definition(), target.appWorld);
+          } catch (err) {
+            // 没登记进装配层的不能留着:下次连上来会被当成见过的,World 却没人去启动
+            if (!known) this.drop(greeting.world);
+            throw err;
+          }
         }
         this.entries.get(greeting.world)?.world.dismiss();
         resolve();
@@ -299,6 +305,8 @@ export class LinkHost {
   private fileOf(id: string): string { return join(this.options.dir, 'worlds', `${id}.json`); }
 
   private store({ world, hub, hash, appWorld, known }: Entry): void {
+    // 本机端口上第一次有本体连来时,目录还没人建过
+    void this.opened;
     const stored: StoredWorld = { hash, hub: hub!.id, appWorld, decl: world.decl, ...(known ? { known } : {}) };
     writeFileSync(this.fileOf(world.id), JSON.stringify(stored));
   }
@@ -410,6 +418,10 @@ export class LinkHost {
     if (!entry?.hub) throw new LocalizedError((language) => linkText(language).offlinePanel(id), 404);
     this.turnAway(entry.peer, 'world-taken');
     await this.assembly?.remove(id);
+    this.drop(id);
+  }
+
+  private drop(id: string): void {
     this.entries.delete(id);
     rmSync(this.fileOf(id), { force: true });
   }

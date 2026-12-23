@@ -964,7 +964,10 @@ export function createBot<C extends CoreConfig>(
   undeclared.tools('persona', definition.describe?.tools, parts.persona.ownToolNames?.() ?? []);
 
   // 运行中读取失败的事件从主循环建前缀时发出,钩子的异常不能穿过主循环
+  /** 启动时把以前见过的别处的 World 挂回来,和别的 World 的初始挂载一样不报。 */
+  let rebinding = false;
   const notifyLifecycle = (event: WorldLifecycleEvent): void => {
+    if (rebinding) return;
     try {
       parts.persona.onWorldLifecycle?.(event);
     } catch (error) {
@@ -1310,7 +1313,8 @@ export function createBot<C extends CoreConfig>(
       if (orphans.length) core.runlog.logger('provider').warn('端点条目没有对应的 Provider 模块,不可用', { orphans });
       if (cfg.activeProvider && cfg.providers[cfg.activeProvider]) void core.providers.start(cfg.activeProvider).catch(error=>core.runlog.logger('provider').error('Provider 启动失败',{error:String(error)}));
       await parts.onStart?.({ core, loaded, port });
-      await link.bind(linkAssembly);
+      rebinding = true;
+      try { await link.bind(linkAssembly); } finally { rebinding = false; }
       for (const failure of await core.start()) assembly.startFailed(failure.worldId, failure.detail);
       app?.markReady();
       await app?.startLink();
