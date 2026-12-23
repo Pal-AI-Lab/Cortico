@@ -78,7 +78,7 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 打开「我的 World」时更新。侧栏重排保留滚动位置，并用滑动动画显示位置变化；减少动态效果时不播放。
 
 「我的 World」中的扩展头像与名称都打开扩展详情，名称旁保留可用更新入口。新版本装在进程已加载的版本之上时，
-World 留在原位照常运行，名称旁换成重启进程的入口;「待生效」只放启动后新装、尚未加载的包和已卸载的包。
+World 留在原位照常运行，名称旁换成重启进程的入口;「待生效」只放启动后新装、尚未加载的包。
 没有扩展包的头像定位到对应 World 行。
 拖动头像会移动整行，松手不打开详情；头像图片禁用浏览器原生拖拽。
 
@@ -112,7 +112,9 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `memory` / `world:<id>`),`/api/storage` 原样回它;不同归属可以有同名 key,manifest 的 `storageParts` 与清除接口都按归属和 key 一起认。
 
 面板带 `slot` 就没有自己的页签,由同页某块面板调 `ctx.mountSlot(slot, 容器, 作用域)` 挂进去,
-同一插槽的多块按声明顺序排,作用域进子面板的 `ctx.scope`;返回的句柄结束这一批。`llm:*` 页的面板
+同一插槽的多块按声明顺序排,作用域进子面板的 `ctx.scope`;返回的句柄结束这一批。
+插槽名 `header` 归宿主:面板挂在标题行右侧、外链与宿主按钮之后,和标题行一样高,最多占一半宽,超出的裁掉;
+同一页换页签时留着,离开这一页时卸载,挂不上时槽位留空。`llm:*` 页的面板
 不走插槽:端点编辑页按声明顺序把它们挂成段落,作用域 `instance` 是端点名(见 [providers.md](providers.md))。
 
 面板的实现来自贡献方的客户端 bundle。`src/worlds/<id>/webui/client.ts`(Persona 是
@@ -121,13 +123,24 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 只用来摆放端点编辑页自带的段落(见 [providers.md](providers.md));名字不认识或声明在 `llm:*` 以外的页上,
 这一块显示错误卡。
 
+一页的页签,扩展的面板按声明顺序在前,宿主的在后,依次是「配置」「环境提示词」(World 以外的页是「提示词模板」)「数据清理」
+「工具表」,有内容的才有。宿主页签的名字由宿主定,提示词文档的 `title` 只在页内显示。
+
+扩展的样式表(`webUiStyle`)只对这一页各面板的 `ctx.root` 与 `ctx.ui` 打开的浮层生效,离开这一页就撤下;页头、宿主页签、
+错误卡、别的页和直接加到 `document.body` 上的元素都选不中。规则放在 `@scope` 里(要 Chrome 118、Safari 17.4、Firefox 146 以上):
+
+- `:scope` 是 `ctx.root` 或浮层自己。CSS 变量写在 `:scope` 上,`:root`、`html`、`body` 选不中。
+- 要按页面外的状态选择时带上 `:scope`:`html[data-color-mode="dark"] :scope .card`。按明暗取颜色也可以用 `light-dark()`。
+- 顶层的 `@import` 忽略,`@keyframes`、`@font-face` 的名字仍是全局的。
+
 面板通过 `ctx`(`src/web/shared/client-panel.ts`)访问宿主:`invoke` /
 `invokeBinary` 调用本面板的数据接口,`stream` 订阅推送。通过 `interval` / `timeout` / `frame` / `own`
 登记的资源在卸载时释放;`memo` 按页面和面板隔离本地状态,`guardLeave` 检查是否允许离开,
 `pickPath` 打开本机路径选择器(World 装在别的设备上时弹在那台设备上),`setConfig` 写配置组,`mountSlot` 挂本页声明到某插槽的面板,
 端点编辑页里的面板还有 `saveConnection`(像操作员按「保存」那样保存正在编辑的端点),
-`ui` 提供界面组件(`sheet`、`table`、
-`log`、`toast`、`confirm`、`drawer`、`lightbox`、`promptInput`…)。面板不碰 `document.body`,不直连
+`colorMode` 给出界面当前的明暗与切换通知,`ui` 提供界面组件(`sheet`、`table`、
+`log`、`toast`、`confirm`、`drawer`、`dialog`、`lightbox`、`promptInput`…)。`colorMode` 与 `ui.dialog` 是可选成员,
+Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 `/api/`,不用裸定时器。
 
 ## HTTP API 的公开范围
@@ -153,12 +166,17 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 | `GET /api/prompts/prefix`、`POST /api/prompts/reset`、`POST /api/session/reload-prefix` | 整条系统前缀的分段预览，回 `{ segments: [{ title, text, sourceKey? }] }`;移除一条固定提示词的部署覆盖，体 `{ key }`,回 `{ ok, result }`;用当前提示词重载当前 session 的系统前缀，对话保留，回 `{ ok, result }`。服务没挂时回 503 |
 | `GET /api/auth/status`、`POST /api/auth/login`、`POST /api/auth/logout` | 部署设了访问密码时的登录与登出;登录态在 Cookie 里，未登录的请求回 401 并带 `x-cortico-auth: required` 头，WebSocket 握手直接断开 |
 | `GET /api/providers`、`GET /api/providers/:name`、`POST /api/providers`、`POST /api/providers/:name/save`、`POST /api/providers/:name/activate`、`POST /api/providers/:name/test` | 模型端点：列出、详情、新建、保存(体带 `expectedRevision`;地址改到另一个协议、主机或端口时还要带新的 `secretValue`,或带 `moveSecret: true` 沿用已存的密钥,否则 409)、设为当前端点、测试连通(体带 `entry` 时测草稿,密钥规则同保存);没挂 provider 时 503 |
+| `GET /api/extensions`、`GET /api/extensions/updates`、`GET /api/extensions/icon?name=` | 扩展目录 `dir`、服务端的 `platform` 与清单 `extensions`(`ExtensionInfo`:已装的包，加上随框架提供、带 `builtin` 的条目);有新版的包与查询失败的包(`ExtensionUpdateResult`);已装包的图标，没有时 404 |
+| `GET /api/extensions/search?kind=`、`GET /api/extensions/feed`、`GET /api/extensions/market-file?path=` | 扩展市场的列表，`kind` 是 `world`、`provider` 或 `bot`,回 `{ hits, index?, npm?, partial, registry? }`(`ExtensionSearchHit`、`MarketIndex`);发现页的编辑内容(`MarketFeed`);列表与编辑内容引用的图片和视频 |
+| `GET /api/extensions/package?name=&version=`、`POST /api/extensions/check` | 一个 npm 包的详情(`ExtensionPackageDetail`),省略 `version` 时取 `latest`;安装前的检查，体 `{ target, kind? }`,`target` 是 `{ name, version? }` 或 `{ path }`(本机目录)，回 `{ name, version, kind, risk? }`,不能装时回 400 与原因 |
+| `POST /api/extensions/install`、`POST /api/extensions/uninstall` | 安装，体 `{ name, version? }` 或 `{ path }`;卸载，体 `{ name }`,条目 `enabled` 时回 409。都回 `{ ok, result, restartRequired }`,`restartRequired` 为 true 时这次装的还没在本进程加载：要重启进程，或者加载失败(清单里 `state` 是 `failed`,`reason` 是原因) |
 | `GET /api/link`、`POST /api/link/settings`、`POST /api/link/code`、`POST /api/link/hubs/:id/remove`、`POST /api/link/worlds/:id/remove`、`GET /api/link/info`、`POST /api/link/pair`、`POST /api/link/prove` | 从别的设备连：状态(开没开、地址、配对过的设备、经 Link 挂着的 World)、开关(体 `{ enabled }`)、生成配对码、移除设备、拿掉别处的 World;后三条不用凭据，`prove` 供换了地址的设备确认对面是配对过的 Core,`pair` 的体是 `{ code, app: { id, name, version }, device }`,回 `{ token, hub, core, link }`,码不对回 403,刚输错过回 429 |
 | `GET /api/webui/manifest` | 每页一条 `WebUiPageManifest`,以及框架级能力;形状见 `webui-protocol.ts` |
 | `GET`/`POST /api/webui/providers/<page>/panels/<panel>/<method>`、WebSocket `/ws/providers/<page>/panels/<panel>` | 面板契约：路径两段都 `encodeURIComponent`(page id 的冒号写作 `%3A`);POST 体 `{ args: [...] }`,GET 只对 `getMethods` 点名的方法开放，参数放在查询串 `args`(JSON 数组);WebSocket 是该面板的推送通道。上一版扩展契约的包的页另可走 `/api/console/providers/...`,由 `src/extensions/previous-contract.ts` 转过来,Cortico 下一个大版本删除 |
 
-请求带 `x-cortico-language` 头(WebSocket 握手用查询串 `language`)时，回应里的文案按该语言给出。其余路由都是内部路由，包括框架更新提示用的
-`GET /api/framework/release` 和左栏状态灯的轮询 `GET /api/webui/lamps`。
+请求带 `x-cortico-language` 头(WebSocket 握手用查询串 `language`)时，回应里的文案按该语言给出。扩展路由里各类型的定义在 `src/web/server.ts`,
+行为见 [extensions.md](extensions.md)。其余路由都是内部路由，包括扩展市场的 npm 源、索引源、GitHub 登录、投票与评论，
+框架更新提示用的 `GET /api/framework/release` 和左栏状态灯的轮询 `GET /api/webui/lamps`。
 
 WebUI 网页本身(页面、DOM、类名与 `src/web/client/` 下的模块)是随 Cortico 发布、给开发者用的入口，
 对下游不作承诺。下游可以复制其中的组件起步，复制后由下游维护。

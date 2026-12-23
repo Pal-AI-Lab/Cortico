@@ -540,6 +540,8 @@
   .modalbody { flex: 1; min-height: 0; overflow: auto; padding: 16px 10px; scrollbar-gutter: stable both-edges; }
   /* A confirm or notice: its buttons stand clear of the text above them, the card's padding below. */
   .confirm-card .modalbody > .rowbar:last-child { margin: 20px 0 0; }
+  .modalcard.dialog-card { width: fit-content; min-width: min(360px, 92vw); max-width: min(880px, 92vw); outline: none; }
+  .dialog-actions { flex: none; justify-content: flex-end; margin: 0; padding: 12px 18px; border-top: 1px solid var(--line); }
 
 
   .segwrap { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
@@ -1556,6 +1558,9 @@
 .pagetitle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pagetitle-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pagetitle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-left: auto; }
+/* 扩展的页头插槽:和标题行一样高,超出的裁掉,留 4px 给焦点框。 */
+.pagetitle-slot { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; height: 34px; min-width: 0; max-width: 50%; margin-left: auto; overflow: clip; overflow-clip-margin: 4px; }
+.pagetitle-actions + .pagetitle-slot { margin-left: 0; }
 .pagetitle .pagetitle-name { margin-left: 10px; font: 400 13px var(--sans); color: var(--ink-dim); }
 .providerchrome > .featureintro:has(~ .pagetabs) { border-bottom: 0; }
 .prompt-card h3 > .chip { margin-left: 10px; vertical-align: 1px; }

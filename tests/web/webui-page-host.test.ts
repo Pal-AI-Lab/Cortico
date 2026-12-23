@@ -27,7 +27,7 @@ it('配置项与面板选路径时都带上所在的页:World 装在别的设备
     router: new Router({ win: window, confirmLeave: async () => true }),
     loader: new WebUiPageLoader({
       importModule: async () => ({ default: { panels: { one: { mount: (ctx: WebUiPanelContext) => { void ctx.pickPath({ kind: 'file' }); } } } } }),
-      styleHost: document.head, createLink: () => document.createElement('link'),
+      fetchText: async () => '', createStyle: () => ({ attach() {}, detach() {} }),
     }),
     fetchManifest: async () => ({
       protocolVersion: WEBUI_PROTOCOL_VERSION, framework: { capabilities: {} },

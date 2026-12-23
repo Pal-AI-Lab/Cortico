@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebApp, type ExtensionInstallTarget } from '../../src/web/server.ts';
+import { COMMENTS_PAGE_SIZE } from '../../src/extensions/market.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import { LocalizedError } from '../../src/core/language.ts';
 import { FakeStore } from './fakes.ts';
@@ -11,6 +12,7 @@ import { FakeStore } from './fakes.ts';
 let app: WebApp;
 let port: number;
 let dir: string;
+let mediaFile: string;
 const installed: ExtensionInstallTarget[] = [];
 const uninstalled: string[] = [];
 let searched: Array<{ kind?: string }> = [];
@@ -34,6 +36,8 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'webtest-extensions-'));
+  mediaFile = join(dir, 'media.webp');
+  writeFileSync(mediaFile, 'pixels');
   app = new WebApp({
     store: new FakeStore(),
     memoryDir: dir,
@@ -79,7 +83,11 @@ beforeAll(async () => {
       },
     },
     market: {
-      merge: async (search) => ({ hits: (await search).map((h) => ({ ...h, tags: ['t'] })), index: { tags: { t: { label: 'T', hint: 'h' } } } }),
+      // 这里只演从没读到过市场数据、改列 npm 的路径;按代读的列表见 tests/extensions/market.test.ts
+      list: async (_kind, npmSearch) => ({ hits: (await npmSearch()).map((h) => ({ ...h, tags: ['t'] })), index: { tags: { t: { label: 'T', hint: 'h' } } }, npm: true }),
+      risk: async (name) => (name === 'risky' ? { warnings: [{ id: 'unsafe', label: '不安全', hint: '能执行任意命令' }], note: '官方说明' } : null),
+      feed: async () => ({ heroes: [], stories: [], pages: { discover: [{ id: 'set', type: 'collection', title: '合集', style: 'lockups', packages: ['hit'] }] } }),
+      file: async (path) => (path === 'a/0123456789abcdef.webp' ? { file: mediaFile, type: 'image/webp' } : null),
       mergePackage: async (_name, detail) => ({ ...await detail, changelog: { '1.0.0': '第一版' } }),
       blocked: (name) => (name === 'a' ? '恶意代码' : undefined),
       indexBase: () => ({ configured: null, base: 'https://index.example.invalid' }),
@@ -88,7 +96,7 @@ beforeAll(async () => {
       login: async () => ({ userCode: 'C', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }),
       logout: () => {},
       vote: async () => { throw new LocalizedError(() => '需要先登录 GitHub。', 428); },
-      comments: async () => ({ comments: [], total: 0 }),
+      comments: async () => ({ comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE }),
       comment: async () => { throw new LocalizedError(() => '讨论帖还没开', 409); },
     },
     log: nullLogger(),
@@ -168,7 +176,7 @@ describe('/api/extensions', () => {
 
   it('卸载:{ name };缺参 400', async () => {
     uninstalled.length = 0;
-    expect((await post('/api/extensions/uninstall', { name: 'a' })).body).toMatchObject({ ok: true, restartRequired: true });
+    expect((await post('/api/extensions/uninstall', { name: 'a' })).body).toMatchObject({ ok: true, restartRequired: false });
     expect(uninstalled).toEqual(['a']);
     expect((await post('/api/extensions/uninstall', {})).status).toBe(400);
     expect((await post('/api/extensions/uninstall', { name: 'running' })).status).toBe(409);
@@ -204,7 +212,16 @@ describe('扩展市场', () => {
     expect((await post('/api/extensions/vote', { name: 'hit', vote: 'sideways' })).status).toBe(400);
     expect((await post('/api/extensions/comments', { name: 'hit', body: 'x' })).status).toBe(409);
     expect((await post('/api/extensions/comments', { name: 'hit', body: '  ' })).status).toBe(400);
-    expect((await get('/api/extensions/comments?name=hit')).body).toEqual({ comments: [], total: 0 });
+    expect((await get('/api/extensions/comments?name=hit')).body).toEqual({ comments: [], total: 0, pageSize: COMMENTS_PAGE_SIZE });
+  });
+  it('编辑内容原样回;媒体文件按缓存回、带长期缓存头,源上没有 404', async () => {
+    expect((await get('/api/extensions/feed')).body.pages).toEqual({ discover: [{ id: 'set', type: 'collection', title: '合集', style: 'lockups', packages: ['hit'] }] });
+    const media = await fetch(`http://127.0.0.1:${port}/api/extensions/market-file?path=${encodeURIComponent('a/0123456789abcdef.webp')}`);
+    expect(media.status).toBe(200);
+    expect(media.headers.get('content-type')).toBe('image/webp');
+    expect(media.headers.get('cache-control')).toContain('immutable');
+    expect(await media.text()).toBe('pixels');
+    expect((await fetch(`http://127.0.0.1:${port}/api/extensions/market-file?path=${encodeURIComponent('a/ffffffffffffffff.webp')}`)).status).toBe(404);
   });
 });
 
@@ -220,6 +237,8 @@ describe('安装前检查、搜索是否不全与进程生命周期', () => {
   it('check:目标与类别透传;依赖拒绝是 400 带原话;缺目标与类别不认各自 400', async () => {
     const ok = await post('/api/extensions/check', { target: { name: 'example', version: '1.0.0' }, kind: 'bot' });
     expect(ok.body).toEqual({ name: 'example', version: '1.0.0', kind: 'bot' });
+    // 市场知道的风险一并回给页面
+    expect((await post('/api/extensions/check', { target: { name: 'risky' }, kind: 'world' })).body.risk).toEqual({ warnings: [{ id: 'unsafe', label: '不安全', hint: '能执行任意命令' }], note: '官方说明' });
     const refused = await post('/api/extensions/check', { target: { name: 'wrong-kind' }, kind: 'world' });
     expect(refused.status).toBe(400);
     expect(refused.body.error).toContain('provider');

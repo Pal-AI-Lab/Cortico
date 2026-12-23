@@ -1,4 +1,4 @@
-/** 扩展管理页。扩展信息与运行状态由服务端提供；安装、卸载后需重启进程才能生效。World 与供应商页面共用内容。 */
+/** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
 import { get, post, pickPath } from '../../core/api.ts';
 import { deviceName, type RemoteWorldView } from '../../core/link.ts';
@@ -8,7 +8,7 @@ import { renderMarkdown } from './markdown.ts';
 import { gallery, takeImages } from './gallery.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
-import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCategory } from './catalog.ts';
+import { catalogCategoryIds, inCatalogCategory, isFunctionTag, type CatalogCategory, type CatalogCategoryEntry } from './catalog.ts';
 import { problemPopover, scrollerOf, wheelDelta } from '../../ui/problem.ts';
 import { fold, measureReflow, prefersStill } from '../../core/motion.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
@@ -163,6 +163,8 @@ export interface PromptDescribeView {
 /** 搜索回应里的官方索引部分;读不到索引时只有 `error`。 */
 export interface MarketIndexView {
   tags: Record<string, MarketTagView>;
+  /** 市场的类别，按显示顺序;读不到索引时缺席，只剩「全部」与「其他」 */
+  categories?: CatalogCategoryEntry[];
   /** 「新品」算首次发布后多少天 */
   newDays?: number;
   error?: string;
@@ -423,7 +425,7 @@ export const iconUrl = (name: string, version: string | null | undefined): strin
 type Category = ExtensionKindView;
 const categories: Category[] = ['world', 'provider', 'bot'];
 const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'alert' } as const;
-const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restart': S.statePendingRestart, removed: S.stateRemoved, idle: S.template };
+const stateLabels = { failed: S.stateFailed, 'pending-restart': S.statePendingRestart };
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export interface ExtensionWorkspace {
@@ -436,7 +438,7 @@ export interface ExtensionWorkspace {
   onChange(items: readonly ExtensionView[]): void;
   /** `from` is where the package's icon was on screen when the install started. */
   onAdded(name: string, from?: DOMRect): void;
-  /** The package was uninstalled; it stays loaded until the process restarts. */
+  /** The package was uninstalled. */
   onRemoved(name: string): void;
   /** Shows the installed package's row in the World library. */
   reveal(name: string): void;
@@ -477,7 +479,6 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     const saved = JSON.parse(win.sessionStorage.getItem(storageKey) ?? '{}');
     for (const kind of categories) if (saved[kind]) Object.assign(states[kind], saved[kind], { hits: [], fetched: false, generation: 0, messages: {} });
     for (const kind of categories) if (!HIT_SORTS.includes(states[kind].sort)) states[kind].sort = 'certified';
-    for (const kind of categories) if (!CATALOG_CATEGORY_IDS.includes(states[kind].catalogCategory)) states[kind].catalogCategory = 'all';
   } catch { /* Storage can be disabled by the browser. */ }
   /** 注意事项 the viewer excludes. They outlast the session and apply to both markets. */
   const exclusionsKey = 'cortico.extensions.exclusions.v1:' + win.location.origin;
@@ -801,7 +802,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     return box;
   }
   /** 注意事项 only exclude: the notice and warning tags, and after them the plain tags that pick no category. */
-  const isExclusion = (id: string) => { const tag = marketIndex.tags[id]; return !!tag && (tag.style === 'notice' || tag.style === 'warning' || (!tag.style && !isFunctionTag(id))); };
+  const isExclusion = (id: string) => { const tag = marketIndex.tags[id]; return !!tag && (tag.style === 'notice' || tag.style === 'warning' || (!tag.style && !isFunctionTag(marketIndex.categories, id))); };
+  /** 类别的名字:「全部」「其他」是自己的，其余按索引 */
+  const categoryName = (id: CatalogCategory) => id === 'all' || id === 'other' ? S.catalogCategories[id] : marketIndex.categories?.find(entry => entry.id === id)?.label ?? id;
   function toggleTag(id: string) {
     const state = states[kind];
     state.tags = state.tags.includes(id) ? state.tags.filter(t => t !== id) : [...state.tags, id];
@@ -1165,7 +1168,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     if (hit) openDetail(hit, kind);
   }
   function renderRestart() {
-    const pending = installed.some(item => (item.kind === kind || !item.kind) && (item.state === 'pending-restart' || item.state === 'removed'));
+    const pending = installed.some(item => (item.kind === kind || !item.kind) && item.state === 'pending-restart');
     const button = restartRoot.querySelector<HTMLButtonElement>('.extension-restart');
     if (button) { button.hidden = !pending; button.disabled = busy.size > 0 || restartRoot.classList.contains('is-restarting'); }
   }
@@ -1284,7 +1287,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     const reflow = measureCards();
     const state = states[kind];
     paintCategories?.();
-    const listed = (pool: SearchHitView[]) => pool.filter(hit => inCatalogCategory(hit.tags, state.catalogCategory)).map(h => ({ ...named(h), installed: remote.has(h.name) || installed.some(p => p.name === h.name && p.state !== 'removed') })).filter(h => state.installation !== 'installed' || h.installed);
+    const listed = (pool: SearchHitView[]) => pool.filter(hit => inCatalogCategory(marketIndex.categories, hit.tags, state.catalogCategory)).map(h => ({ ...named(h), installed: remote.has(h.name) || installed.some(p => p.name === h.name && p.state !== 'removed') })).filter(h => state.installation !== 'installed' || h.installed);
     const hits = listed(catalogHits(state)), unexcluded = listed(catalogHits(state, true));
     // 注意事项 only exclude, so a selection carried over from before holds none of them.
     state.tags = state.tags.filter(id => marketIndex.tags[id] && !isExclusion(id) && !exclusions.includes(id));
@@ -1443,7 +1446,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     // The installation switch and the advanced fields are drawn with the panel, so removing them redraws it.
     const drop = (change: () => void) => () => { change(); state.page = 0; save(); render(); };
     const chosen = [
-      ...state.catalogCategory !== 'all' ? [item(S.catalogCategories[state.catalogCategory], drop(() => { state.catalogCategory = 'all'; }))] : [],
+      ...state.catalogCategory !== 'all' ? [item(categoryName(state.catalogCategory), drop(() => { state.catalogCategory = 'all'; }))] : [],
       ...state.installation !== 'all' ? [item(state.installation === 'installed' ? S.alreadyInstalled : S.notInstalled, drop(() => { state.installation = 'all'; }))] : [],
       ...state.certifiedOnly ? [item(S.certified, drop(() => { state.certifiedOnly = false; }))] : [],
       ...state.officialOnly ? [item(S.officialRelease, drop(() => { state.officialOnly = false; }))] : [],
@@ -1496,6 +1499,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
+      // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
+      if (!catalogCategoryIds(marketIndex.categories).includes(state.catalogCategory)) state.catalogCategory = 'all';
       message(owner, 'market', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); restoreScroll(); }
     } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) { renderMarket(); restoreScroll(); } } }
   }
@@ -1881,14 +1886,23 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       syncFilterLayout(); toggle.setAttribute('aria-controls', side.id);
       filters.insertBefore(toggle, clear);
       const categoryList = ui.h('div', 'world-catalog-categories');
-      const categoryButtons = CATALOG_CATEGORY_IDS.map(value => {
-        const button = ui.button(S.catalogCategories[value], { onClick: () => selectCategory(value) });
-        button.dataset.category = value; button.append(ui.h('span', 'extension-tag-count')); categoryList.append(button);
-        return button;
-      });
+      // The buttons follow the index's categories, so they are built again when those change.
+      let categoryButtons: HTMLButtonElement[] = [], builtFor = '';
+      const buildCategories = () => {
+        const ids = catalogCategoryIds(marketIndex.categories), key = ids.map(id => `${id}:${categoryName(id)}`).join('\n');
+        if (key === builtFor) return;
+        builtFor = key;
+        categoryButtons = ids.map(value => {
+          const button = ui.button(categoryName(value), { onClick: () => selectCategory(value) });
+          button.dataset.category = value; button.append(ui.h('span', 'extension-tag-count'));
+          return button;
+        });
+        categoryList.replaceChildren(...categoryButtons);
+      };
       paintCategories = () => {
+        buildCategories();
         for (const button of categoryButtons) {
-          const value = button.dataset.category as CatalogCategory, count = catalogHits(state).filter(hit => inCatalogCategory(hit.tags, value)).length;
+          const value = button.dataset.category as CatalogCategory, count = catalogHits(state).filter(hit => inCatalogCategory(marketIndex.categories, hit.tags, value)).length;
           button.setAttribute('aria-pressed', String(state.catalogCategory === value));
           button.querySelector('.extension-tag-count')!.textContent = state.fetched ? String(count) : '';
           button.hidden = state.fetched && !count && value !== 'all' && state.catalogCategory !== value;

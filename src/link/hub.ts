@@ -78,6 +78,10 @@ export interface HubOptions {
   device?: string;
   language: Language;
   log: Logger;
+  /** App 自己用同一个 token 挂上去的 World,不由这里起;和 Core 对装了哪些时不当成多余的。 */
+  ownWorlds?: readonly string[];
+  /** 配对、换地址、忘掉时调用;App 的窗口和它自己的 World 照它连。 */
+  onTarget?(target: { address: string; token: string } | null): void;
   run?: ExtensionManagerOptions['run'];
 }
 
@@ -120,6 +124,12 @@ export class Hub {
       },
     });
     for (const id of set.linked.keys()) this.track(id);
+    this.tellTarget();
+  }
+
+  private tellTarget(): void {
+    const { target } = this;
+    this.options.onTarget?.(target && { address: target.address, token: target.token });
   }
 
   static async open(options: HubOptions): Promise<Hub> {
@@ -159,6 +169,7 @@ export class Hub {
   forget(): HubState {
     this.target = null;
     rmSync(this.targetFile, { force: true });
+    this.tellTarget();
     for (const world of this.worlds.values()) void world.restart();
     return this.state();
   }
@@ -166,6 +177,7 @@ export class Hub {
   private retarget(target: HubTarget): void {
     writeSecretFile(this.targetFile, `${JSON.stringify(target, null, 2)}\n`);
     this.target = target;
+    this.tellTarget();
     for (const world of this.worlds.values()) void world.restart();
   }
 
@@ -191,7 +203,7 @@ export class Hub {
     try {
       const { hubs } = await (await this.callCore('/api/link')).json() as { hubs: Array<{ id: string; worlds: string[] }> };
       const listed = hubs.find((hub) => hub.id === this.target?.hub)?.worlds ?? [];
-      const known = new Set(this.set.records.map((record) => record.worldId));
+      const known = new Set([...this.set.records.map((record) => record.worldId), ...this.options.ownWorlds ?? []]);
       for (const id of listed) {
         if (known.has(id) && !removed.includes(id)) continue;
         await this.callCore(`/api/link/worlds/${encodeURIComponent(id)}/remove`, { method: 'POST' });
@@ -256,6 +268,7 @@ export class Hub {
       this.log.info('Core 换了地址', { from: target.address, to: address });
       this.target = { ...target, address };
       writeSecretFile(this.targetFile, `${JSON.stringify(this.target, null, 2)}\n`);
+      this.tellTarget();
       for (const world of this.worlds.values()) world.moved();
       return;
     }

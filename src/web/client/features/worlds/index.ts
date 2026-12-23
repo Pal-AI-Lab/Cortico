@@ -713,7 +713,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       place.prepend(icon(doc, 'monitor')); place.classList.toggle('is-offline', !elsewhere.connected); identity.append(place);
     }
     const signals = ui.h('div', 'world-blade-signals');
-    const state = pending ? pack?.state === 'removed' ? E.stateRemoved : E.statePendingRestart : failed ? E.stateFailed : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : S.modeOff;
+    const state = pending ? E.statePendingRestart : failed ? E.stateFailed : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : S.modeOff;
     if (m?.status === 'active') {
       const lamps = ui.h('span', 'world-signals'); paintSignals(lamps, m.lamps ?? []); signals.append(lamps); lampNodes.set(worldPageId(m.id), lamps);
     }
@@ -728,7 +728,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     // An unavailable uninstall stays visible, greyed, with the reason on hover. A World on another device is
     // uninstalled there; while that device is away it can be taken off here.
     if (elsewhere && !elsewhere.connected) actions.append(slot('remove', iconButton('trash', S.takeOff, 'iobtn-remove', () => void takeOff(elsewhere, item.label))));
-    else if (pack?.state !== 'removed') {
+    else {
       const owner = market, key = item.key;
       const reason = elsewhere ? S.uninstallOnDevice(device!) : !pack || pack.builtin ? E.builtinNote : pack.enabled ? E.removeInUse : !owner ? E.remove : '';
       const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));

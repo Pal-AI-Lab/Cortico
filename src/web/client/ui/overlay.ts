@@ -1,6 +1,7 @@
 /** 浮层挂载到调用方提供的 host，并随面板 signal 关闭。confirm 取消或 abort 时返回 false；abort 后不显示新浮层。 */
 
-import type { Disposable } from '../../shared/client-panel.ts';
+import type { Disposable, WebUiDialog, WebUiDialogOptions } from '../../shared/client-panel.ts';
+import { EXTENSION_PAGE_ATTR } from '../core/scope-css.ts';
 import { h } from './dom.ts';
 import { button, rowbar } from './sheet.ts';
 import { S } from './strings.ts';
@@ -12,6 +13,8 @@ export interface OverlayEnv {
   host: HTMLElement;
   /** 面板的 `ctx.signal`。abort = 面板没了，浮层必须跟着消失。 */
   signal: AbortSignal;
+  /** 扩展面板打开的浮层属于哪一页；那一页的样式表对它生效。宿主自己的浮层不给。 */
+  page?: string;
 }
 
 /**
@@ -45,24 +48,35 @@ function openLayer(env: OverlayEnv, el: HTMLElement, onClose?: () => void): Over
     onClose?.();
   };
   env.signal.addEventListener('abort', close, { once: true, signal: ac.signal });
+  if (env.page) el.setAttribute(EXTENSION_PAGE_ATTR, env.page);
   env.host.appendChild(el);
   return { el, close, signal: ac.signal, dispose: close };
 }
 
+/** 每个文档开着的 `.modal`,后开的在后。 */
+const openModals = new WeakMap<Document, HTMLElement[]>();
+
 /**
- * 铺一层 `.modal` 遮罩，接好"点遮罩 / 按 Esc 关闭"。
+ * 铺一层 `.modal` 遮罩，接好"点遮罩 / 按 Esc 关闭"。叠着几层时 Esc 只关最上面那层；里面的控件自己用掉的 Esc
+ * (`preventDefault`)不算。`locked` 返回 true 时两种都不关。
  * `onClose` 只会被调一次；重复调用 `close()` 是安全的。
  */
-function openModal(env: OverlayEnv, onClose: () => void): Overlay {
+function openModal(env: OverlayEnv, onClose: () => void, locked: () => boolean = () => false): Overlay {
   const el = h(env.doc, 'div', 'modal');
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  const layer = openLayer(env, el, onClose);
+  const stack = openModals.get(env.doc) ?? [];
+  openModals.set(env.doc, stack);
+  const layer = openLayer(env, el, () => {
+    stack.splice(stack.indexOf(el), 1);
+    onClose();
+  });
+  stack.push(el);
 
   env.doc.addEventListener(
     'keydown',
     (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') layer.close();
+      if (ev.key === 'Escape' && !ev.defaultPrevented && stack.at(-1) === el && !locked()) layer.close();
     },
     { signal: layer.signal },
   );
@@ -70,7 +84,7 @@ function openModal(env: OverlayEnv, onClose: () => void): Overlay {
   el.addEventListener(
     'mousedown',
     (ev: MouseEvent) => {
-      if (ev.target === el) layer.close();
+      if (ev.target === el && !locked()) layer.close();
     },
     { signal: layer.signal },
   );
@@ -170,6 +184,58 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
   card.append(head, body);
   el.appendChild(card);
   return layer;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+/** 居中弹窗，见 `WebUi.dialog`。 */
+export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
+  if (env.signal.aborted) return { ...noopDisposable, setLocked() {} };
+  const doc = env.doc;
+  const opener = doc.activeElement as HTMLElement | null;
+  let locked = false;
+  const modal = openModal(env, () => {
+    // 焦点已经在别处(上面又开了一层)时不抢回来。
+    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+    opts.onClose?.();
+  }, () => locked);
+  modal.el.setAttribute('aria-label', opts.title);
+
+  const card = h(doc, 'div', 'modalcard dialog-card');
+  card.tabIndex = -1;
+  const head = h(doc, 'div', 'modalhead');
+  const close = button(doc, modal.signal, S.close, { size: 'sm', onClick: () => modal.close() });
+  head.append(h(doc, 'span', 'modaltitle', opts.title), close);
+  const body = h(doc, 'div', 'modalbody');
+  body.appendChild(opts.body);
+  card.append(head, body);
+  if (opts.actions?.length) {
+    const bar = rowbar(doc);
+    bar.classList.add('dialog-actions');
+    bar.append(...opts.actions);
+    card.appendChild(bar);
+  }
+  modal.el.appendChild(card);
+
+  const stops = (from: HTMLElement): HTMLElement[] =>
+    [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
+  (stops(body)[0] ?? card).focus({ preventScroll: true });
+  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key !== 'Tab') return;
+    const all = stops(card);
+    const edge = ev.shiftKey ? all[0] : all.at(-1);
+    if (all.length && doc.activeElement !== edge && doc.activeElement !== card) return;
+    ev.preventDefault();
+    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
+  }, { signal: modal.signal });
+
+  return {
+    dispose: () => modal.close(),
+    setLocked(value) {
+      locked = value;
+      close.disabled = value;
+    },
+  };
 }
 
 /** 遮罩上居中一张图；点图或遮罩、按 Esc 都关闭。 */

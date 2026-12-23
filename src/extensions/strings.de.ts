@@ -44,7 +44,7 @@ export const text: Partial<typeof en> = {
   worldInUse: "Diese World läuft. Deaktivieren Sie sie vor der Deinstallation.",
   providerInUse: "Anbieter-Instanzen verwenden diesen Anbieter noch. Löschen Sie sie vor der Deinstallation.",
   botInUse: "Dieses Deployment verwendet dieses bot-Paket; es kann nicht deinstalliert werden.",
-  uninstalled: (name) => `${name} deinstalliert. Wirksam nach dem Neustart des Prozesses.`,
+  uninstalled: (name) => `${name} deinstalliert.`,
   badPathChars: "Der Pfad enthält nicht zulässige Zeichen.",
   dirMissing: (path) => `Verzeichnis existiert nicht: ${path}`,
   badVersion: (version) => `Keine gültige Version: ${version}`,
