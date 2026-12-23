@@ -86,6 +86,15 @@ interface StoredWorld { hash: string; hub: string; appWorld: boolean; decl: Link
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/**
+ * 这台设备能不能接这个 World:本来就在它名下;或者现在的那台没连着,而它是同一个 App 后来才配对的——手机重装、
+ * 清了数据或换了一部之后,原来那台不会再回来,配对码又是人刚给的。先配对的那台之后再连上来不能拿回去。
+ */
+function holds(hub: LinkHub | null, { hub: holder, world }: Entry): boolean {
+  if (holder?.id === hub?.id) return true;
+  return holder !== null && hub !== null && holder.app.id === hub.app.id && !world.connected && hub.pairedAt > holder.pairedAt;
+}
+
 /** 握手的字段都是对方写的,用之前先看类型。 */
 function wellFormed({ link, world, instance, decl, token }: LinkHello): boolean {
   return typeof link === 'string' && typeof world === 'string' && WORLD_ID.test(world) && typeof instance === 'string'
@@ -217,10 +226,16 @@ export class LinkHost {
       const settle = async (decl: LinkDeclaration | null): Promise<void> => {
         const greeting = hello!;
         const known = this.entries.get(greeting.world);
+        const hub = hubOf(greeting);
         const problem = decl && declarationProblem(decl);
         if (problem) { refuse('bad-hello', this.t.badDeclaration(problem)); return; }
         // 等声明的这段时间里别的设备可能先占了
-        if (known && known.hub?.id !== hubOf(greeting)?.id) { refuse('world-taken', this.t.worldTaken(greeting.world)); return; }
+        if (known && !holds(hub, known)) { refuse('world-taken', this.t.worldTaken(greeting.world)); return; }
+        if (known && known.hub?.id !== hub?.id) {
+          this.options.log().info('同一个 App 重新配对过,World 归到新的设备名下', { world: greeting.world, from: known.hub?.id, to: hub?.id });
+          known.hub = hub;
+          this.store(known);
+        }
         if (!decl) {
           attach(known!, greeting, false);
         } else {
@@ -231,7 +246,7 @@ export class LinkHost {
             known.hash = greeting.decl.hash;
           }
           const ranBefore = known?.world.ran ?? false;
-          const target = known ?? this.track(decl, greeting.decl.hash, hubOf(greeting)!, greeting.appWorld === true);
+          const target = known ?? this.track(decl, greeting.decl.hash, hub!, greeting.appWorld === true);
           try {
             this.store(target);
             attach(target, greeting, true);
@@ -261,7 +276,7 @@ export class LinkHost {
         if (from.local === undefined && !hub) { refuse('token', this.t.badToken); return; }
         peer.admit();
         const known = this.entries.get(frame.world);
-        const taken = known ? known.hub?.id !== hub?.id : from.local === undefined && (this.assembly?.has(frame.world) ?? true);
+        const taken = known ? !holds(hub, known) : from.local === undefined && (this.assembly?.has(frame.world) ?? true);
         if (taken || (from.local !== undefined && from.local !== frame.world)) { refuse('world-taken', this.t.worldTaken(frame.world)); return; }
         if (known && (known.hash === frame.decl.hash || known.hub === null)) { void settle(null).catch(failed); return; }
         peer.send({ t: 'need-decl' });
@@ -295,7 +310,7 @@ export class LinkHost {
   private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean, known?: KnownState): Entry {
     const world: LinkedWorld = new LinkedWorld({
       ...this.worldOptions(), decl, log: () => this.options.log().child(decl.id),
-      ...(hub === LOCAL_HUB ? {} : { place: () => hub.device || this.t.otherDevice }),
+      ...(hub === LOCAL_HUB ? {} : { place: () => entry.hub!.device || this.t.otherDevice }),
       ...(known ? { known } : {}),
       remember: (state) => { entry.known = state; this.store(entry); },
     });

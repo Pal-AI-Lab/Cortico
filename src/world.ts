@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
-  CoreConfig, DescribeText, EventDescribe, ToolDescribe, ToolSpec, World, WorldLifecycleEvent,
+  CoreConfig, EventDescribe, ToolDescribe, World, WorldLifecycleEvent,
 } from './core/types.ts';
 import { deepMerge, type LoadedConfig } from './core/config.ts';
 import type { WorldFailure } from './core/core.ts';
@@ -79,18 +79,7 @@ export interface WorldDescribe {
   events: readonly EventDescribe[];
 }
 
-/**
- * 由工具声明拼出自描述里的工具:取发给模型的字段与标签,`summaries` 按工具名给每个工具一句给人看的话。
- * World 与 Persona 共用。
- */
-export function describeTools(
-  decls: readonly ToolSpec[],
-  summaries: Readonly<Record<string, DescribeText>>,
-): ToolDescribe[] {
-  return decls.map(({ name, description, parameters, tags }) => ({
-    name, description, parameters, tags, summary: summaries[name],
-  }));
-}
+export { describeTools } from './core/describe.ts';
 
 /**
  * bot 默认使用的 World 声明。字符串是 World id；对象还可提供标签与缺失原因。
@@ -394,8 +383,11 @@ export class WorldAssembly {
     return this.queued(id, () => this.syncNow(id));
   }
 
-  /** Removes an inactive definition and its slot; reinstalling retains configuration but requires activation. */
-  removeDefinition(id: string, remove: () => Promise<string>): Promise<string> {
+  /**
+   * Removes an inactive definition and its slot; reinstalling retains configuration but requires activation.
+   * `forgetEnabled`: the configuration no longer says whether it is on, so the next `addDefinition` decides.
+   */
+  removeDefinition(id: string, remove: () => Promise<string>, forgetEnabled = false): Promise<string> {
     return this.queued(id, async () => {
       const slot = this.slots.find((entry) => entry.id === id);
       if (slot?.mounted) throw new LocalizedError((locale) => text(locale).alreadyRunning(this.labelIn(id, locale)), 409);
@@ -407,6 +399,7 @@ export class WorldAssembly {
         try { restore(); } catch { /* 报包移除的错;配置停在 enabled: false,下次启动不激活 */ }
         throw error;
       }
+      if (forgetEnabled) this.eachSection(id, (section) => { delete section.enabled; });
       this.removedDefinitions.add(id);
       if (slot) this.slots.splice(this.slots.indexOf(slot), 1);
       const missing = this.missing.findIndex((entry) => entry.id === id);
@@ -627,6 +620,14 @@ export class WorldAssembly {
       put(this.loaded.config as unknown as Root, memory);
       updateJsonObject(this.cfgPath, (raw) => put(raw as Root, disk));
     };
+  }
+
+  /** 对 `worlds.<id>` 在内存与 config.json 里的那两份各做一遍;没有这一段时不动。 */
+  private eachSection(id: string, change: (section: Record<string, unknown>) => void): void {
+    type Root = { worlds?: Record<string, Record<string, unknown>> };
+    const apply = (root: Root) => { if (root.worlds?.[id]) change(root.worlds[id]); };
+    apply(this.loaded.config as unknown as Root);
+    updateJsonObject(this.cfgPath, (raw) => apply(raw as Root));
   }
 
   private persist(id: string, patch: Record<string, unknown>): void {

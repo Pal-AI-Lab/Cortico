@@ -40,9 +40,9 @@
   const zh = (saved || document.documentElement.lang).toLowerCase().startsWith('zh');
   const T = zh
     ? { title: 'Cortico WebUI', hint: '这个 WebUI 设置了访问密码。', label: '密码', submit: '登录', wrong: '密码不对。', failed: '登录失败:',
-        pairHint: '从别的设备打开要先配对。在运行 Cortico 的那台电脑上生成配对码:WebUI 的「其他设备」页，或者命令 cortico pair。', pairLabel: '配对码', pairWrong: '配对码不对、已经用过或过期了。', wait: '刚输错过，稍等再试。' }
+        pairHint: '从别的设备打开要先配对。在运行它的那台电脑上，打开设置里的「其他设备」生成配对码;没有界面的机器用命令 cortico pair。', pairLabel: '配对码', pairWrong: '配对码不对、已经用过或过期了。', wait: '刚输错过，稍等再试。' }
     : { title: 'Cortico WebUI', hint: 'This WebUI is protected by an access password.', label: 'Password', submit: 'Sign in', wrong: 'Wrong password.', failed: 'Sign-in failed: ',
-        pairHint: 'Opening it from another device needs pairing. Create a pairing code on the computer that runs Cortico: the "Other devices" page of its WebUI, or the command cortico pair.', pairLabel: 'Pairing code', pairWrong: 'The code is wrong, already used or expired.', wait: 'A wrong code was just entered; try again in a moment.' };
+        pairHint: 'Opening it from another device needs pairing. Create a pairing code on the computer that runs it: "Other devices" in its settings, or the command cortico pair on a machine without a screen.', pairLabel: 'Pairing code', pairWrong: 'The code is wrong, already used or expired.', wait: 'A wrong code was just entered; try again in a moment.' };
   document.title = (zh ? '登录' : 'Sign in') + ' · Cortico';
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
   const form = document.getElementById('login');
