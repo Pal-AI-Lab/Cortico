@@ -224,7 +224,7 @@ const pageHost = (root: HTMLElement, page: () => Any, mount: (ctx: Any) => void 
   doc: document,
   root,
   overlayHost: document.body,
-  loader: { resolvePanel: async () => ({ mount }) },
+  loader: { resolvePanel: async () => ({ mount }), useStyle: () => ({ dispose() {} }) },
   router: { navigate() {}, addLeaveGuard: () => ({ dispose() {} }) },
   fetchManifest: async () => ({ protocolVersion: 1, framework: { capabilities: { config: true } }, providers: [page()] }),
   memo: { get: (_: string, fallback: unknown) => fallback, set() {} },

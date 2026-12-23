@@ -47,7 +47,7 @@ export const text: Partial<typeof en> = {
   worldInUse: "這個 World 正在執行，停用後才能解除安裝。",
   providerInUse: "還有供應實例在用這個供應商，刪除這些實例後才能解除安裝。",
   botInUse: "這份部署正在使用這個 bot 套件，不能解除安裝。",
-  uninstalled: (name) => `已解除安裝 ${name}。重新啟動程序後生效。`,
+  uninstalled: (name) => `已解除安裝 ${name}。`,
   badPathChars: "路徑含有不接受的字元。",
   dirMissing: (path) => `目錄不存在: ${path}`,
   badVersion: (version) => `不是合法的版本: ${version}`,

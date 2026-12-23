@@ -903,32 +903,29 @@ describe('Router —— 与地址栏保持同步', () => {
 // WebUiPageLoader
 // ===========================================================================
 
-interface FakeLink {
-  rel: string;
-  href: string;
-  dataset: Record<string, string>;
-}
-
 interface LoaderHarness {
   loader: Any;
   importModule: Any;
-  createLink: Any;
-  querySelector: Any;
+  fetchText: Any;
   log: Any;
-  appended: FakeLink[];
+  /** 此刻对文档生效的样式表 */
+  attached: Array<{ css: string; baseUrl: string }>;
 }
 
 function makeLoader(importModule: Any): LoaderHarness {
-  const appended: FakeLink[] = [];
-  const createLink = vi.fn((): FakeLink => ({ rel: '', href: '', dataset: {} }));
-  const querySelector = vi.fn(() => null);
+  const attached: LoaderHarness['attached'] = [];
+  const fetchText = vi.fn(async (url: string) => `.from { content: "${url}" }`);
   const log = vi.fn();
-  const styleHost = {
-    appendChild: (node: unknown) => { appended.push(node as FakeLink); },
-    querySelector,
-  };
-  const loader = new WebUiPageLoader({ importModule, styleHost, createLink, log });
-  return { loader, importModule, createLink, querySelector, log, appended };
+  const loader = new WebUiPageLoader({
+    importModule,
+    fetchText,
+    createStyle: (css: string, baseUrl: string) => {
+      const style = { css, baseUrl };
+      return { attach: () => attached.push(style), detach: () => attached.splice(attached.indexOf(style), 1) };
+    },
+    log,
+  });
+  return { loader, importModule, fetchText, log, attached };
 }
 
 const JS_URL = '/assets/worlds-chat.a1b2c3.js';
@@ -1059,7 +1056,6 @@ describe('WebUiPageLoader —— 拒绝的输入', () => {
     }
     // 安全断言：闸门在 import 之前，一次都没放出去
     expect(h.importModule).not.toHaveBeenCalled();
-    expect(h.createLink).not.toHaveBeenCalled();
   });
 
   it('default export 不是扩展 → PanelBundleError', async () => {
@@ -1114,64 +1110,62 @@ describe('WebUiPageLoader —— resolvePanel', () => {
   });
 });
 
-describe('WebUiPageLoader —— 样式注入', () => {
-  it('有 asset.css 时创建 link，设好 rel/href/dataset.provider 并 append', async () => {
-    const h = makeLoader(vi.fn(async () => ({ default: makeBundle('gate') })));
-    await h.loader.load('world:chat', { js: JS_URL, css: CSS_URL });
+describe('WebUiPageLoader —— 页面样式', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const asset = { js: JS_URL, css: CSS_URL };
 
-    expect(h.createLink).toHaveBeenCalledTimes(1);
-    expect(h.appended).toHaveLength(1);
-    expect(h.appended[0]).toMatchObject({
-      rel: 'stylesheet',
-      href: CSS_URL,
-      dataset: { provider: 'world:chat' },
-    });
-    expect(h.querySelector).not.toHaveBeenCalled();
+  it('用到时下载一次，限定在这一页里，最后一处释放才撤下，再用时不重下', async () => {
+    const h = makeLoader(vi.fn());
+    const first = h.loader.useStyle('world:chat', asset);
+    const second = h.loader.useStyle('world:chat', asset);
+    await settle();
+    expect(h.attached).toHaveLength(1);
+    expect(h.attached[0]!.css).toContain('[data-ext-page="world:chat"]');
+    expect(h.attached[0]!.baseUrl).toBe(CSS_URL);
+
+    first.dispose();
+    first.dispose();
+    expect(h.attached).toHaveLength(1);
+    second.dispose();
+    expect(h.attached).toHaveLength(0);
+
+    h.loader.useStyle('world:chat', asset);
+    expect(h.attached).toHaveLength(1);
+    expect(h.fetchText).toHaveBeenCalledTimes(1);
   });
 
-  it('没有 asset.css 时不创建 link', async () => {
-    const h = makeLoader(vi.fn(async () => ({ default: makeBundle('gate') })));
-    await h.loader.load('world:chat', { js: JS_URL });
-    expect(h.createLink).not.toHaveBeenCalled();
-    expect(h.appended).toHaveLength(0);
+  it('下载期间已经离开，下完不挂上', async () => {
+    const h = makeLoader(vi.fn());
+    h.loader.useStyle('world:chat', asset).dispose();
+    await settle();
+    expect(h.attached).toHaveLength(0);
   });
 
-  it('同一 provider 重复加载只注入一次样式', async () => {
-    // 加载成功会被缓存，第二次 load 压根进不了 loadOnce。要真的把 injectStyle
-    // 跑两遍，得让第一次在 import 那步失败（失败不缓存 → 第二次重来）。
-    const bundle = makeBundle('gate');
-    const importModule = vi.fn()
-      .mockRejectedValueOnce(new Error('还没 build'))
-      .mockResolvedValueOnce({ default: bundle });
-    const h = makeLoader(importModule);
-    const asset = { js: JS_URL, css: CSS_URL };
-
-    await catchErr(h.loader.load('world:chat', asset));
-    await h.loader.load('world:chat', asset);
-
-    expect(importModule).toHaveBeenCalledTimes(2);
-    expect(h.createLink).toHaveBeenCalledTimes(1);
-    expect(h.appended).toHaveLength(1);
+  it('下载失败记日志，下次用到再试', async () => {
+    const h = makeLoader(vi.fn());
+    h.fetchText.mockRejectedValueOnce(new Error('HTTP 404'));
+    h.loader.useStyle('world:chat', asset).dispose();
+    await settle();
+    expect(String(h.log.mock.calls[0][0])).toContain('加载失败');
+    h.loader.useStyle('world:chat', asset);
+    await settle();
+    expect(h.attached).toHaveLength(1);
   });
 
-  it('asset.css 不合法 → 跳过注入并记一条日志，但不影响 js 加载成功', async () => {
-    const bundle = makeBundle('gate');
-    const h = makeLoader(vi.fn(async () => ({ default: bundle })));
-
-    const out = await h.loader.load('world:chat', { js: JS_URL, css: 'https://cdn.evil/x.css' });
-    expect(out).toBe(bundle);
-    expect(h.createLink).not.toHaveBeenCalled();
-    expect(h.appended).toHaveLength(0);
-    expect(h.log).toHaveBeenCalledTimes(1);
+  it('没有 css 时不下载；地址不合法时跳过并记日志', async () => {
+    const h = makeLoader(vi.fn());
+    h.loader.useStyle('world:chat', { js: JS_URL }).dispose();
+    expect(h.log).not.toHaveBeenCalled();
+    h.loader.useStyle('world:chat', { js: JS_URL, css: 'https://cdn.evil/x.css' }).dispose();
+    expect(h.fetchText).not.toHaveBeenCalled();
     expect(String(h.log.mock.calls[0][0])).toContain('不合法');
   });
 
-  it('不同 provider 各注入各的', async () => {
-    const h = makeLoader(vi.fn(async () => ({ default: makeBundle('gate') })));
-    await h.loader.load('world:chat', { js: JS_URL, css: CSS_URL });
-    await h.loader.load('world:vtuber', { js: '/assets/v.js', css: '/assets/v.css' });
-
-    expect(h.appended).toHaveLength(2);
-    expect(h.appended.map((l) => l.dataset.provider)).toEqual(['world:chat', 'world:vtuber']);
+  it('不同页各挂各的', async () => {
+    const h = makeLoader(vi.fn());
+    h.loader.useStyle('world:chat', asset);
+    h.loader.useStyle('world:vtuber', { js: '/assets/v.js', css: '/assets/v.css' });
+    await settle();
+    expect(h.attached.map((style) => style.baseUrl)).toEqual([CSS_URL, '/assets/v.css']);
   });
 });

@@ -276,7 +276,7 @@ describe('ExtensionManager', () => {
     await expect(mgr.uninstall('bad name')).rejects.toThrow('package name');
     const msg = await mgr.uninstall('present');
     expect(runs).toEqual([{ args: ['remove', 'present', '--config.strict-dep-builds=false'], cwd: join(root, 'extensions') }]);
-    expect(msg).toContain('重启');
+    expect(msg).toContain('已卸载 present');
   });
 
   it('list:启动时的记录对照此刻磁盘——新装的 pending-restart,卸了的 removed,换版本的 pending-restart', async () => {
@@ -469,6 +469,19 @@ describe('ExtensionManager', () => {
     expect(await mgr.packageInfo('tagged', 'next')).toMatchObject({ version: '2.0.0-rc.1', displayName: 'Tagged 2.0.0-rc.1' });
     expect((await mgr.packageInfo('tagged', '1.0.0')).version).toBe('1.0.0');
     await expect(mgr.packageInfo('tagged', '9.9.9')).rejects.toThrow('9.9.9');
+  });
+
+  it('packageInfo:staged publishing 的占位版本(带 stub)不进版本史与版本数，也不能按版本号取', async () => {
+    const version = (v: string) => ({ name: 'staged', version: v, type: 'module', cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } });
+    const { mgr } = manager({}, { packument: {
+      'dist-tags': { latest: '1.0.0' },
+      versions: { '0.0.0-stage': { ...version('0.0.0-stage'), stub: true }, '1.0.0': version('1.0.0') },
+      time: { '0.0.0-stage': '2026-01-01T00:00:00Z', '1.0.0': '2026-02-01T00:00:00Z' },
+    } });
+    const info = await mgr.packageInfo('staged');
+    expect(info.history.map((h) => h.version)).toEqual(['1.0.0']);
+    expect(info.versionCount).toBe(1);
+    await expect(mgr.packageInfo('staged', '0.0.0-stage')).rejects.toThrow('0.0.0-stage');
   });
 
   it('packageInfo:发布历史超过六版时全部返回，排除已撤回的版本', async () => {

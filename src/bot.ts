@@ -25,7 +25,7 @@ import { ONBOARDING_FLAG_FILE } from './deploy.ts';
 import { announceShutdown, isSupervised, requestRestart, startsPaused, webUiUrlOf } from './boot.ts';
 import { ExtensionManager, packageMetadata, type ExtensionSet } from './extensions.ts';
 import type { ExtensionPackageJson } from './extensions/manifest.ts';
-import { ExtensionMarket } from './extensions/market.ts';
+import { ExtensionMarket, SNAPSHOT_FILE } from './extensions/market.ts';
 import { LinkHost } from './link/host.ts';
 import { acceptedSocket } from './link/transport-node.ts';
 import { LINK_PORT } from './link/protocol.ts';
@@ -641,12 +641,13 @@ function deriveSlotStorage(assembly: WorldAssembly, language: Language): OwnedSt
 // WebUI 声明异常由 WebUiPageRegistry 按来源隔离。
 function normalizePanelDecls(
   panels: readonly WorldPanelDecl[],
-): Array<{ id: string; title: string; description?: string; getMethods?: readonly string[] }> {
+): Array<{ id: string; title: string; description?: string; getMethods?: readonly string[]; slot?: string }> {
   return panels.map((p) => ({
     id: p.id,
     title: p.title,
     ...(p.description ? { description: p.description } : {}),
     ...(p.getMethods ? { getMethods: [...p.getMethods] } : {}),
+    ...(p.slot !== undefined ? { slot: p.slot } : {}),
   }));
 }
 
@@ -1219,7 +1220,7 @@ export function createBot<C extends CoreConfig>(
         },
         listening: (port) => link.listening(port, cfg.link?.host),
       },
-      ...(extensions ? { extensions, market: new ExtensionMarket({ dir: opts.extensions!.dir, log: core.runlog.logger('market') }) } : {}),
+      ...(extensions ? { extensions, market: new ExtensionMarket({ dir: opts.extensions!.dir, snapshotFile: join(repoRoot(), 'dist', SNAPSHOT_FILE), log: core.runlog.logger('market') }) } : {}),
       debug: {
         sessionMessages: () => core.session.records,
         sessionHead: () => core.loop.sessionHead(),

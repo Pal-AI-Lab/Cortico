@@ -66,7 +66,7 @@ const zh = {
   worldInUse: '这个 World 正在运行，停用后才能卸载。',
   providerInUse: '还有供应实例在用这个供应商，删除这些实例后才能卸载。',
   botInUse: '这份部署正在使用这个 bot 包，不能卸载。',
-  uninstalled: (name: string) => `已卸载 ${name}。重启进程后生效。`,
+  uninstalled: (name: string) => `已卸载 ${name}。`,
   badPathChars: '路径含有不接受的字符。',
   dirMissing: (path: string) => `目录不存在: ${path}`,
   badVersion: (version: string) => `不是合法的版本: ${version}`,
@@ -76,13 +76,16 @@ const zh = {
   pnpmFailed: (command: string, code: number | null, output: string) => `pnpm ${command} 退出码 ${code}:\n${output}`,
   buildsPending: (names: string, dir: string) => `这些包的构建脚本没有运行:${names}。它们不是已装扩展的直接依赖;确认可信后把 ${dir} 里 pnpm-workspace.yaml 的 allowBuilds 中它们的值改成 true,在那里运行 corepack pnpm rebuild ${names},再重启进程。`,
   // ── 扩展市场(官方索引与讨论区) ─────────────────────────────────────
-  indexMissing: (file: string) => `官方索引仓里没有 ${file}`,
+  indexMissing: (file: string) => `扩展市场的数据里没有 ${file}`,
+  marketSlow: (seconds: number) => `${seconds} 秒内没有读完，还在后台读`,
+  marketFileMismatch: (file: string) => `扩展市场的 ${file} 内容和文件名对不上(源站或镜像回了别的东西),没有存下`,
   indexSchema: (file: string, got: string, expected: number) => `${file} 的格式版本是 ${got}，本机 Cortico 只认 ${expected}`,
   badIndexBase: (value: string) => `索引源要填 http:// 或 https:// 开头的地址,现在是 ${value}`,
   githubLoginRequired: '需要先登录 GitHub。',
   githubFailed: (detail: string) => `GitHub 返回错误：${detail}`,
   noDiscussion: (name: string) => `${name} 的讨论帖还没开：官方索引定时扫描 npm，新发布的包要等下一次扫描。`,
   badCursor: (cursor: string) => `cursor 不是这个接口给出的值：${cursor}`,
+  badMarketFile: (path: string) => `不是市场的媒体文件路径：${path}`,
 };
 
 export const en: typeof zh = {
@@ -137,7 +140,7 @@ export const en: typeof zh = {
   worldInUse: 'This World is running. Deactivate it before uninstalling.',
   providerInUse: 'Provider instances still use this provider. Delete them before uninstalling.',
   botInUse: 'This deployment runs this bot package, so it cannot be uninstalled.',
-  uninstalled: (name) => `Uninstalled ${name}. It takes effect after the process restarts.`,
+  uninstalled: (name) => `Uninstalled ${name}.`,
   badPathChars: 'The path contains characters that are not accepted.',
   dirMissing: (path) => `Directory does not exist: ${path}`,
   badVersion: (version) => `Not a valid version: ${version}`,
@@ -146,13 +149,16 @@ export const en: typeof zh = {
   busy: 'An install or uninstall is already running; wait for it to finish.',
   pnpmFailed: (command, code, output) => `pnpm ${command} exited with ${code}:\n${output}`,
   buildsPending: (names, dir) => `Build scripts did not run for: ${names}. They are not direct dependencies of an installed extension; if you trust them, set their allowBuilds values to true in pnpm-workspace.yaml in ${dir}, run corepack pnpm rebuild ${names} there, then restart the process.`,
-  indexMissing: (file) => `The official index repository has no ${file}`,
+  indexMissing: (file) => `The extension market data has no ${file}`,
+  marketSlow: (seconds) => `not finished within ${seconds} seconds; still reading in the background`,
+  marketFileMismatch: (file) => `The extension market's ${file} does not match its name (the site or mirror sent something else); not saved`,
   indexSchema: (file, got, expected) => `${file} has format version ${got}; this Cortico reads version ${expected}`,
   badIndexBase: (value) => `The index source must be an http:// or https:// URL, got ${value}`,
   githubLoginRequired: 'Sign in with GitHub first.',
   githubFailed: (detail) => `GitHub returned an error: ${detail}`,
   noDiscussion: (name) => `${name} has no discussion yet: the official index scans npm on a schedule, and a newly published package gets one at the next scan.`,
   badCursor: (cursor) => `cursor is not a value this endpoint returned: ${cursor}`,
+  badMarketFile: (path) => `Not a market media path: ${path}`,
 };
 
 export const text = (language: Language) => pick(language, {

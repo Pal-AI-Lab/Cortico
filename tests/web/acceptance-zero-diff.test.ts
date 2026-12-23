@@ -593,8 +593,8 @@ function stageWith(providers: unknown[]): BadStage {
         },
       },
     }),
-    styleHost: { appendChild: () => {} },
-    createLink: () => ({ rel: '', href: '', dataset: {} as Record<string, string> }),
+    fetchText: async () => '',
+    createStyle: () => ({ attach() {}, detach() {} }),
   });
   const host = new WebUiPageHost({
     doc,

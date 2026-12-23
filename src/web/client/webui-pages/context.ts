@@ -19,6 +19,7 @@ import {
 import { LANGUAGE } from '../core/language.ts';
 import { Lifecycle } from '../core/lifecycle.ts';
 import { openStream, type SocketLike } from '../core/stream.ts';
+import { colorModeOf, watchColorMode } from '../theme/palette.ts';
 import { createWebUi } from '../ui/index.ts';
 
 export interface PanelContextDeps {
@@ -74,8 +75,10 @@ export function createPanelContext(deps: PanelContextDeps): WebUiPanelContext {
     memo: deps.memo,
     overlayHost: deps.overlayHost,
     signal,
+    page: pageId,
     ...(deps.doc ? { doc: deps.doc } : {}),
   });
+  const doc = deps.doc ?? deps.root.ownerDocument;
 
   return {
     pageId,
@@ -83,6 +86,17 @@ export function createPanelContext(deps: PanelContextDeps): WebUiPanelContext {
     language: LANGUAGE,
     root: deps.root,
     signal,
+
+    colorMode: {
+      get value() { return colorModeOf(doc); },
+      onChange: (fn) => lifecycle.own(watchColorMode(doc, (mode) => {
+        try {
+          fn(mode);
+        } catch (err) {
+          deps.onError(err);
+        }
+      })),
+    },
 
     invoke: <T>(method: string, args?: unknown[]): Promise<T> =>
       invokePanel<T>(pageId, panelId, method, args, { signal }),

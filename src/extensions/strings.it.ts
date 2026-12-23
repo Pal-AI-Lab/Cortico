@@ -44,7 +44,7 @@ export const text: Partial<typeof en> = {
   worldInUse: "Questo World è in esecuzione. Disattivalo prima di disinstallarlo.",
   providerInUse: "Alcune istanze del provider usano ancora questo provider. Eliminale prima di disinstallarlo.",
   botInUse: "Questo deployment usa questo pacchetto bot; non può essere disinstallato.",
-  uninstalled: (name) => `${name} disinstallato. Ha effetto al riavvio del processo.`,
+  uninstalled: (name) => `${name} disinstallato.`,
   badPathChars: "Il percorso contiene caratteri non accettati.",
   dirMissing: (path) => `La cartella non esiste: ${path}`,
   badVersion: (version) => `Non è una versione valida: ${version}`,

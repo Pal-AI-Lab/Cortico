@@ -117,7 +117,7 @@ describe('manifest 组装', () => {
 
   it('单个 World 出一个 worlds: provider,panel id 原样进 manifest', async () => {
       const mod = new FakeWorld('demo', () => ({
-        panels: [ { id: 'gate', title: '接入门' }, { id: 'roster', title: '名单' }, { id: 'loose', title: 'loose' }],
+        panels: [ { id: 'gate', title: '接入门' }, { id: 'roster', title: '名单' }, { id: 'loose', title: 'loose', slot: 'header' }],
         promptDocs: [{ key: 'worlds.demo.envPrompt', title: '环境提示词', description: '环境提示词', path: 'C:\\private\\demo.md' }],
       }));
     const sources = deriveWebUiPageSources(facts({ demo: true }), { assembly: WorldAssembly.ofInstances([mod]) });
@@ -127,6 +127,7 @@ describe('manifest 组装', () => {
       expect(p?.kind).toBe('world');
       expect(p?.availability).toBe('active');
       expect(p?.panels?.map((x) => x.id)).toEqual(['gate', 'roster', 'loose']);
+      expect(p?.panels?.map((x) => x.slot)).toEqual([undefined, undefined, 'header']);
       // 标题是声明方自己给的,框架不改写
         expect(p?.panels?.map((x) => x.title)).toEqual(['接入门', '名单', 'loose']);
         expect(p?.prompts).toEqual([{ key: 'worlds.demo.envPrompt', title: '环境提示词', description: '环境提示词' }]);
