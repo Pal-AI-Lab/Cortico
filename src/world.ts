@@ -447,12 +447,13 @@ export class WorldAssembly {
 
   /**
    * 换掉同 id 的定义,与它的激活、停用按 ID 排队:挂着的先停下旧实例,换上之后按 `enabled` 再起。配置段里缺的键按新定义的
-   * 默认值补上。激活被拒时 `enabled` 不变,理由记在槽位上。
+   * 默认值补上。激活被拒时 `enabled` 不变,理由记在槽位上。`report` 时原来挂着的报一次 restarted。
    */
-  replaceDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh'): Promise<void> {
+  replaceDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh', report = true): Promise<void> {
     return this.queued(def.id, async () => {
       // 上一版没造出来或和别人的工具撞名时没有槽位,记在 missing 里
       const slot = this.slots.find((entry) => entry.id === def.id);
+      const wasMounted = slot?.mounted === true;
       if (slot?.mounted) await this.mountHost().unmount(slot.id);
       if (slot) slot.mounted = false;
       const missing = this.missing.findIndex((entry) => entry.id === def.id);
@@ -464,7 +465,7 @@ export class WorldAssembly {
       this.slots.splice(slot ? this.slots.indexOf(slot) : this.slots.length, slot ? 1 : 0, ...(fresh ? [fresh] : []));
       if (!fresh || !this.section(def).enabled) return;
       try {
-        await this.activateNow(def.id, language);
+        await this.activateNow(def.id, language, wasMounted ? (report ? 'restarted' : null) : 'mounted');
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         this.persist(def.id, { enabled: true });
@@ -505,7 +506,7 @@ export class WorldAssembly {
     return result;
   }
 
-  private async activateNow(id: string, language: Language): Promise<string> {
+  private async activateNow(id: string, language: Language, report: 'mounted' | 'restarted' | null = 'mounted'): Promise<string> {
     const t = text(language);
     const slot = this.slot(id, language);
     if (slot.mounted) return t.alreadyRunning(this.labelIn(id, language));
@@ -530,7 +531,7 @@ export class WorldAssembly {
     }
     slot.mounted = true;
     delete slot.failure;
-    this.host?.lifecycle?.({ kind: 'mounted', id, label: slot.label });
+    if (report) this.host?.lifecycle?.({ kind: report, id, label: slot.label });
     return t.activated(this.labelIn(id, language), id);
   }
 

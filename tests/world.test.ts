@@ -627,12 +627,13 @@ describe('读取 World 失败', () => {
 
 describe('replaceDefinition', () => {
   it('停下旧实例、起新的;配置里已有的值留着,新版在嵌套段里加的键补上', async () => {
-    const { assembly, mounts } = assemblyOf([probeDefinition('a')], [], { a: { enabled: true, nested: { name: '改过' } } });
+    const { assembly, mounts, lifecycle } = assemblyOf([probeDefinition('a')], [], { a: { enabled: true, nested: { name: '改过' } } });
     const old = assembly.slot('a').instance as Probe;
     await assembly.replaceDefinition(probeDefinition('a', {
       defaults: () => ({ enabled: false, port: 1000, nested: { name: 'a', tags: ['x'], level: 3 } } as ProbeSection),
     }) as never);
     expect(mounts).toEqual(['-a', '+a']);
+    expect(lifecycle.map(({ kind }) => kind)).toEqual(['restarted']);
     expect(old.stopped).toBe(1);
     expect((assembly.slot('a').instance as Probe).ctx.cfg).toEqual({ enabled: true, port: 1000, nested: { name: '改过', tags: ['x'], level: 3 } });
   });

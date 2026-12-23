@@ -24,6 +24,8 @@ const RETRY_MAX_MS = 30_000;
 const STATUS_WATCHED_MS = 1000;
 /** 没人看时只为发现工具表变化。 */
 const STATUS_IDLE_MS = 5000;
+/** 停下时等 Core 收完最后几条的期限。 */
+const FLUSH_MS = 3000;
 /** 登记着没被取走的延迟渲染回调的上限;Core 丢弃的延迟事件不会来取。 */
 const DEFERRED_LIMIT = 1000;
 
@@ -180,10 +182,13 @@ class BodyRuntime implements LinkBody {
   private retryMs = RETRY_FIRST_MS;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private stopping: Promise<void> | null = null;
 
   private readonly outbox: OutboxEntry[] = [];
   private outboxBytes = 0;
   private nextSeq = 1;
+  /** 出箱清空或者断开时调;停下时等它。 */
+  private flushed: (() => void) | null = null;
   private dropped = 0;
 
   private readonly calls = new Map<number, AbortController>();
@@ -235,15 +240,23 @@ class BodyRuntime implements LinkBody {
     void this.connect();
   }
 
-  async stop(): Promise<void> {
-    if (this.stopped) return;
-    this.stopped = true;
+  stop(): Promise<void> { return this.stopping ??= this.shutDown(); }
+
+  private async shutDown(): Promise<void> {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
     if (this.statusTimer) clearTimeout(this.statusTimer);
     try {
+      // World 停下时写回的配置、推的事件照常送
       await this.serial(() => this.stopWorld(false));
+      if (this.outbox.length && this.online) {
+        await new Promise<void>((done) => {
+          this.flushed = done;
+          setTimeout(done, FLUSH_MS);
+        });
+      }
     } finally {
+      this.stopped = true;
       this.peer?.close('stopped');
       this.failOutbox('World 已停止');
       this.setState('stopped');
@@ -263,7 +276,7 @@ class BodyRuntime implements LinkBody {
       this.disconnected(errorText(err));
       return;
     }
-    if (this.stopped) { transport.close('stopped'); return; }
+    if (this.stopping) { transport.close('stopped'); return; }
     const peer: LinkPeer = new LinkPeer(transport, {
       request: (method, params, id) => this.onRequest(method as keyof CoreRequests, params, id),
       note: (method, params) => this.onNote(method as keyof CoreNotes, params),
@@ -290,6 +303,7 @@ class BodyRuntime implements LinkBody {
 
   private disconnected(reason: string): void {
     this.online = false;
+    this.flushed?.();
     for (const call of this.calls.values()) call.abort();
     this.calls.clear();
     const streams = [...this.streams.values()];
@@ -298,7 +312,7 @@ class BodyRuntime implements LinkBody {
     this.languages = [];
     if (this.stopped || this.state === 'rejected') return;
     this.setState(this.everOnline ? 'offline' : 'connecting', { message: reason });
-    if (this.options.reconnect === false) return;
+    if (this.options.reconnect === false || this.stopping) return;
     this.retryTimer = setTimeout(() => { this.retryTimer = null; void this.connect(); }, this.retryMs);
     this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS);
   }
@@ -318,6 +332,7 @@ class BodyRuntime implements LinkBody {
       this.outboxBytes -= entry.bytes;
       if (frame.e === undefined) entry.resolve(frame.v);
       else entry.reject(new Error(frame.e));
+      if (!this.outbox.length) this.flushed?.();
     }
   }
 

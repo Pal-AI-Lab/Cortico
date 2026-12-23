@@ -145,6 +145,8 @@ export class LinkedWorld {
   get id(): string { return this.decl.id; }
   /** 本体连着,或者那边有人随时能把它起起来。 */
   get connected(): boolean { return this.peer !== null || this.sleeper !== null || this.options.supervisor !== undefined; }
+  /** 这个 Core 进程里启动过它。 */
+  get ran(): boolean { return this.startedInstance !== ''; }
   /** World 挂着,或者正在挂上。 */
   get mountedNow(): boolean { return this.host !== null; }
   /** 本体与 Core 不在同一台机器。 */
@@ -358,6 +360,8 @@ export class LinkedWorld {
       if (this.peer && !this.parting) {
         const out = await this.request('stop', { languages: ['zh', 'en', this.options.language()] }, STOP_TIMEOUT_MS);
         this.checks = out?.checks ?? null;
+        // World 停下时推的几条排在回执前面到,处理完再摘掉宿主
+        await this.pushes;
       }
     } finally {
       this.host = null;
