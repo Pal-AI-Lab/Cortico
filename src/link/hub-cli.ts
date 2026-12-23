@@ -16,6 +16,8 @@ import { linkText } from './strings.ts';
 
 /** 父进程经 IPC 收到的消息类型。 */
 export const HUB_READY_MESSAGE = 'cortico:hub';
+/** `{ type, target }`:连到哪个 Core,`{ address, token }`,还没配对时为 null。起来时发一次,之后变了再发。 */
+export const HUB_TARGET_MESSAGE = 'cortico:hub-target';
 
 const USAGE = `用法: pnpm hub [命令] [--dir=<目录>]
 
@@ -102,6 +104,8 @@ async function main(argv: string[]): Promise<boolean> {
     dir, language, log: runlog.logger('hub'),
     app: { id: flag('app-id') ?? 'cortico-hub', name: flag('app-name') ?? 'Cortico Hub', version: flag('app-version') ?? version ?? '0' },
     ...(flag('device') ? { device: flag('device')! } : {}),
+    ownWorlds: argv.filter((arg) => arg.startsWith('--own-world=')).map((arg) => arg.slice('--own-world='.length)),
+    onTarget: (target) => { process.send?.({ type: HUB_TARGET_MESSAGE, target }); },
   });
   const server = await serveHub(hub);
   const control: Control = { port: server.port, token: server.token };
