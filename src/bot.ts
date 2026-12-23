@@ -1016,7 +1016,7 @@ export function createBot<C extends CoreConfig>(
     has: (id: string) => assembly.definitions.some((world) => world.id === id),
     enabled: (id: string) => (cfg as unknown as { worlds?: Record<string, WorldSection> }).worlds?.[id]?.enabled,
     add: (world: WorldDefinition<WorldSection>, enable: boolean) => assembly.addDefinition(world, language(), enable || undefined),
-    replace: (world: WorldDefinition<WorldSection>) => assembly.replaceDefinition(world, language()),
+    replace: (world: WorldDefinition<WorldSection>, report: boolean) => assembly.replaceDefinition(world, language(), report),
     remove: async (id: string) => {
       if (assembly.slots.find((slot) => slot.id === id)?.mounted) await assembly.deactivate(id, language());
       await assembly.removeDefinition(id, async () => '');

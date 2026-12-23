@@ -104,6 +104,8 @@ pnpm start <部署名>
 | `{ type: 'cortico:start-failed', kind: 'locked', pid, file }`、`{ …, kind: 'ports-busy', from, to }` | 起不来，重起也会碰上同一件事 |
 | `{ type: 'cortico:restart' }`、`{ type: 'cortico:shutdown', phase }` | 请求重启;关机的两个阶段 |
 
+受监管时启动器不检查 WebUI 产物是不是新的，由宿主自己管。
+
 设 `CORTICO_EXIT_ON_LOOP_EXIT=1` 时，主循环异常退出后进程也关机并以非零码退出，由宿主重起;不设时 WebUI 留着供查看。
 没有重启请求时，崩溃、非零退出和信号退出均不触发自动重启。
 

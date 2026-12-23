@@ -27,9 +27,11 @@ function phone() {
   let host: WorldHost | null = null;
   let given: WorldContext<PhoneSection> | null = null;
   let extraTool = false;
+  let label = '手机';
+  let onStop: ((ctx: WorldContext<PhoneSection>, host: WorldHost) => void) | null = null;
   let release: (() => void) | null = null;
   const definition: WorldDefinition<PhoneSection> = {
-    id: 'phone', label: '手机',
+    id: 'phone', get label() { return label; },
     defaults: () => ({ enabled: false, greeting: 'hi' }),
     configOptions: (kind) => (kind === 'phone.voice' ? [{ value: 'a', label: '甲' }] : []),
     describe: { tools: [], events: [] },
@@ -58,7 +60,7 @@ function phone() {
       onRunPhase: (phase) => { seen.phases.push(phase); },
       onEventsSettled: (events, outcome) => { seen.settled.push([events.map((event) => event.cursor), outcome]); },
       start: async (lent) => { host = lent; seen.starts++; },
-      stop: async () => { host = null; seen.stops++; },
+      stop: async () => { onStop?.(ctx, host!); host = null; seen.stops++; },
     }),
   };
   return {
@@ -67,6 +69,8 @@ function phone() {
     get ctx() { return given!; },
     release: () => release?.(),
     addTool: () => { extraTool = true; },
+    rename: (next: string) => { label = next; },
+    whenStopping: (work: typeof onStop) => { onStop = work; },
   };
 }
 
@@ -370,6 +374,34 @@ describe('远程端口', () => {
     expect(JSON.parse(readFileSync(join(app.core.config ? dir : dir, 'config.json'), 'utf8'))).toMatchObject({ link: { enabled: false } });
   });
 });
+
+it('本体自己退出时,World 停下途中写回的配置和推的事件都送到;下次启动换了声明(改过名)接上来不算重启,不告诉 Persona', async () => {
+  const port = await freePort();
+  const first = await startBot({ port });
+  const connectTo = (local: string) => webSocketLink({ url: `${local.replace('http', 'ws')}${LINK_PATH}` });
+  const world = phone();
+  world.whenStopping((ctx, host) => {
+    ctx.persist({ greeting: '再见' });
+    void spoken(host, '临走说的');
+  });
+  const body = attach(world, '', { connect: connectTo(first.local) });
+  await vi.waitFor(() => expect(world.host).toBeTruthy());
+  await body.stop();
+  expect(first.app.core.config).toMatchObject({ worlds: { phone: { greeting: '再见' } } });
+  expect(first.app.core.store.range({ source: 'phone' }).map((event) => event.text)).toEqual(['临走说的']);
+  await first.app.stop();
+  bot = null;
+
+  const lifecycle: WorldLifecycleEvent[] = [];
+  const second = await startBot({ port, lifecycle });
+  const again = phone();
+  again.rename('新手机');
+  attach(again, '', { connect: connectTo(second.local) });
+  await vi.waitFor(() => expect(again.seen.starts).toBe(1));
+  expect(second.app.assembly.labelOf('phone')).toBe('新手机');
+  expect(lifecycle).toEqual([]);
+  expect(instanceOf(second.app).webUi!('zh').lamps![0]!.hint).toContain('本机');
+}, 30_000);
 
 it('全新的部署,从没配对过:本机的本体直接连上来就挂好,没装上的不留半截记录', async () => {
   const port = await freePort();

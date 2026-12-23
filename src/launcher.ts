@@ -14,7 +14,7 @@ import { createBot, SHUTDOWN_TOTAL_MS } from './bot.ts';
 import { createDeployment, ensureDeployment, listBots, loadDeployment } from './deploy.ts';
 import { buildListing, type BotDefaults } from './deploy-listing.ts';
 import { secretReader } from './core/secrets.ts';
-import { announceDataDir, announceStarted, announceStartFailure, EXIT_ON_LOOP_EXIT_ENV, startFailure, webUiUrlOf, consumeBootFlags, listensOnEveryInterface, startsPaused, providerAtBoot } from './boot.ts';
+import { announceDataDir, announceStarted, announceStartFailure, EXIT_ON_LOOP_EXIT_ENV, startFailure, webUiUrlOf, consumeBootFlags, isSupervised, listensOnEveryInterface, startsPaused, providerAtBoot } from './boot.ts';
 import { extensionIconFile, extensionsDir, importBotDefinition, loadExtensions, locateBotPackage, readInstalled, resolveExtensionEntry, type ActiveBotPackage } from './extensions.ts';
 import { parseExtensionManifest } from './extensions/manifest.ts';
 import { withWorlds } from './world.ts';
@@ -248,7 +248,8 @@ async function main(): Promise<void> {
   const webUiUrl = port === null ? null : webUiUrlOf(bot.webApp?.boundAddress ?? null, port);
   if (port !== null) {
     console.log(`  WebUI:    ${webUiUrl}${listensOnEveryInterface(bot.webApp?.boundAddress ?? null) ? `(监听 ${bot.webApp?.boundAddress},所有网卡)` : ''}`);
-    const assetsProblem = webAssetsProblem(fileURLToPath(new URL('..', import.meta.url)));
+    // 受监管时由起它的一方查过了;这里要读一遍前端源码
+    const assetsProblem = isSupervised() ? null : webAssetsProblem(fileURLToPath(new URL('..', import.meta.url)));
     if (assetsProblem) {
       console.log(`  ⚠ WebUI 产物需要重建(${assetsProblem});停止 bot 后运行 pnpm build:web`);
     }

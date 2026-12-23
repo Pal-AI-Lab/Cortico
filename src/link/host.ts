@@ -31,8 +31,8 @@ export interface LinkAssembly {
   enabled(id: string): boolean | undefined;
   /** `enable`:配置里还没有这个 World 时要不要启用。 */
   add(definition: WorldDefinition<WorldSection>, enable: boolean): Promise<void>;
-  /** 换掉同 id 的定义;启用着的停下旧实例再起新的。 */
-  replace(definition: WorldDefinition<WorldSection>): Promise<void>;
+  /** 换掉同 id 的定义;启用着的停下旧实例再起新的,`report` 时告诉 Persona 它重启了。 */
+  replace(definition: WorldDefinition<WorldSection>, report: boolean): Promise<void>;
   /** 停用并拿掉。 */
   remove(id: string): Promise<void>;
 }
@@ -230,11 +230,13 @@ export class LinkHost {
             known.world.redeclare(decl);
             known.hash = greeting.decl.hash;
           }
+          const ranBefore = known?.world.ran ?? false;
           const target = known ?? this.track(decl, greeting.decl.hash, hubOf(greeting)!, greeting.appWorld === true);
           try {
             this.store(target);
             attach(target, greeting, true);
-            if (known) await assembly.replace(target.world.definition());
+            // Core 重启后第一次接上时换声明(换过语言、更新过应用)不算 World 重启
+            if (known) await assembly.replace(target.world.definition(), ranBefore);
             else await assembly.add(target.world.definition(), target.appWorld);
           } catch (err) {
             // 没登记进装配层的不能留着:下次连上来会被当成见过的,World 却没人去启动
@@ -293,7 +295,7 @@ export class LinkHost {
   private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean, known?: KnownState): Entry {
     const world: LinkedWorld = new LinkedWorld({
       ...this.worldOptions(), decl, log: () => this.options.log().child(decl.id),
-      place: () => hub.device || this.t.otherDevice,
+      place: () => (hub === LOCAL_HUB ? this.t.thisMachine : hub.device || this.t.otherDevice),
       ...(known ? { known } : {}),
       remember: (state) => { entry.known = state; this.store(entry); },
     });
