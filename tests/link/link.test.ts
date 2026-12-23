@@ -107,9 +107,9 @@ async function startBot(options: { port: number; lifecycle?: WorldLifecycleEvent
 const post = (url: string, body: unknown = {}, headers: Record<string, string> = {}) =>
   fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 
-async function pair(local: string, remote: string): Promise<string> {
+async function pair(local: string, remote: string, app = 'coolink'): Promise<string> {
   const { code } = await (await post(`${local}/api/link/code`)).json() as { code: string };
-  const res = await post(`${remote}/api/link/pair`, { code, app: { id: 'coolink', name: 'CooLink', version: '0.1.0' }, device: '测试机' });
+  const res = await post(`${remote}/api/link/pair`, { code, app: { id: app, name: 'CooLink', version: '0.1.0' }, device: '测试机' });
   return (await res.json() as { token: string }).token;
 }
 
@@ -406,6 +406,45 @@ it('本体自己退出时,World 停下途中写回的配置和推的事件都送
   await bodies.at(-1)!.stop();
   await vi.waitFor(() => expect(instanceOf(second.app).webUi!('zh').lamps).toMatchObject([{ label: '连接', state: 'offline', hint: expect.stringContaining('本机') }]));
 }, 30_000);
+
+it('手机重装后重新配对:原来那台没连着时 World 归到新的一台;原来的再连上来、别的 App、还连着时都拿不走', async () => {
+  const port = await freePort();
+  const { app, local, remote } = await startBot({ port });
+  const refusal = (token: string): Promise<string | undefined> => new Promise((done) => {
+    attach(phone(), token, cable(port), { onState: (state, detail) => { if (state === 'rejected') done(detail?.code); } });
+  });
+  const holder = async (): Promise<string[]> => (await (await fetch(`${local}/api/link`)).json() as { hubs: Array<{ worlds: string[] }> }).hubs.map((hub) => hub.worlds.join());
+  const oldToken = await pair(local, remote);
+  const first = attach(phone(), oldToken, cable(port));
+  await vi.waitFor(() => expect(app.assembly.slots.find((slot) => slot.id === 'phone')?.mounted).toBe(true));
+
+  const newToken = await pair(local, remote);
+  expect(await refusal(newToken)).toBe('world-taken');
+  await first.stop();
+  expect(await refusal(await pair(local, remote, 'other-app'))).toBe('world-taken');
+
+  const again = phone();
+  const second = attach(again, newToken, cable(port));
+  await vi.waitFor(() => expect(again.host).toBeTruthy());
+  expect(await holder()).toEqual(['', 'phone', '']);
+  await second.stop();
+  expect(await refusal(oldToken)).toBe('world-taken');
+}, 20_000);
+
+it('在电脑上移除手机再重新配对:App 自己的 World 直接能用,其余的配置还在', async () => {
+  const port = await freePort();
+  const { app, local, remote } = await startBot({ port });
+  attach(phone(), await pair(local, remote), cable(port));
+  await vi.waitFor(() => expect(app.assembly.slots.find((slot) => slot.id === 'phone')?.mounted).toBe(true));
+  const { hubs } = await (await fetch(`${local}/api/link`)).json() as { hubs: Array<{ id: string }> };
+  await post(`${local}/api/link/hubs/${hubs[0]!.id}/remove`);
+  expect(app.assembly.definitions).toEqual([]);
+
+  const again = phone();
+  attach(again, await pair(local, remote), cable(port));
+  await vi.waitFor(() => expect(again.host).toBeTruthy());
+  expect(app.assembly.slot('phone').mounted).toBe(true);
+}, 20_000);
 
 it('全新的部署,从没配对过:本机的本体直接连上来就挂好,没装上的不留半截记录', async () => {
   const port = await freePort();

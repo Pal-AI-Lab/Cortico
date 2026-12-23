@@ -2011,7 +2011,10 @@ export class WebApp {
       const { code, expiresAt } = link.createCode();
       const { id } = link.info();
       const addresses = this.remoteAddresses();
-      return { code, expiresAt, addresses, uri: addresses[0] ? `cortico-link://${addresses[0]}?core=${id}&code=${code}` : null };
+      const [first, ...others] = addresses;
+      // 虚拟网卡的地址可能排在前面,哪个通只有扫码的那台知道
+      const also = others.length ? `&also=${others.join(',')}` : '';
+      return { code, expiresAt, addresses, uri: first ? `cortico-link://${first}?core=${id}&code=${code}${also}` : null };
     }));
     app.post('/api/link/hubs/:id/remove', linkRoute((link, req) => {
       const id = String(req.params.id);

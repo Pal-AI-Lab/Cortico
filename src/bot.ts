@@ -1021,7 +1021,8 @@ export function createBot<C extends CoreConfig>(
     replace: (world: WorldDefinition<WorldSection>, report: boolean) => assembly.replaceDefinition(world, language(), report),
     remove: async (id: string) => {
       if (assembly.slots.find((slot) => slot.id === id)?.mounted) await assembly.deactivate(id, language());
-      await assembly.removeDefinition(id, async () => '');
+      // 设备重新配对、包重新装上之后按头一次见到来定,不接着上回的停用
+      await assembly.removeDefinition(id, async () => '', true);
     },
   };
   const extensions = opts.extensions ? new ExtensionManager(loaded.repoRoot ?? loaded.rootDir, opts.extensions, {
