@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: '在那台裝置的 App 裡掃碼，或者填位址和配對碼。要在那邊開啟 WebUI，用瀏覽器造訪這個位址，再輸入配對碼。',
   pairCode: '配對碼',
   pairAddress: '位址',
-  pairNoAddress: '這台電腦沒有連上區域網路，別的裝置找不到它。',
+  pairNoAddress: '這台電腦沒有區域網路位址。經反向代理或 Tailscale 連線時，填寫那邊的位址。',
   pairExpiresIn: (time: string) => `${time} 後失效`,
   pairQr: '配對 QR code',
   pairEnded: '配對碼已失效。',

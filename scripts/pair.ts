@@ -39,7 +39,8 @@ async function main(): Promise<void> {
   const { code, addresses } = await (await post('/api/link/code', {}, cookie)).json() as { code: string; addresses: string[] };
   console.log(`\n  配对码   ${code}(10 分钟内有效,用一次作废)`);
   for (const address of addresses) console.log(`  地址     ${address}`);
-  console.log(`\n  在另一台机器上:pnpm hub pair ${addresses[0] ?? '<这台机器的地址>'} ${code}\n`);
+  if (!addresses.length) console.log('  地址     这台机器没有局域网地址，填反向代理或 Tailscale 的');
+  console.log(`\n  在另一台机器上:pnpm hub pair ${addresses[0] ?? '<地址>'} ${code}\n`);
 }
 
 main().catch((err: unknown) => {

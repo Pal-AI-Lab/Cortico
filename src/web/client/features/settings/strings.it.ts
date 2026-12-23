@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: 'Scansionalo nell’app di quel dispositivo, oppure inserisci l’indirizzo e il codice. Per aprire lì la WebUI, visita questo indirizzo in un browser e inserisci il codice.',
   pairCode: 'Codice di abbinamento',
   pairAddress: 'Indirizzo',
-  pairNoAddress: 'Questo computer non è in una rete locale, quindi gli altri dispositivi non possono trovarlo.',
+  pairNoAddress: 'Questo computer non ha un indirizzo nella rete locale. Per collegarti tramite reverse proxy o Tailscale, inserisci quell’indirizzo.',
   pairExpiresIn: (time: string) => `Scade tra ${time}`,
   pairQr: 'Codice QR di abbinamento',
   pairEnded: 'Il codice di abbinamento non è più valido.',

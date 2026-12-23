@@ -88,9 +88,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   /** Worlds that other devices bring in over Cortico Link, by World id. */
   let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
   const remoteOf = (item: WorldLibraryItem) => item.extension || !item.world ? undefined : remote.get(item.world.id);
-  /** Ids that have been in `remote`. The extension list counts these as built in, and one read earlier still names a World taken off since. */
-  const notBuiltin = new Set<string>();
-  const library = () => worldLibrary(worlds, extensions.filter(item => !(item.builtin && notBuiltin.has(item.worldId ?? ''))), recent);
+  const library = () => worldLibrary(worlds, extensions, recent);
   /** The extension list arrived, so a World without a package is built in. */
   let extensionsListed = false;
   /** Installed packages with an update, by name, as the market last reported them. */
@@ -283,7 +281,6 @@ export function mountWorlds(ctx: FeatureContext): void {
       // A World that a device just brought in, or took away, is not in the list read before it.
       const relisted = linkReady && (next.size !== remote.size || [...next.keys()].some(id => !remote.has(id)));
       remote = next; linkReady = true;
-      for (const id of next.keys()) notBuiltin.add(id);
       market?.setRemote([...next.values()]);
       if (relisted) { void load(); void ctx.refreshNav?.().catch(ctx.onError); } else render();
     },

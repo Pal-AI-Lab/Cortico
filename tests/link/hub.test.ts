@@ -7,6 +7,7 @@ import { createBot, type Bot } from '../../src/bot.ts';
 import { loadDeployment } from '../../src/deploy.ts';
 import type { ToolOutcome } from '../../src/core/types.ts';
 import { nullLogger } from '../../src/core/util.ts';
+import { loadExtensions } from '../../src/extensions.ts';
 import { Hub } from '../../src/link/hub.ts';
 import { fakePnpm, NAME, place } from './demo-package.ts';
 import { FakeLLM, makeCfg, makeFakePersona } from '../core/helpers.ts';
@@ -34,7 +35,7 @@ async function startCore(linkPort: number): Promise<{ app: Bot; local: string }>
   const config = makeCfg({ worlds: {}, web: { port: 0, theme: 'mint' }, link: { enabled: true, port: linkPort, host: '127.0.0.1' } } as never);
   const app = createBot(loadDeployment({ defaults: () => config }, root, root), {
     id: 'fixture', defaults: () => config, build: () => ({ persona: makeFakePersona([]), llm: new FakeLLM() }),
-  });
+  }, { extensions: await loadExtensions(root) });
   const { port } = await app.start();
   bot = app;
   return { app, local: `http://127.0.0.1:${port}` };
@@ -67,6 +68,9 @@ it('配对后装好的 World 列到 Core 上、没启用时不起进程;启用�
   await vi.waitFor(() => expect(ids(app)).toContain('demo'), { timeout: 5000 });
   expect(app.assembly.slot('demo').mounted).toBe(false);
   expect(mine.state().worlds).toMatchObject([{ id: 'demo', state: 'online', running: false }]);
+  // 别处装的不算这台 Core 内建的:内建的在扩展页上停不了
+  const { extensions } = await (await fetch(`${local}/api/extensions`)).json() as { extensions: Array<{ worldId?: string }> };
+  expect(extensions.map((item) => item.worldId)).not.toContain('demo');
   expect(instance(app).webUi!('zh').lamps![0]).toMatchObject({ state: 'offline', hint: expect.stringContaining('客厅的电脑') });
 
   await app.assembly.activate('demo');

@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: '그 기기의 앱에서 스캔하거나 주소와 코드를 입력하세요. 그쪽에서 WebUI를 열려면 브라우저로 이 주소에 접속해 코드를 입력하세요.',
   pairCode: '페어링 코드',
   pairAddress: '주소',
-  pairNoAddress: '이 컴퓨터가 로컬 네트워크에 연결되어 있지 않아 다른 기기가 찾을 수 없습니다.',
+  pairNoAddress: '이 컴퓨터에는 로컬 네트워크 주소가 없습니다. 리버스 프록시나 Tailscale로 연결할 때는 그쪽 주소를 입력하세요.',
   pairExpiresIn: (time: string) => `${time} 후 만료`,
   pairQr: '페어링 QR 코드',
   pairEnded: '페어링 코드가 만료되었습니다.',

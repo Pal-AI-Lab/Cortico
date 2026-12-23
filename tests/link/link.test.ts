@@ -467,7 +467,10 @@ describe('不让过的', () => {
     };
     const first = await open(await pair(local, remote));
     const second = await open(await pair(local, remote));
-    const { hubs } = await (await fetch(`${local}/api/link`)).json() as { hubs: Array<{ id: string }> };
+    const { hubs, addresses } = await (await fetch(`${local}/api/link`)).json() as { hubs: Array<{ id: string; connected: boolean }>; addresses: string[] };
+    // 没带 World、只开着页面的设备也算在线;只监听回环地址时没有可填的地址
+    expect(hubs.map((hub) => hub.connected)).toEqual([true, true]);
+    expect(addresses).toEqual([]);
     await post(`${local}/api/link/hubs/${hubs[0]!.id}/remove`);
     expect(await first.closed).toBe(true);
     expect((await post(`${local}/api/link/settings`, { enabled: false })).status).toBe(200);

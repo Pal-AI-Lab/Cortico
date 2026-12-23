@@ -1467,9 +1467,6 @@ export class WebApp {
     }
   }
 
-  /**
-   * 带有效 token 的、登录过的放行。都没有时:设了访问密码的部署和远程端口拒绝;其余只放行从本机来的。
-   */
   /** 请求用哪台配对过的设备的 token,头里的或登录页配对得来的 Cookie。 */
   private deviceOf(req: { headers: Record<string, unknown> }): string | null {
     const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
@@ -1483,6 +1480,9 @@ export class WebApp {
     ws.once('close', () => sockets.delete(ws));
   }
 
+  /**
+   * 带有效 token 的、登录过的放行。都没有时:设了访问密码的部署和远程端口拒绝;其余只放行从本机来的。
+   */
   private authorized(req: { headers: Record<string, unknown>; socket: Socket }): boolean {
     if (this.tokenHolder(req)) return true;
     const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
@@ -1818,7 +1818,8 @@ export class WebApp {
   private remoteAddresses(): string[] {
     const at = this.remote?.address() as AddressInfo | undefined;
     if (!at) return [];
-    return (WILDCARD_HOSTS.has(at.address) ? lanAddresses() : [at.address]).map((address) => `${address.includes(':') ? `[${address}]` : address}:${at.port}`);
+    // 只监听回环地址时别的设备经反向代理来,地址只有架它的人知道
+    return (WILDCARD_HOSTS.has(at.address) ? lanAddresses() : isLoopbackPeer(at.address) ? [] : [at.address]).map((address) => `${address.includes(':') ? `[${address}]` : address}:${at.port}`);
   }
 
   private linkState(): Record<string, unknown> {
@@ -1826,7 +1827,12 @@ export class WebApp {
     if (!link) return {};
     const { enabled, port } = link.settings();
     const at = this.remote ? (this.remote.address() as AddressInfo).port : null;
-    return { enabled, port: at ?? port, listening: at !== null, addresses: this.remoteAddresses(), ...link.info(), hubs: link.hubs(), worlds: link.worlds() };
+    return {
+      enabled, port: at ?? port, listening: at !== null, addresses: this.remoteAddresses(), ...link.info(),
+      // 没带 World、只开着 WebUI 的设备看它的 WebSocket
+      hubs: link.hubs().map((hub) => ({ ...hub, connected: hub.connected || (this.deviceSockets.get(hub.id)?.size ?? 0) > 0 })),
+      worlds: link.worlds(),
+    };
   }
 
   /** 实际绑定的地址(未启动=null)。缺省 `127.0.0.1`,即局域网上没有这个端口。 */
