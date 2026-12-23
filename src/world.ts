@@ -451,15 +451,17 @@ export class WorldAssembly {
    */
   replaceDefinition(def: WorldDefinition<WorldSection>, language: Language = 'zh'): Promise<void> {
     return this.queued(def.id, async () => {
-      const slot = this.slot(def.id, language);
-      if (slot.mounted) await this.mountHost().unmount(slot.id);
-      slot.mounted = false;
+      // 上一版没造出来或和别人的工具撞名时没有槽位,记在 missing 里
+      const slot = this.slots.find((entry) => entry.id === def.id);
+      if (slot?.mounted) await this.mountHost().unmount(slot.id);
+      if (slot) slot.mounted = false;
+      const missing = this.missing.findIndex((entry) => entry.id === def.id);
+      if (missing >= 0) this.missing.splice(missing, 1);
       this.worlds.splice(this.worlds.findIndex((entry) => entry.id === def.id), 1, def);
       const sections = (this.loaded.config as unknown as { worlds: Record<string, WorldSection> }).worlds;
-      const section = sections[def.id];
-      if (section) for (const [key, value] of Object.entries(def.defaults())) if (!(key in section)) (section as unknown as Record<string, unknown>)[key] = value;
+      if (sections[def.id]) sections[def.id] = deepMerge(def.defaults(), sections[def.id]);
       const fresh = this.slotFor(def);
-      this.slots.splice(this.slots.indexOf(slot), 1, ...(fresh ? [fresh] : []));
+      this.slots.splice(slot ? this.slots.indexOf(slot) : this.slots.length, slot ? 1 : 0, ...(fresh ? [fresh] : []));
       if (!fresh || !this.section(def).enabled) return;
       try {
         await this.activateNow(def.id, language);

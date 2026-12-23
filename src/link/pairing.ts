@@ -2,8 +2,9 @@
  * 配对码与配对过的设备。配对码只在内存里:6 位数字,10 分钟有效,用一次作废,输错 `CODE_ATTEMPTS` 次也作废;
  * 输错之后 1 秒内不再受理。设备的 token 只存哈希。
  */
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { existsSync, renameSync } from 'node:fs';
+import type { Logger } from '../core/types.ts';
 import { readTextFile } from '../core/util.ts';
 import { writeSecretFile } from '../config-file.ts';
 
@@ -25,7 +26,10 @@ interface StoredHub extends LinkHub { tokenHash: string }
 
 export type PairFailure = 'code' | 'wait';
 
-const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
+/** 有 token 的一方和存着它哈希的一方算得出同一个值,别人算不出。 */
+export const proofOf = (tokenHash: string, nonce: string): string => createHmac('sha256', tokenHash).update(nonce).digest('hex');
+
+export const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 const sameHash = (a: string, b: string): boolean => timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 
 export class Pairing {
@@ -33,8 +37,15 @@ export class Pairing {
   private waitUntilMs = 0;
   private stored: StoredHub[];
 
-  constructor(private readonly file: string) {
-    this.stored = existsSync(file) ? (JSON.parse(readTextFile(file)) as { hubs: StoredHub[] }).hubs : [];
+  constructor(private readonly file: string, log: Logger) {
+    this.stored = [];
+    if (!existsSync(file)) return;
+    try {
+      this.stored = (JSON.parse(readTextFile(file)) as { hubs: StoredHub[] }).hubs;
+    } catch (err) {
+      renameSync(file, `${file}.broken`);
+      log.error('配对记录读不出,已改名放在旁边;设备要重新配对', { file, err });
+    }
   }
 
   /** 生成一个新的配对码,旧的随之作废。 */
@@ -68,6 +79,11 @@ export class Pairing {
     const hash = hashOf(token);
     const found = this.stored.find((hub) => sameHash(hub.tokenHash, hash));
     return found ? publicHub(found) : null;
+  }
+
+  prove(hubId: string, nonce: string): string | null {
+    const hub = this.stored.find(({ id }) => id === hubId);
+    return hub ? proofOf(hub.tokenHash, nonce) : null;
   }
 
   hubs(): LinkHub[] { return this.stored.map(publicHub); }

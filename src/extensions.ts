@@ -46,7 +46,8 @@ import { repoRoot } from './paths.ts';
 import { readJsonObject } from './config-file.ts';
 import { pageIdFor, type ContributingKind } from './web/shared/webui-protocol.ts';
 import { describePackage } from './link/process.ts';
-import { LINK_VERSION, supportsLink, type LinkDeclaration } from './link/protocol.ts';
+import { declarationProblem, LINK_VERSION, supportsLink, type LinkDeclaration } from './link/protocol.ts';
+import { linkText } from './link/strings.ts';
 
 export const EXTENSIONS_DIRNAME = 'extensions';
 
@@ -457,6 +458,11 @@ async function loadPackage(
       const detail = error instanceof Error ? error.message : String(error);
       record.reason = (language) => text(language).importFailed(detail);
       opts.log?.warn(`扩展的声明没有取到: ${name}`, { error: detail });
+      return { record };
+    }
+    const problem = declarationProblem(decl);
+    if (problem) {
+      record.reason = (language) => linkText(language).badDeclaration(problem);
       return { record };
     }
     record.linked = true;

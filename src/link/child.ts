@@ -5,8 +5,7 @@
 import { pathToFileURL } from 'node:url';
 import { isWorldDefinition, extensionShapeMismatch } from '../extensions.ts';
 import { readTextFile } from '../core/util.ts';
-import { nativePathPicker } from '../web/path-picker.ts';
-import type { PathPickerOptions } from '../web/shared/path-picker.ts';
+import { nativePathPicker, parsePathPickerOptions } from '../web/path-picker.ts';
 import type { WorldDefinition, WorldSection } from '../world.ts';
 import { runLinkBody, type LinkBody } from './body.ts';
 import { declarationOf } from './declare.ts';
@@ -72,7 +71,7 @@ async function run(task: Extract<ChildTask, { mode: 'ipc' | 'socket' }>): Promis
     ...(token ? { token } : {}),
     ...(task.mode === 'socket' ? { coreUrl: () => url.replace(/^ws/, 'http').slice(0, -LINK_PATH.length), declHash: task.declHash, ...(task.appWorld ? { appWorld: true } : {}) } : {}),
     dirs: task.dirs,
-    pickPath: (options, language) => nativePathPicker.pick(options as PathPickerOptions, language),
+    pickPath: (options, language) => nativePathPicker.pick(parsePathPickerOptions(options, language), language),
     onOfflineLog: printLog,
     onState: (state, detail) => {
       if (task.mode === 'socket') { if (process.connected) process.send!({ state, ...detail }); return; }

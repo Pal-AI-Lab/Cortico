@@ -5,6 +5,7 @@
  * 退出后占位的连接再接上。扩展目录、配对信息和 World 的数据都在 `dir` 下。
  */
 import { type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -15,10 +16,10 @@ import { readTextFile } from '../core/util.ts';
 import { writeSecretFile } from '../config-file.ts';
 import { ExtensionManager, loadExtensions, type ExtensionManagerOptions, type LinkedPackage } from '../extensions.ts';
 import { repoRoot } from '../paths.ts';
-import { nativePathPicker } from '../web/path-picker.ts';
-import type { PathPickerOptions } from '../web/shared/path-picker.ts';
-import { findCores } from './discovery.ts';
+import { nativePathPicker, parsePathPickerOptions } from '../web/path-picker.ts';
+import { findCores, type FoundCore } from './discovery.ts';
 import { readLinkPackage } from './package.ts';
+import { hashOf, proofOf } from './pairing.ts';
 import { LinkPeer, type LinkTransport } from './peer.ts';
 import { forkBody, waitExit } from './process.ts';
 import {
@@ -238,28 +239,35 @@ export class Hub {
 
   private scheduleRelocate(delayMs: number): void {
     this.relocateTimer = setTimeout(() => {
-      void this.relocate().finally(() => { if (this.relocateTimer && !this.closed) this.scheduleRelocate(RELOCATE_EVERY_MS); });
+      void findCores(RELOCATE_LISTEN_MS).then((found) => this.relocate(found)).finally(() => { if (this.relocateTimer && !this.closed) this.scheduleRelocate(RELOCATE_EVERY_MS); });
     }, delayMs);
     this.relocateTimer.unref?.();
   }
 
   /** 只有直接填 IP 的明文地址会随路由器重新分配而变;域名和反向代理的地址照旧用。 */
-  private async relocate(): Promise<void> {
+  async relocate(cores: readonly FoundCore[]): Promise<void> {
     const { target } = this;
     if (!target || !/^http:\/\/\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(target.address)) return;
-    const found = (await findCores(RELOCATE_LISTEN_MS)).find((core) => core.id === target.core.id);
-    if (!found || this.target !== target) return;
-    for (const candidate of found.addresses) {
+    for (const candidate of cores.filter((core) => core.id === target.core.id).flatMap((core) => core.addresses)) {
       const address = `http://${candidate}`;
       if (address === target.address) continue;
-      const info = await fetch(`${address}/api/link/info`, { signal: AbortSignal.timeout(RELOCATE_LISTEN_MS) }).then((res) => res.json(), () => null) as { id?: string } | null;
-      if (info?.id !== target.core.id) continue;
+      if (!await this.provesItself(address, target)) { this.log.warn('局域网里有台机器报了同一个 Core id,却证明不了自己配对过,没有理它', { address }); continue; }
+      if (this.target !== target) return;
       this.log.info('Core 换了地址', { from: target.address, to: address });
       this.target = { ...target, address };
       writeSecretFile(this.targetFile, `${JSON.stringify(this.target, null, 2)}\n`);
       for (const world of this.worlds.values()) world.moved();
       return;
     }
+  }
+
+  /** 只有存着这台设备 token 哈希的那个 Core 答得上来;广播里的 id 谁都能照抄。 */
+  private async provesItself(address: string, { hub, token }: HubTarget): Promise<boolean> {
+    const nonce = randomBytes(16).toString('hex');
+    const answer = await fetch(`${address}/api/link/prove`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hub, nonce }), signal: AbortSignal.timeout(RELOCATE_LISTEN_MS),
+    }).then((res) => res.json(), () => null) as { proof?: string } | null;
+    return answer?.proof === proofOf(hashOf(token), nonce);
   }
 
   async close(): Promise<void> {
@@ -275,6 +283,8 @@ class HubWorld {
   private readonly hash: string;
   private peer: LinkPeer | null = null;
   private child: ChildProcess | null = null;
+  /** 正在起的那次;Core 重复发 `wake` 时共用。 */
+  private waking: Promise<never> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryMs = RETRY_FIRST_MS;
   private stopped = false;
@@ -398,7 +408,7 @@ class HubWorld {
 
   private async answer(method: keyof CoreRequests, params: unknown): Promise<unknown> {
     switch (method) {
-      case 'wake': return this.wake();
+      case 'wake': return this.waking ??= this.wake();
       case 'asset': {
         const { hash } = params as CoreRequests['asset'][0];
         const { client, style, icon } = readLinkPackage(this.pkg.pkgDir).assets;
@@ -408,7 +418,7 @@ class HubWorld {
       }
       case 'pick-path': {
         const { options, language } = params as CoreRequests['pick-path'][0];
-        return nativePathPicker.pick(options as PathPickerOptions, language);
+        return nativePathPicker.pick(parsePathPickerOptions(options, language), language);
       }
       default: throw new Error(`本体没有在运行,做不了 ${method}`);
     }
@@ -437,6 +447,7 @@ class HubWorld {
       child.once('error', reject);
       child.once('exit', (code) => {
         this.child = null;
+        this.waking = null;
         const detail = last.trim().split('\n').at(-1) ?? '';
         reject(new Error(`本体的进程退出了(退出码 ${code})${detail ? `:${detail}` : ''}`));
         // 占位的那条还在:本体没接上就退出了,原因已经经它报给 Core

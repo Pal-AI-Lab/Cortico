@@ -624,3 +624,24 @@ describe('读取 World 失败', () => {
     expect(assembly.slot('a').failure).toBeUndefined();
   });
 });
+
+describe('replaceDefinition', () => {
+  it('停下旧实例、起新的;配置里已有的值留着,新版在嵌套段里加的键补上', async () => {
+    const { assembly, mounts } = assemblyOf([probeDefinition('a')], [], { a: { enabled: true, nested: { name: '改过' } } });
+    const old = assembly.slot('a').instance as Probe;
+    await assembly.replaceDefinition(probeDefinition('a', {
+      defaults: () => ({ enabled: false, port: 1000, nested: { name: 'a', tags: ['x'], level: 3 } } as ProbeSection),
+    }) as never);
+    expect(mounts).toEqual(['-a', '+a']);
+    expect(old.stopped).toBe(1);
+    expect((assembly.slot('a').instance as Probe).ctx.cfg).toEqual({ enabled: true, port: 1000, nested: { name: '改过', tags: ['x'], level: 3 } });
+  });
+
+  it('上一版造不出来的,换上能用的新版就挂上', async () => {
+    const { assembly } = assemblyOf([probeDefinition('a', { create: () => { throw new Error('坏的'); } })], [], { a: { enabled: true } });
+    expect(missingOf(assembly).map((m) => m.id)).toEqual(['a']);
+    await assembly.replaceDefinition(probeDefinition('a') as never);
+    expect(assembly.missing).toEqual([]);
+    expect(assembly.slot('a').mounted).toBe(true);
+  });
+});

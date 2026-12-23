@@ -16,7 +16,7 @@ import type { StreamEvent } from '../protocol/open-responses/generated.ts';
 import type { Charge } from '../core/generation.ts';
 
 /** 预览期间两侧要完全相同;冻结成 `1.0` 之后主版本相同即可。 */
-export const LINK_VERSION = '1.0-preview.4';
+export const LINK_VERSION = '1.0-preview.5';
 
 /** 包清单 `cortico.link` 与本机实现的规范是不是同一个主版本;清单里不写预览号。 */
 export function supportsLink(declared: string): boolean {
@@ -86,6 +86,27 @@ export interface LinkWebUi {
 
 /** World 实现了的可选成员;没列的 Core 不调。 */
 export type LinkHook = 'turn-ended' | 'handoff-ended' | 'settled' | 'phase' | 'output' | 'options' | 'checks';
+
+/** World id 用在文件名和配置键里:小写字母、数字、连字符,首尾是字母或数字。 */
+export const WORLD_ID = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+/** `contentHash` 的结果,用作存产物的文件名。 */
+const ASSET_HASH = /^[0-9a-f]{32}$/;
+
+/** Core 落盘和建页面要用到的几项合不合规矩;合时为 null,否则是哪一项。 */
+export function declarationProblem(decl: LinkDeclaration): string | null {
+  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (!isObject(decl)) return 'decl';
+  if (typeof decl.id !== 'string' || !WORLD_ID.test(decl.id)) return 'id';
+  if (typeof decl.label !== 'string') return 'label';
+  if (!isObject(decl.package) || typeof decl.package.name !== 'string' || typeof decl.package.version !== 'string') return 'package';
+  if (!isObject(decl.defaults)) return 'defaults';
+  if (!Array.isArray(decl.tools) || !decl.tools.every((tool) => isObject(tool) && typeof tool.name === 'string')) return 'tools';
+  if (!Array.isArray(decl.hooks)) return 'hooks';
+  if (!Array.isArray(decl.secrets) || !decl.secrets.every((name) => typeof name === 'string')) return 'secrets';
+  if (!isObject(decl.webUi) || !isObject(decl.webUi.zh) || !isObject(decl.webUi.en)) return 'webUi';
+  if (!isObject(decl.assets) || !Object.values(decl.assets).every((asset) => typeof asset?.hash === 'string' && ASSET_HASH.test(asset.hash))) return 'assets';
+  return null;
+}
 
 export interface LinkAsset { hash: string; size: number }
 
@@ -199,7 +220,7 @@ export interface LinkToolReply extends Omit<ToolOutcome, 'blobs'> {
 export interface CoreRequests {
   /** 只发给 `asleep` 的连接:把本体起起来。本体接上后这条连接被顶掉;起不来时回错误。 */
   wake: [Record<string, never>, null];
-  start: [LinkLive & { timezone: string }, null];
+  start: [LinkLive & { timezone: string }, { tools: LinkTool[] }];
   stop: [{ languages: Language[] }, { checks: Partial<Record<Language, readonly ShutdownExternalCheck[]>> } | null];
   tool: [{ name: string; args: Record<string, unknown>; role: string; callId: string | null; round: number | null }, LinkToolReply];
   env: [Record<string, never>, Record<string, string> | null];

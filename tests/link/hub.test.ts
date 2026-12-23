@@ -130,3 +130,32 @@ it('没启用时用面板会临时起本体;不支持 Link 的包装不进来;�
   writeFileSync(join(plain, 'package.json'), JSON.stringify({ name: 'cortico-world-plain', version: '1.0.0', type: 'module', cortico: { kind: 'world', api: 6 } }));
   await expect(mine.extensions.install({ path: plain })).rejects.toThrow('does not support Cortico Link');
 }, 60_000);
+
+it('局域网里有人照抄 Core 的 id 时 Hub 不把 token 交过去,真的换了地址才跟过去', async () => {
+  const [oldPort, newPort] = [await freePort(), await freePort()];
+  let core = await startCore(oldPort);
+  const mine = await openHub();
+  await mine.pair(`127.0.0.1:${oldPort}`, await codeOf(core.local));
+  await core.app.stop();
+  bot = null;
+  const { id } = mine.state().target!.core;
+  const { createServer } = await import('node:http');
+  const seen: string[] = [];
+  const fake = createServer((req, res) => {
+    seen.push(String(req.headers.authorization));
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ id, proof: 'abc' }));
+  });
+  const fakePort = await freePort();
+  await new Promise<void>((done) => { fake.listen(fakePort, '127.0.0.1', done); });
+  try {
+    await mine.relocate([{ id, name: '', link: '', addresses: [`127.0.0.1:${fakePort}`] }]);
+    expect(mine.state().target!.address).toBe(`http://127.0.0.1:${oldPort}`);
+    expect(seen).toEqual(['undefined']);
+    core = await startCore(newPort);
+    await mine.relocate([{ id, name: '', link: '', addresses: [`127.0.0.1:${fakePort}`, `127.0.0.1:${newPort}`] }]);
+    expect(mine.state().target!.address).toBe(`http://127.0.0.1:${newPort}`);
+  } finally {
+    fake.close();
+  }
+}, 40_000);
