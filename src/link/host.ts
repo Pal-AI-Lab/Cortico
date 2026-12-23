@@ -59,6 +59,8 @@ export interface LinkedWorldInfo {
   id: string;
   package: LinkDeclaration['package'];
   connected: boolean;
+  /** 是那台设备上的 App 自己的 World,不是它装的扩展。 */
+  appWorld?: true;
   /** 所在的设备;在 Core 这台机器上的缺席。 */
   hub?: { id: string; app: string; device: string };
 }
@@ -401,8 +403,8 @@ export class LinkHost {
 
   /** 经 Link 挂着的 World;同机的也在内。 */
   worlds(): LinkedWorldInfo[] {
-    return [...this.entries.values()].map(({ world, hub }) => ({
-      id: world.id, package: world.decl.package, connected: world.connected,
+    return [...this.entries.values()].map(({ world, hub, appWorld }) => ({
+      id: world.id, package: world.decl.package, connected: world.connected, ...(appWorld ? { appWorld } : {}),
       ...(hub ? { hub: { id: hub.id, app: hub.app.name, device: hub.device } } : {}),
     }));
   }
