@@ -30,6 +30,11 @@ const zh = {
   badAddress: (input: string) => `「${input}」不是一个地址,写成 192.168.1.5:17790 或 https://… 这样`,
   unreachable: (address: string, detail: string) => `连不上 ${address}:${detail}`,
   notACore: (address: string) => `${address} 回的不是 Cortico 的配对结果;地址里的端口要用「其他设备」页上写的那个`,
+  coreCannotRun: (name: string, platform: string, linked: boolean) => (linked
+    ? `${name} 已经装在 Core 那台机器上，新版本不能在那台的系统(${platform})上运行。先卸载，再装到这台机器上。`
+    : `${name} 不支持 Cortico Link，只能装到 Core 那台机器上，但它不能在那台的系统(${platform})上运行。`),
+  installedOnCore: (core: string) => `装在 Core 那台机器上(${core})。`,
+  hubCannotRun: (name: string, platform: string) => `${name} 不能在这台机器的系统(${platform})上运行。`,
 };
 
 const en: typeof zh = {
@@ -58,6 +63,11 @@ const en: typeof zh = {
   badAddress: (input) => `"${input}" is not an address; write it like 192.168.1.5:17790 or https://…`,
   unreachable: (address, detail) => `Cannot reach ${address}: ${detail}`,
   notACore: (address) => `${address} did not answer like Cortico; use the port shown on the "Other devices" page`,
+  coreCannotRun: (name, platform, linked) => (linked
+    ? `${name} is installed on the Core's machine, and this version does not run on that system (${platform}). Uninstall it first, then install it on this machine.`
+    : `${name} does not support Cortico Link, so it can only be installed on the Core's machine, and it does not run on that system (${platform}).`),
+  installedOnCore: (core) => `Installed on the Core's machine (${core}).`,
+  hubCannotRun: (name, platform) => `${name} does not run on this machine's system (${platform}).`,
 };
 
 export const linkText = (language: Language = 'zh'): typeof zh => pick(language, { zh, en });

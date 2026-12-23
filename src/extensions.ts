@@ -1283,9 +1283,9 @@ export class ExtensionManager {
 
   /**
    * 装之前看一眼声明:本机目录读 package.json,npm 包读包文档。只解析 manifest,不导入包代码;
-   * `expectedKind` 给了就要求类别一致。`linked`:本体经 Cortico Link 跑,可以装在 Core 以外的机器上。
+   * `expectedKind` 给了就要求类别一致。`linked`:本体经 Cortico Link 跑,可以装在 Core 以外的机器上;`os`:包写了只能在哪些系统上跑。
    */
-  async check(target: ExtensionInstallTarget, expectedKind?: ExtensionKind, language: Language = 'zh'): Promise<{ name: string; version: string; kind: ExtensionKind; linked: boolean }> {
+  async check(target: ExtensionInstallTarget, expectedKind?: ExtensionKind, language: Language = 'zh'): Promise<{ name: string; version: string; kind: ExtensionKind; linked: boolean; os?: string[] }> {
     const spec = this.installSpec(target);
     if ('path' in target) {
       const pkg = readPackageJson(join(spec, 'package.json'));
@@ -1302,7 +1302,7 @@ export class ExtensionManager {
     if (!info.manifest) throw extensionError((t) => t.manifestUnusable);
     const { kind } = info.manifest;
     if (expectedKind && kind !== expectedKind) throw extensionError((t) => t.kindMismatch(kind));
-    return { name: info.name, version: info.version, kind, linked: runsLinked(info.manifest) };
+    return { name: info.name, version: info.version, kind, linked: runsLinked(info.manifest), ...(info.os ? { os: info.os } : {}) };
   }
 
   /**

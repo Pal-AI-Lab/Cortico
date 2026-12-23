@@ -116,7 +116,7 @@ Core 在没有屏幕的服务器上、游戏在自己的电脑上时,在那台�
 ```bash
 pnpm pair                              # 在 Core 那台:打开远程端口,打出配对码和地址
 pnpm hub pair 192.168.1.5:17790 123456 # 在自己的电脑上:配对
-pnpm hub add cortico-world-example     # 装一个支持 Cortico Link 的 World
+pnpm hub add cortico-world-example     # 装一个扩展
 pnpm hub                               # 一直运行
 ```
 
