@@ -522,6 +522,7 @@ export class WebUiPageHost {
       lifecycle,
       signal: lifecycle.signal,
       filter: (group) => wanted.has(group.id),
+      page: pageId,
       showOwner: false,
       emptyText: S.configEmpty,
       onSaved: () => { void this.refresh(); },

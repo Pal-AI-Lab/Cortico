@@ -55,4 +55,13 @@ export const S: Partial<typeof en> = {
   importedMissing: (n: number) => `グループを読み込みました。${n} 個の拡張はこのコンピューターに未インストールです。インストールすると元の位置に戻ります`,
   importFailed: (msg: string) => `グループを読み込めませんでした：${msg}`,
   loading: '読み込み中…',
+  onDevice: (device: string) => `${device} 上`,
+  linkOnline: 'オンライン',
+  linkOffline: 'オフライン',
+  offlineNote: (device: string) => `この World のツールと操作は、${device} が接続すると使えます。`,
+  uninstallOnDevice: (device: string) => `${device} にインストールされています。アンインストールはそちらで行ってください。`,
+  takeOff: 'ここから外す',
+  takeOffTitle: (name: string) => `「${name}」をここから外しますか？`,
+  takeOffBody: (device: string) => `ここには表示されなくなります。${device} にまだインストールされている場合、次に接続したときに再び表示されます。`,
+  takeOffFailed: (msg: string) => `外せませんでした：${msg}`,
 };

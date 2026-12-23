@@ -175,6 +175,8 @@ export const S: Partial<typeof en> = {
   osOnly: (names: string) => `Solo ${names}`,
   osExcept: (names: string) => `Tranne ${names}`,
   osUnsupported: (current: string) => `Non supportata su questo sistema (${current})`,
+  onDevice: (device: string) => `Installata su ${device}`,
+  onDeviceNote: (device: string) => `Aggiornala o disinstallala su ${device}.`,
   supersededBy: 'Sostituita da {}',
   tagIssuePrefix: '[tags]',
   changelogLink: 'Registro delle modifiche',

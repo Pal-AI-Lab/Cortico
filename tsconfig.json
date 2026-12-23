@@ -35,6 +35,8 @@
     "tests/web/client-main.test.ts",
     "tests/web/client-language.test.ts",
     "tests/web/settings-general.test.ts",
+    "tests/web/settings-devices.test.ts",
+    "tests/web/webui-page-host.test.ts",
     "tests/web/feature-providers.test.ts",
     "tests/web/feature-extensions.test.ts",
     "tests/web/extensions-markdown.test.ts",

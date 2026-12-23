@@ -1,6 +1,7 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
 import { get, post, pickPath } from '../../core/api.ts';
+import { deviceName, type RemoteWorldView } from '../../core/link.ts';
 import { icon, brandMark } from '../../ui/icons.ts';
 import { notice } from '../../ui/index.ts';
 import { renderMarkdown } from './markdown.ts';
@@ -458,6 +459,8 @@ export interface ExtensionController {
   remove(name: string, anchor: Anchor): Promise<void>;
   /** Restarts the process, as the restart control does: asks first, then reloads the page once it is back. */
   restart(): Promise<void>;
+  /** The Worlds other devices bring in; their packages are updated and uninstalled there, not here. */
+  setRemote(worlds: readonly RemoteWorldView[]): void;
 }
 
 export function mountExtensionContent(ctx: FeatureContext, kind: Category, workspace?: ExtensionWorkspace): ExtensionController {
@@ -483,6 +486,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   try { const saved: unknown = JSON.parse(win.localStorage.getItem(exclusionsKey) ?? '[]'); if (Array.isArray(saved)) exclusions = saved.filter((id): id is string => typeof id === 'string'); } catch { /* Storage can be disabled by the browser. */ }
   const saveExclusions = () => { try { win.localStorage.setItem(exclusionsKey, JSON.stringify(exclusions)); } catch { /* Optional browser state. */ } };
   let installed: ExtensionView[] = [];
+  /** Packages on other devices, by name. */
+  let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
+  const remoteOf = (name: string) => installed.some(item => item.name === name && item.state !== 'removed') ? undefined : remote.get(name);
   let updates = new Map<string, UpdateView>();
   const announceUpdates = () => workspace?.onUpdates(new Map(updates));
   let directory = '';
@@ -756,6 +762,12 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   function osBadge(os: readonly string[]) {
     const el = ui.h('span', 'extension-os' + (osSupported(os) ? '' : ' is-unsupported'));
     el.append(icon(doc, 'monitor'), ui.h('span', '', osText(os)));
+    return el;
+  }
+  /** 装在别的设备上的标记。 */
+  function deviceBadge(world: RemoteWorldView) {
+    const el = ui.h('span', 'extension-device');
+    el.append(icon(doc, 'monitor'), ui.h('span', '', S.onDevice(deviceName(world.hub))));
     return el;
   }
   /** 高级搜索里填了的条件;发布时间换算成最早日期。 */
@@ -1275,7 +1287,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     const reflow = measureCards();
     const state = states[kind];
     paintCategories?.();
-    const listed = (pool: SearchHitView[]) => pool.filter(hit => inCatalogCategory(marketIndex.categories, hit.tags, state.catalogCategory)).map(h => ({ ...named(h), installed: installed.some(p => p.name === h.name && p.state !== 'removed') })).filter(h => state.installation !== 'installed' || h.installed);
+    const listed = (pool: SearchHitView[]) => pool.filter(hit => inCatalogCategory(marketIndex.categories, hit.tags, state.catalogCategory)).map(h => ({ ...named(h), installed: remote.has(h.name) || installed.some(p => p.name === h.name && p.state !== 'removed') })).filter(h => state.installation !== 'installed' || h.installed);
     const hits = listed(catalogHits(state)), unexcluded = listed(catalogHits(state, true));
     // 注意事项 only exclude, so a selection carried over from before holds none of them.
     state.tags = state.tags.filter(id => marketIndex.tags[id] && !isExclusion(id) && !exclusions.includes(id));
@@ -1328,6 +1340,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       // 搜索结果没带 os 时等包文档
       const placeOs = (os?: readonly string[]) => { metaRow.querySelector('.extension-os')?.remove(); if (os?.length) metaRow.append(osBadge(os)); };
       placeOs(hit.os);
+      const elsewhere = remoteOf(hit.name);
+      if (elsewhere) metaRow.append(deviceBadge(elsewhere));
       titleLine.append(metaRow); titleBlock.append(titleLine);
       heading.append(packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)), titleBlock);
       if (listed) void fetchDetail(hit.name, hit.version).then(data => {
@@ -1349,7 +1363,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       if (listed) foot.append(downloadsStat(hit));
       if (hit.date) foot.append(dateStat(hit.date));
       card.append(foot);
-      card.dataset.name = hit.name; card.append(getButton(hit, owner));
+      card.dataset.name = hit.name; if (!elsewhere) card.append(getButton(hit, owner));
       const known = knownHeights.get(hit.name); if (known) card.style.containIntrinsicHeight = `auto ${known}px`;
       return card;
     }));
@@ -1563,12 +1577,13 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       const listed = hit ?? states[owner].hits.find(entry => entry.name === data.name);
       const tags = orderedTags(listed?.tags);
       const local = item ?? installed.find(entry => entry.name === data.name && entry.state !== 'removed');
+      const elsewhere = item ? undefined : remoteOf(data.name);
       const header = ui.h('div', 'extension-detail-header');
       header.append(packageAvatar(listed?.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)));
       const heading = ui.h('div', 'extension-detail-heading');
       heading.append(ui.h('div', 'extension-detail-name', data.displayName ?? local?.metadata?.displayName ?? local?.label ?? data.name));
-      heading.append(ui.h('div', 'extension-detail-sub', item?.builtin ? S.builtin : `${data.name}@${local?.installedVersion ?? data.version}`));
-      const badgeList = listed ? badgesOf(listed) : [];
+      heading.append(ui.h('div', 'extension-detail-sub', item?.builtin ? S.builtin : `${data.name}@${elsewhere?.package.version ?? local?.installedVersion ?? data.version}`));
+      const badgeList = [...listed ? badgesOf(listed) : [], ...elsewhere ? [deviceBadge(elsewhere)] : []];
       if (badgeList.length) { const badges = ui.h('div', 'extension-detail-badges'); badges.append(...badgeList); heading.append(badges); }
       header.append(heading);
       // The control centres on the header; what goes under it (problems, removal, the version history)
@@ -1577,7 +1592,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       // The market card's control, repainted with the cards: install, its progress, an update, installed;
       // an installed bot or provider's delete sits to its right, the two centred together. A built-in
       // one comes with the framework: it is only installed.
-      if (!item?.builtin) {
+      if (elsewhere) cta.append(ui.h('p', 'extension-device-note', S.onDeviceNote(deviceName(elsewhere.hub))));
+      else if (!item?.builtin) {
         const isInstalled = () => installed.some(entry => entry.name === data.name && entry.state !== 'removed');
         const os = listed?.os ?? data.os, base = listed ?? { description: data.description ?? '', downloads: { month: 0 }, dependents: 0, links: {} };
         const blocked = !data.manifest || !!data.problems?.length || data.manifest.kind !== owner;
@@ -1698,7 +1714,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
             toggle.addEventListener('click', () => { body!.hidden = !body!.hidden; toggle.setAttribute('aria-expanded', String(!body!.hidden)); }, { signal });
             label = toggle;
           }
-          row.append(label, ui.h('time', 'muted', release.date.slice(0, 10) || '—'), button);
+          row.append(label, ui.h('time', 'muted', release.date.slice(0, 10) || '—'), ...(elsewhere ? [] : [button]));
           if (incompatible) row.append(ui.h('p', 'extension-history-problem', release.problems!.join(' ')));
           if (body) row.append(body);
           history.append(row);
@@ -1945,5 +1961,13 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     readCatalog();
     restoreScroll(); renderInView(until);
   };
-  return { details, remove, activate, restart };
+  const setRemote = (worlds: readonly RemoteWorldView[]) => {
+    const next = new Map(worlds.map(world => [world.package.name, world]));
+    // Connecting and disconnecting changes nothing the market shows.
+    const shownAs = (map: ReadonlyMap<string, RemoteWorldView>) => JSON.stringify([...map].map(([name, world]) => [name, world.package.version, deviceName(world.hub)]));
+    const changed = shownAs(next) !== shownAs(remote);
+    remote = next;
+    if (changed) renderMarket();
+  };
+  return { details, remove, activate, restart, setRemote };
 }

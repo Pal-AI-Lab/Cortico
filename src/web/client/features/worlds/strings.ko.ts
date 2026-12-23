@@ -55,4 +55,13 @@ export const S: Partial<typeof en> = {
   importedMissing: (n: number) => `그룹을 가져왔습니다. 확장 ${n}개가 이 컴퓨터에 설치되어 있지 않으며, 설치하면 원래 위치로 돌아갑니다`,
   importFailed: (msg: string) => `그룹을 가져오지 못했습니다: ${msg}`,
   loading: '불러오는 중…',
+  onDevice: (device: string) => `${device}에서 실행`,
+  linkOnline: '온라인',
+  linkOffline: '오프라인',
+  offlineNote: (device: string) => `이 World의 도구와 작업은 ${device}이(가) 연결되면 쓸 수 있습니다.`,
+  uninstallOnDevice: (device: string) => `${device}에 설치되어 있습니다. 그쪽에서 제거하세요.`,
+  takeOff: '여기에서 빼기',
+  takeOffTitle: (name: string) => `"${name}"을(를) 여기에서 빼시겠습니까?`,
+  takeOffBody: (device: string) => `여기에서 사라집니다. ${device}에 아직 설치되어 있으면 다음에 연결될 때 다시 나타납니다.`,
+  takeOffFailed: (msg: string) => `빼지 못했습니다: ${msg}`,
 };

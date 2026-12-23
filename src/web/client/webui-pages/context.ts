@@ -114,7 +114,7 @@ export function createPanelContext(deps: PanelContextDeps): WebUiPanelContext {
 
     mountSlot: (slot, host, scope) => deps.mountSlot(slot, host, scope ?? {}),
 
-    pickPath: (options) => pickHostPath(options, { signal }),
+    pickPath: (options) => pickHostPath({ ...options, page: pageId }, { signal }),
 
     setConfig: (groupId, values) => writeConfig(groupId, values, { signal }),
 

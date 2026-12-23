@@ -14,10 +14,10 @@ WebUI 服务端、共享协议和浏览器代码。框架页面由 WebUI 实现�
 | `path-picker.ts` | 按平台调用本机路径选择器。 |
 | `shared/webui-protocol.ts` | 页面 id、manifest、路由常量与校验规则，供服务端和浏览器共用。 |
 | `shared/client-panel.ts` | 浏览器面板接口：`WebUiPanelContext`、`WebUi`、`WebUiPanel`。 |
-| `client/core/` | API、路由、生命周期、流连接、WebSocket 与语言设置。 |
+| `client/core/` | API、路由、生命周期、流连接、WebSocket、语言设置与 Cortico Link 状态的轮询(`link.ts`)。 |
 | `client/webui-pages/` | 页面宿主、面板加载器与上下文。 |
 | `client/features/` | 框架页面，每页实现 `FrameworkFeature`。 |
-| `client/ui/` | `WebUi` 组件与图标。 |
+| `client/ui/` | `WebUi` 组件、图标与二维码。 |
 | `client/shell/`、`client/theme/` | 页面框架与主题。 |
 | `public/` | `index.html` 与 Tailwind 入口。 |
 

@@ -12,10 +12,14 @@ import { S as ru } from './strings.ru.ts';
 const zh = {
   httpStatus: (status: number, snippet: string) => `HTTP ${status}：${snippet}`,
   notJson: (status: number, snippet: string) => `响应不是合法 JSON（HTTP ${status}）：${snippet}`,
+  thisComputer: '这台电脑',
+  unnamedDevice: '未命名的设备',
 };
 export const en: typeof zh = {
   httpStatus: (status: number, snippet: string) => `HTTP ${status}: ${snippet}`,
   notJson: (status: number, snippet: string) => `Response is not valid JSON (HTTP ${status}): ${snippet}`,
+  thisComputer: 'this computer',
+  unnamedDevice: 'Unnamed device',
 };
 export const S = pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,

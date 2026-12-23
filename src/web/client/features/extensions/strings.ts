@@ -190,6 +190,8 @@ const zh = {
   osOnly: (names: string) => `仅 ${names}`,
   osExcept: (names: string) => `不支持 ${names}`,
   osUnsupported: (current: string) => `不支持当前系统（${current}）`,
+  onDevice: (device: string) => `装在「${device}」`,
+  onDeviceNote: (device: string) => `更新和卸载要在「${device}」上操作。`,
   supersededBy: '已被 {} 取代',
   feedbackTags: '标签反馈',
   /** 索引仓的分诊只认 `[tags]` 和 `[标签]`,其他语言用 `[tags]`。 */
@@ -409,6 +411,8 @@ export const en: typeof zh = {
   osOnly: (names: string) => `${names} only`,
   osExcept: (names: string) => `Not on ${names}`,
   osUnsupported: (current: string) => `Not supported on this system (${current})`,
+  onDevice: (device: string) => `Installed on ${device}`,
+  onDeviceNote: (device: string) => `Update or uninstall it on ${device}.`,
   supersededBy: 'Superseded by {}',
   feedbackTags: 'Report tags',
   tagIssuePrefix: '[tags]',
