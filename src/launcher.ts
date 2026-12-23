@@ -256,7 +256,10 @@ async function main(): Promise<void> {
   for (const slot of bot.assembly.slots) {
     console.log(slot.mounted ? `  World:    ${slot.id}` : `  World:    ${slot.id} · 未激活`);
   }
+  const reserved = flagValues('reserve-world');
   for (const entry of bot.assembly.missing) {
+    // 留给宿主自己的本体的,它随后连上来
+    if (reserved.includes(entry.id)) continue;
     console.log(`  World:    ${entry.id} 不可用: ${entry.reason(resolveLanguage(cfg.language))}`);
   }
   for (const ext of extensions.records) {
