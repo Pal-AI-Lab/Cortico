@@ -1231,7 +1231,7 @@ const devExtensions: ExtensionInfo[] = [
  * 其他设备的假数据:配对走真的 `Pairing`,远程端口只监听回环地址。手机带来的 World 连着,书房电脑带来的断着;
  * 后者的包也在扩展市场的假命中里。
  */
-const devPairing = new Pairing(join(tmpData, 'hubs.json'));
+const devPairing = new Pairing(join(tmpData, 'hubs.json'), nullLogger());
 const devPair = (app: string, version: string, device: string): string => {
   const out = devPairing.redeem(devPairing.createCode().code, { id: app.toLowerCase(), name: app, version }, device);
   if ('failed' in out) throw new Error(`假设备没有配对上: ${out.failed}`);
@@ -1683,6 +1683,7 @@ const app = new WebApp({
       const out = devPairing.redeem(code, from, device);
       return 'failed' in out ? out : { token: out.token, hub: out.hub.id };
     },
+    prove: (hub, nonce) => devPairing.prove(hub, nonce),
     authorize: (token) => devPairing.authorize(token),
     createCode: () => devPairing.createCode(),
     cancelCode: () => devPairing.cancelCode(),
