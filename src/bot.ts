@@ -17,15 +17,18 @@ import type {
   ToolSchema,
 } from './core/types.ts';
 import type { LoadedConfig } from './core/config.ts';
-import { coreConfigGroup } from './core/config.ts';
-import { resolveLanguage, type Language } from './core/language.ts';
+import { coreConfigGroup, LANGUAGE_OPTIONS } from './core/config.ts';
+import { LANGUAGES, LANGUAGE_NAMES, resolveLanguage, type Language } from './core/language.ts';
 import { botText } from './strings.ts';
 import { updateJsonObject } from './config-file.ts';
 import { ONBOARDING_FLAG_FILE } from './deploy.ts';
-import { announceShutdown, isSupervised, requestRestart, startsPaused } from './boot.ts';
+import { announceShutdown, isSupervised, requestRestart, startsPaused, webUiUrlOf } from './boot.ts';
 import { ExtensionManager, packageMetadata, type ExtensionSet } from './extensions.ts';
 import type { ExtensionPackageJson } from './extensions/manifest.ts';
 import { ExtensionMarket, SNAPSHOT_FILE } from './extensions/market.ts';
+import { LinkHost } from './link/host.ts';
+import { acceptedSocket } from './link/transport-node.ts';
+import { LINK_PORT } from './link/protocol.ts';
 import type { PUBLIC_BOT } from './extensions/runtime.ts';
 import { WorldAssembly, type WorldDefinition, type WorldDeclaration, type WorldSection } from './world.ts';
 import { Core, type WorldStopFailure } from './core/core.ts';
@@ -921,8 +924,23 @@ export function createBot<C extends CoreConfig>(
   };
   // 默认语言用于 HTML 和未指定语言的请求。
 
-  const language = resolveLanguage(cfg.language);
-  const assembly = new WorldAssembly(loaded, definition.worlds ?? [], definition.declares ?? []);
+  const language = (): Language => resolveLanguage(cfg.language);
+  const link = new LinkHost({
+    dir: join(loaded.dataDir, 'link'),
+    language, timezone: cfg.timezone,
+    api: () => core.api?.() ?? null,
+    isLoginToken: (token) => webApp?.isLoginToken(token) ?? false,
+    version: (JSON.parse(readTextFile(join(repoRoot(), 'package.json'))) as { version?: string }).version ?? '0',
+    botName: () => cfg.displayName,
+    log: () => core.runlog.logger('link'),
+    lifecycle: (event) => notifyLifecycle(event),
+  });
+  /** 扩展集里经 Link 跑的 World,定义由 `link` 给;其余原样。 */
+  const runnable = (world: WorldDefinition<WorldSection>): WorldDefinition<WorldSection> => {
+    const linked = opts.extensions?.linked.get(world.id);
+    return linked ? link.local(linked.pkgDir, linked.decl) : world;
+  };
+  const assembly = new WorldAssembly(loaded, (definition.worlds ?? []).map(runnable), definition.declares ?? []);
   const parts = definition.build(loaded, assembly.mounted);
   if (parts.worlds?.length) assembly.addPrebuilt(parts.worlds);
   const contribution = parts.webUi ?? {};
@@ -942,10 +960,14 @@ export function createBot<C extends CoreConfig>(
     },
     onWorldFailed: (failure) => assembly.failed(failure),
   });
+  core.bus.onPauseChanged = () => link.sync();
   undeclared.tools('persona', definition.describe?.tools, parts.persona.ownToolNames?.() ?? []);
 
   // 运行中读取失败的事件从主循环建前缀时发出,钩子的异常不能穿过主循环
+  /** 启动时把以前见过的别处的 World 挂回来,和别的 World 的初始挂载一样不报。 */
+  let rebinding = false;
   const notifyLifecycle = (event: WorldLifecycleEvent): void => {
+    if (rebinding) return;
     try {
       parts.persona.onWorldLifecycle?.(event);
     } catch (error) {
@@ -990,13 +1012,28 @@ export function createBot<C extends CoreConfig>(
   const llmManagers = new Map<string,{stop():Promise<unknown>}>([['providers',{stop:()=>core.providers.stopAll()}]]);
 
   let webApp: WebApp | null = null;
+  const linkAssembly = {
+    has: (id: string) => assembly.definitions.some((world) => world.id === id),
+    enabled: (id: string) => (cfg as unknown as { worlds?: Record<string, WorldSection> }).worlds?.[id]?.enabled,
+    add: (world: WorldDefinition<WorldSection>, enable: boolean) => assembly.addDefinition(world, language(), enable || undefined),
+    replace: (world: WorldDefinition<WorldSection>) => assembly.replaceDefinition(world, language()),
+    remove: async (id: string) => {
+      if (assembly.slots.find((slot) => slot.id === id)?.mounted) await assembly.deactivate(id, language());
+      await assembly.removeDefinition(id, async () => '');
+    },
+  };
   const extensions = opts.extensions ? new ExtensionManager(loaded.repoRoot ?? loaded.rootDir, opts.extensions, {
     builtins: (language) => builtinExtensions(assembly, opts.extensions!, language),
     decorate: extensionRuntimeState(assembly, (id) => core.isWorldVisible(id),
       (id) => Object.values(loaded.config.providers).some((entry) => entry.kind === id)),
-    removeWorld: (id, remove) => assembly.removeDefinition(id, remove),
+    removeWorld: async (id, remove) => {
+      const receipt = await assembly.removeDefinition(id, remove);
+      link.forgetLocal(id);
+      return receipt;
+    },
     removeProvider: (id, remove) => providerHub.removeModule(id, remove),
-    addWorld: (world, language) => assembly.addDefinition(world, language),
+    addWorld: (world, language) => assembly.addDefinition(runnable(world), language),
+    replaceWorld: (world, language) => assembly.replaceDefinition(runnable(world), language),
     takenWorldIds: () => assembly.definitions.map((world) => world.id),
   }) : undefined;
 
@@ -1020,10 +1057,12 @@ export function createBot<C extends CoreConfig>(
       extensions,
       worlds: () => [...assembly.mounted],
       stopCore,
+      partLink: () => link.part(),
+      closeLink: () => link.close(),
       llmManagers,
       webApp: opts.closeWeb ? webApp : null,
       log: core.runlog.logger('shutdown'),
-      language: opts.language ?? language,
+      language: opts.language ?? language(),
     }).then((report) => {
       instanceLock?.release();
       instanceLock = null;
@@ -1062,7 +1101,7 @@ export function createBot<C extends CoreConfig>(
       dataDir: loaded.dataDir,
       botDir: loaded.rootDir,
       blob: (handle) => core.resolveBlob(handle),
-      language,
+      get language() { return language(); },
       ...(cfg.web.host ? { host: cfg.web.host } : {}),
       allowedHosts: cfg.web.allowedHosts ?? [],
       password: loaded.secret(WEB_PASSWORD_SECRET) || (cfg.web.password ?? ''),
@@ -1089,14 +1128,17 @@ export function createBot<C extends CoreConfig>(
           if (!group) return botText(language).config.unknownGroup(groupId);
           const root = cfg as unknown as Record<string, unknown>;
           for (const [path, v] of Object.entries(values)) setConfigPath(root, path, v);
-          return botText(language).config.updated(group.schema.title, persistConfig(loaded, values));
+          const written = persistConfig(loaded, values);
+          link.sync();
+          return botText(language).config.updated(group.schema.title, written);
         },
 
-        options: (kind, language) => {
+        options: async (kind, language) => {
+          if (kind === LANGUAGE_OPTIONS) return LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }));
           const own = contribution.configOptions?.(kind, language);
           if (own?.length) return own;
           for (const def of assembly.definitions) {
-            const opts = def.configOptions?.(kind, language);
+            const opts = await def.configOptions?.(kind, language);
             if (opts?.length) return opts;
           }
           return [];
@@ -1153,6 +1195,34 @@ export function createBot<C extends CoreConfig>(
       onboarding: {
         dismiss: () => { try { unlinkSync(join(loaded.rootDir, ONBOARDING_FLAG_FILE)); } catch { /* 已经删过 */ } },
       },
+      link: {
+        info: () => link.info(),
+        pair: (body) => link.pair(body),
+        prove: (hub, nonce) => link.prove(hub, nonce),
+        authorize: (token) => link.pairing.authorize(token),
+        createCode: () => link.pairing.createCode(),
+        cancelCode: () => link.pairing.cancelCode(),
+        hubs: () => link.hubs(),
+        removeHub: (id) => link.removeHub(id),
+        worlds: () => link.worlds(),
+        removeWorld: (id) => link.removeWorld(id),
+        pickPath: (id, options, language) => {
+          const world = link.worldOf(id);
+          return world?.remote ? world.pickPath(options, language) : null;
+        },
+        icon: (id) => link.icon(id),
+        webUiAssets: () => link.webUiAssets(),
+        accept: (ws, trusted) => {
+          link.accept(acceptedSocket(ws), { trusted }).catch((err: unknown) =>
+            core.runlog.logger('link').info('一条连接没有接上或断开了', { reason: err instanceof Error ? err.message : String(err) }));
+        },
+        settings: () => ({ enabled: cfg.link?.enabled ?? false, port: cfg.link?.port ?? LINK_PORT, host: cfg.link?.host ?? '0.0.0.0' }),
+        setEnabled: (enabled) => {
+          cfg.link = { ...cfg.link, enabled };
+          persistConfig(loaded, { 'link.enabled': enabled });
+        },
+        listening: (port) => link.listening(port, cfg.link?.host),
+      },
       ...(extensions ? { extensions, market: new ExtensionMarket({ dir: opts.extensions!.dir, snapshotFile: join(repoRoot(), 'dist', SNAPSHOT_FILE), log: core.runlog.logger('market') }) } : {}),
       debug: {
         sessionMessages: () => core.session.records,
@@ -1197,7 +1267,7 @@ export function createBot<C extends CoreConfig>(
       },
       getStatus: () => ({
         displayName: cfg.displayName,
-        modelConnection: providerHub.current(language),
+        modelConnection: providerHub.current(language()),
         startedAt,
         loop: core.loop.getStatus(),
         latestEventCursor: core.store.latestCursor(),
@@ -1228,14 +1298,26 @@ export function createBot<C extends CoreConfig>(
       });
 
       const port = app ? await app.start(cfg.web.port) : null;
+      if (app && port !== null) {
+        const url = webUiUrlOf(app.boundAddress, port);
+        instanceLock.announce(url);
+        core.api = () => {
+          const token = app.localToken();
+          const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+          return { url: url.replace(/\/$/, ''), headers };
+        };
+      }
       // 启动 Provider 不等待健康检查完成；健康轮询由托管器执行。
 
       const orphans = Object.entries(cfg.providers).filter(([, entry]) => !providerModules.some((m) => m.id === entry.kind)).map(([name, entry]) => `${name}(kind=${entry.kind})`);
       if (orphans.length) core.runlog.logger('provider').warn('端点条目没有对应的 Provider 模块,不可用', { orphans });
       if (cfg.activeProvider && cfg.providers[cfg.activeProvider]) void core.providers.start(cfg.activeProvider).catch(error=>core.runlog.logger('provider').error('Provider 启动失败',{error:String(error)}));
       await parts.onStart?.({ core, loaded, port });
+      rebinding = true;
+      try { await link.bind(linkAssembly); } finally { rebinding = false; }
       for (const failure of await core.start()) assembly.startFailed(failure.worldId, failure.detail);
       app?.markReady();
+      await app?.startLink();
       return { port };
     },
     async stop() {
@@ -1243,7 +1325,9 @@ export function createBot<C extends CoreConfig>(
         await withDeadline(extensions.close(), SHUTDOWN_BUDGET_MS.extensions, 'extensions')
           .catch(() => core.runlog.logger('shutdown').warn('扩展装卸没在时限内结束，照常停止'));
       }
+      link.part();
       await core.stop();
+      link.close();
       await stopCore();
       await Promise.all([...llmManagers.values()].map((m) => m.stop()));
       if (app) await app.stop();
@@ -1265,6 +1349,10 @@ async function runShutdown<C extends CoreConfig>(ctx: {
   stopCore: () => Promise<void>;
   llmManagers: Map<string, {stop():Promise<unknown>}>;
   webApp: WebApp | null;
+  /** 停 World 之前告诉 Link:别处的本体不停。 */
+  partLink: () => void;
+  /** World 都停好之后断开别处的本体。 */
+  closeLink: () => void;
   log: Logger;
   /** 步骤名和总结使用 WebUI 请求语言。 */
   language: Language;
@@ -1302,6 +1390,7 @@ async function runShutdown<C extends CoreConfig>(ctx: {
   if (extensions) await run('extensions', t.extensions, SHUTDOWN_BUDGET_MS.extensions, () => extensions.close());
   announceShutdown('stopping');
   const worlds = ctx.worlds();
+  ctx.partLink();
   await run('worlds', t.worlds, SHUTDOWN_BUDGET_MS.worlds, async () => {
     moduleFailures = await ctx.core.stop();
     modulesSettled = true;
@@ -1309,6 +1398,7 @@ async function runShutdown<C extends CoreConfig>(ctx: {
       throw new Error(moduleFailures.map((failure) => `${failure.worldId}:${failure.detail}`).join('；'));
     }
   });
+  ctx.closeLink();
   await run('core', t.core, SHUTDOWN_BUDGET_MS.core, ctx.stopCore);
   externalChecks = worlds.flatMap((module) => {
     if (!module.shutdownVerification) return [];

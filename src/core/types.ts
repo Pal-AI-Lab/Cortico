@@ -487,6 +487,11 @@ export interface OutputTap {
    * defaultExternalizes 判定；合并多个接收器时逐个按同一规则判定。
    */
   externalizes?(event: StreamEvent): boolean;
+  /**
+   * 这个接收器从不把输出说出去，等同 externalizes 恒为 false。本体不在 Core 进程里时 externalizes 问不到，
+   * 只看这一项：没写时按 defaultExternalizes 判定。
+   */
+  silent?: true;
   onRoundEnd?(): void;
   onAbort?(reason: string): void;
 }
@@ -783,6 +788,22 @@ export interface WorldHost {
    * 未接入此查询的宿主可省略。
    */
   llmStalls?(withinMs: number): Promise<number>;
+  /**
+   * 本 World 的工具或环境提示词变了，请 Core 重建前缀：重新读一遍 tools() 与 envPromptVars(),对话历史保留，
+   * 下一次请求的提示词缓存重建。当前这批处理完才做，同时到的请求合并成一次；做完时返回。
+   * 工具 handler 里不要等它返回：这批要等 handler 结束才算处理完。
+   * 未接入的宿主可省略。
+   */
+  refreshPrefix?(): Promise<void>;
+  /** 部署配置的语言,每次现读:给模型看的文字和没有请求语言时给人看的文字按它选。 */
+  language?(): Language;
+  /** 事件投递暂停着。 */
+  paused?(): boolean;
+  /**
+   * 这个 Core 的 HTTP 接口(docs/webui.md 的公开范围)在 World 所在的机器上怎么打开,每次请求都带上 `headers`。自己画管理界面的
+   * World 用它;WebUI 没开时为 null。
+   */
+  coreApi?(): { url: string; headers: Record<string, string> } | null;
   /** Persona 未实现、全局关闭或宿主未接入时为 undefined。 */
   cognition?: CognitionHost;
   log: Logger;
@@ -1059,12 +1080,16 @@ export interface MemoryAssemblyContext {
 /**
  * 一个 World 的挂载或可见状态被装配层改变,启动期 `start()` 抛错(`start-failed`),或运行中读取它的
  * 环境段或 `tools()` 失败而被卸载(`failed`)。`label` 是 WebUI 显示名;`reason` 是原始错误文本,
- * `failed` 的带上出错的成员名。
+ * `failed` 的带上出错的成员名。Cortico 以后可能再加 kind,Persona 遇到不认识的忽略。
  */
 export type WorldLifecycleEvent =
   | { kind: 'mounted' | 'unmounted' | 'restarted'; id: string; label: string }
   | { kind: 'visibility'; id: string; label: string; visible: boolean }
-  | { kind: 'start-failed' | 'failed'; id: string; label: string; reason: string };
+  | { kind: 'start-failed' | 'failed'; id: string; label: string; reason: string }
+  /** 经 Cortico Link 挂着的 World,本体断开了:工具和环境段还在，调用会回失败。 */
+  | { kind: 'disconnected'; id: string; label: string }
+  /** 本体连回来了。replayed 是断开期间攒着、这次补发的事件条数,dropped 是没攒下的。 */
+  | { kind: 'reconnected'; id: string; label: string; replayed: number; dropped: number };
 
 /**
  * Persona 定义上下文内容、session 和 Memory 操作。Core 在生命周期边界调用可选钩子。
@@ -1311,6 +1336,14 @@ export interface CoreConfig {
     password?: string;
     /** WebUI 配色方案 id；浏览器没有保存过选择时用它，认不出的 id 落到框架默认方案。 */
     theme: string;
+  };
+  /** 让别的设备经 Cortico Link 或 WebUI 接口连上来;缺省不开。 */
+  link?: {
+    enabled: boolean;
+    /** 给别的设备用的端口;那个端口上一律要配对得到的 token。 */
+    port?: number;
+    /** 监听地址;缺省所有网卡。 */
+    host?: string;
   };
   paths: {
     /** 相对部署目录或绝对路径；目录名由 Persona 指定。 */

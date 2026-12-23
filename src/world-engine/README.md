@@ -2,7 +2,8 @@ Owner: `src/world-engine/proxy.ts`, `src/world-engine/child.ts`, `src/world-engi
 
 # src/world-engine
 
-让一个 World 的本体跑在引擎子进程里。主进程里留一个实现 `World` 接口的代理,Core 仍然只和代理打交道。
+让一个仓内 World 的本体跑在引擎子进程里。主进程里留一个实现 `World` 接口的代理,Core 仍然只和代理打交道。
+扩展包不用这里的代码:清单写 `cortico.link`,由 [src/link/](../link/README.md) 起它的进程,Core 这边不需要代理。
 
 ## 文件
 

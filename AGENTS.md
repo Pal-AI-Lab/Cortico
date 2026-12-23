@@ -27,7 +27,8 @@ handed context. Two of its rules settle most design questions:
 
 Core-side facilities, not layers: providers (`src/providers/`, `ProviderModule`), the WebUI
 (`src/web/`), the extension loader (`src/extensions/`), the engine process host for Worlds
-(`src/world-engine/`). An extension is an npm package that
+(`src/world-engine/`), Cortico Link, which runs an extension World's body outside the Core process or
+on another device (`src/link/`). An extension is an npm package that
 supplies one World, one provider or one bot; those three are the extension points. A deployment
 (`deployments/<name>/`) holds one bot's config, secrets, Memory and run data; none of it is
 tracked.

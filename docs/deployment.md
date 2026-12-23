@@ -72,6 +72,8 @@ pnpm start <部署名>
 | `--host=<地址>`、`--port=<端口>` | WebUI 监听地址与端口,覆盖 `config.json` 的 `web.host` / `web.port`,不写回 |
 | `--log-level=<级别>`、`CORTICO_LOG` | 写入日志文件的最低级别，覆盖 `config.json` |
 | `--force-second-instance` | 绕过单实例锁 |
+| `--extension=<目录>` | 直接从这个目录加载一个扩展包,可写几个;扩展目录里同名的让位,WebUI 里标成内置。应用用它带自己的 bot 包 |
+| `--reserve-world=<id>` | 这个 World id 留给宿主自己的本体，可写几次;装着的扩展用了同一个 id 时不加载 |
 
 `activeProvider` 为空或选中连接尚未配置模型时允许启动，可进入 WebUI 完成配置。非空名称必须在端点表里，不在则退出。连接声明的 `secret` 读不到(进程环境
 或 `providers/<端点名>/.env`)只警告，允许启动。可在 WebUI「模型提供商」页修改密钥变量名或补填密钥，
@@ -93,7 +95,31 @@ pnpm start <部署名>
 `--create-deployment=<目录名> --bot=<代码包> [--display-name=<名字>]` 建一份空白部署。
 
 子进程通过 IPC 消息或 `data/.restart-request` 文件请求重启，启动器接受任一方式。
+自己监管 `src/launcher.ts` 的宿主(`CORTICO_SUPERVISED=1`、带 IPC 通道)还会收到这几条(`src/boot.ts`):
+
+| 消息 | 时刻 |
+|---|---|
+| `{ type: 'cortico:ready', dataDir }` | 读完部署、还没开始启动 |
+| `{ type: 'cortico:started', port, token }` | WebUI 在监听、World 都起过了。设了访问密码时 `token` 是本机调接口用的(`Authorization: Bearer`),没设时为 null |
+| `{ type: 'cortico:start-failed', kind: 'locked', pid, file }`、`{ …, kind: 'ports-busy', from, to }` | 起不来，重起也会碰上同一件事 |
+| `{ type: 'cortico:restart' }`、`{ type: 'cortico:shutdown', phase }` | 请求重启;关机的两个阶段 |
+
+设 `CORTICO_EXIT_ON_LOOP_EXIT=1` 时，主循环异常退出后进程也关机并以非零码退出，由宿主重起;不设时 WebUI 留着供查看。
 没有重启请求时，崩溃、非零退出和信号退出均不触发自动重启。
+
+## 把 World 放在另一台电脑上
+
+Core 在没有屏幕的服务器上、游戏在自己的电脑上时,在那台电脑上跑一个 Hub。两台机器都装好 Cortico(版本可以不同,Cortico Link 的版本要一样):
+
+```bash
+pnpm pair                              # 在 Core 那台:打开远程端口,打出配对码和地址
+pnpm hub pair 192.168.1.5:17790 123456 # 在自己的电脑上:配对
+pnpm hub add cortico-world-example     # 装一个支持 Cortico Link 的 World
+pnpm hub                               # 一直运行
+```
+
+装好的 World 出现在 Core 的 World 页上,在那里启用、改配置;更新和卸载只能在装它的那台电脑上做。Hub 断开时 World 仍挂着,它的工具回失败回执,
+期间的事件攒在本体那边,连回来补上。`pnpm hub --help` 列出其余命令。
 
 ## 关机
 

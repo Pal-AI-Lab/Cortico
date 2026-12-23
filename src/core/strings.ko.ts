@@ -3,6 +3,10 @@ import type { coreGroupEn, validationEn } from './strings.ts';
 export const coreGroupText: Partial<typeof coreGroupEn> = {
   title: '이벤트 일괄 처리, 추론, 로그',
   description: '',
+  language: {
+    title: '언어',
+    description: 'WebUI의 기본 언어입니다. World가 모델에 주는 글도 이 언어를 따릅니다. 브라우저에서 고른 언어가 있으면 그 브라우저에서는 그것을 씁니다.',
+  },
   displayName: {
     title: '표시 이름',
     description: 'WebUI 제목과 봇이 보내는 메시지의 보낸 사람 이름으로 쓰입니다. WebUI에는 바로 반영되고, 마운트된 World에는 그 World가 재시작된 뒤 반영됩니다.',

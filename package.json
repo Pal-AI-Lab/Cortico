@@ -1,6 +1,6 @@
 {
   "name": "cortico",
-  "version": "0.2.22",
+  "version": "0.3.0-beta.0",
   "private": true,
   "type": "module",
   "description": "A TypeScript framework for event-driven, long-running persona bots",
@@ -28,12 +28,15 @@
     "describe:extension": "tsx scripts/extension-describe.ts",
     "logq": "tsx scripts/logq.ts",
     "dev:webui": "tsx scripts/dev-webui.ts",
-    "bots": "tsx src/launcher.ts --list"
+    "bots": "tsx src/launcher.ts --list",
+    "hub": "tsx src/link/hub-cli.ts",
+    "pair": "tsx scripts/pair.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.8",
+    "bonjour-service": "^1.4.4",
     "express": "^4.21.2",
     "fflate": "0.8.3",
     "mineflayer": "^4.37.1",

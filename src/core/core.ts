@@ -26,6 +26,7 @@ import type {
 } from './types.ts';
 import { WORLD_USAGE_ROLE_PREFIX } from './types.ts';
 import type { LoadedConfig } from './config.ts';
+import { resolveLanguage } from './language.ts';
 import { Runlog, estimateMessagesTokens, nowIso, withDeadline } from './util.ts';
 import { JsonlEventStore } from './event-store.ts';
 import { WakeBus } from './bus.ts';
@@ -480,6 +481,9 @@ export class Core<C extends CoreConfig = CoreConfig> {
     return { bind, respond: async (request, options) => bind().respond(request, options) };
   }
 
+  /** WebUI 服务的地址与凭据,由装配层在它起来之后给。 */
+  api: WorldHost['coreApi'] | null = null;
+
   /** 模型事实(按当前活跃端点实时读,不做启动期快照) */
   private modelFacts(): ModelFacts {
     const spec = (): ModelSpec => this.activeSpec();
@@ -617,6 +621,10 @@ export class Core<C extends CoreConfig = CoreConfig> {
         if (lease.active) this.reportWorldUsage(mod.id, usage, opts);
       },
       llmStalls: async (withinMs) => this.loop.llmStalls(withinMs),
+      refreshPrefix: async () => { if (lease.active && this.started) await this.loop.reloadSystemPrefix(); },
+      language: () => resolveLanguage(this.loaded.config.language),
+      paused: () => this.bus.isPaused(),
+      coreApi: () => this.api?.() ?? null,
       // 每次访问重新检查 Persona 开关，关闭后 getter 立即返回 undefined。
       get cognition(): CognitionHost | undefined {
         return lease.active ? self.makeCognition(mod, () => lease.active) : undefined;

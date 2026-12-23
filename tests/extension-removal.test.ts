@@ -214,7 +214,7 @@ it('uninstalls a provider again after it was uninstalled and reinstalled in the 
   };
   install();
   const record = { name: 'fixture-provider', spec: '1.0.0', version: '1.0.0', kind: 'provider' as const, worldId: module.id, loaded: true, webUiClient: false };
-  const manager = new ExtensionManager(root, { dir, records: [record], worlds: [], providers: [module], webUiAssets: [], worldOwners: {} }, {
+  const manager = new ExtensionManager(root, { dir, records: [record], worlds: [], providers: [module], linked: new Map(), webUiAssets: [], worldOwners: {} }, {
     removeProvider: (id, remove) => removeProviderModule(id, remove),
     run: async (args) => {
       if (args[0] === 'remove') {

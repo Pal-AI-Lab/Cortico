@@ -19,6 +19,8 @@ interface LockPayload {
   argv: string[];
   /** 写锁进程的 process.execPath;旧版本写的锁没有这一项。 */
   execPath?: string;
+  /** 本机打得开的地址;启动完才有,也可能一直没有。 */
+  url?: string;
 }
 
 /** 未取得锁且没有 force:锁记录指向运行中的进程，或接管时被另一进程抢先。 */
@@ -39,6 +41,8 @@ export interface InstanceLock {
   readonly file: string;
   /** 使用 force 跳过占用检查时不取得锁所有权。 */
   readonly owns: boolean;
+  /** 记下本机打得开的地址,供同一台机器上的其他程序找来。 */
+  announce(url: string): void;
   /** 释放:只删自己写的那把锁 */
   release(): void;
 }
@@ -101,16 +105,22 @@ function readPayload(file: string): LockPayload | null {
       startedAt: typeof raw.startedAt === 'string' ? raw.startedAt : '(未记录)',
       argv: Array.isArray(raw.argv) ? raw.argv.map(String) : [],
       ...(typeof raw.execPath === 'string' ? { execPath: raw.execPath } : {}),
+      ...(typeof raw.url === 'string' ? { url: raw.url } : {}),
     };
   } catch {
     return null;
   }
 }
 
+/** 正在用这个数据目录的进程;没有时为 null。只读。 */
+export function runningInstance(dataDir: string): { pid: number; url?: string } | null {
+  const payload = readPayload(join(dataDir, INSTANCE_LOCK_FILE));
+  return payload && ownerStillRunning(payload) ? { pid: payload.pid, ...(payload.url ? { url: payload.url } : {}) } : null;
+}
+
 /** 只读检查数据目录的锁是否仍对应存活进程。 */
 export function instanceIsRunning(dataDir: string): boolean {
-  const payload = readPayload(join(dataDir, INSTANCE_LOCK_FILE));
-  return payload !== null && ownerStillRunning(payload);
+  return runningInstance(dataDir) !== null;
 }
 
 /** 排他创建；仅 EEXIST 返回 false，其他错误抛出。 */
@@ -223,5 +233,6 @@ export function acquireInstanceLock(
     }
   };
   process.on('exit', release);
-  return { file, owns, release };
+  const announce = (url: string): void => { if (owns) takeOver(file, { ...mine, url }); };
+  return { file, owns, announce, release };
 }

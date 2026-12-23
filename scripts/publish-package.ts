@@ -17,6 +17,7 @@ export const PACKAGE_NAME = 'cortico';
  * `src/web/` 的服务端类型与 WebUI 组件,所以带类型包的依赖连同 `@types/*` 一起声明。版本取自仓库根清单。
  */
 export const PUBLISHED_DEPENDENCIES = [
+  'bonjour-service',
   '@types/express',
   '@types/react',
   '@types/react-dom',

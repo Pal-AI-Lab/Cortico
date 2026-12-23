@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { LLMProviderEntry } from '../src/core/types.ts';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { InstanceLockedError } from '../src/core/instance-lock.ts';
 import { join } from 'node:path';
 import {
   announceDataDir,
@@ -13,6 +14,7 @@ import {
   requestRestart,
   RESTART_FLAG_FILE,
   RESTART_MESSAGE,
+  startFailure,
   startsPaused,
 } from '../src/boot.ts';
 
@@ -124,4 +126,11 @@ describe('启动时的供应商选择', () => {
     expect(() => providerAtBoot({ activeProvider: 'missing', providers: { endpoint: entry } }))
       .toThrow('activeProvider="missing" 在 providers 段里不存在(现有: endpoint)');
   });
+});
+
+it('起不来的原因里,只有锁被占和候选端口都占着这两种告诉宿主不用重起', () => {
+  expect(startFailure(new InstanceLockedError('占着', 42, 'C:/x/instance.lock'), 7777)).toEqual({ kind: 'locked', pid: 42, file: 'C:/x/instance.lock' });
+  expect(startFailure(Object.assign(new Error('listen'), { code: 'EADDRINUSE', port: 7781 }), 7777)).toEqual({ kind: 'ports-busy', from: 7777, to: 7781 });
+  expect(startFailure(Object.assign(new Error('connect'), { code: 'EACCES', port: 443 }), 7777)).toBeNull();
+  expect(startFailure(new Error('配置坏了'), 7777)).toBeNull();
 });

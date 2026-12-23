@@ -10,7 +10,8 @@ import type { EnvPromptOrigin } from '../core/prefix.ts';
 import { createServer, type Server } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { AVATAR_FILE } from '../deploy.ts';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { open as openFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join } from 'node:path';
@@ -52,7 +53,9 @@ import {
 import {
   PATH_PICKER_ROUTE,
   type PathPicker,
+  type PathPickerOptions,
 } from './shared/path-picker.ts';
+import { LINK_PATH, MESSAGE_LIMIT_BYTES } from '../link/protocol.ts';
 import {
   nativePathPicker,
   parsePathPickerOptions,
@@ -769,7 +772,47 @@ export interface WebAppConfigDeps {
   /** 按组提交:只接受该组 schema 里声明过的键。改了就写回 config.json。回执按 `language`。 */
   set(groupId: string, values: ConfigValues, language: Language): string;
   /** `x-options` 下拉的活选项;缺席或 kind 不认识给空表 */
-  options?(kind: string, language: Language): Array<{ value: string; label: string }>;
+  options?(kind: string, language: Language):
+    | Array<{ value: string; label: string }>
+    | Promise<Array<{ value: string; label: string }>>;
+}
+
+/** 别的设备上的一个 App,以及它名下的 World。 */
+export interface WebAppLinkHub {
+  id: string;
+  app: { id: string; name: string; version: string };
+  device: string;
+  pairedAt: string;
+  worlds: string[];
+  connected: boolean;
+}
+
+/** Cortico Link:配对、设备与经它挂着的 World。 */
+export interface WebAppLinkDeps {
+  /** 不用鉴权就能读的那几项。 */
+  info(): { id: string; name: string; link: string; version: string; pairing: boolean };
+  pair(body: { code: string; app: WebAppLinkHub['app']; device: string }): { token: string; hub: string } | { failed: 'code' | 'wait' };
+  /** 证明自己就是那台设备配对过的 Core;不认识这台设备时为 null。 */
+  prove(hub: string, nonce: string): string | null;
+  /** token 有效时是它属于的设备。 */
+  authorize(token: string): { id: string } | null;
+  createCode(): { code: string; expiresAt: string };
+  cancelCode(): void;
+  hubs(): WebAppLinkHub[];
+  removeHub(id: string): Promise<void>;
+  worlds(): Array<{ id: string; package: { name: string; version: string }; connected: boolean; hub?: { id: string; app: string; device: string } }>;
+  removeWorld(id: string): Promise<void>;
+  /** 面板里的路径选择框弹在 World 所在的机器上;World 在本机时为 null。 */
+  pickPath(worldId: string, options: PathPickerOptions, language: Language): Promise<string | null> | null;
+  icon(worldId: string): { bytes: Buffer; mime: string } | null;
+  /** 别处的 World 的面板产物。 */
+  webUiAssets(): readonly ExtensionWebUiAsset[];
+  accept(ws: WebSocket, trusted: boolean): void;
+  /** 远程端口开没开;改动写进部署配置。 */
+  settings(): { enabled: boolean; port: number; host: string };
+  setEnabled(enabled: boolean): void;
+  /** 远程端口开始或停止监听时调用,`port` 为 null 表示停了。 */
+  listening(port: number | null): void;
 }
 
 /**
@@ -860,6 +903,8 @@ export interface WebUiSurface {
   };
   /** 扩展装卸(可选;不挂载时 /api/extensions* 503)。 */
   extensions?: WebAppExtensionDeps;
+  /** Cortico Link(可选;不挂载时 /api/link* 503,`/link/v1` 拒绝连接)。 */
+  link?: WebAppLinkDeps;
   /** 扩展市场(可选;不挂载时搜索结果不带官方索引,账号、投票与评论接口 503)。 */
   market?: WebAppMarketDeps;
   /**
@@ -978,7 +1023,16 @@ function isLoopbackPeer(address: string | undefined): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
+/** 局域网里能连到本机的 IPv4 地址。 */
+function lanAddresses(): string[] {
+  return Object.values(networkInterfaces()).flatMap((list) => list ?? [])
+    .filter((entry) => entry.family === 'IPv4' && !entry.internal && !entry.address.startsWith('169.254.'))
+    .map((entry) => entry.address);
+}
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+/** 远程端口上不用凭据的几条:还没配对,或者要先确认对面是谁。App 的页面有自己的来源,照样放行。 */
+const OPEN_LINK_ROUTES = new Set(['/api/link/info', '/api/link/pair', '/api/link/prove']);
 /** 默认的 CSP:只限嵌框;个别响应(blob、图标)换成自己的。 */
 const FRAME_ANCESTORS = "frame-ancestors 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*";
 const WILDCARD_HOSTS = new Set(['0.0.0.0', '::', '[::]']);
@@ -1147,9 +1201,14 @@ export class WebApp {
   private readonly webUiPages: WebUiPageRegistry;
   private readonly assets: WebUiAssets;
   private readonly webDistDir: string;
-  /** 默认语言:印在 `<html lang>` 上,没带语言的请求也用它。构造时定死。 */
-  private readonly language: Language;
+  /** 默认语言:印在 `<html lang>` 上,没带语言的请求也用它;部署配置改了随即跟上。 */
+  private get language(): Language { return this.deps.language ?? systemLanguage(); }
   private server: Server | null = null;
+  /** 给别的设备用的监听;没开时为 null。 */
+  private remote: Server | null = null;
+  private readonly remoteSockets = new Set<Socket>();
+  /** 每台配对过的设备开着的 WebSocket;移除设备时关掉。 */
+  private readonly deviceSockets = new Map<string, Set<WebSocket>>();
   private wss: WebSocketServer | null = null;
   /** /ws/debug 已连接客户端(广播目标) */
   private readonly debugClients = new Set<WebSocket>();
@@ -1161,7 +1220,6 @@ export class WebApp {
     this.listenHost = deps.host ?? '127.0.0.1';
     this.allowedHosts = deps.allowedHosts ?? [];
     this.auth = new WebUiAuth(deps.password ?? '', join(deps.dataDir, AUTH_KEY_FILE), deps.failedLoginDelayMs);
-    this.language = deps.language ?? systemLanguage();
     this.webDistDir = deps.webDistDir ?? fileURLToPath(new URL('../../dist/web', import.meta.url));
     this.assets = new WebUiAssets(this.webDistDir, deps.log, () => this.extensionAssets());
     this.webUiPages = new WebUiPageRegistry({
@@ -1199,9 +1257,34 @@ export class WebApp {
     });
   }
 
+  /** 经远程端口来的请求;那个端口上一律要 token 或登录。 */
+  private isRemote(req: { socket: Socket }): boolean { return this.remoteSockets.has(req.socket); }
+
+  /** 请求带的 token:`Authorization: Bearer`,或者 WebSocket 子协议里的 `token.<值>`(浏览器开 WebSocket 带不了请求头)。 */
+  private tokenHolder(req: { headers: Record<string, unknown> }): { id: string } | null {
+    const { link } = this.deps;
+    if (!link) return null;
+    const { authorization } = req.headers;
+    const bearer = typeof authorization === 'string' && authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length).trim() : '';
+    const protocols = req.headers['sec-websocket-protocol'];
+    const inProtocol = typeof protocols === 'string'
+      ? protocols.split(',').map((item) => item.trim()).find((item) => item.startsWith('token.'))?.slice('token.'.length) : undefined;
+    const token = bearer || inProtocol;
+    if (!token) return null;
+    return link?.authorize(token) ?? (this.isLoginToken(token) ? { id: 'login' } : null);
+  }
+
+  /** 登录态也能当 token 用:本机的程序从 `localCredential()` 或启动器的消息里拿到它。 */
+  isLoginToken(token: string): boolean { return this.auth.enabled && this.auth.verify(token); }
+
+  /** 从本机来的连接;监听具体的网卡地址时,本机自己连过来的两端是同一个地址。 */
+  private isLocalPeer(socket: Socket): boolean {
+    return isLoopbackPeer(socket.remoteAddress) || (socket.remoteAddress !== undefined && socket.remoteAddress === socket.localAddress);
+  }
+
   /** 已加载扩展的浏览器端产物,每次现取:进程启动后加载的 World 包会往里加。 */
   private extensionAssets(): readonly ExtensionWebUiAsset[] {
-    return this.deps.extensions?.webUiAssets?.() ?? [];
+    return [...this.deps.extensions?.webUiAssets?.() ?? [], ...this.deps.link?.webUiAssets() ?? []];
   }
 
   /**
@@ -1383,14 +1466,37 @@ export class WebApp {
     }
   }
 
-  private authorized(req: { headers: Record<string, unknown> }): boolean {
-    return !this.auth.enabled || this.auth.verify(cookieValue(req.headers.cookie, SESSION_COOKIE));
+  /**
+   * 带有效 token 的、登录过的放行。都没有时:设了访问密码的部署和远程端口拒绝;其余只放行从本机来的。
+   */
+  /** 请求用哪台配对过的设备的 token,头里的或登录页配对得来的 Cookie。 */
+  private deviceOf(req: { headers: Record<string, unknown> }): string | null {
+    const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
+    return this.tokenHolder(req)?.id ?? (cookie ? this.deps.link?.authorize(cookie)?.id : undefined) ?? null;
+  }
+
+  private trackDevice(id: string, ws: WebSocket): void {
+    const sockets = this.deviceSockets.get(id) ?? new Set<WebSocket>();
+    this.deviceSockets.set(id, sockets);
+    sockets.add(ws);
+    ws.once('close', () => sockets.delete(ws));
+  }
+
+  private authorized(req: { headers: Record<string, unknown>; socket: Socket }): boolean {
+    if (this.tokenHolder(req)) return true;
+    const cookie = cookieValue(req.headers.cookie, SESSION_COOKIE);
+    if (this.auth.enabled && this.auth.verify(cookie)) return true;
+    if (cookie && this.deps.link?.authorize(cookie)) return true;
+    return !this.auth.enabled && !this.isRemote(req) && this.isLocalPeer(req.socket);
   }
 
   /** 直连 HTTPS,或反向代理报告 X-Forwarded-Proto: https。 */
   private overHttps(req: Request): boolean {
     return req.secure || req.headers['x-forwarded-proto'] === 'https';
   }
+
+  /** 本机的程序调接口要带的 token:设了访问密码时是一份登录态,没设时本机的请求不用凭据,为 null。 */
+  localToken(): string | null { return this.auth.enabled ? this.auth.issue() : null; }
 
   /** HTTPS 下加 Secure;HttpOnly 使页面脚本读不到令牌。 */
   private sessionCookie(value: string, maxAgeSec: number, req: Request): string {
@@ -1543,7 +1649,8 @@ export class WebApp {
    */
   async start(port: number): Promise<number> {
     if (this.server) throw new Error('WebApp已在运行');
-    const wss = new WebSocketServer({ noServer: true });
+    // 客户端列了子协议时要选一个回去,选不带 token 的那个
+    const wss = new WebSocketServer({ noServer: true, maxPayload: MESSAGE_LIMIT_BYTES, handleProtocols: (protocols) => (protocols.has('cortico') ? 'cortico' : false) });
 
     const attachUpgrade = (server: Server): void => {
       server.on('upgrade', (req, socket, head) => {
@@ -1554,11 +1661,20 @@ export class WebApp {
         // 框架自己的两条固定路径 + 通用 WebUI 页流式通道(路径带 page/panel 两段)
         const stream = parseStreamPath(pathname);
         const framework = pathname === '/ws/debug' || pathname === '/ws/sessions';
-        if (!framework && !stream) {
+        const remote = this.isRemote(req);
+        const holder = this.tokenHolder(req);
+        const link = this.ready ? this.deps.link : undefined;
+        const linkPath = pathname === LINK_PATH && link !== undefined;
+        if (!framework && !stream && !linkPath) {
           socket.destroy();
           return;
         }
-        if (!isAllowedHost(req.headers.host, this.listenHost, this.allowedHosts)) {
+        // Link 的身份在它自己的握手里认;本机端口上还要过下面两关,别的网站的页面不能冒充本机的本体
+        if (linkPath && remote) {
+          wss.handleUpgrade(req, socket, head, (ws) => link.accept(ws, false));
+          return;
+        }
+        if (!remote && !isAllowedHost(req.headers.host, this.listenHost, this.allowedHosts)) {
           this.deps.log.warn('拒绝 Host 不在白名单的 WebSocket 连接', {
             path: pathname, host: String(req.headers.host),
           });
@@ -1566,11 +1682,15 @@ export class WebApp {
           return;
         }
         // 跨站页面开的 WS 不受同源策略限制,只能在 upgrade 这一关自己拦(见 isForeignOrigin)
-        if (isForeignOrigin(req.headers.origin, req.headers.host, this.allowedHosts)) {
+        if (!holder && isForeignOrigin(req.headers.origin, req.headers.host, this.allowedHosts)) {
           this.deps.log.warn('拒绝跨站WebSocket连接', {
             path: pathname, origin: String(req.headers.origin),
           });
           socket.destroy();
+          return;
+        }
+        if (linkPath) {
+          wss.handleUpgrade(req, socket, head, (ws) => link.accept(ws, this.authorized(req)));
           return;
         }
         if (!this.authorized(req)) {
@@ -1580,6 +1700,8 @@ export class WebApp {
         }
         wss.handleUpgrade(req, socket, head, (ws) => {
           const language = this.languageOf(req);
+          const device = this.deviceOf(req);
+          if (device) this.trackDevice(device, ws);
           if (stream) {
             this.handleWebUiPageStream(ws, stream.pageId, stream.panelId, language);
             return;
@@ -1644,12 +1766,66 @@ export class WebApp {
 
     this.server = server;
     this.wss = wss;
+    this.openRemote = async () => {
+      const { link } = this.deps;
+      if (this.remote || !link) return;
+      const { port: wanted, host } = link.settings();
+      const remote = createServer(this.app);
+      remote.on('connection', (socket) => {
+        this.remoteSockets.add(socket);
+        socket.once('close', () => this.remoteSockets.delete(socket));
+      });
+      attachUpgrade(remote);
+      await new Promise<void>((done, fail) => {
+        remote.once('error', fail);
+        remote.listen(wanted, host, () => { remote.removeListener('error', fail); done(); });
+      });
+      this.remote = remote;
+      const at = (remote.address() as AddressInfo).port;
+      this.deps.log.info(`给其他设备用的端口已打开:${at}`);
+      link.listening(at);
+    };
     const actual = (server.address() as AddressInfo).port;
     this.deps.log.info(`web面板已启动 http://${this.listenHost}:${actual}/`);
     if (!LOOPBACK_HOSTS.has(this.listenHost) && this.listenHost !== '::1' && !this.auth.enabled) {
       this.deps.log.warn('WebUI 监听在非回环地址且没有设访问密码,能连到这个端口的人都能操作 bot', { host: this.listenHost });
     }
     return actual;
+  }
+
+  /** 打开远程端口;`start()` 之后才有。监听不了时抛错。 */
+  private openRemote: () => Promise<void> = async () => { throw new Error('WebApp 还没有启动'); };
+
+  private async closeRemote(): Promise<void> {
+    const { remote } = this;
+    if (!remote) return;
+    this.remote = null;
+    this.deps.link?.listening(null);
+    // 升级成 WebSocket 的连接 closeAllConnections() 不管
+    const closed = new Promise<void>((done) => remote.close(() => done()));
+    for (const socket of this.remoteSockets) socket.destroy();
+    await closed;
+  }
+
+  /** 配置里开着时打开远程端口;打不开只记日志,本机照常用。启动器在 bot 起来之后调。 */
+  async startLink(): Promise<void> {
+    if (!this.deps.link?.settings().enabled) return;
+    await this.openRemote().catch((err: unknown) => this.deps.log.error('给其他设备用的端口没有打开', { err }));
+  }
+
+  /** 别的设备填得了的地址;远程端口没开时为空。 */
+  private remoteAddresses(): string[] {
+    const at = this.remote?.address() as AddressInfo | undefined;
+    if (!at) return [];
+    return (WILDCARD_HOSTS.has(at.address) ? lanAddresses() : [at.address]).map((address) => `${address.includes(':') ? `[${address}]` : address}:${at.port}`);
+  }
+
+  private linkState(): Record<string, unknown> {
+    const { link } = this.deps;
+    if (!link) return {};
+    const { enabled, port } = link.settings();
+    const at = this.remote ? (this.remote.address() as AddressInfo).port : null;
+    return { enabled, port: at ?? port, listening: at !== null, addresses: this.remoteAddresses(), ...link.info(), hubs: link.hubs(), worlds: link.worlds() };
   }
 
   /** 实际绑定的地址(未启动=null)。缺省 `127.0.0.1`,即局域网上没有这个端口。 */
@@ -1663,6 +1839,7 @@ export class WebApp {
     const server = this.server;
     this.wss = null;
     this.server = null;
+    await this.closeRemote();
     if (wss) {
       for (const client of wss.clients) {
         try { client.terminate(); } catch { /* ignore */ }
@@ -1690,8 +1867,22 @@ export class WebApp {
       next();
     });
 
+    // 带 token 的请求与 OPEN_LINK_ROUTES 允许别的来源的页面;不带凭据,所以放行的来源不必点名
     app.use((req, res, next) => {
-      if (isAllowedHost(req.headers.host, this.listenHost, this.allowedHosts)) {
+      const { origin } = req.headers;
+      const open = this.isRemote(req) && OPEN_LINK_ROUTES.has(req.path);
+      const preflight = req.method === 'OPTIONS' && req.headers['access-control-request-method'] !== undefined;
+      if (origin === undefined || !this.deps.link || !(open || preflight || this.tokenHolder(req))) { next(); return; }
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      if (!preflight) { next(); return; }
+      res.setHeader('Access-Control-Allow-Headers', `authorization, content-type, ${WEBUI_LANGUAGE_HEADER}`);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
+      res.setHeader('Access-Control-Max-Age', '600');
+      res.status(204).end();
+    });
+
+    app.use((req, res, next) => {
+      if (this.isRemote(req) || isAllowedHost(req.headers.host, this.listenHost, this.allowedHosts)) {
         next();
         return;
       }
@@ -1707,7 +1898,7 @@ export class WebApp {
         next();
         return;
       }
-      if (!isForeignOrigin(req.headers.origin, req.headers.host, this.allowedHosts)) {
+      if ((this.isRemote(req) && OPEN_LINK_ROUTES.has(req.path)) || this.tokenHolder(req) || !isForeignOrigin(req.headers.origin, req.headers.host, this.allowedHosts)) {
         next();
         return;
       }
@@ -1727,9 +1918,42 @@ export class WebApp {
         fail(err);
       }
     };
+    const linkRoute = (handler: (link: WebAppLinkDeps, req: Request, res: Response) => unknown) => wrap(async (req, res) => {
+      const { link } = this.deps;
+      if (!link) { res.status(503).json({ error: serverText(this.languageOf(req)).linkUnavailable }); return; }
+      try {
+        const out = await handler(link, req, res);
+        if (!res.headersSent) res.json(out ?? { ok: true });
+      } catch (err) {
+        res.status(err instanceof LocalizedError ? err.status : 400).json({ error: this.errorText(err, req) });
+      }
+    });
+    app.get('/api/link/info', linkRoute((link) => link.info()));
+    app.post('/api/link/prove', express.json({ limit: '1kb' }), linkRoute((link, req) => {
+      const { hub, nonce } = (req.body ?? {}) as { hub?: unknown; nonce?: unknown };
+      return { proof: typeof hub === 'string' && typeof nonce === 'string' && nonce.length <= 64 ? link.prove(hub, nonce) : null };
+    }));
+    app.post('/api/link/pair', express.json({ limit: '4kb' }), linkRoute((link, req, res) => {
+      const { code, app: from, device, cookie } = (req.body ?? {}) as { code?: unknown; app?: Partial<WebAppLinkHub['app']>; device?: unknown; cookie?: unknown };
+      const field = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 80) : '');
+      const out = link.pair({ code: field(code), app: { id: field(from?.id), name: field(from?.name), version: field(from?.version) }, device: field(device) });
+      if ('failed' in out) {
+        this.deps.log.warn('配对没有成功', { from: req.socket.remoteAddress, reason: out.failed });
+        res.status(out.failed === 'wait' ? 429 : 403).json({ error: out.failed });
+        return;
+      }
+      // 登录页自己来配对时把 token 放进登录态,不交给页面脚本
+      if (cookie === true) {
+        res.setHeader('Set-Cookie', this.sessionCookie(out.token, SESSION_COOKIE_MAX_AGE_SEC, req));
+        return;
+      }
+      const { id, name, version, link: spoken } = link.info();
+      return { token: out.token, hub: out.hub, core: { id, name, version }, link: spoken };
+    }));
     // 登录、登出与状态三条路由在闸前;其余路由连同各自的 body 解析都在闸后。
     app.get('/api/auth/status', wrap((req, res) => {
-      res.json({ required: this.auth.enabled, authenticated: this.authorized(req) });
+      const authenticated = this.authorized(req);
+      res.json({ required: this.auth.enabled, authenticated, ...(!authenticated && !this.auth.enabled ? { pairing: true } : {}) });
     }));
     app.post('/api/auth/login', express.json(), (req: Request, res: Response) => {
       void (async () => {
@@ -1760,6 +1984,36 @@ export class WebApp {
       res.setHeader(WEBUI_AUTH_HEADER, 'required');
       res.status(401).json({ error: serverText(this.languageOf(req)).loginRequired });
     });
+
+    app.get('/api/link', linkRoute(() => this.linkState()));
+    app.post('/api/link/settings', express.json(), linkRoute(async (link, req) => {
+      const { enabled } = req.body as { enabled?: unknown };
+      if (typeof enabled !== 'boolean') throw new LocalizedError((language) => serverText(language).linkBadRequest);
+      if (enabled) await this.openRemote();
+      else { link.cancelCode(); await this.closeRemote(); }
+      link.setEnabled(enabled);
+      return this.linkState();
+    }));
+    app.post('/api/link/code', linkRoute((link) => {
+      if (!this.remote) throw new LocalizedError((language) => serverText(language).linkClosed, 409);
+      const { code, expiresAt } = link.createCode();
+      const { id } = link.info();
+      const addresses = this.remoteAddresses();
+      return { code, expiresAt, addresses, uri: addresses[0] ? `cortico-link://${addresses[0]}?core=${id}&code=${code}` : null };
+    }));
+    app.post('/api/link/hubs/:id/remove', linkRoute((link, req) => {
+      const id = String(req.params.id);
+      const removed = link.removeHub(id);
+      for (const ws of this.deviceSockets.get(id) ?? []) ws.terminate();
+      return removed;
+    }));
+    app.post('/api/link/worlds/:id/remove', linkRoute((link, req) => link.removeWorld(String(req.params.id))));
+    app.get('/api/link/worlds/:id/icon', linkRoute((link, req, res) => {
+      const icon = link.icon(String(req.params.id));
+      if (!icon) { res.status(404).end(); return; }
+      res.setHeader('Content-Security-Policy', 'sandbox');
+      res.type(icon.mime).send(icon.bytes);
+    }));
 
     const providerRoute = (handler: (hub: ProviderHub, req: Request) => unknown) => wrap(async (req, res) => {
       if (!this.deps.providers) { res.status(503).json({ error: serverText(this.languageOf(req)).providersUnavailable }); return; }
@@ -2548,11 +2802,11 @@ export class WebApp {
       res.json({ groups: src.groups(this.languageOf(req)) });
     }));
 
-    app.get('/api/config/options/:kind', wrap((req, res) => {
+    app.get('/api/config/options/:kind', wrap(async (req, res) => {
       const src = this.deps.config;
       if (!src) { res.status(503).json({ error: serverText(this.languageOf(req)).configUnavailable }); return; }
       const kind = typeof req.params.kind === 'string' ? req.params.kind : '';
-      res.json({ options: src.options?.(kind, this.languageOf(req)) ?? [] });
+      res.json({ options: await src.options?.(kind, this.languageOf(req)) ?? [] });
     }));
 
     app.post(PATH_PICKER_ROUTE, express.json({ limit: '16kb' }), (req: Request, res: Response) => {
@@ -2562,6 +2816,14 @@ export class WebApp {
         options = parsePathPickerOptions(req.body, language);
       } catch (err) {
         res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+      // 经 Link 挂着的 World 的面板来选路径时,选择框弹在它所在的那台机器上
+      const page: unknown = (req.body as { page?: unknown }).page;
+      const elsewhere = typeof page === 'string' && page.startsWith('world:')
+        ? this.deps.link?.pickPath(page.slice('world:'.length), options, language) ?? null : null;
+      if (elsewhere) {
+        elsewhere.then((path) => res.json({ path }), (err: unknown) => res.status(503).json({ error: this.errorText(err, req) }));
         return;
       }
       const picker = this.deps.pathPicker ?? nativePathPicker;

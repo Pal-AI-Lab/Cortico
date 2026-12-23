@@ -4,6 +4,7 @@
  */
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { InstanceLockedError } from './core/instance-lock.ts';
 import type { CoreConfig, LLMProviderEntry } from './core/types.ts';
 
 export const RESTART_FLAG_FILE = '.restart-request';
@@ -15,6 +16,15 @@ export const SUPERVISED_ENV = 'CORTICO_SUPERVISED';
 export const RESTART_MESSAGE = 'cortico:restart';
 /** 上报 data 目录；与 bin/cortico.mjs 的 READY_MESSAGE 保持一致。 */
 export const READY_MESSAGE = 'cortico:ready';
+/** 起好了，`{ type, port, token }`:没开 WebUI 时 `port` 为 null;设了访问密码时 `token` 是本机调接口用的登录态，没设时为 null。 */
+export const STARTED_MESSAGE = 'cortico:started';
+/**
+ * 起不来，而且重起也会碰上同一件事:`{ type, kind: 'locked', pid, file }` 是数据目录被另一个进程占着,
+ * `{ type, kind: 'ports-busy', from, to }` 是候选的 WebUI 端口都监听不了。别的原因只有退出码和标准错误。
+ */
+export const START_FAILED_MESSAGE = 'cortico:start-failed';
+/** 主循环异常退出时也关机、以非零码退出,由宿主重起;不设时 WebUI 留着供查看。 */
+export const EXIT_ON_LOOP_EXIT_ENV = 'CORTICO_EXIT_ON_LOOP_EXIT';
 /** 关机阶段，`{ type, phase }`;宿主据此决定何时开始强制结束的倒计时。 */
 export const SHUTDOWN_MESSAGE = 'cortico:shutdown';
 
@@ -30,13 +40,32 @@ export function startsPaused(env: NodeJS.ProcessEnv = process.env, argv: readonl
   return env.CORTICO_START_PAUSED === '1' || env.CORTICO_START_PAUSED === 'true' || argv.includes('--paused');
 }
 
-function notifyLauncher(message: { type: string; dataDir?: string }, env = process.env): void {
+function notifyLauncher(message: { type: string; dataDir?: string; port?: number | null; token?: string | null }, env = process.env): void {
   if (!isSupervised(env)) return;
   process.send?.(message);
 }
 
 export function announceDataDir(dataDir: string, env = process.env): void {
   notifyLauncher({ type: READY_MESSAGE, dataDir }, env);
+}
+
+export function announceStarted(port: number | null, token: string | null): void {
+  notifyLauncher({ type: STARTED_MESSAGE, port, token });
+}
+
+/** `START_FAILED_MESSAGE` 的内容;不属于那两种时为 null。`webPort` 是配置的端口。 */
+export function startFailure(err: unknown, webPort: number): { kind: 'locked'; pid: number | null; file: string } | { kind: 'ports-busy'; from: number; to: number } | null {
+  if (err instanceof InstanceLockedError) return { kind: 'locked', pid: err.pid, file: err.file };
+  // WebApp 试完候选端口后抛的是最后一次 listen 的错误,带着那个端口
+  const { code, port } = (err ?? {}) as { code?: unknown; port?: unknown };
+  return (code === 'EADDRINUSE' || code === 'EACCES') && typeof port === 'number' && port >= webPort
+    ? { kind: 'ports-busy', from: webPort, to: port } : null;
+}
+
+/** 发完才返回:调用方随后就退出。 */
+export function announceStartFailure(failure: NonNullable<ReturnType<typeof startFailure>>): Promise<void> {
+  if (!isSupervised() || !process.connected) return Promise.resolve();
+  return new Promise((done) => { process.send!({ type: START_FAILED_MESSAGE, ...failure }, () => done()); });
 }
 
 /**

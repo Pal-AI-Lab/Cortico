@@ -3,6 +3,10 @@ import type { coreGroupEn, validationEn } from './strings.ts';
 export const coreGroupText: Partial<typeof coreGroupEn> = {
   title: 'Raggruppamento eventi, ragionamento e log',
   description: '',
+  language: {
+    title: 'Lingua',
+    description: 'Lingua predefinita della WebUI; anche i World scelgono in base a essa il testo letto dal modello. La lingua scelta in un browser lì ha la precedenza.',
+  },
   displayName: {
     title: 'Nome visualizzato',
     description: "Usato per il titolo della WebUI e come nome del mittente nei messaggi inviati dal bot. La WebUI lo applica subito; un World montato lo fa al riavvio di quel World.",

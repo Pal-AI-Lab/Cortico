@@ -40,7 +40,7 @@ it('assembled Worlds not supplied by an extension are listed: enabled when mount
   const loaded = loadDeployment({ defaults: () => makeCfg({ worlds: worldDefaults(defs, []) } as never) }, dir, dir);
   const assembly = new WorldAssembly(loaded, defs, []);
   assembly.bind({ mount: async (world: World) => { await world.start({} as WorldHost); }, unmount: async () => {} });
-  const set = { dir, records: [], worlds: [fromExtension], providers: [providerModules[0]], webUiAssets: [], worldOwners: {} };
+  const set = { dir, records: [], worlds: [fromExtension], providers: [providerModules[0]], linked: new Map(), webUiAssets: [], worldOwners: {} };
 
   const used = providerModules[1].id;
   const decorate = extensionRuntimeState(assembly, (id) => id !== running, (id) => id === used);
@@ -64,7 +64,7 @@ it('World names follow the request language: the console World, a definition who
   const loaded = loadDeployment({ defaults: () => makeCfg({ worlds: worldDefaults(defs, []) } as never) }, dir, dir);
   const assembly = new WorldAssembly(loaded, defs, []);
   current = 'name now';
-  const set = { dir, records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} };
+  const set = { dir, records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} };
   const labels = (language: Language) => Object.fromEntries(builtinExtensions(assembly, set, language)
     .filter((entry) => entry.kind === 'world').map((entry) => [entry.worldId, entry.label]));
   expect(labels('en')).toEqual({ console: consoleText('en').moduleLabel, live: 'name now' });

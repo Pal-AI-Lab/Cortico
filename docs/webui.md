@@ -7,7 +7,19 @@
 时给 `http://127.0.0.1:<端口>/`,IPv6 地址加方括号。Host 头不是回环名、
 监听地址或 `web.allowedHosts` 里的名字的请求回 421,带跨站 Origin 的写请求与 WebSocket 升级被拒;
 `web.allowedHosts` 里的名字作 Origin 时算本站,反向代理改写 Host 时靠它放行。监听 `0.0.0.0` 或 `::`
-时不校验 Host。监听非回环地址而没有设访问密码时,启动记一条 warn。
+时不校验 Host。监听非回环地址而没有设访问密码时,别的设备要配对才能用,见「从别的设备连」。
+
+## 从别的设备连
+
+「允许其他设备连接」(`link.enabled`,缺省关)打开后,Core 另开一个端口 `link.port`(缺省 17790),并在局域网里广播自己(mDNS,`_cortico-link._tcp`)。
+这个端口上除了 `GET /api/link/info` 和 `POST /api/link/pair`,HTTP 与 WebSocket 都要凭据:`Authorization: Bearer <token>`,浏览器的
+WebSocket 改用子协议 `['cortico', 'token.<token>']`,登录页配对的走 Cookie。token 由 6 位配对码换来,等于这份部署的完全控制权。
+带 token 的请求不论来自哪个网页都放行(CORS 回 `*`);反向代理和 Tailscale 都指到这个端口。
+
+原来的端口只对本机来的请求免登录。`web.host` 设成非回环地址又没设访问密码时,从别的设备打开要先填配对码;设了密码的照旧用密码登录。
+配对码在 WebUI 的「其他设备」页或 `pnpm pair` 生成。Cortico 不做加密:经不可信的网络时在前面架 HTTPS 反向代理。
+
+协议与断线时的行为见 [src/link/README.md](../src/link/README.md)。
 
 ## 访问密码
 
@@ -135,6 +147,7 @@ Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 | `GET /api/config`、`POST /api/config` | 配置组;POST 体 `{ group, values }`,按 schema 校验;`values` 里有组 schema 没声明的键时回 400、一项都不写，回执列出可写的键 |
 | `GET /api/config/options/:kind` | schema 里 `x-options` 为 `kind` 的配置项的当前候选值 |
 | `GET /api/blob?handle=` | 附件字节 |
+| `GET /api/events?from=&to=&limit=&source=` | 事件库里的事件(`EventEnvelope`),不分 World,按 `cursor` 从旧到新;回 `{ latest, events, hasMore? }`。不带 `from`、`to` 取最近的 `limit` 条(1–1000,缺省 100);带 `to` 取到它为止的最近 `limit` 条，往前翻页用;只带 `from` 从它起往后取，`hasMore` 说明后面还有，追新用。`source` 只要一个 World 的;`archive=1` 连只归档的原始事件一起给。各事件的 `type` 与 `meta` 由推它的 World 定，不在这里的承诺之内 |
 | `GET /api/worlds`、`POST /api/worlds/activation` | World 清单;运行中的 World 环境提示词渲染失败时仍是 `status: active`,`envPrompt` 为空,`envPromptError` 是原因,不影响其他条目。激活或停用,体 `{ id, enabled }` |
 | `POST /api/storage/clear?owner=&key=` | 清除一个存储部分;`owner` 与 `key` 取自各页 manifest 的 `storageParts`,Core 自己的对话历史是 `core` 的 `session`。省略 `owner` 时 `key` 须只有一个归属,有多个时回 409 |
 | `GET /api/worlds/layout`、`POST /api/worlds/layout` | 「我的 World」的布局;GET 回 `{ layout }`,没有记录时为 null,文件读不成时回 500。POST 体是 `{ top, groups }`(`src/web/shared/world-layout.ts`):`top` 是条目键与 `group:<id>` 的顺序,`groups[id]` 是 `{ name, collapsed?, items }`,条目键可以是没装上的扩展;同一个键出现两次、`group:<id>` 没有对应分组或形状不对时回 400、文件不动，成功回 `{ ok, layout }`。不改 World 的激活与可见性 |
@@ -150,6 +163,7 @@ Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 | `GET /api/extensions/search?kind=`、`GET /api/extensions/feed`、`GET /api/extensions/market-file?path=` | 扩展市场的列表，`kind` 是 `world`、`provider` 或 `bot`,回 `{ hits, index?, npm?, partial, registry? }`(`ExtensionSearchHit`、`MarketIndex`);发现页的编辑内容(`MarketFeed`);列表与编辑内容引用的图片和视频 |
 | `GET /api/extensions/package?name=&version=`、`POST /api/extensions/check` | 一个 npm 包的详情(`ExtensionPackageDetail`),省略 `version` 时取 `latest`;安装前的检查，体 `{ target, kind? }`,`target` 是 `{ name, version? }` 或 `{ path }`(本机目录)，回 `{ name, version, kind, risk? }`,不能装时回 400 与原因 |
 | `POST /api/extensions/install`、`POST /api/extensions/uninstall` | 安装，体 `{ name, version? }` 或 `{ path }`;卸载，体 `{ name }`,条目 `enabled` 时回 409。都回 `{ ok, result, restartRequired }`,`restartRequired` 为 true 时这次装的还没在本进程加载：要重启进程，或者加载失败(清单里 `state` 是 `failed`,`reason` 是原因) |
+| `GET /api/link`、`POST /api/link/settings`、`POST /api/link/code`、`POST /api/link/hubs/:id/remove`、`POST /api/link/worlds/:id/remove`、`GET /api/link/info`、`POST /api/link/pair`、`POST /api/link/prove` | 从别的设备连：状态(开没开、地址、配对过的设备、经 Link 挂着的 World)、开关(体 `{ enabled }`)、生成配对码、移除设备、拿掉别处的 World;后三条不用凭据，`prove` 供换了地址的设备确认对面是配对过的 Core,`pair` 的体是 `{ code, app: { id, name, version }, device }`,回 `{ token, hub, core, link }`,码不对回 403,刚输错过回 429 |
 | `GET /api/webui/manifest` | 每页一条 `WebUiPageManifest`,以及框架级能力;形状见 `webui-protocol.ts` |
 | `GET`/`POST /api/webui/providers/<page>/panels/<panel>/<method>`、WebSocket `/ws/providers/<page>/panels/<panel>` | 面板契约：路径两段都 `encodeURIComponent`(page id 的冒号写作 `%3A`);POST 体 `{ args: [...] }`,GET 只对 `getMethods` 点名的方法开放，参数放在查询串 `args`(JSON 数组);WebSocket 是该面板的推送通道。上一版扩展契约的包的页另可走 `/api/console/providers/...`,由 `src/extensions/previous-contract.ts` 转过来,Cortico 下一个大版本删除 |
 

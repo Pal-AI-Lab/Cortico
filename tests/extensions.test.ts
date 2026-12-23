@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { EXTENSIONS_DIR_ENV, ExtensionManager, extensionsDir, loadExtensions, readInstalled, repositoryWebUrl, type ExtensionSet } from '../src/extensions.ts';
+import { EXTENSIONS_DIR_ENV, ExtensionManager, extensionsDir, loadExtensions, locateBotPackage, readInstalled, repositoryWebUrl, type ExtensionSet } from '../src/extensions.ts';
 import { EXTENSION_API_VERSIONS } from '../src/extensions/manifest.ts';
 import { PREVIOUS_CONTRACT_VERSIONS } from '../src/extensions/previous-contract.ts';
 import { repoRoot } from '../src/paths.ts';
@@ -58,6 +58,22 @@ describe('loadExtensions', () => {
     expect(set.providers).toEqual([]);
     expect(set.webUiAssets).toEqual([]);
     expect(set.dir).toBe(join(root, 'extensions'));
+  });
+
+  it('直接给目录的包顶掉扩展目录里同名的,列表里标成内置;bot 包也从那里找', async () => {
+    installFake('same', { body: definitionSource('installed') });
+    const at = join(root, 'app', 'same');
+    mkdirSync(at, { recursive: true });
+    writeFileSync(join(at, 'package.json'), JSON.stringify({ name: 'same', version: '9.0.0', type: 'module', main: './index.js', cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } }));
+    writeFileSync(join(at, 'index.js'), definitionSource('given'));
+    const set = await loadExtensions(root, { given: [at] });
+    expect(set.worlds.map((m) => m.id)).toEqual(['given']);
+    expect(new ExtensionManager(root, set).list().extensions).toMatchObject([{ name: 'same', installedVersion: '9.0.0', state: 'loaded', builtin: true }]);
+
+    const bot = join(root, 'app', 'some-bot');
+    mkdirSync(bot, { recursive: true });
+    writeFileSync(join(bot, 'package.json'), JSON.stringify({ name: 'some-bot', version: '1.0.0', type: 'module', main: './index.js', cortico: { kind: 'bot', api: EXTENSION_API_VERSIONS.bot } }));
+    expect(locateBotPackage(root, 'some-bot', join(root, 'bots', 'some-bot'), [at, bot])).toMatchObject({ source: 'extension', pkgDir: bot });
   });
 
   it('合法的包加载成 World 定义;记录带版本、 World id 与显示名', async () => {
@@ -129,7 +145,7 @@ describe('ExtensionManager', () => {
     let release: (() => void) | null = null;
     const urls: string[] = [];
     const set: ExtensionSet = {
-      dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], ...booted, worldOwners: booted.worldOwners ?? {},
+      dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], ...booted, worldOwners: booted.worldOwners ?? {},
     };
     const mgr = new ExtensionManager(root, set, {
       run: (args, cwd) => {
@@ -361,7 +377,7 @@ describe('ExtensionManager', () => {
       })),
     };
     const urls: string[] = [];
-    const set: ExtensionSet = { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} };
+    const set: ExtensionSet = { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} };
     const mgr = new ExtensionManager(root, set, {
       run: async () => ({ code: 0, output: '' }),
       registry: 'https://registry.example.invalid',
@@ -381,7 +397,7 @@ describe('ExtensionManager', () => {
     // UTC 3-1 当天没过完,区间止于闰日 2-29
     vi.setSystemTime(new Date('2028-03-01T00:05:00Z'));
     onTestFinished(() => { vi.useRealTimers(); });
-    const set: ExtensionSet = { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} };
+    const set: ExtensionSet = { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} };
     // 每个包按时间倒序各段的下载量,没列出的段是 0;c-mod 统计里查不到
     const windows: Record<string, number[]> = { 'a-mod': [10, 5], '@s/b-mod': [4] };
     const asked: Record<string, number> = {};
@@ -425,7 +441,7 @@ describe('ExtensionManager', () => {
   it('search:下载统计迟迟不回,列表照样出,下载量缺席', async () => {
     vi.useFakeTimers();
     try {
-      const set: ExtensionSet = { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} };
+      const set: ExtensionSet = { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} };
       const mgr = new ExtensionManager(root, set, {
         run: async () => ({ code: 0, output: '' }),
         registry: 'https://registry.example.invalid',
@@ -493,11 +509,11 @@ describe('ExtensionManager', () => {
 
   it('check:只读 manifest;类别不符、声明不合格与目录缺失各自拒绝,pnpm 只读一次 registry 配置', async () => {
     const { mgr, runs } = manager();
-    expect(await mgr.check({ name: 'remote-world', version: '1.2.0' }, 'world')).toEqual({ name: 'remote-world', version: '1.2.0', kind: 'world' });
+    expect(await mgr.check({ name: 'remote-world', version: '1.2.0' }, 'world')).toEqual({ name: 'remote-world', version: '1.2.0', kind: 'world', linked: false });
     await expect(mgr.check({ name: 'remote-world' }, 'provider')).rejects.toThrow('world');
     const local = join(root, 'local-world'); mkdirSync(local);
     writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'local-world', version: '0.1.0', type: 'module', cortico: { kind: 'world', api: EXTENSION_API_VERSIONS.world } }));
-    expect(await mgr.check({ path: local })).toEqual({ name: 'local-world', version: '0.1.0', kind: 'world' });
+    expect(await mgr.check({ path: local })).toEqual({ name: 'local-world', version: '0.1.0', kind: 'world', linked: false });
     writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'local-world', version: '0.1.0' }));
     await expect(mgr.check({ path: local })).rejects.toThrow('cortico');
     await expect(mgr.check({ path: join(root, 'missing') })).rejects.toThrow('Directory does not exist');
@@ -507,7 +523,7 @@ describe('ExtensionManager', () => {
   it('registry 取 pnpm 配置的那个:搜索与详情都用它,pnpm 只问一次', async () => {
     const runs: string[][] = [];
     const urls: string[] = [];
-    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} }, {
+    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} }, {
       run: async (args) => { runs.push(args); return { code: 0, output: 'WARN some notice\nhttps://mirror.example.invalid/npm/\n' }; },
       fetchJson: async (url) => {
         urls.push(url);
@@ -530,7 +546,7 @@ describe('ExtensionManager', () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(npmrc, '@acme:registry=https://scoped.example.invalid/\r\nregistry=https://old.example.invalid/\r\nstrict-ssl=false\r\n');
     const hosts: string[] = [];
-    const mgr = new ExtensionManager(root, { dir, records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} }, {
+    const mgr = new ExtensionManager(root, { dir, records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} }, {
       // 与 pnpm 一样读 cwd 的 .npmrc,没有 registry 行时是官方源
       run: async (_args, cwd) => {
         const file = join(cwd, '.npmrc');
@@ -552,7 +568,7 @@ describe('ExtensionManager', () => {
 
   it('search:registry 不认 keywords: 写法(空列表)时按关键字文本搜,只留带关键字的包', async () => {
     const queries: string[] = [];
-    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} }, {
+    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} }, {
       registry: 'https://mirror.example.invalid',
       fetchJson: async (url) => {
         if (!url.includes('/-/v1/search')) return {};
@@ -571,7 +587,7 @@ describe('ExtensionManager', () => {
 
   it('pnpm 读不出 registry 时查询报 pnpm 的错误,下次再问', async () => {
     let calls = 0;
-    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} }, {
+    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} }, {
       run: async () => (++calls === 1 ? { code: 1, output: 'ERR_PNPM_SOMETHING broken config' } : { code: 0, output: 'https://mirror.example.invalid/' }),
       fetchJson: async () => ({ objects: [] }),
     });
@@ -586,7 +602,7 @@ describe('ExtensionManager', () => {
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     const { port } = server.address() as AddressInfo;
     await new Promise((done) => server.close(done));
-    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} }, { registry: `http://127.0.0.1:${port}` });
+    const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} }, { registry: `http://127.0.0.1:${port}` });
     const { errors } = await mgr.updates();
     expect(errors).toHaveLength(1);
     expect(errors[0].error).toContain(`127.0.0.1:${port}: fetch failed`);
@@ -608,7 +624,7 @@ describe('ExtensionManager', () => {
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     const { port } = server.address() as AddressInfo;
     try {
-      const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], webUiAssets: [], worldOwners: {} }, { registry: `http://127.0.0.1:${port}` });
+      const mgr = new ExtensionManager(root, { dir: join(root, 'extensions'), records: [], worlds: [], providers: [], linked: new Map(), webUiAssets: [], worldOwners: {} }, { registry: `http://127.0.0.1:${port}` });
       const errors = new Map((await mgr.updates()).errors.map((e) => [e.name, e.error]));
       expect(errors.get('cut-mod')).toContain(`127.0.0.1:${port}: terminated`);
       expect(errors.get('cut-mod')).toContain('UND_ERR_SOCKET');
