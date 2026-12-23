@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: 'Escanéalo en la app de ese dispositivo, o ingresa la dirección y el código. Para abrir la WebUI allí, visita esta dirección en un navegador e ingresa el código.',
   pairCode: 'Código de vinculación',
   pairAddress: 'Dirección',
-  pairNoAddress: 'Esta computadora no está en una red local, así que otros dispositivos no pueden encontrarla.',
+  pairNoAddress: 'Esta computadora no tiene dirección en la red local. Si te conectas por un proxy inverso o Tailscale, ingresa esa dirección.',
   pairExpiresIn: (time: string) => `Vence en ${time}`,
   pairQr: 'Código QR de vinculación',
   pairEnded: 'El código de vinculación ya no es válido.',

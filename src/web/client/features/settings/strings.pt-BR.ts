@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: 'Escaneie no app desse dispositivo ou digite o endereço e o código. Para abrir a WebUI lá, acesse este endereço no navegador e digite o código.',
   pairCode: 'Código de pareamento',
   pairAddress: 'Endereço',
-  pairNoAddress: 'Este computador não está em uma rede local, então outros dispositivos não conseguem encontrá-lo.',
+  pairNoAddress: 'Este computador não tem endereço na rede local. Ao conectar por proxy reverso ou Tailscale, digite aquele endereço.',
   pairExpiresIn: (time: string) => `Expira em ${time}`,
   pairQr: 'QR code de pareamento',
   pairEnded: 'O código de pareamento não é mais válido.',

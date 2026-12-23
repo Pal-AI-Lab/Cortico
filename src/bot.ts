@@ -567,7 +567,9 @@ const BUILTIN_AUTHOR = 'phantivia';
  * 随框架提供的 World 与 provider 在扩展页的条目:装配里不来自扩展的 World 定义与预建实例,
  * 以及不来自扩展的 provider 模块。World 的状态取本进程的装配。
  */
-export function builtinExtensions(assembly: WorldAssembly, set: ExtensionSet, language: Language): ExtensionInfo[] {
+export function builtinExtensions(
+  assembly: WorldAssembly, set: ExtensionSet, language: Language, elsewhere: (worldId: string) => boolean = () => false,
+): ExtensionInfo[] {
   const pkg = JSON.parse(readTextFile(join(repoRoot(), 'package.json'))) as ExtensionPackageJson;
   const version = pkg.version ?? null;
   const common = {
@@ -576,7 +578,7 @@ export function builtinExtensions(assembly: WorldAssembly, set: ExtensionSet, la
   } as const;
   const external = new Set(set.worlds.map((world) => world.id));
   const candidates = [...assembly.definitions, ...assembly.slots.filter((slot) => !slot.definition)];
-  const worlds = candidates.filter((world) => !external.has(world.id)).flatMap((world): ExtensionInfo[] => {
+  const worlds = candidates.filter((world) => !external.has(world.id) && !elsewhere(world.id)).flatMap((world): ExtensionInfo[] => {
     const slot = assembly.slots.find((item) => item.id === world.id);
     const missing = assembly.missing.find((item) => item.id === world.id);
     const base = { ...common, name: `builtin:world:${world.id}`, kind: 'world' as const, worldId: world.id, label: assembly.labelIn(world.id, language) };
@@ -1023,7 +1025,7 @@ export function createBot<C extends CoreConfig>(
     },
   };
   const extensions = opts.extensions ? new ExtensionManager(loaded.repoRoot ?? loaded.rootDir, opts.extensions, {
-    builtins: (language) => builtinExtensions(assembly, opts.extensions!, language),
+    builtins: (language) => builtinExtensions(assembly, opts.extensions!, language, (id) => link.worldOf(id)?.remote ?? false),
     decorate: extensionRuntimeState(assembly, (id) => core.isWorldVisible(id),
       (id) => Object.values(loaded.config.providers).some((entry) => entry.kind === id)),
     removeWorld: async (id, remove) => {

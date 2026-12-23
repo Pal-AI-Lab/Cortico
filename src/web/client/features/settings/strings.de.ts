@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: 'In der App auf dem Gerät scannen oder Adresse und Code eingeben. Um dort die WebUI zu öffnen, die Adresse im Browser aufrufen und den Code eingeben.',
   pairCode: 'Kopplungscode',
   pairAddress: 'Adresse',
-  pairNoAddress: 'Dieser Computer ist in keinem lokalen Netzwerk, andere Geräte finden ihn nicht.',
+  pairNoAddress: 'Dieser Computer hat keine Adresse im lokalen Netzwerk. Bei Verbindungen über einen Reverse Proxy oder Tailscale dessen Adresse eingeben.',
   pairExpiresIn: (time: string) => `Läuft in ${time} ab`,
   pairQr: 'QR-Code zum Koppeln',
   pairEnded: 'Der Kopplungscode ist nicht mehr gültig.',

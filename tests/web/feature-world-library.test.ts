@@ -1265,9 +1265,7 @@ describe('World library and catalog', () => {
     const world = (id: string) => ({ id, label: id, status: 'active', visible: true });
     const rowOf = (root: Any, id: string) => $(`.world-blade[data-world="${id}"]`, root);
     const openMine = async (over: Any) => {
-      // The extension list calls a World without a package on this computer built in.
-      const builtin = { name: 'builtin:world:pocket', spec: 'builtin', version: '1.0.0', kind: 'world', webUiClient: false, loaded: true, worldId: 'pocket', label: 'pocket', state: 'loaded', builtin: true, enabled: true };
-      over.list ??= { dir: '', extensions: [builtin] };
+      over.list ??= { dir: '', extensions: [] };
       const page = await openWorlds(over, CAPS);
       page.ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
       return page;

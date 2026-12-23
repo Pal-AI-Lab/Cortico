@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: 'そのデバイスのアプリで読み取るか、アドレスとコードを入力してください。そちらで WebUI を開くには、ブラウザーでこのアドレスにアクセスしてコードを入力します。',
   pairCode: 'ペアリングコード',
   pairAddress: 'アドレス',
-  pairNoAddress: 'このコンピューターはローカルネットワークに接続していないため、ほかのデバイスから見つかりません。',
+  pairNoAddress: 'このコンピューターにはローカルネットワークのアドレスがありません。リバースプロキシや Tailscale 経由で接続するときは、そちらのアドレスを入力してください。',
   pairExpiresIn: (time: string) => `あと ${time} で無効`,
   pairQr: 'ペアリング用 QR コード',
   pairEnded: 'ペアリングコードは無効になりました。',

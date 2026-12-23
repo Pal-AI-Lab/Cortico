@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   pairHelp: 'Scannez ce code dans l’application de l’appareil, ou saisissez l’adresse et le code. Pour y ouvrir la WebUI, allez à cette adresse dans un navigateur et saisissez le code.',
   pairCode: 'Code d’appairage',
   pairAddress: 'Adresse',
-  pairNoAddress: 'Cet ordinateur n’est pas sur un réseau local : les autres appareils ne peuvent pas le trouver.',
+  pairNoAddress: 'Cet ordinateur n’a pas d’adresse sur le réseau local. Pour une connexion par proxy inverse ou Tailscale, saisissez cette adresse-là.',
   pairExpiresIn: (time: string) => `Expire dans ${time}`,
   pairQr: 'QR code d’appairage',
   pairEnded: 'Le code d’appairage n’est plus valable.',
