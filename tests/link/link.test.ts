@@ -400,7 +400,11 @@ it('本体自己退出时,World 停下途中写回的配置和推的事件都送
   await vi.waitFor(() => expect(again.seen.starts).toBe(1));
   expect(second.app.assembly.labelOf('phone')).toBe('新手机');
   expect(lifecycle).toEqual([]);
-  expect(instanceOf(second.app).webUi!('zh').lamps![0]!.hint).toContain('本机');
+  // 同机的本体连着时只有 World 自己的灯,断开了才说
+  const lamps = () => instanceOf(second.app).webUi!('zh').lamps!.map((lamp) => lamp.label);
+  await vi.waitFor(() => expect(lamps()).toEqual(['battery']));
+  await bodies.at(-1)!.stop();
+  await vi.waitFor(() => expect(instanceOf(second.app).webUi!('zh').lamps).toMatchObject([{ label: '连接', state: 'offline', hint: expect.stringContaining('本机') }]));
 }, 30_000);
 
 it('全新的部署,从没配对过:本机的本体直接连上来就挂好,没装上的不留半截记录', async () => {
