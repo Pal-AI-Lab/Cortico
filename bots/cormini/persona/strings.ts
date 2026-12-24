@@ -12,12 +12,12 @@ import { webUiText as webUiRu, panelText as panelRu, configText as configRu } fr
 /** persona.ts 给 WebUI 的文案。 */
 const webUiZh = {
   orientation: 'Persona的存在方式与元认知说明。',
-  constitution: 'Persona 的长期原则。重载系统前缀或开始新上下文后生效。',
+  constitution: 'Persona 的长期原则。重载前缀或开始新上下文后生效。',
   memoryNote: '记忆约定：bot 的档案怎么存、什么时候会自动浮现。',
   workspaceLabel: '工作区（bot 自己写的记忆文件）',
-  workspaceNote: '宪法之外的全部工作区文件不可恢复地删除；宪法与人格检查点不动',
-  workspaceStat: (n: number) => `${n} 个文件（宪法之外）`,
-  workspaceCleared: (n: number) => `已删除 ${n} 个工作区文件；宪法未动`,
+  workspaceNote: '人设之外的全部工作区文件不可恢复地删除；人设与人格检查点不动',
+  workspaceStat: (n: number) => `${n} 个文件（人设之外）`,
+  workspaceCleared: (n: number) => `已删除 ${n} 个工作区文件；人设未动`,
   firstTurnUser: '首轮·用户输入',
   firstTurnUserDesc: '合成首轮对话的 user 消息。与回复任一为空则整轮不注入。',
   firstTurnThinking: '首轮·思维链',
@@ -61,7 +61,7 @@ const configZh = {
 };
 export const configEn: typeof configZh = {
   title: 'Context and handoff',
-  description: 'The model window and the output limit per response are set on the Model connections page. When the context reaches the model\'s hard limit, Core forces a handoff.',
+  description: 'The model window and the output limit per response are set on the Model providers page. When the context reaches the model\'s hard limit, Core forces a handoff.',
   maxTokens: 'Context stage budget',
   maxTokensDesc: 'When the context exceeds stage budget × soft threshold ratio, a warning comes first; if it still exceeds it when the next batch ends, the handoff follows.',
   keepRatio: 'Handoff keep ratio',

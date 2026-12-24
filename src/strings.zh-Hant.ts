@@ -13,7 +13,7 @@ export const botText: Partial<typeof botEn> = {
       label: '主會話（目前對話上下文）',
       note: '清除對話上下文並重新開場，保留 Memory 和事件庫。正在處理批次時等該批結束後執行',
       stat: (records: number, ktok: number, size: string) => `${records} 條 / ~${ktok}k token / ${size}`,
-      cleared: '會話已清空重開（系統前綴+開場訊息）',
+      cleared: '會話已清空重開（前綴+開場訊息）',
     },
     runlog: {
       label: '執行日誌（本次執行）',
@@ -81,7 +81,7 @@ export const botText: Partial<typeof botEn> = {
   visibility: {
     shown: (label: string) => `${label} 對 agent 重新可見。事件投遞已恢復；前綴段與工具要等前綴重新載入才回來。`,
     hidden: (label: string) => `${label} 已對 agent 隱藏。新事件不再喚醒 agent（仍照常寫入資料庫）；前綴段與工具要等前綴重新載入才撤下。`,
-    prefixReloaded: (kept: number) => `系統前綴與工具表已重新載入，保留目前會話的 ${kept} 條既有訊息`,
+    prefixReloaded: (kept: number) => `前綴與工具表已重新載入，保留目前會話的 ${kept} 條既有訊息`,
   },
   shutdown: {
     pause: '暫停事件投遞',

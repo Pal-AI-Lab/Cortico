@@ -23,7 +23,7 @@ const botZh = {
       label: '主会话（当前对话上下文）',
       note: '清除对话上下文并重新开场，保留 Memory 和事件库。正在处理批次时等该批结束后执行',
       stat: (records: number, ktok: number, size: string) => `${records} 条 / ~${ktok}k token / ${size}`,
-      cleared: '会话已清空重开（系统前缀+开场消息）',
+      cleared: '会话已清空重开（前缀+开场消息）',
     },
     runlog: {
       label: '运行日志（本次运行）',
@@ -91,7 +91,7 @@ const botZh = {
   visibility: {
     shown: (label: string) => `${label} 对 agent 重新可见。事件投递已恢复；前缀段与工具要等前缀重载才回来。`,
     hidden: (label: string) => `${label} 已对 agent 隐藏。新事件不再唤醒 agent（仍照常落库）；前缀段与工具要等前缀重载才撤下。`,
-    prefixReloaded: (kept: number) => `系统前缀与工具表已重载，保留当前会话的 ${kept} 条既有消息`,
+    prefixReloaded: (kept: number) => `前缀与工具表已重载，保留当前会话的 ${kept} 条既有消息`,
   },
   shutdown: {
     pause: '暂停事件投递',
