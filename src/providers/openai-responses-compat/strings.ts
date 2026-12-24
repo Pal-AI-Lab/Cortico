@@ -51,7 +51,7 @@ export const en: typeof zh = {
   reasoningReplayValue: 'Reasoning replay must be encrypted or plaintext',
   syntheticReasoningText: 'Filled-in text',
   syntheticReasoningTextDescription: (fallback: string) => `The model reads this text. Empty uses the default "${fallback}".`,
-  syntheticReasoningTextValue: 'Synthetic reasoning text cannot be empty or blank: the endpoint rejects the whole request',
+  syntheticReasoningTextValue: 'The filled-in text cannot be only spaces: the endpoint rejects the whole request',
   sendSyntheticReasoning: 'Fill in missing reasoning',
   sendSyntheticReasoningDescription: 'Some tool calls are not made by the model and have no reasoning before them. When on, a short text is added there; some services reject the request without it (400).',
   reasoningPanel: 'Reasoning',

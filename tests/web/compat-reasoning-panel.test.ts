@@ -15,8 +15,10 @@ const { reasoningPanel } = await import(PANEL) as Any;
 
 const REPLAY = '思维链回传方式', SEND = '补填思维链', TEXT = '补填的内容';
 
-/** The panel over the module's real `state`; `detect` stands in for the probe and may write the entry. */
-async function mount(options: Record<string, unknown>, detect: (entry: Any) => Any = () => ({})) {
+const DETECTED = { verdict: 'plaintext', bare: { ok: false, status: 400, error: 'x' }, withReasoning: { ok: true, status: 200, reasoning: 'none' } };
+
+/** The panel over the module's real `state`; `detect` stands in for the probe. */
+async function mount(options: Record<string, unknown>, detect: () => Any = () => ({})) {
   const entry: Any = { kind: 'openai-responses-compat', baseUrl: 'https://api.test', options: { ...options }, spec: { model: 'm', thinking: true } };
   const server = compatWebUi({ language: 'zh', entries: () => [{ name: 'cloud', entry }], instance: () => { throw new Error('unused'); }, save: () => {} });
   const controller = new doc.defaultView.AbortController();
@@ -25,7 +27,7 @@ async function mount(options: Record<string, unknown>, detect: (entry: Any) => A
   const ui = createWebUi({ memo: { get: (_: string, fallback: unknown) => fallback, set: () => {} }, signal: controller.signal, overlayHost: doc.body, doc });
   await reasoningPanel.mount({
     ui, root, language: 'zh', signal: controller.signal, scope: { instance: 'cloud' },
-    invoke: async (method: string, args: unknown[]) => (method === 'detect' ? detect(entry) : server.invoke!('reasoning', method, args)),
+    invoke: async (method: string, args: unknown[]) => (method === 'detect' ? detect() : server.invoke!('reasoning', method, args)),
     setConfig: async (_: string, values: Record<string, unknown>) => { for (const [path, value] of Object.entries(values)) entry.options[path.split('.').at(-1)!] = value; return ''; },
     notice: (anchor: Any, text: string, tone: string) => notices.push({ anchor: anchor.textContent, text, tone }),
   });
@@ -53,11 +55,29 @@ it('加密只显示回传方式;明文多出补填;关掉补填就没有内容�
 });
 
 it('探测测出结果:换上测出的方式,成功弹在按钮旁', async () => {
-  const p = await mount({}, (entry) => { entry.options.reasoningReplay = 'plaintext'; return { verdict: 'plaintext', bare: { ok: false, status: 400, error: 'x' }, withReasoning: { ok: true, status: 200, reasoning: 'none' } }; });
+  const p = await mount({}, () => DETECTED);
   await p.test();
+  expect(p.entry.options).toEqual({ reasoningReplay: 'plaintext' });
   expect(p.control(REPLAY).value).toBe('plaintext');
   expect(p.shown()).toEqual([REPLAY, SEND, TEXT]);
   expect(p.notices).toEqual([{ anchor: '测一下', text: '已设为「明文」，保存后生效', tone: 'ok' }]);
+});
+
+it('探测时改了别的设置:结果照样写进去,改动保留,期间按钮不能再按', async () => {
+  let finish!: (result: Any) => void;
+  const p = await mount({}, () => new Promise((done) => { finish = done; }));
+  const button = p.root.querySelector('button');
+  button.click();
+  expect(button.disabled).toBe(true);
+  p.set(REPLAY, 'plaintext');
+  p.set(SEND, 'false');
+  p.set(REPLAY, 'encrypted');
+  finish(DETECTED);
+  await new Promise((done) => setTimeout(done));
+  expect(p.entry.options).toEqual({ reasoningReplay: 'plaintext', sendSyntheticReasoning: false });
+  expect(p.control(REPLAY).value).toBe('plaintext');
+  expect(p.root.querySelector('button')).toBe(button);
+  expect(button.disabled).toBe(false);
 });
 
 it('探测判不出或失败:原因弹在按钮旁,设置不动,按钮可以再按', async () => {

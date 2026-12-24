@@ -14,7 +14,7 @@ export const text: Partial<typeof en> = {
   reasoningReplayValue: '思考の返送形式は encrypted または plaintext である必要があります',
   syntheticReasoningText: '補うテキスト',
   syntheticReasoningTextDescription: (fallback: string) => `モデルはこのテキストを読みます。空欄の場合は既定の「${fallback}」を使います。`,
-  syntheticReasoningTextValue: '合成推論テキストは空文字列や空白だけにはできません：エンドポイントがリクエスト全体を拒否します',
+  syntheticReasoningTextValue: '補うテキストを空白だけにはできません：エンドポイントがリクエスト全体を拒否します',
   sendSyntheticReasoning: '欠けた思考を補う',
   sendSyntheticReasoningDescription: 'モデル自身が行っていないツール呼び出しには、前に思考がありません。オンにすると短いテキストを補います。これがないとリクエストを拒否するサービスがあります（400）。',
   reasoningPanel: '思考',

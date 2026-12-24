@@ -1,5 +1,5 @@
 /**
- * 端点页的思维链段落:探测判定表,以及探测按结果写回条目。上游用假客户端按回放形态给定结果。
+ * 端点页的思维链段落:探测判定表,以及探测报告的结果,条目由面板写。上游用假客户端按回放形态给定结果。
  */
 import { describe, expect, it } from 'vitest';
 import { compatWebUi, replayVerdict, type DetectResult, type ProbeOutcome, type ReasoningPanelState } from '../../../../src/providers/openai-responses-compat/webui/server.ts';
@@ -70,12 +70,12 @@ describe('replayVerdict', () => {
 });
 
 describe('探测', () => {
-  it('裸合成调用被拒、带明文过:写回 plaintext,其余选项保留;两条请求都是诊断请求,尾部是合成调用的回执', async () => {
+  it('裸合成调用被拒、带明文过:报 plaintext,条目不动;两条请求都是诊断请求,尾部是合成调用的回执', async () => {
     const { result, seen, saved } = await detect(thinking, { encrypted: 400, plaintext: 'plaintext' });
     expect(result.verdict).toBe('plaintext');
     expect(result.bare).toEqual({ ok: false, status: 400, error: '{"error":"400"}' });
     expect(result.withReasoning).toEqual({ ok: true, status: 200, reasoning: 'plaintext' });
-    expect(saved.options).toEqual({ endpointPath: '/v1/responses', reasoningReplay: 'plaintext' });
+    expect(saved).toBe(thinking);
     expect(seen.map((call) => call.replay)).toEqual(['encrypted', 'plaintext']);
     for (const { request, options } of seen) {
       expect(options.diagnostic).toBe(true);
@@ -87,10 +87,9 @@ describe('探测', () => {
       expect(input[1].name).toBe('probe_event_frame');
     }
   });
-  it('两条都过、上游返回签名块:写回 encrypted', async () => {
-    const { result, saved } = await detect(thinking, { encrypted: 'encrypted', plaintext: 'encrypted' });
+  it('两条都过、上游返回签名块:报 encrypted', async () => {
+    const { result } = await detect(thinking, { encrypted: 'encrypted', plaintext: 'encrypted' });
     expect(result.verdict).toBe('encrypted');
-    expect(saved.options?.reasoningReplay).toBe('encrypted');
   });
   it('裸调用因鉴权失败:不发第二条,条目不动', async () => {
     const { result, seen, saved } = await detect(thinking, { encrypted: 401, plaintext: 'plaintext' });
@@ -98,7 +97,7 @@ describe('探测', () => {
     expect(seen).toHaveLength(1);
     expect(saved.options).toEqual({ endpointPath: '/v1/responses' });
   });
-  it('没选模型或关着思维链:不发请求', async () => {
+  it('没选模型或没有开启推理:不发请求', async () => {
     await expect(detect({ ...thinking, spec: undefined }, { encrypted: 'none', plaintext: 'none' })).rejects.toThrow('先选模型');
     const off = await detect({ ...thinking, spec: { model: 'm', thinking: false } }, { encrypted: 'none', plaintext: 'none' }).catch((error: Error) => error);
     expect(String(off)).toContain('没有开启推理');
@@ -106,7 +105,6 @@ describe('探测', () => {
   it('state 给出协议配置组与当前值', async () => {
     const h = host({ ...thinking, options: { reasoningReplay: 'plaintext' } }, upstream({ encrypted: 'none', plaintext: 'none' }).control);
     const state = await compatWebUi(h.host).invoke!('reasoning', 'state', [{ name: 'cloud' }]) as ReasoningPanelState;
-    expect(state.name).toBe('cloud');
     const [{ group, values }] = state.config;
     expect(group.schema.properties['providers.cloud.options.reasoningReplay'].enum).toEqual(['encrypted', 'plaintext']);
     expect(values['providers.cloud.options.reasoningReplay']).toBe('plaintext');

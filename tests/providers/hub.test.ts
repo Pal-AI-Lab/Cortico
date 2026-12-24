@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { LLMProviderEntry } from '../../src/core/types.ts';
 import { makeCfg, makeTmpDir } from '../core/helpers.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import { ProviderRegistry, providerModule, providerModules, registerProviderModules, removeProviderModule } from '../../src/providers/registry.ts';
@@ -44,7 +47,7 @@ it('withdraws a provider before package removal, rejects stale editors, and rest
     expect(source.contribute('en')).toBeNull();
     expect(() => hub.save(null, { name: 'Late', entry: input }, 'en')).toThrow();
     expect(() => settings.save('Late', input, 'en')).toThrow();
-    expect(() => registry.preview('Late', input)).toThrow();
+    expect(() => registry.previewRegistry('Late', input).resolve('Late')).toThrow();
     await expect(page.invoke!('reasoning', 'state', [{ name: 'Late' }])).rejects.toThrow('Unknown provider module');
     expect(existsSync(join(root, 'Late'))).toBe(false);
     release(); await rejected;
@@ -156,6 +159,23 @@ it('copies saved credentials only on final creation, without exposing them in de
   expect(existsSync(join(root, 'Copy'))).toBe(false);
   hub.save(null, { name: 'Copy', entry: source.entry, copyFrom: { name: source.name, revision: source.revision } }, 'en');
   expect(readFileSync(join(root, 'Copy', '.env'), 'utf8')).toContain('test-secret');
+});
+
+it('a module panel tests with the typed key, saved or not, and leaves the stored one alone', async () => {
+  const { hub, root } = fixture();
+  const keys: Array<string | undefined> = [];
+  const server = createServer((req, res) => { keys.push(req.headers.authorization); res.writeHead(401).end('{}'); });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  try {
+    const draft: LLMProviderEntry = { kind: 'openai-responses-compat', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, spec: { model: 'm', thinking: true } };
+    const detect = (entry: LLMProviderEntry, secretValue?: string) => hub.preview('Connection', entry, 'reasoning', 'detect', [{ name: 'Connection' }], 'en', secretValue);
+    expect((await detect(draft, 'typed-key')).entry).toEqual(draft);
+    const saved = hub.save(null, { name: 'Connection', entry: draft, secretValue: 'stored-key' }, 'en');
+    await detect(saved.entry);
+    await detect(saved.entry, 'typed-key');
+    expect(keys).toEqual(['Bearer typed-key', 'Bearer stored-key', 'Bearer typed-key']);
+    expect(readFileSync(join(root, 'Connection', '.env'), 'utf8')).toContain('stored-key');
+  } finally { server.close(); }
 });
 
 it('an endpoint without a key variable keeps its .env out of a copy', () => {

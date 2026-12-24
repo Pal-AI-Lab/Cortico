@@ -14,7 +14,7 @@ export const text: Partial<typeof en> = {
   reasoningReplayValue: '추론 회신 형식은 encrypted 또는 plaintext여야 합니다',
   syntheticReasoningText: '채워 넣을 내용',
   syntheticReasoningTextDescription: (fallback: string) => `모델이 이 텍스트를 읽습니다. 비워 두면 기본값 "${fallback}"을(를) 씁니다.`,
-  syntheticReasoningTextValue: '합성 추론 텍스트는 빈 문자열이나 공백뿐일 수 없습니다: 엔드포인트가 요청 전체를 거부합니다',
+  syntheticReasoningTextValue: '채워 넣을 내용은 공백만으로 둘 수 없습니다: 엔드포인트가 요청 전체를 거부합니다',
   sendSyntheticReasoning: '빠진 추론 채우기',
   sendSyntheticReasoningDescription: '모델이 직접 하지 않은 도구 호출 앞에는 추론이 없습니다. 켜면 짧은 텍스트를 채웁니다. 이것이 없으면 요청을 거부하는 서비스도 있습니다(400).',
   reasoningPanel: '추론',

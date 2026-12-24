@@ -106,7 +106,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
   const prefix = `providers.${identity}.`;
-  /** The probe and the model list run on what the form holds, key included, before anything is saved. */
+  /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
   const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
   const disposePanels = () => { for (const handle of panelHandles.splice(0)) handle.dispose(); };
   /** Marks a control by its message; the popover opens when the person leaves the control. */
@@ -423,7 +423,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         notice: problem,
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
-          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, entry: editing.entry, panel: context.panelId, method, args }, opts);
+          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, ...draftBody(), panel: context.panelId, method, args }, opts);
           if (before === JSON.stringify(editing.entry) && JSON.stringify(reply.entry) !== before) {
             if (reply.entry.spec) Object.assign(spec, reply.entry.spec);
             editing.entry = { ...reply.entry, spec }; syncSpec?.(); change();

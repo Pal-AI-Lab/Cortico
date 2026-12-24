@@ -14,7 +14,7 @@ export const text: Partial<typeof en> = {
   reasoningReplayValue: 'Передача рассуждений должна быть encrypted или plaintext',
   syntheticReasoningText: 'Добавляемый текст',
   syntheticReasoningTextDescription: (fallback: string) => `Модель читает этот текст. Если пусто, используется «${fallback}».`,
-  syntheticReasoningTextValue: 'Синтетический текст рассуждения не может быть пустым или состоять из пробелов: эндпоинт отклоняет весь запрос',
+  syntheticReasoningTextValue: 'Добавляемый текст не может состоять из одних пробелов: эндпоинт отклоняет весь запрос',
   sendSyntheticReasoning: 'Дополнять недостающие рассуждения',
   sendSyntheticReasoningDescription: 'Некоторые вызовы инструментов делает не модель, и перед ними нет рассуждений. Если включено, туда добавляется короткий текст; без него некоторые сервисы отклоняют запрос (400).',
   reasoningPanel: 'Рассуждение',

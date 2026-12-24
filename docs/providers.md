@@ -114,7 +114,7 @@ session 记录不改，调用和回执仍按 `call_id` 配对。function_call �
 响应停在调用中途留下的半截),出线时换成只带 `_cortico_replay` 字段的对象(值为 `arguments_folded` 或
 `invalid_historical_arguments`),Chat Completions 出线也一样;端点按对象读历史参数时，一条解析不了就拒收整条请求。
 session 记录不改，调用执行没有仍由回执说明。模块的 `detect`
-探测发两条诊断请求(合成调用不带 / 带明文推理),按上游接受哪种写回 `reasoningReplay`。
+探测发两条诊断请求(合成调用不带 / 带明文推理),按上游接受哪种把 `reasoningReplay` 填进正在编辑的端点,保存后生效。
 `options.endpointPath`、
 `options.extraHeaders`、`options.extraBody` 分别改路径、加头、并进请求体(`extraBody` 最后
 合并,能覆盖 `service_tier` 之类)。模型列表走 `GET <baseUrl>/models`;行里有 `name`、`context_length`、

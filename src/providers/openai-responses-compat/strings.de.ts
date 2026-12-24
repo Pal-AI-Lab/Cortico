@@ -14,7 +14,7 @@ export const text: Partial<typeof en> = {
   reasoningReplayValue: 'Die Denkprozess-Rückgabe muss encrypted oder plaintext sein',
   syntheticReasoningText: 'Ergänzter Text',
   syntheticReasoningTextDescription: (fallback: string) => `Das Modell liest diesen Text. Leer gilt der Standard „${fallback}“.`,
-  syntheticReasoningTextValue: 'Der synthetische Denktext darf nicht leer sein oder nur aus Leerzeichen bestehen: Der Endpunkt lehnt die ganze Anfrage ab',
+  syntheticReasoningTextValue: 'Der ergänzte Text darf nicht nur aus Leerzeichen bestehen: Der Endpunkt lehnt die ganze Anfrage ab',
   sendSyntheticReasoning: 'Fehlenden Denkprozess ergänzen',
   sendSyntheticReasoningDescription: 'Manche Tool-Aufrufe stammen nicht vom Modell und haben keinen Denkprozess davor. Eingeschaltet wird dort ein kurzer Text ergänzt; ohne ihn lehnen manche Dienste die Anfrage ab (400).',
   reasoningPanel: 'Denkprozess',

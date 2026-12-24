@@ -14,7 +14,7 @@ export const text: Partial<typeof en> = {
   reasoningReplayValue: 'Il reinvio del ragionamento deve essere encrypted o plaintext',
   syntheticReasoningText: 'Testo aggiunto',
   syntheticReasoningTextDescription: (fallback: string) => `Il modello legge questo testo. Vuoto usa il predefinito «${fallback}».`,
-  syntheticReasoningTextValue: "Il testo di ragionamento sintetico non può essere vuoto o di soli spazi: l'endpoint rifiuta l'intera richiesta",
+  syntheticReasoningTextValue: "Il testo aggiunto non può contenere solo spazi: l'endpoint rifiuta l'intera richiesta",
   sendSyntheticReasoning: 'Completa il ragionamento mancante',
   sendSyntheticReasoningDescription: 'Alcune chiamate a strumenti non partono dal modello e non hanno un ragionamento prima. Se attivo, lì viene aggiunto un breve testo; senza, alcuni servizi rifiutano la richiesta (400).',
   reasoningPanel: 'Ragionamento',
