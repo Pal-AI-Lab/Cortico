@@ -101,7 +101,7 @@ describe('探测', () => {
   it('没选模型或关着思维链:不发请求', async () => {
     await expect(detect({ ...thinking, spec: undefined }, { encrypted: 'none', plaintext: 'none' })).rejects.toThrow('先选模型');
     const off = await detect({ ...thinking, spec: { model: 'm', thinking: false } }, { encrypted: 'none', plaintext: 'none' }).catch((error: Error) => error);
-    expect(String(off)).toContain('关着思维链');
+    expect(String(off)).toContain('没有开启推理');
   });
   it('state 给出协议配置组与当前值', async () => {
     const h = host({ ...thinking, options: { reasoningReplay: 'plaintext' } }, upstream({ encrypted: 'none', plaintext: 'none' }).control);

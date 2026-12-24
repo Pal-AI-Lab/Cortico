@@ -420,6 +420,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           change(); return S.unsaved;
         },
         saveConnection: () => save(saveButton ?? host),
+        notice: problem,
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
           const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, entry: editing.entry, panel: context.panelId, method, args }, opts);

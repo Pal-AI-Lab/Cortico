@@ -50,8 +50,7 @@ provider 模块不预设任何模型名;端点
 编辑页的段落顺序由模块声明:模块在 `webUi()` 的 `panels` 里把编辑页自带的
 四块(`connection-endpoint` 地址与密钥、`connection-model` 模型与生成、`connection-pricing` 计价、
 `connection-protocol` 协议,默认文案由 `connectionBlocks` 给)与自己的面板排成一列,标题与说明可改;
-一块都不声明的模块得到默认顺序,自家面板排在模型与计价之间。`openai-responses-compat` 是
-连接→模型→思维链→计价→协议,`llamacpp` 是服务地址→运行时→llama-server 的模型→模型与生成→计价→协议。
+一块都不声明的模块得到默认顺序,自家面板排在模型与计价之间。`llamacpp` 是服务地址→运行时→llama-server 的模型→模型与生成→计价→协议。
 每个段落可折叠,面板声明的 `defaultOpen` 是初始状态,省略时展开;操作员折叠或展开后,浏览器按段落 id
 记住,所有端点共用。`connectionBlocks` 里计价与协议默认收起。
 
@@ -64,6 +63,8 @@ provider 模块不预设任何模型名;端点
 没放进 layout 的框架字段不显示,也不是保存的必需项:没有地址的端点保存时取模块的 `defaultBaseUrl`。
 没选模型的端点可以保存,状态是待配置;有部署正在使用的端点必须有模型。
 `/api/provider-modules` 把 layout 随模块列出,认不出的条目去掉。WebUI 的编辑页按 layout 画。
+
+`openai-responses-compat` 用它:连接→模型→思维链→计价→高级设置,思维链一组只有自家面板,生成参数、端点路径与附加请求字段在高级设置里。
 
 没写 layout 的模块按 `panels` 里的编辑页块解释,每块代表一组字段(`BLOCK_FIELDS`,同在 `webui-protocol.ts`):
 

@@ -310,7 +310,7 @@ it('module list carries the editor sections of each module in its declared order
     const declared = settings.sources().find(source => source.id === `llm:${module.id}`)!.contribute('en')!.panels!;
     expect(module.sections.map(section => section.defaultOpen)).toEqual(declared.map(panel => panel.defaultOpen));
   }
-  expect(hub.moduleList('en').every(module => module.layout === undefined)).toBe(true);
+  expect(hub.moduleList('en').filter(module => module.layout).map(module => module.id)).toEqual(['openai-responses-compat']);
 });
 it('module list carries a module layout in its own order, leaving out entries it cannot place', () => {
   const layout = [
