@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Erste Runde · Nutzereingabe',
   firstTurnUserDesc: 'Die user-Nachricht der synthetischen ersten Runde. Ist sie oder die Antwort leer, wird die ganze Runde nicht eingefügt.',
   firstTurnThinking: 'Erste Runde · Denkprozess',
-  firstTurnThinkingDesc: 'Der Denkprozess (reasoning_content) der synthetischen ersten assistant-Runde; leer = die Runde enthält keinen. Der Dialekt openai-responses-compat gibt keinen Denkprozess zurück, daher wird dieser Teil an solche Endpunkte nie gesendet.',
+  firstTurnThinkingDesc: 'Die Überlegung vor der Antwort des Assistenten in der synthetischen ersten Runde; leer lassen, um keine einzufügen. Modellanbieter mit dem Protokoll openai-responses-compat erhalten sie nicht.',
   firstTurnReply: 'Erste Runde · Antwort',
   firstTurnReplyDesc: 'Der Antworttext des assistant in der synthetischen ersten Runde.',
 };

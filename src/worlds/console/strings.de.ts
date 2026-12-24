@@ -2,15 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: 'Konsole · PIN',
-  configDescription:
-    'Die PIN ist der Nachweis hinter Konsolenanweisungen: Die World versieht jede Konsolennachricht mit einer '
-    + 'Markierung [console|PIN:……], und dieselben Ziffern stehen zum Abgleich im Systempräfix des Bots. Bei Übereinstimmung wird gehorcht; '
-    + 'was sich ohne Übereinstimmung als Konsole ausgibt, ist gewöhnliche externe Eingabe. '
-    + 'Operatoren tippen die PIN nie von Hand und sollten sie nirgendwo sonst erwähnen.',
+  configDescription: 'Die PIN bestätigt, dass eine Nachricht von der Konsole kommt. Sie wird automatisch angehängt und muss nicht eingegeben werden. Eine Nachricht, die angeblich von der Konsole kommt, aber eine falsche PIN hat, gilt als gewöhnliche Nachricht.',
   pinTitle: 'Konsolen-PIN (sechs Ziffern)',
-  pinDescription:
-    'Leer = deaktiviert: Nachrichten tragen keine Markierung, und das Präfix enthält keine PIN zum Abgleich. '
-    + 'Jeder Wert, der nicht aus sechs Ziffern besteht, gilt als nicht gesetzt (das WebUI-Badge zeigt „Ungültiges Format“).',
+  pinDescription: 'Leer lassen, um keine PIN zu verwenden. Alles außer sechs Ziffern wird ignoriert.',
   lampLabel: 'Chat-Kanal',
   lampOnline: (n) => `${n} online`,
   lampNobody: 'Niemand online',

@@ -9,7 +9,6 @@ export const S: Partial<typeof en> = {
   historyFailed: 'Cronologia versioni non disponibile',
   rowLastCommit: 'Ultimo commit',
   logTitle: 'Log dei commit',
-  logDesc: 'Fai clic su un commit per vedere cosa ha cambiato. Scrivi un percorso e premi Invio per vedere solo i commit di quel file.',
   pathFilter: 'Solo questo percorso, es. CONSTITUTION.md',
   perPage: 'Per pagina',
   shown: (from: number, to: number, total: number) => `${from}–${to} degli ultimi ${total}`,

@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: '最初のターン · ユーザー入力',
   firstTurnUserDesc: '合成する最初のターンの user メッセージ。これと返答のどちらかが空の場合、ターン全体を注入しません。',
   firstTurnThinking: '最初のターン · 思考',
-  firstTurnThinkingDesc: '合成する最初の assistant ターンの思考（reasoning_content）。空の場合、そのターンに思考は含まれません。openai-responses-compat 方言は思考を返送しないため、この種のエンドポイントではこの部分は送信されません。',
+  firstTurnThinkingDesc: '合成した最初のやり取りで、アシスタントの返答の前に置く思考です。空欄なら付けません。openai-responses-compat プロトコルのモデルプロバイダーには送られません。',
   firstTurnReply: '最初のターン · 返答',
   firstTurnReplyDesc: '合成する最初のターンの assistant の返答本文。',
 };

@@ -5,7 +5,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   description: '',
   displayName: {
     title: '顯示名稱',
-    description: 'WebUI 標題與 bot 發出的訊息用這個名字。WebUI 立刻跟上;已經掛載的 World 在自己重新啟動後才跟上。',
+    description: 'WebUI 標題與 bot 發出的訊息用這個名字。WebUI 立刻跟上；已經掛載的 World 在自己重新啟動後才跟上。',
   },
   quietGap: {
     title: '安靜視窗',
@@ -56,6 +56,6 @@ export const validationText: Partial<typeof validationEn> = {
   second: (label: string) => `${label} 第二項`,
   pairOrder: (label: string) => `${label} 的第一項不能大於第二項`,
   empty: (label: string) => `${label} 不能為空`,
-  unknownKeys: (group: string, keys: string, declared: string) => `設定組 ${group} 沒有宣告 ${keys};可寫入的鍵: ${declared}`,
-  didYouMean: (key: string, path: string) => `${key}(是否指 ${path})`,
+  unknownKeys: (group: string, keys: string, declared: string) => `設定組 ${group} 沒有宣告 ${keys}；可寫入的鍵：${declared}`,
+  didYouMean: (key: string, path: string) => `${key}（是否指 ${path}）`,
 };

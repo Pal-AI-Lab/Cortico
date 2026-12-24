@@ -158,7 +158,7 @@ describe('工作区:保存的冲突检测', () => {
   it('超过 1MB / 含 NUL 的正文拒绝保存', async () => {
     await expect(
       call('workspace', 'write', ['note/big.md', 'x'.repeat(1024 * 1024 + 1), null]),
-    ).rejects.toThrow('文件超过1MB');
+    ).rejects.toThrow('文件超过 1 MB');
     await expect(
       call('workspace', 'write', ['note/nul.md', 'a\0b', null]),
     ).rejects.toThrow('NUL');
@@ -184,7 +184,7 @@ describe.skipIf(!gitAvailable)('工作区:写路径带提交', () => {
     );
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.result).toMatch(/已保存并提交\(/);
+    expect(out.result).toMatch(/已保存并提交（/);
     const last = git.log({ limit: 1 })[0];
     expect(last.author).toBe('operator');
     expect(last.message).toBe('WebUI 编辑 note/a.md');

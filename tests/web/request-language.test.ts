@@ -86,7 +86,7 @@ describe('每个请求自带界面语言', () => {
   it('HTTP 头选语言;没带头 = 部署默认', async () => {
     const zh = await postJson<{ result: string }>('/api/run/pause');
     const en = await postJson<{ result: string }>('/api/run/pause', 'en');
-    expect(zh.result).toBe('已暂停:事件照常落库排队,不投递唤醒');
+    expect(zh.result).toBe('已暂停：事件照常落库排队，不投递唤醒');
     expect(en.result).toBe('Paused: events are still stored and queued, no wake is delivered');
   });
 

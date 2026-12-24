@@ -433,7 +433,7 @@ describe("bot.shutdown():执行顺序与步骤结果", () => {
       expect(log).toContain('打开平台后台人工确认并下播');
       // 关机总结须纳入外部步骤的未确认状态。
       expect(log).not.toContain('本地关机完成:各步全部走完');
-      expect(log).toContain('本地关机完成,但外部状态未确认结束');
+      expect(log).toContain('本地关机完成，但外部状态未确认结束');
     } finally {
       cleanup();
     }
