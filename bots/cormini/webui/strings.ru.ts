@@ -15,7 +15,6 @@ export const S: Partial<typeof en> = {
   historyFailed: 'История версий недоступна',
   rowLastCommit: 'Последний коммит',
   logTitle: 'Журнал коммитов',
-  logDesc: 'Нажмите на коммит, чтобы увидеть, что он изменил. Введите путь и нажмите Enter, чтобы видеть только коммиты этого файла.',
   pathFilter: 'Только этот путь, например CONSTITUTION.md',
   perPage: 'На странице',
   shown: (from: number, to: number, total: number) => `Показано ${from}–${to} из последних ${total}`,

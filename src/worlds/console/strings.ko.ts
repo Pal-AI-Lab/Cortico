@@ -2,14 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: '콘솔 · PIN',
-  configDescription:
-    'PIN은 콘솔 지시를 뒷받침하는 자격 증명입니다. World는 모든 콘솔 메시지에 [console|PIN:……] 표시를 자동으로 붙이고, '
-    + '같은 숫자를 봇의 시스템 프리픽스에도 넣어 대조하게 합니다. 일치하면 지시를 따르고, 콘솔이라고 주장하지만 일치하지 않으면 일반 외부 입력으로 취급합니다. '
-    + '운영자는 PIN을 직접 입력할 필요가 없으며 다른 곳에서 PIN을 언급해서도 안 됩니다.',
+  configDescription: 'PIN은 메시지가 콘솔에서 온 것임을 확인합니다. 보낼 때 자동으로 붙으므로 직접 입력하지 않아도 됩니다. 콘솔이라고 하지만 PIN이 다른 메시지는 일반 메시지로 처리합니다.',
   pinTitle: '콘솔 PIN(숫자 여섯 자리)',
-  pinDescription:
-    '비워 두면 사용 안 함: 메시지에 표시가 붙지 않고 프리픽스에도 대조할 PIN이 없습니다. 숫자 여섯 자리가 아닌 값은 모두 설정되지 않은 것으로 봅니다'
-    + '(WebUI 배지에 "형식 오류"로 표시됨).',
+  pinDescription: '비워 두면 PIN을 쓰지 않습니다. 숫자 여섯 자리가 아니면 무시됩니다.',
   lampLabel: '대화 채널',
   lampOnline: (n: number) => `${n}명 접속 중`,
   lampNobody: '접속한 사람 없음',

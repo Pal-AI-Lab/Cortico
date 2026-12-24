@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Primo turno · input utente',
   firstTurnUserDesc: "Il messaggio user del primo turno sintetico. Se questo o la risposta è vuoto, l'intero turno non viene inserito.",
   firstTurnThinking: 'Primo turno · ragionamento',
-  firstTurnThinkingDesc: "Il ragionamento (reasoning_content) del primo turno assistant sintetico; vuoto = il turno non ne contiene. Il dialetto openai-responses-compat non restituisce il ragionamento, quindi questa parte non viene mai inviata a tali endpoint.",
+  firstTurnThinkingDesc: "Il ragionamento posto prima della risposta dell'assistente nel primo turno sintetico; lascia vuoto per non inserirlo. I provider di modelli con il protocollo openai-responses-compat non lo ricevono.",
   firstTurnReply: 'Primo turno · risposta',
   firstTurnReplyDesc: 'Il testo della risposta assistant del primo turno sintetico.',
 };

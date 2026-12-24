@@ -2,14 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: 'コンソール · PIN',
-  configDescription:
-    'PIN はコンソールからの指示を裏付ける認証情報です。World はコンソールの各メッセージに [console|PIN:……] マーカーを自動で付け、'
-    + '同じ数字をボットのシステムプレフィックスにも入れて照合させます。一致すれば指示に従い、コンソールを名乗っても一致しないものは通常の外部入力として扱います。'
-    + 'オペレーターが PIN を手で入力する必要はなく、他の場所で PIN に触れるべきでもありません。',
+  configDescription: 'PIN は、メッセージがコンソールからのものだと確認するためのものです。送信時に自動で付くので、入力は不要です。コンソールを名乗っていても PIN が違うメッセージは、通常のメッセージとして扱います。',
   pinTitle: 'コンソール PIN（6 桁の数字）',
-  pinDescription:
-    '空欄 = 無効：メッセージにマーカーは付かず、プレフィックスにも照合用の PIN はありません。6 桁の数字でない値はすべて未設定として扱います'
-    + '（WebUI のバッジには「形式が不正」と表示されます）。',
+  pinDescription: '空欄なら PIN を使いません。6 桁の数字以外は無効です。',
   lampLabel: '会話チャネル',
   lampOnline: (n: number) => `${n} 人がオンライン`,
   lampNobody: 'オンラインの人はいません',

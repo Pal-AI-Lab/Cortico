@@ -9,7 +9,6 @@ export const S: Partial<typeof en> = {
   historyFailed: 'バージョン履歴を利用できません',
   rowLastCommit: '最新のコミット',
   logTitle: 'コミット履歴',
-  logDesc: 'コミットをクリックすると、変更内容を表示します。パスを入力して Enter を押すと、そのファイルのコミットだけを表示します。',
   pathFilter: 'このパスのみ（例：CONSTITUTION.md）',
   perPage: '1 ページの表示数',
   shown: (from: number, to: number, total: number) => `直近 ${total} 件中 ${from}–${to} 件を表示`,

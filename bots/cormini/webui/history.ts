@@ -71,7 +71,6 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
   const { ui } = ctx;
   const title = ui.h('h3', 'ct-logtitle', T.logTitle);
   title.appendChild(ui.h('span', 'en', 'git log'));
-  const desc = ui.h('div', 'sh-desc', T.logDesc);
 
   let commits = st.commits;
   let path = st.path;
@@ -139,7 +138,7 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
     }
   }
   render();
-  return [title, desc, top, list, pager, dimLine(ctx, T.fullTextHint)];
+  return [title, top, list, pager, dimLine(ctx, T.fullTextHint)];
 }
 
 /** 一条提交和它下面展开 diff 的位置。 */

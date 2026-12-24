@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Premier tour · saisie utilisateur',
   firstTurnUserDesc: "Message user du premier tour synthétique. Si ce champ ou la réponse est vide, le tour entier n'est pas injecté.",
   firstTurnThinking: 'Premier tour · raisonnement',
-  firstTurnThinkingDesc: "Raisonnement (reasoning_content) du premier tour assistant synthétique ; vide = le tour n'en porte pas. Le dialecte openai-responses-compat ne renvoie pas le raisonnement, cette partie n'est donc jamais transmise à ces endpoints.",
+  firstTurnThinkingDesc: "La réflexion placée avant la réponse de l'assistant dans le premier échange synthétique ; laissez vide pour ne rien ajouter. Les fournisseurs de modèles au protocole openai-responses-compat ne la reçoivent pas.",
   firstTurnReply: 'Premier tour · réponse',
   firstTurnReplyDesc: 'Texte de la réponse assistant du premier tour synthétique.',
 };

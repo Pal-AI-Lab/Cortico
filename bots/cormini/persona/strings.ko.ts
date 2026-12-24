@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: '첫 턴 · 사용자 입력',
   firstTurnUserDesc: '합성한 첫 턴의 user 메시지입니다. 이것과 응답 중 하나라도 비어 있으면 턴 전체를 넣지 않습니다.',
   firstTurnThinking: '첫 턴 · 추론',
-  firstTurnThinkingDesc: '합성한 첫 assistant 턴의 추론(reasoning_content)입니다. 비어 있으면 그 턴에 추론이 없습니다. openai-responses-compat 방언은 추론을 회신하지 않으므로 이런 엔드포인트에서는 이 부분이 전송되지 않습니다.',
+  firstTurnThinkingDesc: '합성한 첫 대화에서 어시스턴트의 답변 앞에 들어가는 생각입니다. 비워 두면 넣지 않습니다. openai-responses-compat 프로토콜을 쓰는 모델 공급자에는 전송되지 않습니다.',
   firstTurnReply: '첫 턴 · 응답',
   firstTurnReplyDesc: '합성한 첫 턴의 assistant 응답 본문입니다.',
 };

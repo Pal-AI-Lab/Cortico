@@ -294,8 +294,8 @@ describe('控制台消息附图', () => {
     expect(host.pushed.filter((p) => p.e.type === 'console.message')).toHaveLength(0);
     const refusals = sock.frames().filter((f) => f.type === 'sys' && String(f.text).startsWith('图片未发送'));
     expect(refusals.map((f) => f.text)).toEqual([
-      '图片未发送: 不支持的图片格式: image/svg+xml',
-      '图片未发送: 一条消息最多 8 张图',
+      '图片未发送：不支持的图片格式：image/svg+xml',
+      '图片未发送：一条消息最多 8 张图',
     ]);
     expect(refusals.every((f) => f.kind === 'rejected')).toBe(true);
     await mod.stop();
