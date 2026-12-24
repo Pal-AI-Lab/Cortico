@@ -13,7 +13,7 @@ import { webUiText as webUiRu, panelText as panelRu, configText as configRu } fr
 const webUiZh = {
   orientation: 'Persona的存在方式与元认知说明。',
   constitution: 'Persona 的长期原则。重载系统前缀或开始新上下文后生效。',
-  memoryNote: '记忆约定:bot 的档案怎么存、什么时候会自动浮现。',
+  memoryNote: '记忆约定：bot 的档案怎么存、什么时候会自动浮现。',
   workspaceLabel: '工作区（bot 自己写的记忆文件）',
   workspaceNote: '宪法之外的全部工作区文件不可恢复地删除；宪法与人格检查点不动',
   workspaceStat: (n: number) => `${n} 个文件（宪法之外）`,

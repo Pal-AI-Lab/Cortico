@@ -15,7 +15,7 @@ const coreGroupZh = {
   description: "",
   displayName: {
     title: '展示名',
-    description: 'WebUI 标题与 bot 发出的消息用这个名字。WebUI 立刻跟上;已经挂载的 World 在自己重启后才跟上。',
+    description: 'WebUI 标题与 bot 发出的消息用这个名字。WebUI 立刻跟上；已经挂载的 World 在自己重启后才跟上。',
   },
   quietGap: {
     title: '安静窗口',
@@ -117,8 +117,8 @@ const validationZh = {
   second: (label: string) => `${label} 第二项`,
   pairOrder: (label: string) => `${label} 的第一项不能大于第二项`,
   empty: (label: string) => `${label} 不能为空`,
-  unknownKeys: (group: string, keys: string, declared: string) => `配置组 ${group} 没有声明 ${keys};可写的键: ${declared}`,
-  didYouMean: (key: string, path: string) => `${key}(是否指 ${path})`,
+  unknownKeys: (group: string, keys: string, declared: string) => `配置组 ${group} 没有声明 ${keys}；可写的键：${declared}`,
+  didYouMean: (key: string, path: string) => `${key}（是否指 ${path}）`,
 };
 export const validationEn: typeof validationZh = {
   notNumber: (label: string) => `${label} must be a number`,

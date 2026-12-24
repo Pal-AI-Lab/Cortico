@@ -224,7 +224,7 @@ describe('激活 / 停用 / 重启', () => {
     assembly.startFailed('a', '端口 1000 被占用');
     expect(assembly.slot('a').mounted).toBe(false);
     expect(assembly.slot('a').instance).not.toBe(first);
-    expect(assembly.slot('a').failure?.('zh')).toBe('启动失败: 端口 1000 被占用');
+    expect(assembly.slot('a').failure?.('zh')).toBe('启动失败：端口 1000 被占用');
     expect(assembly.slot('a').failure?.('en')).toBe('Start failed: 端口 1000 被占用');
     // enabled 不动:活配置仍是声明给的 true,config.json 也没写
     expect((loaded.config as unknown as { worlds: Record<string, ProbeSection> }).worlds.a.enabled).toBe(true);
@@ -263,7 +263,7 @@ describe('激活 / 停用 / 重启', () => {
     expect(next).not.toBe(first);
     expect(next.started).toBe(1);
     expect(assembly.mounted).toEqual([next]);
-    await expect(assembly.restart('b')).rejects.toThrow('未激活');
+    await expect(assembly.restart('b')).rejects.toThrow('未启用');
   });
 
   it('ctx.restart() 按当前 enabled 对账:开着就重启,关着就停', async () => {
@@ -323,7 +323,7 @@ describe('构造隔离与生命周期', () => {
     const { assembly } = assemblyOf([probeDefinition('a'), boom, probeDefinition('extra')], ['a', 'boom']);
     expect(assembly.mounted.map((m) => m.id)).toEqual(['a']);
     expect(assembly.slots.map((s) => s.id)).toEqual(['a', 'extra']);
-    expect(missingOf(assembly)).toEqual([{ id: 'boom', label: 'boom 探针', declared: true, reason: '构造失败: 端口被占' }]);
+    expect(missingOf(assembly)).toEqual([{ id: 'boom', label: 'boom 探针', declared: true, reason: '构造失败：端口被占' }]);
     expect(assembly.missing[0].reason('en')).toBe('Construction failed: 端口被占');
     expect(() => assembly.slot('boom')).toThrow('未知 World');
   });
@@ -385,7 +385,7 @@ describe('工具名全局唯一', () => {
     );
     expect(assembly.mounted.map((m) => m.id)).toEqual(['a', 'c']);
     expect(assembly.slots.map((s) => s.id)).toEqual(['a', 'c']);
-    expect(missingOf(assembly)).toEqual([{ id: 'b', label: 'b 探针', declared: true, reason: 'World b 与 World a 的工具撞名,拒绝挂载 b: shared' }]);
+    expect(missingOf(assembly)).toEqual([{ id: 'b', label: 'b 探针', declared: true, reason: 'World b 与 World a 的工具撞名，拒绝挂载 b：shared' }]);
   });
 
   it('未激活的槽位不参与:同名只在两者都要挂载时才算撞', async () => {
@@ -394,7 +394,7 @@ describe('工具名全局唯一', () => {
       ['a'],
     );
     expect(assembly.slots.map((s) => s.id)).toEqual(['a', 'b']);
-    await expect(assembly.activate('b')).rejects.toThrow('World b 与 World a 的工具撞名,拒绝挂载 b: shared');
+    await expect(assembly.activate('b')).rejects.toThrow('World b 与 World a 的工具撞名，拒绝挂载 b：shared');
     expect(mounts).toEqual([]);
     expect(json().worlds.b?.enabled ?? false).toBe(false);
     await assembly.deactivate('a');
@@ -408,7 +408,7 @@ describe('工具名全局唯一', () => {
       ['a', 'b'],
     );
     bNames[0] = 'a_go';
-    await expect(assembly.restart('b')).rejects.toThrow('World b 与 World a 的工具撞名,拒绝挂载 b: a_go');
+    await expect(assembly.restart('b')).rejects.toThrow('World b 与 World a 的工具撞名，拒绝挂载 b：a_go');
     expect(mounts).toEqual(['-b']);
     expect(assembly.slot('b').mounted).toBe(false);
     expect(assembly.mounted.map((m) => m.id)).toEqual(['a']);
@@ -430,7 +430,7 @@ describe('工具名全局唯一', () => {
     );
     expect(assembly.mounted.map((m) => m.id)).toEqual(['a', 'c']);
     expect(assembly.slots.map((s) => s.id)).toEqual(['a', 'c']);
-    expect(missingOf(assembly)).toEqual([{ id: 'b', label: 'b 探针', declared: true, reason: '工具名已被 Core 或 Persona 占用,拒绝挂载: read_file' }]);
+    expect(missingOf(assembly)).toEqual([{ id: 'b', label: 'b 探针', declared: true, reason: '工具名已被 Core 或 Persona 占用，拒绝挂载：read_file' }]);
   });
 
   it('保留名:激活、重启、预建都拒', async () => {
@@ -441,7 +441,7 @@ describe('工具名全局唯一', () => {
       {},
       ['read_file'],
     );
-    await expect(assembly.activate('a')).rejects.toThrow('已被 Core 或 Persona 占用,拒绝挂载: read_file');
+    await expect(assembly.activate('a')).rejects.toThrow('已被 Core 或 Persona 占用，拒绝挂载：read_file');
     expect(mounts).toEqual([]);
     bNames[0] = 'read_file';
     await expect(assembly.restart('b')).rejects.toThrow('占用');
@@ -540,7 +540,7 @@ describe('同一 World 的生命周期操作排队(接真 core)', () => {
     await assembly.deactivate('qq');
     const failed = assembly.restart('qq');
     const next = assembly.activate('qq');
-    await expect(failed).rejects.toThrow('未激活');
+    await expect(failed).rejects.toThrow('未启用');
     await expect(next).resolves.toContain('已启用');
     expect(table()).toEqual(expected());
   });
@@ -600,7 +600,7 @@ describe('读取 World 失败', () => {
       create: (ctx) => Object.assign(new Probe('a', ctx), { tools: () => { throw new Error('清单未加载'); } }),
     });
     const { assembly } = assemblyOf([unreadable, probeDefinition('b')], ['a', 'b']);
-    expect(missingOf(assembly)).toEqual([{ id: 'a', label: 'a 探针', declared: true, reason: '读取失败: tools(): 清单未加载' }]);
+    expect(missingOf(assembly)).toEqual([{ id: 'a', label: 'a 探针', declared: true, reason: '读取失败：tools(): 清单未加载' }]);
     expect(assembly.mounted.map((m) => m.id)).toEqual(['b']);
   });
 
@@ -612,7 +612,7 @@ describe('读取 World 失败', () => {
     assembly.failed({ worldId: 'a', detail: 'tools(): 清单未加载' });
 
     expect(assembly.slot('a').mounted).toBe(false);
-    expect(assembly.slot('a').failure?.('zh')).toBe('读取失败: tools(): 清单未加载');
+    expect(assembly.slot('a').failure?.('zh')).toBe('读取失败：tools(): 清单未加载');
     expect(assembly.slot('a').failure?.('en')).toBe('Read failed: tools(): 清单未加载');
     expect(lifecycle).toEqual([{ kind: 'failed', id: 'a', label: 'a 探针', reason: 'tools(): 清单未加载' }]);
     expect((loaded.config as unknown as { worlds: Record<string, ProbeSection> }).worlds.a.enabled).toBe(true);
