@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   updatePendingRestart: (from: string, to: string) => `Заработает после перезапуска процесса ${from} → ${to}`,
   hideFromSidebar: "Скрыть из боковой панели",
   showInSidebar: "Показывать в боковой панели",
-  builtinAlwaysOn: "Встроенные World всегда включены.",
   modeOff: "Остановлен",
   modeRunning: "Только работа",
   modeAttached: "Подключён",
