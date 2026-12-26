@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   updatePendingRestart: (from: string, to: string) => `重新啟動處理程序後生效 ${from} → ${to}`,
   hideFromSidebar: "側欄隱藏",
   showInSidebar: "側欄顯示",
-  builtinAlwaysOn: "內建擴充始終開啟。",
   modeOff: "已停用",
   modeRunning: "僅執行",
   modeAttached: "已接入",

@@ -1236,15 +1236,30 @@ describe('World library and catalog', () => {
     // jsdom lays nothing out, so the drop lands after the last row.
     expect(order()).toEqual([...rest, first]);
   });
-  it('keeps a built-in World on and visible: its hide and power controls are greyed', async () => {
-    const worlds = [{ id: 'core', label: 'Core', status: 'active', visible: true }];
-    const { root, ctx } = await openWorlds({ worlds }, { worlds: true, extensions: true, worldActivation: true, worldVisibility: true, restart: true, supervised: true });
+  it.each([true, false])('allows hiding and stopping a built-in World but not removing it (listed: %s)', async (listed) => {
+    const world = { id: 'alpha', status: 'active', visible: true };
+    const list = { ...LIST, extensions: listed ? [{ ...LIST.extensions[0], builtin: true }] : [] };
+    const { root, ctx } = await openWorlds({ worlds: [world], list }, { worlds: true, extensions: true, worldActivation: true, worldVisibility: true });
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-    const row = $$('.world-blade', root).find((item: Any) => item.dataset.key === 'world:core');
-    for (const slot of ['visibility', 'power']) expect($(`[data-slot="${slot}"]`, row).getAttribute('aria-disabled')).toBe('true');
-    $('[data-slot="power"]', row).click(); await flush();
-    expect($('.modal')).toBeNull();
+    const control = (slot: string) => $(`.world-blade[data-world="alpha"] [data-slot="${slot}"]`, root);
+    expect(control('remove').getAttribute('aria-disabled')).toBe('true');
+    control('visibility').click(); await flush();
+    expect($('.modal').textContent).toContain('对 agent 隐藏');
+    world.visible = false;
+    answer(true); await flush(100);
+    expect(calls.find(call => call.url === '/api/worlds/visibility').body).toEqual({ id: 'alpha', visible: false });
+    control('visibility').click(); await flush();
+    world.visible = true;
+    answer(true); await flush(100);
+    expect(calls.filter(call => call.url === '/api/worlds/visibility').at(-1).body).toEqual({ id: 'alpha', visible: true });
+    control('power').click(); await flush();
     expect(calls.some((call: Any) => call.url === '/api/worlds/activation')).toBe(false);
+    world.status = 'inactive';
+    answer(true); await flush(100);
+    expect(calls.find(call => call.url === '/api/worlds/activation').body).toEqual({ id: 'alpha', enabled: false });
+    expect(control('remove').getAttribute('aria-disabled')).toBe('true');
+    control('power').click(); await flush();
+    expect(calls.filter(call => call.url === '/api/worlds/activation').at(-1).body).toEqual({ id: 'alpha', enabled: true });
   });
   it('hands the layout this window kept to a deployment that has none, and leaves the old record', async () => {
     const legacy = JSON.stringify({ top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod'] } } });
