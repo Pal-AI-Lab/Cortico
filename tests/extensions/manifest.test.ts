@@ -55,7 +55,7 @@ describe('按 kind 分派', () => {
     const { set, records } = await byName();
     expect(set.providers).toEqual([]);
     expect(records['provider-bad-shape'].reason)
-      .toBe('声明是 provider 类,但默认导出缺 ProviderModule 的 id / title / reasoningTiers / serviceTiers / create()。');
+      .toBe('声明是 provider 类，但默认导出缺 ProviderModule 的 id / title / reasoningTiers / serviceTiers / create()。');
   });
 });
 
@@ -199,7 +199,7 @@ describe('契约版本', () => {
     installFixture(root, 'api-too-new');
     const { set, records } = await byName();
     expect(set.worlds).toEqual([]);
-    expect(records['api-too-new'].reason).toContain(`扩展要求 world 契约 v99,本框架的 world 契约只到 v${EXTENSION_API_VERSIONS.world}`);
+    expect(records['api-too-new'].reason).toContain(`扩展要求 world 契约 v99，本框架的 world 契约只到 v${EXTENSION_API_VERSIONS.world}`);
     expect(records['api-too-new'].reason).toContain('框架需要升级');
   });
 
@@ -241,7 +241,7 @@ describe('id 命名空间', () => {
     const clash = await byName({ reservedProviders: providerModules.map((m) => m.id) });
     expect(clash.set.providers).toEqual([]);
     expect(clash.records['provider-reserved-id']).toMatchObject({ loaded: false, worldId: 'openai-responses-compat' });
-    expect(clash.records['provider-reserved-id'].reason).toContain('provider id「openai-responses-compat」');
+    expect(clash.records['provider-reserved-id'].reason).toContain('provider id“openai-responses-compat”');
 
     // World 与 provider 的保留名称分别检查。
     const free = await byName({ reserved: ['openai-responses-compat'] });

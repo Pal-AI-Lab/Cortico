@@ -5,14 +5,14 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: '이벤트 저장소(이번 실행의 분할 파일)',
-      note: '이번 실행의 이벤트 기록을 지우고 이전 실행의 기록은 남깁니다. 커서는 되돌아가지 않습니다',
+      note: '이번 실행의 이벤트 기록을 지우고 이전 기록은 남깁니다',
       stat: (count: number, cursor: number, size: string) => `${count}건(커서 ${cursor}까지) / ${size}`,
       cleared: (n: number) => `이번 실행의 이벤트 ${n}건을 지웠습니다`,
     },
     session: {
       label: '기본 세션(현재 대화 컨텍스트)',
       note: '대화 컨텍스트를 지우고 세션을 다시 엽니다. Memory와 이벤트 저장소는 남깁니다. 배치를 처리하는 중이면 그 배치가 끝난 뒤 실행합니다',
-      stat: (records: number, ktok: number, size: string) => `${records}건 / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records}건 / ~${ktok}k token / ${size}`,
       cleared: '세션을 비우고 다시 열었습니다(system 프리픽스 + 시작 메시지)',
     },
     runlog: {
@@ -29,6 +29,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: '도구 호출 기록(도구 이름 / 원본 인수 / 결과)',
       note: '이번 실행의 도구 호출 로그를 지웁니다. 모델 컨텍스트 안의 도구 결과는 바뀌지 않습니다',
+      stat: (n: number, size: string | null) => `${n}건${size === null ? '(파일 없음)' : ` / ${size}`}`,
       cleared: '도구 호출 기록을 비웠습니다',
     },
     state: {
@@ -52,14 +53,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: '전달 대기 이벤트',
-      note:
-        '전달 대기 중인 이벤트를 버리고 이벤트 저장소의 기록은 남깁니다. 본문을 나중에 생성하는 대기열 항목은 남습니다. 버린 항목은 재시작 후에도 다시 전달되지 않습니다',
+      note: '아직 전달하지 않은 이벤트를 버리며, 재시작해도 다시 전달하지 않습니다. 이벤트 저장소의 기록과 본문을 나중에 생성하는 이벤트는 남습니다',
       stat: (n: number) => `${n}건 전달 대기`,
       cleared: (n: number) => `전달 대기 이벤트 ${n}건을 버렸습니다`,
     },
     media: {
       label: '첨부 파일 저장소(이벤트와 도구 결과의 이미지, 오디오)',
-      note: '모든 첨부 파일을 삭제하고, 이를 참조하는 이벤트와 세션 기록은 남깁니다. 삭제된 첨부 파일은 컨텍스트에 텍스트 설명만 남습니다',
+      note: '모든 첨부 파일을 삭제하고 이벤트와 세션 기록은 남깁니다. 삭제된 첨부 파일은 컨텍스트에 텍스트 설명만 남습니다',
       stat: (n: number, size: string) => `${n}개 / ${size}`,
       cleared: (n: number) => `첨부 파일 ${n}개를 삭제했습니다`,
     },

@@ -26,7 +26,7 @@ export function contextStageConfigGroup(id: string, language: Language): ConfigG
           minimum: 8000,
           maximum: 2_000_000,
           multipleOf: 1000,
-          'x-suffix': 'tok',
+          'x-suffix': 'token',
           'x-hot': true,
           description: t.maxTokensDesc,
         },

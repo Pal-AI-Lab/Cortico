@@ -4,12 +4,11 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git nicht verfügbar',
   noRepo: 'noch kein Repository',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? 'nicht committete Änderungen' : 'sauber'} · ${checkpoints} ${checkpoints === 1 ? 'Checkpoint' : 'Checkpoints'}`,
+    `git ${head}, ${dirty ? 'nicht committete Änderungen' : 'sauber'}, ${checkpoints} ${checkpoints === 1 ? 'Checkpoint' : 'Checkpoints'}`,
   historyLoading: 'Commit-Verlauf wird gelesen…',
   historyFailed: 'Versionsverlauf nicht verfügbar',
   rowLastCommit: 'Letzter Commit',
   logTitle: 'Commit-Log',
-  logDesc: 'Klicke auf einen Commit, um seine Änderungen zu sehen. Gib einen Pfad ein und drücke Enter, um nur die Commits dieser Datei zu sehen.',
   pathFilter: 'Nur dieser Pfad, z. B. CONSTITUTION.md',
   perPage: 'Pro Seite',
   shown: (from: number, to: number, total: number) => `${from}–${to} der letzten ${total}`,
@@ -95,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Als aktuellen Entwurf wiederherstellen',
   copyFull: 'Volltext kopieren',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Zeile ${line}, Spalte ${col} · ${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}, ${chars} Zeichen · ${dirty ? '● Nicht gespeichert' : '✓ Gespeichert'}`,
+    `Zeile ${line}, Spalte ${col}\u2003${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}, ${chars} Zeichen\u2003${dirty ? '● Nicht gespeichert' : '✓ Gespeichert'}`,
 };

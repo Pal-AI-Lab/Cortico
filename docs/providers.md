@@ -39,7 +39,7 @@ provider 模块不预设任何模型名;端点
 模型供应商页列出共享端点,一次编辑其中一条。选中一条不改变 `activeProvider`,卡片右上角的「设为当前」只写
 当前部署的那一项。这个角标一次只显示一种状态,优先级依次是:有问题(端点不可用,或被另一个正在运行的部署使用;
 悬停显示原因,点开卡片)、草稿、当前、可设为当前。选了它但没在运行的部署不算问题,运行起来后才会显示。
-卡片悬停时出现复制和删除;新卡片排在最前,保存后卡片留在原来的位置。
+卡片悬停时出现复制和删除;没保存过的新卡片可以有几张,都排在最前,保存后卡片留在原来的位置。
 
 字段改动随手暂存在浏览器,切走再回来接着编,「放弃更改」丢掉暂存;保存时整条端点
 一次写入配置与密钥;暂存不进共享配置,API Key 不写入浏览器。保存带上读取时的 revision,配置或密钥
@@ -50,8 +50,7 @@ provider 模块不预设任何模型名;端点
 编辑页的段落顺序由模块声明:模块在 `webUi()` 的 `panels` 里把编辑页自带的
 四块(`connection-endpoint` 地址与密钥、`connection-model` 模型与生成、`connection-pricing` 计价、
 `connection-protocol` 协议,默认文案由 `connectionBlocks` 给)与自己的面板排成一列,标题与说明可改;
-一块都不声明的模块得到默认顺序,自家面板排在模型与计价之间。`openai-responses-compat` 是
-连接→模型→思维链→计价→协议,`llamacpp` 是服务地址→运行时→llama-server 的模型→模型与生成→计价→协议。
+一块都不声明的模块得到默认顺序,自家面板排在模型与计价之间。`llamacpp` 是服务地址→运行时→llama-server 的模型→模型与生成→计价→协议。
 每个段落可折叠,面板声明的 `defaultOpen` 是初始状态,省略时展开;操作员折叠或展开后,浏览器按段落 id
 记住,所有端点共用。`connectionBlocks` 里计价与协议默认收起。
 
@@ -64,6 +63,8 @@ provider 模块不预设任何模型名;端点
 没放进 layout 的框架字段不显示,也不是保存的必需项:没有地址的端点保存时取模块的 `defaultBaseUrl`。
 没选模型的端点可以保存,状态是待配置;有部署正在使用的端点必须有模型。
 `/api/provider-modules` 把 layout 随模块列出,认不出的条目去掉。WebUI 的编辑页按 layout 画。
+
+`openai-responses-compat` 用它:连接→模型→思维链→计价→高级设置,思维链一组只有自家面板,生成参数、端点路径与附加请求字段在高级设置里。
 
 没写 layout 的模块按 `panels` 里的编辑页块解释,每块代表一组字段(`BLOCK_FIELDS`,同在 `webui-protocol.ts`):
 
@@ -113,7 +114,7 @@ session 记录不改，调用和回执仍按 `call_id` 配对。function_call �
 响应停在调用中途留下的半截),出线时换成只带 `_cortico_replay` 字段的对象(值为 `arguments_folded` 或
 `invalid_historical_arguments`),Chat Completions 出线也一样;端点按对象读历史参数时，一条解析不了就拒收整条请求。
 session 记录不改，调用执行没有仍由回执说明。模块的 `detect`
-探测发两条诊断请求(合成调用不带 / 带明文推理),按上游接受哪种写回 `reasoningReplay`。
+探测发两条诊断请求(合成调用不带 / 带明文推理),按上游接受哪种把 `reasoningReplay` 填进正在编辑的端点,保存后生效。
 `options.endpointPath`、
 `options.extraHeaders`、`options.extraBody` 分别改路径、加头、并进请求体(`extraBody` 最后
 合并,能覆盖 `service_tier` 之类)。模型列表走 `GET <baseUrl>/models`;行里有 `name`、`context_length`、

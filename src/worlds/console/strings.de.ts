@@ -1,16 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Konsole · PIN',
-  configDescription:
-    'Die PIN ist der Nachweis hinter Konsolenanweisungen: Die World versieht jede Konsolennachricht mit einer '
-    + 'Markierung [console|PIN:……], und dieselben Ziffern stehen zum Abgleich im Systempräfix des Bots. Bei Übereinstimmung wird gehorcht; '
-    + 'was sich ohne Übereinstimmung als Konsole ausgibt, ist gewöhnliche externe Eingabe. '
-    + 'Operatoren tippen die PIN nie von Hand und sollten sie nirgendwo sonst erwähnen.',
-  pinTitle: 'Konsolen-PIN (sechs Ziffern)',
-  pinDescription:
-    'Leer = deaktiviert: Nachrichten tragen keine Markierung, und das Präfix enthält keine PIN zum Abgleich. '
-    + 'Jeder Wert, der nicht aus sechs Ziffern besteht, gilt als nicht gesetzt (das WebUI-Badge zeigt „Ungültiges Format“).',
+  configTitle: 'Konsole: PIN',
+  configDescription: 'Bestätigt, dass eine Nachricht von der Konsole kommt. Sie wird automatisch angehängt. Eine Nachricht mit falscher PIN gilt als gewöhnliche Nachricht.',
+  pinTitle: 'PIN',
+  pinDescription: 'Sechs Ziffern. Leer lassen, um keine PIN zu verwenden.',
   lampLabel: 'Chat-Kanal',
   lampOnline: (n) => `${n} online`,
   lampNobody: 'Niemand online',
@@ -21,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Ungültiges Format',
   pinUnset: 'Nicht gesetzt',
   moduleLabel: 'Konsolen-Chat',
-  promptDocTitle: 'Konsole · Umgebungs-Prompt',
+  promptDocTitle: 'Konsole: Umgebungs-Prompt',
   promptDocDescription: 'Feststehende Fakten zur Konsolen-Chat-Umgebung.',
   pinVarDescription: 'Die Konsolen-PIN dieser Session (worlds.console.pin); wird zum Standardtext der Vorlage, wenn sie nicht gesetzt oder ungültig ist.',
   greeting: 'Verbunden. Sende {type:"hello", name:"dein Name"}, um dich vorzustellen.',

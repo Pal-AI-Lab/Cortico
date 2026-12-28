@@ -5,14 +5,14 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: "Base d'événements (fragment de cette exécution)",
-      note: 'Efface les événements de cette exécution et conserve les exécutions précédentes ; le curseur ne recule pas',
+      note: 'Efface les événements de cette exécution et conserve les précédents',
       stat: (count: number, cursor: number, size: string) => `${count} enregistrement${count > 1 ? 's' : ''} (curseur à ${cursor}) / ${size}`,
       cleared: (n: number) => `${n} événement${n > 1 ? 's' : ''} de cette exécution effacé${n > 1 ? 's' : ''}`,
     },
     session: {
       label: 'Session principale (contexte de conversation actuel)',
       note: "Efface la conversation et rouvre la session, en conservant Memory et la base d'événements. Si un lot est en cours, s'exécute après sa fin",
-      stat: (records: number, ktok: number, size: string) => `${records} enregistrement${records > 1 ? 's' : ''} / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} enregistrement${records > 1 ? 's' : ''} / ~${ktok}k token / ${size}`,
       cleared: "Session effacée et rouverte (préfixe système + message d'ouverture)",
     },
     runlog: {
@@ -29,6 +29,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: "Registre des appels d'outils (nom de l'outil / arguments bruts / résultat)",
       note: "Efface les journaux d'appels d'outils de cette exécution sans modifier les résultats d'outils dans le contexte du modèle",
+      stat: (n: number, size: string | null) => `${n} enregistrement${n > 1 ? 's' : ''}${size === null ? ' (aucun fichier)' : ` / ${size}`}`,
       cleared: "Registre des appels d'outils effacé",
     },
     state: {
@@ -52,14 +53,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: 'Événements en attente',
-      note:
-        'Rejette les événements en attente et conserve les enregistrements archivés. Les éléments à rendu différé restent en file ; les éléments rejetés ne sont pas rejoués après un redémarrage',
+      note: "Rejette les événements pas encore livrés, même après un redémarrage. Les enregistrements de la base d'événements et les événements dont le texte est généré plus tard sont conservés",
       stat: (n: number) => `${n} en attente`,
       cleared: (n: number) => `${n} événement${n > 1 ? 's' : ''} en attente rejeté${n > 1 ? 's' : ''}`,
     },
     media: {
       label: "Pièces jointes (images et audio des événements et résultats d'outils)",
-      note: 'Supprime tous les fichiers joints et conserve les événements et enregistrements de session qui y font référence ; une pièce jointe supprimée ne laisse que sa description textuelle dans le contexte',
+      note: 'Supprime tous les fichiers joints et conserve les enregistrements d’événements et de session. Une pièce jointe supprimée ne laisse que sa description textuelle dans le contexte',
       stat: (n: number, size: string) => `${n} fichier${n > 1 ? 's' : ''} / ${size}`,
       cleared: (n: number) => `${n} pièce${n > 1 ? 's' : ''} jointe${n > 1 ? 's' : ''} supprimée${n > 1 ? 's' : ''}`,
     },

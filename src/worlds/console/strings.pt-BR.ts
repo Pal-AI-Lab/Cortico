@@ -1,16 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Console · PIN',
-  configDescription:
-    'O PIN é a credencial por trás das instruções do console: o World marca cada mensagem do console com '
-    + '[console|PIN:……], e os mesmos dígitos vão para o prefixo de sistema do bot para comparação. O que coincide é obedecido; '
-    + 'qualquer coisa que diga ser o console sem coincidir é uma entrada externa comum. '
-    + 'Os operadores nunca digitam o PIN à mão e não devem mencioná-lo em outro lugar.',
-  pinTitle: 'PIN do console (seis dígitos)',
-  pinDescription:
-    'Vazio = desativado: as mensagens não levam marcador e o prefixo não tem PIN para comparar. '
-    + 'Qualquer valor que não tenha seis dígitos conta como não definido (o selo da WebUI diz “Malformado”).',
+  configTitle: 'Console: PIN',
+  configDescription: 'Confirma que uma mensagem vem do console. É anexado automaticamente. Uma mensagem com o PIN errado é tratada como comum.',
+  pinTitle: 'PIN',
+  pinDescription: 'Seis dígitos. Deixe vazio para não usar PIN.',
   lampLabel: 'Canal de chat',
   lampOnline: (n: number) => `${n} on-line`,
   lampNobody: 'Ninguém on-line',
@@ -21,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Malformado',
   pinUnset: 'Não definido',
   moduleLabel: 'Chat do console',
-  promptDocTitle: 'Console · Prompt do ambiente',
+  promptDocTitle: 'Console: Prompt do ambiente',
   promptDocDescription: 'Fatos permanentes sobre o ambiente de chat do console.',
   pinVarDescription: 'O PIN do console desta sessão (worlds.console.pin); quando não definido ou malformado, expande para o texto padrão do modelo.',
   greeting: 'Conectado. Envie {type:"hello", name:"seu nome"} para se apresentar.',

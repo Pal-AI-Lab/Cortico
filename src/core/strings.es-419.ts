@@ -5,32 +5,32 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   description: '',
   displayName: {
     title: 'Nombre visible',
-    description: 'Se usa como título de la WebUI y como nombre del remitente en los mensajes que envía el bot. La WebUI lo aplica de inmediato; un World montado lo aplica cuando ese World se reinicia.',
+    description: 'Se usa como título de la WebUI y como nombre del remitente en los mensajes del bot. La WebUI se actualiza de inmediato y un World en ejecución, al reiniciarse.',
   },
   quietGap: {
     title: 'Ventana de silencio',
-    description: 'Espera este tiempo después de que llega el último elemento del lote; los límites de tiempo y tamaño del lote pueden adelantar la entrega.',
+    description: 'Entrega cuando pasa este tiempo desde el último evento. Al alcanzar el límite de tiempo o de tamaño, se adelanta.',
   },
   minBatchAge: {
     title: 'Tiempo mínimo de lote',
-    description: 'Espera al menos este tiempo después de que llega el primer elemento del lote; los límites de tiempo y tamaño del lote tienen prioridad.',
+    description: 'Espera al menos este tiempo desde el primer evento. Los límites de tiempo y de tamaño tienen prioridad.',
   },
   maxBatchAge: {
     title: 'Tiempo máximo de lote',
-    description: 'Limita la espera de agrupación a esta duración desde el primer elemento.',
+    description: 'Espera como máximo este tiempo desde el primer evento.',
   },
   maxBatchSize: {
     title: 'Tamaño máximo del lote',
     suffix: 'elementos',
-    description: 'Entrega en cuanto los eventos externos y los candidatos alcanzan esta cantidad; no cuentan los elementos de renderizado diferido ni los piggyback.',
+    description: 'Entrega en cuanto los eventos externos y los candidatos alcanzan esta cantidad. No cuentan los que generan su texto más tarde ni los que solo acompañan a un lote.',
   },
   keepPastThinking: {
     title: 'Conservar razonamiento previo',
-    description: 'Permite que el proveedor reenvíe el razonamiento previo compatible. Si está desactivado, las solicitudes omiten el razonamiento previo. Las sesiones guardadas no cambian.',
+    description: 'Activado, el proveedor puede reenviar el razonamiento previo compatible. Desactivado, las solicitudes no lo incluyen. Las sesiones guardadas no cambian.',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: 'Terminar la espera de reintento al cambiar de proveedor',
-    description: 'Si está activado, cambiar el proveedor activo termina la espera de una solicitud al modelo que aguarda un reintento, y el lote vuelve a solicitar mediante el nuevo proveedor. Una solicitud que está generando no se ve afectada.',
+    description: 'Activado, al cambiar de proveedor, una solicitud que espera un reintento pasa de inmediato al nuevo. Una solicitud que está generando no se ve afectada.',
   },
   logFile: {
     title: 'Umbral del archivo de registro',
@@ -42,7 +42,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   logAreas: {
     title: 'Umbrales de archivo por área',
-    description: '`área=nivel` separados por comas, por ejemplo `core.loop=trace,console=warn`; se admite `.*`. Se aplica el prefijo coincidente más largo. Las áreas sin coincidencia usan el umbral predeterminado.',
+    description: '`área=nivel` separados por comas, por ejemplo `core.loop=trace,console=warn`. Se admite `.*`. Se aplica la coincidencia más larga. Las áreas sin coincidencia usan el umbral predeterminado.',
   },
 };
 

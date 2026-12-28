@@ -149,19 +149,20 @@ export class ProviderHub {
     const module = this.modules.find(m => m.id === entry.kind);
     return [connectionGroup(name, entry, language), ...(module?.config?.(name, entry, language) ?? [])];
   }
-  async preview(name: string, entry: LLMProviderEntry, panel: string, method: string, args: unknown[], language: Language) {
+  /** One call to a module's panel on the browser's entry; its requests use the typed key when there is one. */
+  async preview(name: string, entry: LLMProviderEntry, panel: string, method: string, args: unknown[], language: Language, secretValue?: string) {
     this.path(name);
     const module = this.modules.find(module => module.id === entry.kind);
     if (!module?.webUi) throw hubError(S => S.modulePanelMissing);
     this.refresh();
     const current = this.config.providers[name];
-    const persisted = !!current && JSON.stringify(current) === JSON.stringify(entry);
+    const persisted = !!current && !secretValue && JSON.stringify(current) === JSON.stringify(entry);
     let draft = structuredClone(entry);
     const contribution = module.webUi({ language, editing: !persisted,
       entries: () => [{ name, entry: draft }],
       instance: requested => {
         if (requested !== name) throw hubError(S => S.foreignRequest);
-        return persisted ? this.registry.resolve(name) : this.registry.preview(name, draft);
+        return persisted ? this.registry.resolve(name) : this.draftRegistry(name, withTypedSecret(name, draft, secretValue), secretValue).resolve(name);
       },
       save: (requested, next) => {
         if (requested !== name || next.kind !== entry.kind) throw hubError(S => S.foreignRequest);
@@ -170,6 +171,10 @@ export class ProviderHub {
     });
     const result = await contribution.invoke?.(panel, method, args);
     return { result, entry: draft };
+  }
+  /** An unsaved entry's instances, reading the typed key in place of the stored one. */
+  private draftRegistry(name: string, entry: LLMProviderEntry, secretValue: string | undefined): ProviderRegistry {
+    return this.registry.previewRegistry(name, entry, entry.secret && secretValue ? { [entry.secret]: secretValue } : {});
   }
   private references(name: string): string[] {
     const files = new Set([this.file]);
@@ -332,7 +337,7 @@ export class ProviderHub {
       const requested = withTypedSecret(name, draft.entry, draft.secretValue);
       const { spec: _spec, ...withoutSpec } = requested;
       entry = validateEntry(module, action === 'models' ? withoutSpec : requested, language);
-      registry = this.registry.previewRegistry(name, entry, entry.secret && draft.secretValue ? { [entry.secret]: draft.secretValue } : {});
+      registry = this.draftRegistry(name, entry, draft.secretValue);
     } else {
       const saved = this.config.providers[name];
       if (!saved) throw hubError(S => S.unknownInstance, 404);

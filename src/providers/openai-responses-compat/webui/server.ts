@@ -1,21 +1,20 @@
 /**
- * Reasoning section of the endpoint page: the replay form and its probe. The probe sends the
+ * The endpoint page: its layout, and the reasoning group's replay form and probe. The probe sends the
  * shape production sends after an event delivery, a function call the model never made followed by
- * its output, once without reasoning and once with plaintext reasoning, and stores the form the
+ * its output, once without reasoning and once with plaintext reasoning, and reports the form the
  * endpoint accepts.
  */
-import type { WebUiPageContribution } from '../../../web/shared/webui-protocol.ts';
-import { PROBE_MAX_OUTPUT_TOKENS, type ProviderWebUiHost } from '../../webui/types.ts';
-import { connectionBlocks } from '../../webui/config.ts';
+import { PROBE_MAX_OUTPUT_TOKENS, type ConnectionLayoutGroup, type ProviderWebUi, type ProviderWebUiHost } from '../../webui/types.ts';
 import { getByPath, type ConfigGroup, type ConfigValues } from '../../../core/config-schema.ts';
 import type { LLMProviderEntry, ModelSpec } from '../../../core/types.ts';
 import { GenerationError, type Generation, type ResponseClient } from '../../../core/generation.ts';
 import { functionCall, functionResult, message } from '../../../protocol/open-responses/context.ts';
 import { responseRequest } from '../../../protocol/open-responses/context-helpers.ts';
+import { upstreamText } from '../../transport/errors.ts';
 import type { ReasoningReplay } from '../../transport/responses-input.ts';
 import { protocolConfig } from '../config.ts';
 import type { CompatControl } from '../index.ts';
-import { text } from '../strings.ts';
+import { text, type Text } from '../strings.ts';
 
 /** The function the probe's synthetic call names; the endpoint sees a call the model never made. */
 const PROBE_TOOL = 'probe_event_frame';
@@ -25,7 +24,7 @@ export type ProbeOutcome =
   | { ok: false; status: number | null; error: string };
 
 export interface DetectResult {
-  /** The form written to the entry; null leaves the entry unchanged. */
+  /** The form the endpoint accepts; null when the probe cannot tell. */
   verdict: ReasoningReplay | null;
   bare: ProbeOutcome;
   /** Absent when the bare probe failed for a reason other than a rejected request. */
@@ -33,7 +32,6 @@ export interface DetectResult {
 }
 
 export interface ReasoningPanelState {
-  name: string;
   config: Array<{ group: ConfigGroup; values: ConfigValues }>;
 }
 
@@ -73,12 +71,24 @@ async function probe(client: ResponseClient, spec: ModelSpec): Promise<ProbeOutc
     const generation = await client.respond(probeRequest(spec), { diagnostic: true, nativeSpec: spec, role: 'probe', onEvent: () => {} });
     return { ok: true, status: generation.attempts.at(-1)?.status ?? null, reasoning: reasoningForm(generation) };
   } catch (error) {
-    if (error instanceof GenerationError) return { ok: false, status: error.status, error: error.body || error.message };
+    if (error instanceof GenerationError) return { ok: false, status: error.status, error: upstreamText(error.body) || error.message };
     return { ok: false, status: null, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-export function compatWebUi(host: ProviderWebUiHost): Partial<WebUiPageContribution> {
+const layout = (S: Text): ConnectionLayoutGroup[] => [
+  { id: 'connection', title: S.layout.connection, items: [{ field: 'baseUrl' }, { field: 'key' }] },
+  { id: 'model', title: S.layout.model, items: [{ field: 'model' }, { field: 'reasoning' }, { field: 'multimodal' }] },
+  { id: 'reasoning', title: S.reasoningPanel, items: [{ panel: 'reasoning' }] },
+  { id: 'pricing', title: S.layout.pricing, defaultOpen: false, items: [{ field: 'pricing' }] },
+  { id: 'advanced', title: S.layout.advanced, defaultOpen: false, items: [
+    { caption: S.layout.generation }, { field: 'temperature' }, { field: 'maxTokens' }, { field: 'contextWindow' },
+    { caption: S.layout.requests }, { option: 'endpointPath' }, { option: 'extraHeaders' }, { option: 'extraBody' }, { field: 'maxRetryAfterMs' },
+    { caption: S.layout.key }, { field: 'secret' },
+  ] },
+];
+
+export function compatWebUi(host: ProviderWebUiHost): ProviderWebUi {
   const S = text(host.language);
   const body = (args: unknown[]): string => {
     const [raw] = args;
@@ -101,19 +111,12 @@ export function compatWebUi(host: ProviderWebUiHost): Partial<WebUiPageContribut
     if (!bare.ok && bare.status !== 400) return { verdict: null, bare };
     const withReasoning = await probe(control.probeClient('plaintext'), entry.spec);
     const verdict = replayVerdict(bare, withReasoning);
-    if (verdict) host.save(name, { ...entry, options: { ...entry.options, reasoningReplay: verdict } });
     return { verdict, bare, withReasoning };
   };
-  const blocks = connectionBlocks(host.language);
   return {
     config: [],
-    panels: [
-      blocks.endpoint,
-      blocks.model,
-      { id: 'reasoning', title: S.reasoningPanel, description: S.reasoningPanelDescription, defaultOpen: true },
-      blocks.pricing,
-      blocks.protocol,
-    ],
+    layout: layout(S),
+    panels: [{ id: 'reasoning', title: S.reasoningPanel }],
     invoke: async (panel, method, args) => {
       if (panel !== 'reasoning') throw new Error(S.unknownPanel);
       const name = body(args);
@@ -126,7 +129,7 @@ export function compatWebUi(host: ProviderWebUiHost): Partial<WebUiPageContribut
             path, getByPath(entry as unknown as Record<string, unknown>, path.slice(prefix.length)) ?? '',
           ])) as ConfigValues,
         }));
-        return { name, config } satisfies ReasoningPanelState;
+        return { config } satisfies ReasoningPanelState;
       }
       if (method === 'detect') return detect(name);
       throw new Error(S.unknownMethod);

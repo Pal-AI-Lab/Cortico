@@ -36,7 +36,7 @@ describe('coerceGroupValues', () => {
   it('含未声明的键时整体拒绝，末段唯一命中声明键时附上该键', () => {
     const r = coerce({ 'a.count': 3, count: 4, 'api.key': 'stolen' });
     expect(r).toEqual({
-      error: `配置组 test 没有声明 count(是否指 a.count), api.key;可写的键: ${Object.keys(GROUP.schema.properties).join(', ')}`,
+      error: `配置组 test 没有声明 count（是否指 a.count）, api.key；可写的键：${Object.keys(GROUP.schema.properties).join(', ')}`,
     });
   });
 

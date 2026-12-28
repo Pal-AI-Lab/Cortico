@@ -4,12 +4,11 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git non disponibile',
   noRepo: 'ancora nessun repository',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? 'modifiche non committate' : 'pulito'} · ${checkpoints} checkpoint`,
+    `git ${head}, ${dirty ? 'modifiche non committate' : 'pulito'}, ${checkpoints} checkpoint`,
   historyLoading: 'Lettura della cronologia dei commit…',
   historyFailed: 'Cronologia versioni non disponibile',
   rowLastCommit: 'Ultimo commit',
   logTitle: 'Log dei commit',
-  logDesc: 'Fai clic su un commit per vedere cosa ha cambiato. Scrivi un percorso e premi Invio per vedere solo i commit di quel file.',
   pathFilter: 'Solo questo percorso, es. CONSTITUTION.md',
   perPage: 'Per pagina',
   shown: (from: number, to: number, total: number) => `${from}–${to} degli ultimi ${total}`,
@@ -95,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Ripristina come bozza attuale',
   copyFull: 'Copia testo completo',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Riga ${line}, col. ${col} · ${lines} ${lines === 1 ? 'riga' : 'righe'}, ${chars} ${chars === 1 ? 'carattere' : 'caratteri'} · ${dirty ? '● Non salvato' : '✓ Salvato'}`,
+    `Riga ${line}, col. ${col}\u2003${lines} ${lines === 1 ? 'riga' : 'righe'}, ${chars} ${chars === 1 ? 'carattere' : 'caratteri'}\u2003${dirty ? '● Non salvato' : '✓ Salvato'}`,
 };

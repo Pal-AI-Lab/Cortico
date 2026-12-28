@@ -7,14 +7,14 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: 'Armazenamento de eventos (fragmento desta execução)',
-      note: 'Limpa os eventos desta execução e mantém os de execuções anteriores; o cursor não retrocede',
+      note: 'Limpa os eventos desta execução e mantém os anteriores',
       stat: (count: number, cursor: number, size: string) => `${count} ${s(count, 'registro', 'registros')} (cursor em ${cursor}) / ${size}`,
       cleared: (n: number) => (n === 1 ? '1 evento desta execução foi limpo' : `${n} eventos desta execução foram limpos`),
     },
     session: {
       label: 'Sessão principal (contexto da conversa atual)',
       note: 'Limpa a conversa e reabre a sessão, mantendo a Memory e o armazenamento de eventos. Se um lote estiver em andamento, executa depois que ele terminar',
-      stat: (records: number, ktok: number, size: string) => `${records} ${s(records, 'registro', 'registros')} / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} ${s(records, 'registro', 'registros')} / ~${ktok}k token / ${size}`,
       cleared: 'Sessão limpa e reaberta (prefixo de sistema + mensagem de abertura)',
     },
     runlog: {
@@ -31,6 +31,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: 'Registro de chamadas de ferramentas (nome da ferramenta / argumentos brutos / resultado)',
       note: 'Limpa os logs de chamadas de ferramentas desta execução sem alterar os resultados de ferramentas no contexto do modelo',
+      stat: (n: number, size: string | null) => `${n} ${s(n, 'registro', 'registros')}${size === null ? ' (nenhum arquivo)' : ` / ${size}`}`,
       cleared: 'Registro de chamadas de ferramentas limpo',
     },
     state: {
@@ -54,14 +55,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: 'Eventos pendentes',
-      note:
-        'Descarta os eventos pendentes e mantém os registros arquivados. Itens de renderização adiada continuam na fila; itens descartados não serão reenviados após reiniciar',
+      note: 'Descarta os eventos ainda não entregues, que também não serão entregues após reiniciar. Os registros do armazenamento de eventos e os eventos com texto gerado depois são mantidos',
       stat: (n: number) => `${n} ${s(n, 'pendente', 'pendentes')}`,
       cleared: (n: number) => (n === 1 ? '1 evento pendente descartado' : `${n} eventos pendentes descartados`),
     },
     media: {
       label: 'Armazenamento de anexos (imagens e áudio de eventos e resultados de ferramentas)',
-      note: 'Exclui todos os arquivos de anexo e mantém os registros de eventos e de sessão que os referenciam; um anexo excluído deixa apenas sua descrição em texto no contexto',
+      note: 'Exclui todos os arquivos de anexo e mantém os registros de eventos e de sessão. Um anexo excluído deixa apenas sua descrição em texto no contexto',
       stat: (n: number, size: string) => `${n} ${s(n, 'arquivo', 'arquivos')} / ${size}`,
       cleared: (n: number) => (n === 1 ? '1 anexo excluído' : `${n} anexos excluídos`),
     },

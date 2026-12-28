@@ -5,32 +5,32 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   description: '',
   displayName: {
     title: 'Nom affiché',
-    description: "Utilisé pour le titre de la WebUI et comme nom d'expéditeur des messages envoyés par le bot. La WebUI l'applique immédiatement ; un World monté le fait au redémarrage de ce World.",
+    description: "Utilisé pour le titre de la WebUI et comme nom d'expéditeur des messages du bot. La WebUI se met à jour immédiatement, un World en cours d'exécution après son redémarrage.",
   },
   quietGap: {
     title: 'Fenêtre de calme',
-    description: "Attendre ce délai après l'arrivée du dernier élément regroupé ; les limites de durée et de taille du lot peuvent déclencher une livraison plus tôt.",
+    description: 'Livrer après ce délai une fois le dernier événement arrivé. La limite de durée ou de taille avance la livraison.',
   },
   minBatchAge: {
     title: 'Âge minimal du lot',
-    description: "Attendre au moins ce délai après l'arrivée du premier élément regroupé ; les limites de durée et de taille du lot sont prioritaires.",
+    description: "Attendre au moins ce délai après l'arrivée du premier événement. Les limites de durée et de taille sont prioritaires.",
   },
   maxBatchAge: {
     title: 'Âge maximal du lot',
-    description: 'Limiter le délai de regroupement à cette durée à partir du premier élément.',
+    description: "Attendre au plus ce délai après l'arrivée du premier événement.",
   },
   maxBatchSize: {
     title: 'Taille maximale du lot',
     suffix: 'éléments',
-    description: 'Livrer lorsque les événements externes et les candidats atteignent ce nombre ; les éléments à rendu différé et piggyback ne sont pas comptés.',
+    description: 'Livrer dès que les événements externes et les candidats atteignent ce nombre. Ceux dont le texte est généré plus tard ou qui ne font qu’accompagner un lot ne comptent pas.',
   },
   keepPastThinking: {
     title: 'Conserver le raisonnement passé',
-    description: "Autoriser le fournisseur à renvoyer le raisonnement passé compatible. Désactivé, les requêtes omettent le raisonnement passé. Les sessions enregistrées ne changent pas.",
+    description: "Activé, le fournisseur peut renvoyer le raisonnement passé compatible. Désactivé, les requêtes ne l'incluent pas. Les sessions enregistrées ne changent pas.",
   },
   cancelRetryWaitOnProviderSwitch: {
     title: "Mettre fin à l'attente de nouvel essai au changement de fournisseur",
-    description: "Activé, changer de fournisseur actif met fin à l'attente d'une requête de modèle en attente de nouvel essai, et le lot relance sa requête via le nouveau fournisseur. Une requête en cours de génération n'est pas affectée.",
+    description: "Activé, changer de fournisseur fait passer immédiatement une requête en attente de nouvel essai au nouveau fournisseur. Une requête en cours de génération n'est pas affectée.",
   },
   logFile: {
     title: 'Seuil du fichier journal',
@@ -42,7 +42,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   logAreas: {
     title: 'Seuils fichier par zone',
-    description: "`zone=niveau` séparés par des virgules, par exemple `core.loop=trace,console=warn` ; `.*` est pris en charge. Le préfixe correspondant le plus long s'applique. Les zones sans correspondance utilisent le seuil par défaut.",
+    description: "`zone=niveau` séparés par des virgules, par exemple `core.loop=trace,console=warn`. `.*` est pris en charge. La correspondance la plus longue s'applique. Les zones sans correspondance utilisent le seuil par défaut.",
   },
 };
 export const validationText: Partial<typeof validationEn> = {

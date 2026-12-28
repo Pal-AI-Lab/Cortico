@@ -85,6 +85,12 @@ export interface WebUiPanelContext {
   saveConnection?(): Promise<boolean>;
 
   /**
+   * 端点编辑页挂的面板才有：把一次操作的结果弹在发起它的控件旁，和编辑页自己的「测试连接」一样。
+   * `tone` 缺省 `bad`，留到操作员关掉；`ok` 过几秒自己消失。新的一条顶掉前一条。没有它时用 `ui.toast`。
+   */
+  notice?(anchor: Element, text: string, tone?: 'ok' | 'bad'): void;
+
+  /**
    * 本面板的推送通道对应服务端 WebUiPageContribution.stream。连接中断后退避重连，unmount 同时终止连接与重连；已有推送的数据不另行轮询。
    */
   stream(handlers: WebUiStreamHandlers): WebUiStreamHandle;

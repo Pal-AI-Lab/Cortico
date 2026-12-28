@@ -5,32 +5,32 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   description: '',
   displayName: {
     title: '표시 이름',
-    description: 'WebUI 제목과 봇이 보내는 메시지의 보낸 사람 이름으로 쓰입니다. WebUI에는 바로 반영되고, 마운트된 World에는 그 World가 재시작된 뒤 반영됩니다.',
+    description: 'WebUI 제목과 봇이 보내는 메시지의 보낸 사람 이름으로 쓰입니다. WebUI는 바로, 실행 중인 World는 재시작한 뒤 바뀝니다.',
   },
   quietGap: {
     title: '조용한 구간',
-    description: '일괄 처리 대상 이벤트는 마지막 항목이 도착한 뒤 이 시간만큼 기다립니다. 배치 시간 한도나 개수 한도에 이르면 더 일찍 전달합니다.',
+    description: '마지막 이벤트가 도착한 뒤 이 시간만큼 기다렸다가 전달합니다. 시간이나 개수 한도에 이르면 더 일찍 전달합니다.',
   },
   minBatchAge: {
     title: '최소 배치 시간',
-    description: '일괄 처리 대상 이벤트는 첫 항목이 도착한 뒤 최소 이 시간만큼 기다립니다. 배치 시간 한도와 개수 한도가 우선합니다.',
+    description: '첫 이벤트가 도착한 뒤 최소 이 시간만큼 기다립니다. 시간과 개수 한도가 우선합니다.',
   },
   maxBatchAge: {
     title: '최대 배치 시간',
-    description: '첫 항목이 도착한 뒤 일괄 처리 대기는 이 시간을 넘지 않습니다.',
+    description: '첫 이벤트가 도착한 뒤 최대 이 시간만큼 기다립니다.',
   },
   maxBatchSize: {
     title: '배치당 한도',
     suffix: '개',
-    description: '외부 이벤트와 후보가 이 개수에 이르면 바로 전달합니다. 나중에 본문을 생성하는 항목과 piggyback 항목은 세지 않습니다.',
+    description: '외부 이벤트와 후보가 이 개수에 이르면 바로 전달합니다. 본문을 나중에 생성하는 것과 배치에 함께 실려 가기만 하는 것은 세지 않습니다.',
   },
   keepPastThinking: {
     title: '이전 추론 유지',
-    description: '켜면 공급자가 호환되는 이전 추론을 다시 보낼 수 있습니다. 끄면 요청에 이전 추론을 넣지 않습니다. 저장된 세션은 바뀌지 않습니다.',
+    description: '켜면 공급자가 호환되는 이전 추론을 다시 보낼 수 있고, 끄면 요청에 넣지 않습니다. 저장된 세션은 바뀌지 않습니다.',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: '공급자 전환 시 재시도 대기 종료',
-    description: '켜면 현재 공급자를 바꿀 때 재시도를 기다리던 모델 요청이 대기를 끝내고, 해당 배치가 새 공급자로 다시 요청합니다. 생성 중인 요청에는 영향을 주지 않습니다.',
+    description: '켜면 공급자를 바꿀 때 재시도를 기다리던 요청이 바로 새 공급자를 씁니다. 생성 중인 요청에는 영향을 주지 않습니다.',
   },
   logFile: {
     title: '로그 파일 기록 기준',
@@ -42,7 +42,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   logAreas: {
     title: '영역별 파일 기록 기준 재정의',
-    description: '쉼표로 구분한 `영역=수준` 형식입니다. 예: `core.loop=trace,console=warn`. `.*`를 지원합니다. 가장 길게 일치하는 접두사가 우선하며, 일치하지 않는 영역은 기본 기준을 씁니다.',
+    description: '`영역=수준`을 쉼표로 구분합니다. 예: `core.loop=trace,console=warn`. `.*`를 지원합니다. 가장 길게 일치하는 항목이 적용되고, 일치하지 않는 영역은 기본 기준을 씁니다.',
   },
 };
 

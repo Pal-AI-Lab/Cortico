@@ -502,8 +502,7 @@
   color: var(--ink-dim);
 }
 
-.ct-histsheet .sh-desc { max-width: none; }
-.ct-histsheet h3.ct-logtitle { margin-top: 32px; }
+.ct-histsheet h3.ct-logtitle { margin: 32px 0 12px; }
 
 .ct-histbar { gap: 10px; margin-bottom: 8px; }
 .ct-histbar .ct-histsearch { flex: 0 1 560px; width: auto; min-width: 0; }

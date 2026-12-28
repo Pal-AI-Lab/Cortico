@@ -263,7 +263,10 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       kind: 'disk',
       location: `data/runs/${core.run.id}/toolcalls.jsonl`,
       note: s.toolcalls.note,
-      stat: () => core.toolLog.stat(),
+      stat: () => {
+        const bytes = core.toolLog.bytes();
+        return s.toolcalls.stat(core.toolLog.count(), bytes === null ? null : `${(bytes / 1024).toFixed(1)}KB`);
+      },
       clear: () => {
         core.toolLog.clear();
         return s.toolcalls.cleared;
