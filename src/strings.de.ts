@@ -12,7 +12,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: 'Haupt-Session (aktueller Gesprächskontext)',
       note: 'Leert das Gespräch und öffnet die Session neu; Memory und Ereignisspeicher bleiben. Läuft gerade ein Batch, erst nach dessen Ende',
-      stat: (records: number, ktok: number, size: string) => `${records} ${records === 1 ? 'Eintrag' : 'Einträge'} / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} ${records === 1 ? 'Eintrag' : 'Einträge'} / ~${ktok}k token / ${size}`,
       cleared: 'Session geleert und neu geöffnet (Systempräfix + Eröffnungsnachricht)',
     },
     runlog: {

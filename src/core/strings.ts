@@ -27,7 +27,7 @@ const coreGroupZh = {
   },
   maxBatchAge: {
     title: "最长合批时间",
-    description: "从第一项到达起，合批等待不超过此时长。",
+    description: '从第一个事件到达起，最多等这么久。',
   },
   maxBatchSize: {
     title: '单批上限',
@@ -72,7 +72,7 @@ export const coreGroupEn: typeof coreGroupZh = {
   },
   maxBatchAge: {
     title: "Maximum batch age",
-    description: "Limit batching delay to this duration from the first item.",
+    description: 'Wait at most this long from the first event.',
   },
   maxBatchSize: {
     title: 'Batch size limit',

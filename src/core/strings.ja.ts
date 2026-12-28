@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: '最長バッチ時間',
-    description: '最初の項目が届いてから、バッチの待ち時間はこの時間を超えません。',
+    description: '最初のイベントが届いてから、最長でこの時間だけ待ちます。',
   },
   maxBatchSize: {
     title: '1 バッチの上限',

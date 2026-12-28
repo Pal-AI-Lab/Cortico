@@ -127,7 +127,7 @@ export const botEn: typeof botZh = {
     session: {
       label: 'Main session (current conversation context)',
       note: 'Clears the conversation and reopens the session, keeping Memory and the event store. While a batch is in progress, runs after it finishes',
-      stat: (records: number, ktok: number, size: string) => `${records} records / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} records / ~${ktok}k token / ${size}`,
       cleared: 'Session cleared and reopened (system prefix + opening message)',
     },
     runlog: {

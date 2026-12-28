@@ -14,7 +14,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: 'Sessão principal (contexto da conversa atual)',
       note: 'Limpa a conversa e reabre a sessão, mantendo a Memory e o armazenamento de eventos. Se um lote estiver em andamento, executa depois que ele terminar',
-      stat: (records: number, ktok: number, size: string) => `${records} ${s(records, 'registro', 'registros')} / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} ${s(records, 'registro', 'registros')} / ~${ktok}k token / ${size}`,
       cleared: 'Sessão limpa e reaberta (prefixo de sistema + mensagem de abertura)',
     },
     runlog: {

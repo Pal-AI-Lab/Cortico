@@ -12,7 +12,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: 'Session principale (contexte de conversation actuel)',
       note: "Efface la conversation et rouvre la session, en conservant Memory et la base d'événements. Si un lot est en cours, s'exécute après sa fin",
-      stat: (records: number, ktok: number, size: string) => `${records} enregistrement${records > 1 ? 's' : ''} / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} enregistrement${records > 1 ? 's' : ''} / ~${ktok}k token / ${size}`,
       cleared: "Session effacée et rouverte (préfixe système + message d'ouverture)",
     },
     runlog: {

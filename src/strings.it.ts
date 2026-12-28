@@ -12,7 +12,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: 'Sessione principale (contesto della conversazione attuale)',
       note: "Cancella la conversazione e riapre la sessione, conservando Memory e l'archivio eventi. Se un batch è in corso, viene eseguito al suo termine",
-      stat: (records: number, ktok: number, size: string) => `${records} record / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} record / ~${ktok}k token / ${size}`,
       cleared: 'Sessione cancellata e riaperta (prefisso di sistema + messaggio di apertura)',
     },
     runlog: {

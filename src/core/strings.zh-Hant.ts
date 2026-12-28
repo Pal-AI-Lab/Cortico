@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: '最長合批時間',
-    description: '從第一項到達起，合批等待不超過此時長。',
+    description: '從第一個事件到達起，最多等這麼久。',
   },
   maxBatchSize: {
     title: '單批上限',

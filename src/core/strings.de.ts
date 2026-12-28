@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: 'Höchstalter des Batches',
-    description: 'Begrenzt die Bündelungsverzögerung ab dem ersten Element auf diese Dauer.',
+    description: 'Nach dem ersten Ereignis höchstens so lange warten.',
   },
   maxBatchSize: {
     title: 'Batch-Größenlimit',

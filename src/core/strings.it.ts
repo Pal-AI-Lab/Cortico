@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: 'Età massima del batch',
-    description: 'Limita il ritardo di raggruppamento a questa durata dal primo elemento.',
+    description: 'Attendi al massimo questo tempo dal primo evento.',
   },
   maxBatchSize: {
     title: 'Dimensione massima del batch',

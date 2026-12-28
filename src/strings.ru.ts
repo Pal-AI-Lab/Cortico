@@ -18,7 +18,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: 'Основная сессия (текущий контекст разговора)',
       note: 'Очищает разговор и заново открывает сессию, сохраняя Memory и хранилище событий. Если идёт обработка пакета, выполняется после её завершения',
-      stat: (records: number, ktok: number, size: string) => `${records} ${plural(records, 'запись', 'записи', 'записей')} / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} ${plural(records, 'запись', 'записи', 'записей')} / ~${ktok}k token / ${size}`,
       cleared: 'Сессия очищена и открыта заново (системный префикс + вступительное сообщение)',
     },
     runlog: {

@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: '최대 배치 시간',
-    description: '첫 항목이 도착한 뒤 일괄 처리 대기는 이 시간을 넘지 않습니다.',
+    description: '첫 이벤트가 도착한 뒤 최대 이 시간만큼 기다립니다.',
   },
   maxBatchSize: {
     title: '배치당 한도',

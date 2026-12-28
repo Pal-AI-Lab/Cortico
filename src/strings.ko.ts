@@ -12,7 +12,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: '기본 세션(현재 대화 컨텍스트)',
       note: '대화 컨텍스트를 지우고 세션을 다시 엽니다. Memory와 이벤트 저장소는 남깁니다. 배치를 처리하는 중이면 그 배치가 끝난 뒤 실행합니다',
-      stat: (records: number, ktok: number, size: string) => `${records}건 / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records}건 / ~${ktok}k token / ${size}`,
       cleared: '세션을 비우고 다시 열었습니다(system 프리픽스 + 시작 메시지)',
     },
     runlog: {

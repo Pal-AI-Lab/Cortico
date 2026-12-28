@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: 'Максимальное время пакета',
-    description: 'Ограничивает задержку пакетирования этим временем от первого элемента.',
+    description: 'Ожидание не больше этого времени после первого события.',
   },
   maxBatchSize: {
     title: 'Максимальный размер пакета',

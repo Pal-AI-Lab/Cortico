@@ -17,7 +17,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   maxBatchAge: {
     title: 'Tiempo máximo de lote',
-    description: 'Limita la espera de agrupación a esta duración desde el primer elemento.',
+    description: 'Espera como máximo este tiempo desde el primer evento.',
   },
   maxBatchSize: {
     title: 'Tamaño máximo del lote',

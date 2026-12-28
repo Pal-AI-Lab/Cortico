@@ -12,7 +12,7 @@ export const botText: Partial<typeof botEn> = {
     session: {
       label: 'メインセッション（現在の会話コンテキスト）',
       note: '会話コンテキストを消去してセッションを開き直します。Memory とイベントストアは残します。バッチの処理中はそのバッチの終了後に実行します',
-      stat: (records: number, ktok: number, size: string) => `${records} 件 / ~${ktok}k tok / ${size}`,
+      stat: (records: number, ktok: number, size: string) => `${records} 件 / ~${ktok}k token / ${size}`,
       cleared: 'セッションを消去して開き直しました（system プレフィックス + 開始メッセージ）',
     },
     runlog: {
