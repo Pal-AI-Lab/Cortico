@@ -5,7 +5,7 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: 'イベントストア（今回の実行の分割ファイル）',
-      note: '今回の実行のイベント記録を消去し、以前の実行の記録は残します。カーソルは巻き戻りません',
+      note: '今回の実行のイベント記録を消去します。以前の記録は残ります',
       stat: (count: number, cursor: number, size: string) => `${count} 件（カーソル ${cursor} まで） / ${size}`,
       cleared: (n: number) => `今回の実行のイベントを ${n} 件消去しました`,
     },
@@ -29,6 +29,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: 'ツール呼び出しの記録（ツール名 / 元の引数 / 結果）',
       note: '今回の実行のツール呼び出しログを消去します。モデルのコンテキスト内のツール結果は変わりません',
+      stat: (n: number, size: string | null) => `${n} 件${size === null ? '（ファイルなし）' : ` / ${size}`}`,
       cleared: 'ツール呼び出しの記録を消去しました',
     },
     state: {
@@ -52,14 +53,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: '配信待ちのイベント',
-      note:
-        '配信待ちのイベントを破棄し、イベントストアの記録は残します。本文を後から生成するキュー項目は残ります。破棄した項目は再起動後も再配信されません',
+      note: 'まだ配信していないイベントを破棄します。再起動後も再配信されません。イベントストアの記録と、本文を後から生成するイベントは残ります',
       stat: (n: number) => `${n} 件が配信待ち`,
       cleared: (n: number) => `配信待ちのイベントを ${n} 件破棄しました`,
     },
     media: {
       label: '添付ファイルストア（イベントとツール結果の画像・音声）',
-      note: '添付ファイルをすべて削除し、それらを参照するイベントとセッションの記録は残します。削除された添付ファイルはコンテキスト内に説明文だけが残ります',
+      note: '添付ファイルをすべて削除します。イベントとセッションの記録は残ります。削除された添付ファイルはコンテキスト内に説明文だけが残ります',
       stat: (n: number, size: string) => `${n} 個 / ${size}`,
       cleared: (n: number) => `添付ファイルを ${n} 個削除しました`,
     },

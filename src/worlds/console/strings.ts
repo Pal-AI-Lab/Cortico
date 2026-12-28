@@ -13,9 +13,9 @@ import { text as ru } from './strings.ru.ts';
 const zh = {
   // ── 配置组 ─────────────────────────────────────────────────────────
   configTitle: '控制台：口令',
-  configDescription: '口令用来确认消息来自控制台，发送时自动附上，不用手动填写。自称来自控制台、口令却不对的消息，按普通消息处理。',
-  pinTitle: '控制台口令（六位数字）',
-  pinDescription: '留空则不使用口令。不是六位数字的值无效。',
+  configDescription: '用来确认消息来自控制台，发送时自动附上。口令不对的消息按普通消息处理。',
+  pinTitle: '口令',
+  pinDescription: '填六位数字，留空则不使用。',
   // ── WebUI 露出:灯、徽标、面板、模板 ────────────────────────────────
   lampLabel: '对话通道',
   lampOnline: (n: number) => `${n} 人在线`,
@@ -58,9 +58,9 @@ const zh = {
 
 export const en: typeof zh = {
   configTitle: 'Console: PIN',
-  configDescription: 'The PIN confirms that a message comes from the console. It is attached automatically; you never type it. A message that claims to be from the console with the wrong PIN is treated as an ordinary one.',
-  pinTitle: 'Console PIN (six digits)',
-  pinDescription: 'Leave empty to use no PIN. Anything other than six digits is ignored.',
+  configDescription: 'Confirms that a message comes from the console. It is attached automatically. A message with the wrong PIN is treated as an ordinary one.',
+  pinTitle: 'PIN',
+  pinDescription: 'Six digits. Leave empty to use no PIN.',
   lampLabel: 'Chat channel',
   lampOnline: (n) => `${n} online`,
   lampNobody: 'Nobody online',

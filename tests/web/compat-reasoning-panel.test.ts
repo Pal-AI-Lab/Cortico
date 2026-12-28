@@ -60,7 +60,7 @@ it('探测测出结果:换上测出的方式,成功弹在按钮旁', async () =>
   expect(p.entry.options).toEqual({ reasoningReplay: 'plaintext' });
   expect(p.control(REPLAY).value).toBe('plaintext');
   expect(p.shown()).toEqual([REPLAY, SEND, TEXT]);
-  expect(p.notices).toEqual([{ anchor: '测一下', text: '已设为「明文」，保存后生效', tone: 'ok' }]);
+  expect(p.notices).toEqual([{ anchor: '测一下', text: '已设为“明文”，保存后生效', tone: 'ok' }]);
 });
 
 it('探测时改了别的设置:结果照样写进去,改动保留,期间按钮不能再按', async () => {

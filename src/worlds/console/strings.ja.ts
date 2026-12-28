@@ -2,9 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: 'コンソール：PIN',
-  configDescription: 'PIN は、メッセージがコンソールからのものだと確認するためのものです。送信時に自動で付くので、入力は不要です。コンソールを名乗っていても PIN が違うメッセージは、通常のメッセージとして扱います。',
-  pinTitle: 'コンソール PIN（6 桁の数字）',
-  pinDescription: '空欄なら PIN を使いません。6 桁の数字以外は無効です。',
+  configDescription: 'メッセージがコンソールからのものだと確認するためのもので、送信時に自動で付きます。PIN が違うメッセージは通常のメッセージとして扱います。',
+  pinTitle: 'PIN',
+  pinDescription: '6 桁の数字。空欄なら使いません。',
   lampLabel: '会話チャネル',
   lampOnline: (n: number) => `${n} 人がオンライン`,
   lampNobody: 'オンラインの人はいません',

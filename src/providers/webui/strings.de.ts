@@ -7,7 +7,7 @@ export const text: Partial<typeof en> = {
   secretDescription: 'Gib den Variablennamen ein; die Deployment-Umgebung liefert das Secret.',
   multimodal: 'Bildeingabe aktivieren',
   maxRetryAfter: 'Maximale Wartezeit vor erneutem Versuch',
-  maxRetryAfterDescription: 'Verlangt der Dienst per Retry-After eine Wartezeit, folgt der nächste Versuch spätestens nach dieser Dauer. Leer: die vom Dienst verlangte Wartezeit.',
+  maxRetryAfterDescription: 'Verlangt der Dienst eine Wartezeit, folgt der nächste Versuch spätestens nach dieser Dauer. Leer lassen, um so lange zu warten, wie der Dienst verlangt.',
   activeInstanceLamp: 'Aktive Anbieter-Instanz',
   availableLamp: 'Nutzbarer Endpunkt',
   availableLampNone: 'Kein nutzbarer Endpunkt',

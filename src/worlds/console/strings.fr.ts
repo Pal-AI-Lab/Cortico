@@ -2,9 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: 'Console : PIN',
-  configDescription: "Le PIN confirme qu'un message vient de la console. Il est joint automatiquement, vous n'avez pas à le saisir. Un message qui prétend venir de la console avec un mauvais PIN est traité comme un message ordinaire.",
-  pinTitle: 'PIN de la console (six chiffres)',
-  pinDescription: 'Laissez vide pour ne pas utiliser de PIN. Toute valeur autre que six chiffres est ignorée.',
+  configDescription: "Confirme qu'un message vient de la console. Il est joint automatiquement. Un message avec un mauvais PIN est traité comme un message ordinaire.",
+  pinTitle: 'PIN',
+  pinDescription: 'Six chiffres. Laissez vide pour ne pas en utiliser.',
   lampLabel: 'Canal de discussion',
   lampOnline: (n) => `${n} en ligne`,
   lampNobody: 'Personne en ligne',

@@ -7,7 +7,7 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: 'Almacén de eventos (fragmento de esta ejecución)',
-      note: 'Borra los eventos de esta ejecución y conserva los de ejecuciones anteriores; el cursor no retrocede',
+      note: 'Borra los eventos de esta ejecución y conserva los anteriores',
       stat: (count: number, cursor: number, size: string) => `${count} ${s(count, 'registro', 'registros')} (cursor en ${cursor}) / ${size}`,
       cleared: (n: number) => (n === 1 ? 'Se borró 1 evento de esta ejecución' : `Se borraron ${n} eventos de esta ejecución`),
     },
@@ -31,6 +31,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: 'Libro de llamadas a herramientas (nombre de herramienta / argumentos originales / resultado)',
       note: 'Borra los registros de llamadas a herramientas de esta ejecución sin cambiar los resultados de herramientas en el contexto del modelo',
+      stat: (n: number, size: string | null) => `${n} ${s(n, 'registro', 'registros')}${size === null ? ' (sin archivo)' : ` / ${size}`}`,
       cleared: 'Libro de llamadas a herramientas borrado',
     },
     state: {
@@ -54,14 +55,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: 'Eventos pendientes',
-      note:
-        'Descarta los eventos pendientes y conserva los registros archivados. Los elementos de renderizado diferido siguen en cola; los elementos descartados no se volverán a entregar tras reiniciar',
+      note: 'Descarta los eventos aún no entregados, que tampoco se entregarán tras reiniciar. Se conservan los registros del almacén de eventos y los eventos cuyo texto se genera más tarde',
       stat: (n: number) => `${n} ${s(n, 'pendiente', 'pendientes')}`,
       cleared: (n: number) => (n === 1 ? 'Se descartó 1 evento pendiente' : `Se descartaron ${n} eventos pendientes`),
     },
     media: {
       label: 'Almacén de adjuntos (imágenes y audio de eventos y resultados de herramientas)',
-      note: 'Elimina todos los archivos adjuntos y conserva los registros de eventos y de sesión que los referencian; un adjunto eliminado deja solo su descripción de texto en el contexto',
+      note: 'Elimina todos los archivos adjuntos y conserva los registros de eventos y de sesión. Un adjunto eliminado deja solo su descripción de texto en el contexto',
       stat: (n: number, size: string) => `${n} ${s(n, 'archivo', 'archivos')} / ${size}`,
       cleared: (n: number) => (n === 1 ? 'Se eliminó 1 adjunto' : `Se eliminaron ${n} adjuntos`),
     },

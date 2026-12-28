@@ -10,7 +10,7 @@ export const text: Partial<typeof en> = {
   extraHeadersObject: '追加リクエストヘッダーは文字列から文字列へのオブジェクトである必要があります',
   extraBodyObject: '追加リクエストボディのフィールドはオブジェクトである必要があります',
   reasoningReplay: '思考の返送方法',
-  reasoningReplayDescription: '以前の思考をサービスに返送する方法です。「暗号化」は署名付きの暗号化された内容を、「平文」はテキストを返送します。どちらを受け付けるかわからないときは「テスト」を押してください。',
+  reasoningReplayDescription: '以前の思考をサービスに返送する方法です。「暗号化」は暗号化された内容を、「平文」はテキストを返送します。どちらを受け付けるかわからないときは「テスト」を押してください。',
   reasoningReplayValue: '思考の返送形式は encrypted または plaintext である必要があります',
   syntheticReasoningText: '補うテキスト',
   syntheticReasoningTextDescription: (fallback: string) => `モデルはこのテキストを読みます。空欄の場合は既定の「${fallback}」を使います。`,

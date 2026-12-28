@@ -8,9 +8,9 @@ const plural = (n: number, one: string, few: string, many: string) => {
 
 export const text: Partial<typeof en> = {
   configTitle: 'Консоль: PIN',
-  configDescription: 'PIN подтверждает, что сообщение пришло из консоли. Он прикрепляется автоматически, вводить его не нужно. Сообщение якобы из консоли, но с неверным PIN, обрабатывается как обычное.',
-  pinTitle: 'PIN консоли (шесть цифр)',
-  pinDescription: 'Оставьте пустым, чтобы не использовать PIN. Всё, кроме шести цифр, игнорируется.',
+  configDescription: 'Подтверждает, что сообщение пришло из консоли. Прикрепляется автоматически. Сообщение с неверным PIN обрабатывается как обычное.',
+  pinTitle: 'PIN',
+  pinDescription: 'Шесть цифр. Оставьте пустым, чтобы не использовать PIN.',
   lampLabel: 'Канал чата',
   lampOnline: (n: number) => `В сети: ${n}`,
   lampNobody: 'Никого нет в сети',

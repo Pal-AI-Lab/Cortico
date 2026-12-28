@@ -5,7 +5,7 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: '事件庫（本次執行的分片）',
-      note: '清除本次執行的事件記錄，保留此前執行的記錄；游標不回退',
+      note: '清除本次執行的事件記錄，以前的會保留',
       stat: (count: number, cursor: number, size: string) => `${count} 條（游標至 ${cursor}）/ ${size}`,
       cleared: (n: number) => `已清除本次執行的 ${n} 條事件`,
     },
@@ -29,6 +29,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: '工具呼叫流水（工具名/原始參數/回執）',
       note: '清除本次執行的工具呼叫日誌，不改變模型上下文中的工具回執',
+      stat: (n: number, size: string | null) => `${n} 條${size === null ? '（無檔案）' : ` / ${size}`}`,
       cleared: '工具呼叫流水已清空',
     },
     state: {
@@ -52,14 +53,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: '待投遞事件',
-      note:
-        '捨棄待投遞的事件，保留事件庫記錄。延遲產生正文的佇列項目保留；已捨棄項目不會在重新啟動後補投',
+      note: '捨棄還沒投遞的事件，重新啟動後也不會補投。事件庫記錄和延遲產生正文的事件會保留',
       stat: (n: number) => `${n} 條待投遞`,
       cleared: (n: number) => `已捨棄 ${n} 條待投遞事件`,
     },
     media: {
       label: '附件庫（事件與工具回執裡的圖片、音訊）',
-      note: '刪除全部附件檔案，保留引用它們的事件與會話記錄；刪掉的附件在上下文裡只剩文字說明',
+      note: '刪除全部附件檔案，事件和會話記錄會保留。刪掉的附件在上下文裡只剩文字說明',
       stat: (n: number, size: string) => `${n} 份 / ${size}`,
       cleared: (n: number) => `已刪除 ${n} 份附件`,
     },

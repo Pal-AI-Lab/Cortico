@@ -10,7 +10,7 @@ export const text: Partial<typeof en> = {
   extraHeadersObject: '추가 요청 헤더는 문자열에서 문자열로 대응하는 객체여야 합니다',
   extraBodyObject: '추가 요청 본문 필드는 객체여야 합니다',
   reasoningReplay: '추론 회신 방식',
-  reasoningReplayDescription: '이전 추론을 서비스로 돌려보내는 방식입니다. "암호화"는 서명된 암호화 내용을, "평문"은 텍스트를 보냅니다. 서비스가 어느 쪽을 받는지 모르면 "테스트"를 누르세요.',
+  reasoningReplayDescription: '이전 추론을 서비스로 돌려보내는 방식입니다. "암호화"는 암호화된 내용을, "평문"은 텍스트를 보냅니다. 서비스가 어느 쪽을 받는지 모르면 "테스트"를 누르세요.',
   reasoningReplayValue: '추론 회신 형식은 encrypted 또는 plaintext여야 합니다',
   syntheticReasoningText: '채워 넣을 내용',
   syntheticReasoningTextDescription: (fallback: string) => `모델이 이 텍스트를 읽습니다. 비워 두면 기본값 "${fallback}"을(를) 씁니다.`,

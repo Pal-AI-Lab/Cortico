@@ -15,7 +15,7 @@ const botZh = {
   storage: {
     events: {
       label: '事件库（本次运行的分片）',
-      note: '清除本次运行的事件记录，保留此前运行的记录；游标不回退',
+      note: '清除本次运行的事件记录，以前的会保留',
       stat: (count: number, cursor: number, size: string) => `${count} 条（游标至 ${cursor}）/ ${size}`,
       cleared: (n: number) => `已清除本次运行的 ${n} 条事件`,
     },
@@ -39,6 +39,7 @@ const botZh = {
     toolcalls: {
       label: '工具调用流水（工具名/原始参数/回执）',
       note: '清除本次运行的工具调用日志，不改变模型上下文中的工具回执',
+      stat: (n: number, size: string | null) => `${n} 条${size === null ? '（无文件）' : ` / ${size}`}`,
       cleared: '工具调用流水已清空',
     },
     state: {
@@ -62,14 +63,13 @@ const botZh = {
     },
     pending: {
       label: '待投递事件',
-      note:
-        '丢弃待投递的事件，保留事件库记录。延迟生成正文的队列项保留；已丢弃项不会在重启后补投',
+      note: '丢弃还没投递的事件，重启后也不会补投。事件库记录和延迟生成正文的事件会保留',
       stat: (n: number) => `${n} 条待投递`,
       cleared: (n: number) => `已丢弃 ${n} 条待投递事件`,
     },
     media: {
       label: '附件库（事件与工具回执里的图片、音频）',
-      note: '删除全部附件文件，保留引用它们的事件与会话记录；删掉的附件在上下文里只剩文字说明',
+      note: '删除全部附件文件，事件和会话记录会保留。删掉的附件在上下文里只剩文字说明',
       stat: (n: number, size: string) => `${n} 份 / ${size}`,
       cleared: (n: number) => `已删除 ${n} 份附件`,
     },
@@ -120,7 +120,7 @@ export const botEn: typeof botZh = {
   storage: {
     events: {
       label: "Event store (this run's shard)",
-      note: 'Clears events from this run and keeps earlier runs; the cursor does not rewind',
+      note: 'Clears events from this run and keeps earlier ones',
       stat: (count: number, cursor: number, size: string) => `${count} records (cursor at ${cursor}) / ${size}`,
       cleared: (n: number) => `Cleared ${n} events from this run`,
     },
@@ -144,6 +144,7 @@ export const botEn: typeof botZh = {
     toolcalls: {
       label: 'Tool call ledger (tool name / raw arguments / receipt)',
       note: 'Clears tool call logs from this run without changing tool results in model context',
+      stat: (n: number, size: string | null) => `${n} records${size === null ? ' (no file)' : ` / ${size}`}`,
       cleared: 'Tool call ledger cleared',
     },
     state: {
@@ -167,14 +168,13 @@ export const botEn: typeof botZh = {
     },
     pending: {
       label: 'Pending events',
-      note:
-        'Discards pending events and keeps archived records. Deferred rendering items remain queued; discarded items will not be replayed after restart',
+      note: 'Discards events not yet delivered, and a restart does not bring them back. Event store records and events whose text is generated later are kept',
       stat: (n: number) => `${n} pending`,
       cleared: (n: number) => `Discarded ${n} pending events`,
     },
     media: {
       label: 'Attachment store (images and audio from events and tool results)',
-      note: 'Deletes every attachment file and keeps the events and session records that reference them; a deleted attachment leaves only its text description in context',
+      note: 'Deletes every attachment file and keeps the event and session records. A deleted attachment leaves only its text description in context',
       stat: (n: number, size: string) => `${n} files / ${size}`,
       cleared: (n: number) => `Deleted ${n} attachments`,
     },

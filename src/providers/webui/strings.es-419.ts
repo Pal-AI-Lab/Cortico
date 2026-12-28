@@ -7,7 +7,7 @@ export const text: Partial<typeof en> = {
   secretDescription: 'Ingresa el nombre de la variable; el entorno de despliegue proporciona el secreto.',
   multimodal: 'Activar entrada de imágenes',
   maxRetryAfter: 'Espera máxima antes de reintentar',
-  maxRetryAfterDescription: 'Cuando el servicio pide una espera con Retry-After, el reintento se envía como máximo tras este tiempo. En blanco: la espera que pide el servicio.',
+  maxRetryAfterDescription: 'Cuando el servicio pide una espera, se reintenta como máximo tras este tiempo. Déjalo vacío para esperar lo que pida el servicio.',
   activeInstanceLamp: 'Instancia de proveedor activa',
   availableLamp: 'Endpoint utilizable',
   availableLampNone: 'Ningún endpoint utilizable',

@@ -2,9 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: '控制台：口令',
-  configDescription: '口令用來確認訊息來自控制台，傳送時自動附上，不用手動填寫。自稱來自控制台、口令卻不對的訊息，按一般訊息處理。',
-  pinTitle: '控制台口令（六位數字）',
-  pinDescription: '留空則不使用口令。不是六位數字的值無效。',
+  configDescription: '用來確認訊息來自控制台，傳送時自動附上。口令不對的訊息按一般訊息處理。',
+  pinTitle: '口令',
+  pinDescription: '填六位數字，留空則不使用。',
   lampLabel: '對話通道',
   lampOnline: (n: number) => `${n} 人在線`,
   lampNobody: '無人在線',

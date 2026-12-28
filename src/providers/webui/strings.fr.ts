@@ -7,7 +7,7 @@ export const text: Partial<typeof en> = {
   secretDescription: "Saisissez le nom de la variable ; l'environnement de déploiement fournit le secret.",
   multimodal: "Activer l'entrée d'images",
   maxRetryAfter: 'Attente maximale avant nouvel essai',
-  maxRetryAfterDescription: "Quand le service demande une attente par Retry-After, le nouvel essai part au plus tard après cette durée. Vide : l'attente demandée par le service.",
+  maxRetryAfterDescription: 'Quand le service demande une attente, le nouvel essai part au plus tard après cette durée. Laissez vide pour attendre aussi longtemps que le service le demande.',
   activeInstanceLamp: 'Instance de fournisseur active',
   availableLamp: 'Endpoint utilisable',
   availableLampNone: 'Aucun endpoint utilisable',

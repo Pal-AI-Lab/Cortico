@@ -5,7 +5,7 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: 'Ereignisspeicher (Teil dieses Laufs)',
-      note: 'Löscht die Ereignisse dieses Laufs und behält frühere Läufe; der Cursor springt nicht zurück',
+      note: 'Löscht die Ereignisse dieses Laufs und behält frühere',
       stat: (count: number, cursor: number, size: string) => `${count} ${count === 1 ? 'Eintrag' : 'Einträge'} (Cursor bei ${cursor}) / ${size}`,
       cleared: (n: number) => `${n} ${n === 1 ? 'Ereignis' : 'Ereignisse'} dieses Laufs gelöscht`,
     },
@@ -29,6 +29,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: 'Tool-Aufruf-Journal (Tool-Name / Rohargumente / Ergebnis)',
       note: 'Löscht die Tool-Aufruf-Protokolle dieses Laufs, ohne Tool-Ergebnisse im Modellkontext zu ändern',
+      stat: (n: number, size: string | null) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}${size === null ? ' (keine Datei)' : ` / ${size}`}`,
       cleared: 'Tool-Aufruf-Journal geleert',
     },
     state: {
@@ -52,14 +53,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: 'Ausstehende Ereignisse',
-      note:
-        'Verwirft ausstehende Ereignisse und behält archivierte Einträge. Verzögert gerenderte Einträge bleiben in der Warteschlange; verworfene Einträge werden nach einem Neustart nicht nachgeliefert',
+      note: 'Verwirft noch nicht ausgelieferte Ereignisse, auch ein Neustart liefert sie nicht nach. Einträge im Ereignisspeicher und Ereignisse, deren Text später erzeugt wird, bleiben erhalten',
       stat: (n: number) => `${n} ausstehend`,
       cleared: (n: number) => `${n} ${n === 1 ? 'ausstehendes Ereignis' : 'ausstehende Ereignisse'} verworfen`,
     },
     media: {
       label: 'Anhangsspeicher (Bilder und Audio aus Ereignissen und Tool-Ergebnissen)',
-      note: 'Löscht alle Anhangsdateien und behält die Ereignisse und Session-Einträge, die darauf verweisen; von einem gelöschten Anhang bleibt im Kontext nur seine Textbeschreibung',
+      note: 'Löscht alle Anhangsdateien und behält die Ereignis- und Session-Einträge. Von einem gelöschten Anhang bleibt im Kontext nur seine Textbeschreibung',
       stat: (n: number, size: string) => `${n} ${n === 1 ? 'Datei' : 'Dateien'} / ${size}`,
       cleared: (n: number) => `${n} ${n === 1 ? 'Anhang' : 'Anhänge'} gelöscht`,
     },

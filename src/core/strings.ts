@@ -15,15 +15,15 @@ const coreGroupZh = {
   description: "",
   displayName: {
     title: '展示名',
-    description: 'WebUI 标题与 bot 发出的消息用这个名字。WebUI 立刻跟上；已经挂载的 World 在自己重启后才跟上。',
+    description: 'WebUI 标题和 bot 发出的消息用这个名字。WebUI 立即更新，运行中的 World 重启后更新。',
   },
   quietGap: {
     title: '安静窗口',
-    description: "参与合批的事件在最后一项到达后等待此时长；达到批次时限或数量上限时提前投递。",
+    description: '最后一个事件到达后等这么久再投递。达到时限或数量上限时会提前。',
   },
   minBatchAge: {
     title: "最短合批时间",
-    description: "参与合批的事件从第一项到达起至少等待此时长；批次时限和数量上限优先。",
+    description: '第一个事件到达后至少等这么久。时限和数量上限优先。',
   },
   maxBatchAge: {
     title: "最长合批时间",
@@ -32,15 +32,15 @@ const coreGroupZh = {
   maxBatchSize: {
     title: '单批上限',
     suffix: '条',
-    description: "外部事件和候选达到此数量时立即投递；不计延迟渲染项和 piggyback 项。",
+    description: '外部事件和候选达到这个数量就立即投递。延迟生成正文的和随批附带的不计。',
   },
   keepPastThinking: {
     title: '保留历史思维链',
-    description: "启用后，provider 可回传兼容的历史推理；关闭后请求不含历史推理。已保存的 session 不变。",
+    description: '开启后，供应商可以发回兼容的历史思维链，关闭后请求里不带。已保存的会话不变。',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: '切换供应商时结束重试等待',
-    description: '启用后，更换当前供应商时，正在等待重试的模型请求不再等待，由这一批改用新供应商重新请求；正在生成的请求不受影响。',
+    description: '开启后，更换供应商时，等待重试的请求立即改用新供应商。正在生成的请求不受影响。',
   },
   logFile: {
     title: '日志落盘门槛',
@@ -52,7 +52,7 @@ const coreGroupZh = {
   },
   logAreas: {
     title: '按区域覆盖落盘门槛',
-    description: "以逗号分隔 `区域=级别`，例如 `core.loop=trace,WebUI=warn`；支持 `.*`。最长匹配前缀优先，未匹配的区域使用默认门槛。",
+    description: '用逗号分隔“区域=级别”，如 `core.loop=trace,WebUI=warn`，支持 `.*`。匹配最长的一条生效，没有匹配的用默认门槛。',
   },
 };
 export const coreGroupEn: typeof coreGroupZh = {
@@ -60,15 +60,15 @@ export const coreGroupEn: typeof coreGroupZh = {
   description: "",
   displayName: {
     title: 'Display name',
-    description: 'Used for the WebUI title and as the sender name on messages the bot sends. The WebUI picks it up at once; a mounted World does so when that World restarts.',
+    description: "Used for the WebUI title and as the sender name on the bot's messages. The WebUI updates at once, a running World after it restarts.",
   },
   quietGap: {
     title: 'Quiet window',
-    description: "Wait this long after the last batched item arrives; the batch time and size limits can trigger earlier delivery.",
+    description: 'Deliver this long after the last event arrives. Reaching the time or size limit delivers earlier.',
   },
   minBatchAge: {
     title: 'Minimum batch age',
-    description: "Wait at least this long after the first batched item arrives; the batch time and size limits take precedence.",
+    description: 'Wait at least this long after the first event arrives. The time and size limits take precedence.',
   },
   maxBatchAge: {
     title: "Maximum batch age",
@@ -77,15 +77,15 @@ export const coreGroupEn: typeof coreGroupZh = {
   maxBatchSize: {
     title: 'Batch size limit',
     suffix: 'items',
-    description: "Deliver when external events and candidates reach this count; deferred rendering and piggyback items are excluded.",
+    description: 'Deliver at once when external events and candidates reach this count. Events whose text is generated later, or that only ride along with a batch, are not counted.',
   },
   keepPastThinking: {
     title: 'Keep past reasoning',
-    description: "Allow the provider to replay compatible past reasoning. When disabled, requests omit past reasoning. Saved sessions are unchanged.",
+    description: 'When on, the provider can send back compatible past reasoning. When off, requests leave it out. Saved sessions are unchanged.',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: 'End the retry wait on a provider switch',
-    description: 'When enabled, switching the active provider ends the wait of a model request that is waiting to retry, and the batch re-requests through the new provider. A request that is generating is not affected.',
+    description: 'When on, switching providers moves a request that is waiting to retry to the new provider at once. A request that is generating is not affected.',
   },
   logFile: {
     title: 'Log file threshold',
@@ -97,7 +97,7 @@ export const coreGroupEn: typeof coreGroupZh = {
   },
   logAreas: {
     title: 'Per-area file threshold overrides',
-    description: "Comma-separated `area=level`, such as `core.loop=trace,WebUI=warn`; `.*` is supported. The longest matching prefix applies. Unmatched areas use the default threshold.",
+    description: 'Comma-separated `area=level`, such as `core.loop=trace,WebUI=warn`. `.*` is supported. The longest match applies. Areas without a match use the default threshold.',
   },
 };
 export const coreGroupText = (language: Language) => pick(language, {

@@ -2,9 +2,9 @@ import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
   configTitle: '콘솔: PIN',
-  configDescription: 'PIN은 메시지가 콘솔에서 온 것임을 확인합니다. 보낼 때 자동으로 붙으므로 직접 입력하지 않아도 됩니다. 콘솔이라고 하지만 PIN이 다른 메시지는 일반 메시지로 처리합니다.',
-  pinTitle: '콘솔 PIN(숫자 여섯 자리)',
-  pinDescription: '비워 두면 PIN을 쓰지 않습니다. 숫자 여섯 자리가 아니면 무시됩니다.',
+  configDescription: '메시지가 콘솔에서 온 것임을 확인하며, 보낼 때 자동으로 붙습니다. PIN이 다른 메시지는 일반 메시지로 처리합니다.',
+  pinTitle: 'PIN',
+  pinDescription: '숫자 여섯 자리. 비워 두면 쓰지 않습니다.',
   lampLabel: '대화 채널',
   lampOnline: (n: number) => `${n}명 접속 중`,
   lampNobody: '접속한 사람 없음',

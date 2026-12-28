@@ -5,7 +5,7 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: 'Archivio eventi (frammento di questa esecuzione)',
-      note: 'Cancella gli eventi di questa esecuzione e conserva le esecuzioni precedenti; il cursore non torna indietro',
+      note: 'Cancella gli eventi di questa esecuzione e conserva i precedenti',
       stat: (count: number, cursor: number, size: string) => `${count} record (cursore a ${cursor}) / ${size}`,
       cleared: (n: number) => `${n} ${n === 1 ? 'evento' : 'eventi'} di questa esecuzione ${n === 1 ? 'cancellato' : 'cancellati'}`,
     },
@@ -29,6 +29,7 @@ export const botText: Partial<typeof botEn> = {
     toolcalls: {
       label: 'Registro chiamate strumenti (nome strumento / argomenti grezzi / esito)',
       note: 'Cancella i log delle chiamate agli strumenti di questa esecuzione senza modificare gli esiti degli strumenti nel contesto del modello',
+      stat: (n: number, size: string | null) => `${n} record${size === null ? ' (nessun file)' : ` / ${size}`}`,
       cleared: 'Registro chiamate strumenti cancellato',
     },
     state: {
@@ -52,14 +53,13 @@ export const botText: Partial<typeof botEn> = {
     },
     pending: {
       label: 'Eventi in attesa',
-      note:
-        'Scarta gli eventi in attesa e conserva i record archiviati. Gli elementi a rendering differito restano in coda; gli elementi scartati non vengono riproposti dopo il riavvio',
+      note: "Scarta gli eventi non ancora consegnati, che non vengono riproposti nemmeno dopo il riavvio. I record dell'archivio eventi e gli eventi con testo generato in seguito vengono conservati",
       stat: (n: number) => `${n} in attesa`,
       cleared: (n: number) => `${n} ${n === 1 ? 'evento in attesa scartato' : 'eventi in attesa scartati'}`,
     },
     media: {
       label: 'Archivio allegati (immagini e audio da eventi ed esiti degli strumenti)',
-      note: 'Elimina tutti i file allegati e conserva gli eventi e i record di sessione che vi fanno riferimento; di un allegato eliminato resta nel contesto solo la descrizione testuale',
+      note: 'Elimina tutti i file allegati e conserva i record degli eventi e delle sessioni. Di un allegato eliminato resta nel contesto solo la descrizione testuale',
       stat: (n: number, size: string) => `${n} file / ${size}`,
       cleared: (n: number) => `${n} ${n === 1 ? 'allegato eliminato' : 'allegati eliminati'}`,
     },
