@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: '콘솔 · PIN',
+  configTitle: '콘솔: PIN',
   configDescription: 'PIN은 메시지가 콘솔에서 온 것임을 확인합니다. 보낼 때 자동으로 붙으므로 직접 입력하지 않아도 됩니다. 콘솔이라고 하지만 PIN이 다른 메시지는 일반 메시지로 처리합니다.',
   pinTitle: '콘솔 PIN(숫자 여섯 자리)',
   pinDescription: '비워 두면 PIN을 쓰지 않습니다. 숫자 여섯 자리가 아니면 무시됩니다.',
@@ -15,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: '형식 오류',
   pinUnset: '설정 안 됨',
   moduleLabel: '콘솔 대화',
-  promptDocTitle: '콘솔 · 환경 프롬프트',
+  promptDocTitle: '콘솔: 환경 프롬프트',
   promptDocDescription: '콘솔 대화 환경에 대한 상시 사실.',
   pinVarDescription: '이번 세션의 콘솔 PIN(worlds.console.pin)입니다. 설정되지 않았거나 형식이 맞지 않으면 템플릿의 기본 문구로 펼쳐집니다.',
   greeting: '연결되었습니다. {type:"hello", name:"이름"}을 보내 이름을 알려 주세요.',

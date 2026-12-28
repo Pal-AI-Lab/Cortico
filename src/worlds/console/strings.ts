@@ -12,7 +12,7 @@ import { text as ru } from './strings.ru.ts';
 /** 给操作员看的文案。测试断言中文这一份。 */
 const zh = {
   // ── 配置组 ─────────────────────────────────────────────────────────
-  configTitle: '控制台 · 口令',
+  configTitle: '控制台：口令',
   configDescription: '口令用来确认消息来自控制台，发送时自动附上，不用手动填写。自称来自控制台、口令却不对的消息，按普通消息处理。',
   pinTitle: '控制台口令（六位数字）',
   pinDescription: '留空则不使用口令。不是六位数字的值无效。',
@@ -27,7 +27,7 @@ const zh = {
   pinMalformed: '格式不对',
   pinUnset: '未设置',
   moduleLabel: '控制台对话',
-  promptDocTitle: '控制台 · 环境提示词',
+  promptDocTitle: '控制台：环境提示词',
   promptDocDescription: '控制台对话环境的常驻事实。',
   pinVarDescription: '本场的控制台口令（worlds.console.pin）；没配置或形状不对时展开成模板里的缺省文案。',
   // ── 流上的系统提示与关闭理由 ───────────────────────────────────────
@@ -57,7 +57,7 @@ const zh = {
 };
 
 export const en: typeof zh = {
-  configTitle: 'Console · PIN',
+  configTitle: 'Console: PIN',
   configDescription: 'The PIN confirms that a message comes from the console. It is attached automatically; you never type it. A message that claims to be from the console with the wrong PIN is treated as an ordinary one.',
   pinTitle: 'Console PIN (six digits)',
   pinDescription: 'Leave empty to use no PIN. Anything other than six digits is ignored.',
@@ -71,7 +71,7 @@ export const en: typeof zh = {
   pinMalformed: 'Malformed',
   pinUnset: 'Not set',
   moduleLabel: 'Console chat',
-  promptDocTitle: 'Console · Environment prompt',
+  promptDocTitle: 'Console: Environment prompt',
   promptDocDescription: 'Standing facts about the console chat environment.',
   pinVarDescription: 'This session\'s console PIN (worlds.console.pin); expands to the template\'s default text when unset or malformed.',
   greeting: 'Connected. Send {type:"hello", name:"your name"} to introduce yourself.',

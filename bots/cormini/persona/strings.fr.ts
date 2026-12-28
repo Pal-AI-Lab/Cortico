@@ -8,11 +8,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceNote: "Tous les fichiers de l'espace de travail sauf la constitution sont supprimés de façon irréversible ; la constitution et les points de contrôle de la Persona sont conservés",
   workspaceStat: (n: number) => `${n} fichier${n <= 1 ? '' : 's'} (hors constitution)`,
   workspaceCleared: (n: number) => `${n} fichier${n <= 1 ? '' : 's'} de l'espace de travail supprimé${n <= 1 ? '' : 's'} ; la constitution est conservée`,
-  firstTurnUser: 'Premier tour · saisie utilisateur',
+  firstTurnUser: 'Premier tour : saisie utilisateur',
   firstTurnUserDesc: "Message user du premier tour synthétique. Si ce champ ou la réponse est vide, le tour entier n'est pas injecté.",
-  firstTurnThinking: 'Premier tour · raisonnement',
+  firstTurnThinking: 'Premier tour : raisonnement',
   firstTurnThinkingDesc: "La réflexion placée avant la réponse de l'assistant dans le premier échange synthétique ; laissez vide pour ne rien ajouter. Les fournisseurs de modèles au protocole openai-responses-compat ne la reçoivent pas.",
-  firstTurnReply: 'Premier tour · réponse',
+  firstTurnReply: 'Premier tour : réponse',
   firstTurnReplyDesc: 'Texte de la réponse assistant du premier tour synthétique.',
 };
 export const panelText: Partial<typeof panelEn> = {

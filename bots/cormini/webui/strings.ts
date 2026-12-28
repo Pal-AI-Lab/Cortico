@@ -15,7 +15,7 @@ const zh = {
   gitUnavailable: 'git 不可用',
   noRepo: '还没有建仓',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? '有未提交改动' : '干净'} · ${checkpoints} 个存档点`,
+    `git ${head}，${dirty ? '有未提交改动' : '干净'}，${checkpoints} 个存档点`,
   // history.ts
   historyLoading: '读取提交历史…',
   historyFailed: '版本历史不可用',
@@ -107,13 +107,13 @@ const zh = {
   restoreDraft: '恢复为当前草稿',
   copyFull: '复制全文',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `第 ${line} 行 第 ${col} 列 · ${lines} 行 ${chars} 字 · ${dirty ? '● 未保存' : '✓ 已保存'}`,
+    `第 ${line} 行 第 ${col} 列，${lines} 行 ${chars} 字，${dirty ? '● 未保存' : '✓ 已保存'}`,
 };
 export const en: typeof zh = {
   gitUnavailable: 'git unavailable',
   noRepo: 'no repository yet',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? 'uncommitted changes' : 'clean'} · ${checkpoints} checkpoint${checkpoints === 1 ? '' : 's'}`,
+    `git ${head}, ${dirty ? 'uncommitted changes' : 'clean'}, ${checkpoints} checkpoint${checkpoints === 1 ? '' : 's'}`,
   historyLoading: 'Reading commit history…',
   historyFailed: 'Version history unavailable',
   rowLastCommit: 'Last commit',
@@ -203,7 +203,7 @@ export const en: typeof zh = {
   restoreDraft: 'Restore as current draft',
   copyFull: 'Copy full text',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Ln ${line}, Col ${col} · ${lines} line${lines === 1 ? '' : 's'}, ${chars} char${chars === 1 ? '' : 's'} · ${dirty ? '● Unsaved' : '✓ Saved'}`,
+    `Ln ${line}, Col ${col}\u2003${lines} line${lines === 1 ? '' : 's'}, ${chars} char${chars === 1 ? '' : 's'}\u2003${dirty ? '● Unsaved' : '✓ Saved'}`,
 };
 export const workspaceText = (language: Language) => pick(language, {
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,

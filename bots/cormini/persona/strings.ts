@@ -18,11 +18,11 @@ const webUiZh = {
   workspaceNote: '人设之外的全部工作区文件不可恢复地删除；人设与人格检查点不动',
   workspaceStat: (n: number) => `${n} 个文件（人设之外）`,
   workspaceCleared: (n: number) => `已删除 ${n} 个工作区文件；人设未动`,
-  firstTurnUser: '首轮·用户输入',
+  firstTurnUser: '首轮用户输入',
   firstTurnUserDesc: '合成首轮对话的 user 消息。与回复任一为空则整轮不注入。',
-  firstTurnThinking: '首轮·思维链',
+  firstTurnThinking: '首轮思维链',
   firstTurnThinkingDesc: '合成的首轮对话里，助手回复前的思考内容，留空则不加。使用 openai-responses-compat 协议的模型供应商收不到这段。',
-  firstTurnReply: '首轮·回复',
+  firstTurnReply: '首轮回复',
   firstTurnReplyDesc: '合成首轮对话的 assistant 回复正文。',
 };
 export const webUiEn: typeof webUiZh = {
@@ -33,11 +33,11 @@ export const webUiEn: typeof webUiZh = {
   workspaceNote: 'Every workspace file except the constitution is deleted irrecoverably; the constitution and persona checkpoints are untouched',
   workspaceStat: (n: number) => `${n} file${n === 1 ? '' : 's'} (besides the constitution)`,
   workspaceCleared: (n: number) => `Deleted ${n} workspace file${n === 1 ? '' : 's'}; the constitution is untouched`,
-  firstTurnUser: 'First turn · user input',
+  firstTurnUser: 'First turn: user input',
   firstTurnUserDesc: 'The user message of the synthesized first turn. When either this or the reply is empty, the whole turn is not injected.',
-  firstTurnThinking: 'First turn · reasoning',
+  firstTurnThinking: 'First turn: reasoning',
   firstTurnThinkingDesc: 'The thinking placed before the assistant’s reply in the synthesized first turn; leave empty for none. Model providers on the openai-responses-compat protocol never receive it.',
-  firstTurnReply: 'First turn · reply',
+  firstTurnReply: 'First turn: reply',
   firstTurnReplyDesc: 'The assistant reply text of the synthesized first turn.',
 };
 export const webUiText = (language: Language) => pick(language, {

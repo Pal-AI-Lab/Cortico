@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'コンソール · PIN',
+  configTitle: 'コンソール：PIN',
   configDescription: 'PIN は、メッセージがコンソールからのものだと確認するためのものです。送信時に自動で付くので、入力は不要です。コンソールを名乗っていても PIN が違うメッセージは、通常のメッセージとして扱います。',
   pinTitle: 'コンソール PIN（6 桁の数字）',
   pinDescription: '空欄なら PIN を使いません。6 桁の数字以外は無効です。',
@@ -15,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: '形式が不正',
   pinUnset: '未設定',
   moduleLabel: 'コンソールでの会話',
-  promptDocTitle: 'コンソール · 環境プロンプト',
+  promptDocTitle: 'コンソール：環境プロンプト',
   promptDocDescription: 'コンソールでの会話環境についての常設の事実。',
   pinVarDescription: 'このセッションのコンソール PIN（worlds.console.pin）。未設定または形式が不正な場合は、テンプレートの既定の文面に展開されます。',
   greeting: '接続しました。{type:"hello", name:"あなたの名前"} を送信して名乗ってください。',

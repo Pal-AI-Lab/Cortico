@@ -8,11 +8,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceNote: '人設之外的全部工作區檔案不可復原地刪除；人設與人格檢查點不動',
   workspaceStat: (n: number) => `${n} 個檔案（人設之外）`,
   workspaceCleared: (n: number) => `已刪除 ${n} 個工作區檔案；人設未動`,
-  firstTurnUser: '首輪·使用者輸入',
+  firstTurnUser: '首輪使用者輸入',
   firstTurnUserDesc: '合成首輪對話的 user 訊息。與回覆任一為空則整輪不注入。',
-  firstTurnThinking: '首輪·思維鏈',
+  firstTurnThinking: '首輪思維鏈',
   firstTurnThinkingDesc: '合成的首輪對話裡，助理回覆前的思考內容，留空則不加。使用 openai-responses-compat 協定的模型供應商收不到這段。',
-  firstTurnReply: '首輪·回覆',
+  firstTurnReply: '首輪回覆',
   firstTurnReplyDesc: '合成首輪對話的 assistant 回覆正文。',
 };
 

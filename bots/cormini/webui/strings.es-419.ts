@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git no disponible',
   noRepo: 'todavía no hay repositorio',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? 'cambios sin commit' : 'limpio'} · ${checkpoints} ${checkpoints === 1 ? 'punto de control' : 'puntos de control'}`,
+    `git ${head}, ${dirty ? 'cambios sin commit' : 'limpio'}, ${checkpoints} ${checkpoints === 1 ? 'punto de control' : 'puntos de control'}`,
   historyLoading: 'Leyendo el historial de commits…',
   historyFailed: 'Historial de versiones no disponible',
   rowLastCommit: 'Último commit',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Restaurar como borrador actual',
   copyFull: 'Copiar texto completo',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Lín. ${line}, col. ${col} · ${lines} ${lines === 1 ? 'línea' : 'líneas'}, ${chars} ${chars === 1 ? 'carácter' : 'caracteres'} · ${dirty ? '● Sin guardar' : '✓ Guardado'}`,
+    `Lín. ${line}, col. ${col}\u2003${lines} ${lines === 1 ? 'línea' : 'líneas'}, ${chars} ${chars === 1 ? 'carácter' : 'caracteres'}\u2003${dirty ? '● Sin guardar' : '✓ Guardado'}`,
 };

@@ -8,11 +8,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceNote: 'Alle Dateien im Arbeitsbereich außer der Verfassung werden unwiderruflich gelöscht; Verfassung und Persona-Checkpoints bleiben unberührt',
   workspaceStat: (n: number) => `${n} ${n === 1 ? 'Datei' : 'Dateien'} (außer der Verfassung)`,
   workspaceCleared: (n: number) => `${n} ${n === 1 ? 'Datei' : 'Dateien'} im Arbeitsbereich gelöscht; die Verfassung bleibt unberührt`,
-  firstTurnUser: 'Erste Runde · Nutzereingabe',
+  firstTurnUser: 'Erste Runde: Nutzereingabe',
   firstTurnUserDesc: 'Die user-Nachricht der synthetischen ersten Runde. Ist sie oder die Antwort leer, wird die ganze Runde nicht eingefügt.',
-  firstTurnThinking: 'Erste Runde · Denkprozess',
+  firstTurnThinking: 'Erste Runde: Denkprozess',
   firstTurnThinkingDesc: 'Die Überlegung vor der Antwort des Assistenten in der synthetischen ersten Runde; leer lassen, um keine einzufügen. Modellanbieter mit dem Protokoll openai-responses-compat erhalten sie nicht.',
-  firstTurnReply: 'Erste Runde · Antwort',
+  firstTurnReply: 'Erste Runde: Antwort',
   firstTurnReplyDesc: 'Der Antworttext des assistant in der synthetischen ersten Runde.',
 };
 export const panelText: Partial<typeof panelEn> = {

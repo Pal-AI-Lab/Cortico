@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git を利用できません',
   noRepo: 'まだリポジトリがありません',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? '未コミットの変更あり' : 'クリーン'} · チェックポイント ${checkpoints} 個`,
+    `git ${head}、${dirty ? '未コミットの変更あり' : 'クリーン'}、チェックポイント ${checkpoints} 個`,
   historyLoading: 'コミット履歴を読み込み中…',
   historyFailed: 'バージョン履歴を利用できません',
   rowLastCommit: '最新のコミット',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '現在の下書きとして復元',
   copyFull: '全文をコピー',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `${line} 行 ${col} 列 · ${lines} 行 ${chars} 文字 · ${dirty ? '● 未保存' : '✓ 保存済み'}`,
+    `${line} 行 ${col} 列、${lines} 行 ${chars} 文字、${dirty ? '● 未保存' : '✓ 保存済み'}`,
 };

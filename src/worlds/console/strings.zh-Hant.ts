@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: '控制台 · 口令',
+  configTitle: '控制台：口令',
   configDescription: '口令用來確認訊息來自控制台，傳送時自動附上，不用手動填寫。自稱來自控制台、口令卻不對的訊息，按一般訊息處理。',
   pinTitle: '控制台口令（六位數字）',
   pinDescription: '留空則不使用口令。不是六位數字的值無效。',
@@ -15,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: '格式不對',
   pinUnset: '未設定',
   moduleLabel: '控制台對話',
-  promptDocTitle: '控制台 · 環境提示詞',
+  promptDocTitle: '控制台：環境提示詞',
   promptDocDescription: '控制台對話環境的常駐事實。',
   pinVarDescription: '本場的控制台口令（worlds.console.pin）；沒設定或形狀不對時展開成範本裡的預設文案。',
   greeting: '已連線。請傳送 {type:"hello", name:"你的名字"} 報上名字。',

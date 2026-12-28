@@ -522,7 +522,7 @@ describe('界面语言', () => {
     const mod = new ConsoleWorld({ timezone: 'Asia/Shanghai' });
     expect(mod.webUi().label).toBe('控制台对话');
     expect(mod.webUi('en').label).toBe('Console chat');
-    expect(mod.webUi('en').promptDocs?.[0]?.title).toBe('Console · Environment prompt');
+    expect(mod.webUi('en').promptDocs?.[0]?.title).toBe('Console: Environment prompt');
     expect(mod.webUi('en').config?.[0]?.schema.title).not.toMatch(/[一-鿿]/);
     // WebUI provider 的显示名跟实例走;定义里的中文名只在实例没报时兜底。
     expect(ioPageContribution('console', '控制台对话', undefined, mod, 'en').label).toBe('Console chat');

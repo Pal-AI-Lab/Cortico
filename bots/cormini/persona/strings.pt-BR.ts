@@ -8,11 +8,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceNote: 'Todos os arquivos do espaço de trabalho, exceto a constituição, são excluídos sem possibilidade de recuperação; a constituição e os pontos de controle da personalidade não são alterados',
   workspaceStat: (n: number) => `${n} arquivo${n === 1 ? '' : 's'} (além da constituição)`,
   workspaceCleared: (n: number) => `${n} arquivo${n === 1 ? '' : 's'} do espaço de trabalho ${n === 1 ? 'excluído' : 'excluídos'}; a constituição não foi alterada`,
-  firstTurnUser: 'Primeiro turno · entrada do usuário',
+  firstTurnUser: 'Primeiro turno: entrada do usuário',
   firstTurnUserDesc: 'A mensagem de usuário do primeiro turno sintetizado. Se ela ou a resposta estiver vazia, o turno inteiro não é injetado.',
-  firstTurnThinking: 'Primeiro turno · raciocínio',
+  firstTurnThinking: 'Primeiro turno: raciocínio',
   firstTurnThinkingDesc: 'O raciocínio que vem antes da resposta do assistente no primeiro turno sintetizado; deixe vazio para não incluir. Provedores de modelos com o protocolo openai-responses-compat não o recebem.',
-  firstTurnReply: 'Primeiro turno · resposta',
+  firstTurnReply: 'Primeiro turno: resposta',
   firstTurnReplyDesc: 'O texto de resposta do assistente no primeiro turno sintetizado.',
 };
 export const panelText: Partial<typeof panelEn> = {

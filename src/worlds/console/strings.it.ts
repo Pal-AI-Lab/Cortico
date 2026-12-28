@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Console · PIN',
+  configTitle: 'Console: PIN',
   configDescription: 'Il PIN conferma che un messaggio viene dalla console. Viene allegato automaticamente, non serve digitarlo. Un messaggio che dice di venire dalla console con un PIN errato è trattato come uno normale.',
   pinTitle: 'PIN della console (sei cifre)',
   pinDescription: 'Lascia vuoto per non usare un PIN. I valori diversi da sei cifre vengono ignorati.',
@@ -15,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Formato non valido',
   pinUnset: 'Non impostato',
   moduleLabel: 'Chat della console',
-  promptDocTitle: "Console · Prompt dell'ambiente",
+  promptDocTitle: "Console: Prompt dell'ambiente",
   promptDocDescription: "Fatti permanenti sull'ambiente di chat della console.",
   pinVarDescription: 'Il PIN della console di questa sessione (worlds.console.pin); se non impostato o non valido diventa il testo predefinito del template.',
   greeting: 'Connesso. Invia {type:"hello", name:"il tuo nome"} per presentarti.',

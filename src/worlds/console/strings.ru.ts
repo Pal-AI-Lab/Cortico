@@ -7,7 +7,7 @@ const plural = (n: number, one: string, few: string, many: string) => {
 };
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Консоль · PIN',
+  configTitle: 'Консоль: PIN',
   configDescription: 'PIN подтверждает, что сообщение пришло из консоли. Он прикрепляется автоматически, вводить его не нужно. Сообщение якобы из консоли, но с неверным PIN, обрабатывается как обычное.',
   pinTitle: 'PIN консоли (шесть цифр)',
   pinDescription: 'Оставьте пустым, чтобы не использовать PIN. Всё, кроме шести цифр, игнорируется.',
@@ -21,7 +21,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Неверный формат',
   pinUnset: 'Не задан',
   moduleLabel: 'Чат консоли',
-  promptDocTitle: 'Консоль · Промпт окружения',
+  promptDocTitle: 'Консоль: Промпт окружения',
   promptDocDescription: 'Постоянные факты об окружении чата в консоли.',
   pinVarDescription: 'PIN консоли этой сессии (worlds.console.pin); если он не задан или имеет неверный формат, подставляется текст шаблона по умолчанию.',
   greeting: 'Подключено. Отправьте {type:"hello", name:"ваше имя"}, чтобы представиться.',

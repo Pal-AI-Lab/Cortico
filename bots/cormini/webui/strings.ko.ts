@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git을 사용할 수 없음',
   noRepo: '아직 저장소가 없음',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? '커밋하지 않은 변경 있음' : '깨끗함'} · 체크포인트 ${checkpoints}개`,
+    `git ${head}, ${dirty ? '커밋하지 않은 변경 있음' : '깨끗함'}, 체크포인트 ${checkpoints}개`,
   historyLoading: '커밋 기록을 읽는 중…',
   historyFailed: '버전 기록을 사용할 수 없습니다',
   rowLastCommit: '최근 커밋',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '현재 초안으로 복원',
   copyFull: '전체 복사',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `${line}행 ${col}열 · ${lines}행 ${chars}자 · ${dirty ? '● 저장 안 됨' : '✓ 저장됨'}`,
+    `${line}행 ${col}열\u2003${lines}행 ${chars}자\u2003${dirty ? '● 저장 안 됨' : '✓ 저장됨'}`,
 };

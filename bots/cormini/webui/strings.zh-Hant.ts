@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git 無法使用',
   noRepo: '還沒有建立儲存庫',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? '有未提交的改動' : '乾淨'} · ${checkpoints} 個存檔點`,
+    `git ${head}，${dirty ? '有未提交的改動' : '乾淨'}，${checkpoints} 個存檔點`,
   historyLoading: '讀取提交歷史…',
   historyFailed: '版本歷史無法使用',
   rowLastCommit: '最近提交',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '還原為目前草稿',
   copyFull: '複製全文',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `第 ${line} 行 第 ${col} 欄 · ${lines} 行 ${chars} 字 · ${dirty ? '● 未儲存' : '✓ 已儲存'}`,
+    `第 ${line} 行 第 ${col} 欄，${lines} 行 ${chars} 字，${dirty ? '● 未儲存' : '✓ 已儲存'}`,
 };

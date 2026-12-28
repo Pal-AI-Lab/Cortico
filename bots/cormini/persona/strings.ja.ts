@@ -8,11 +8,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceNote: '憲法以外のワークスペースのファイルをすべて削除します。元に戻せません。憲法と人格のチェックポイントは変更しません',
   workspaceStat: (n: number) => `${n} 個のファイル（憲法以外）`,
   workspaceCleared: (n: number) => `ワークスペースのファイルを ${n} 個削除しました。憲法は変更していません`,
-  firstTurnUser: '最初のターン · ユーザー入力',
+  firstTurnUser: '最初のターン：ユーザー入力',
   firstTurnUserDesc: '合成する最初のターンの user メッセージ。これと返答のどちらかが空の場合、ターン全体を注入しません。',
-  firstTurnThinking: '最初のターン · 思考',
+  firstTurnThinking: '最初のターン：思考',
   firstTurnThinkingDesc: '合成した最初のやり取りで、アシスタントの返答の前に置く思考です。空欄なら付けません。openai-responses-compat プロトコルのモデルプロバイダーには送られません。',
-  firstTurnReply: '最初のターン · 返答',
+  firstTurnReply: '最初のターン：返答',
   firstTurnReplyDesc: '合成する最初のターンの assistant の返答本文。',
 };
 

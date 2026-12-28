@@ -8,11 +8,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceNote: '헌법을 제외한 모든 작업 공간 파일을 되돌릴 수 없게 삭제합니다. 헌법과 인격 체크포인트는 건드리지 않습니다',
   workspaceStat: (n: number) => `파일 ${n}개(헌법 제외)`,
   workspaceCleared: (n: number) => `작업 공간 파일 ${n}개를 삭제했습니다. 헌법은 건드리지 않았습니다`,
-  firstTurnUser: '첫 턴 · 사용자 입력',
+  firstTurnUser: '첫 턴: 사용자 입력',
   firstTurnUserDesc: '합성한 첫 턴의 user 메시지입니다. 이것과 응답 중 하나라도 비어 있으면 턴 전체를 넣지 않습니다.',
-  firstTurnThinking: '첫 턴 · 추론',
+  firstTurnThinking: '첫 턴: 추론',
   firstTurnThinkingDesc: '합성한 첫 대화에서 어시스턴트의 답변 앞에 들어가는 생각입니다. 비워 두면 넣지 않습니다. openai-responses-compat 프로토콜을 쓰는 모델 공급자에는 전송되지 않습니다.',
-  firstTurnReply: '첫 턴 · 응답',
+  firstTurnReply: '첫 턴: 응답',
   firstTurnReplyDesc: '합성한 첫 턴의 assistant 응답 본문입니다.',
 };
 
