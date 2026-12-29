@@ -271,6 +271,19 @@ describe('WebUiFormat', () => {
     expect(fmt.count(1230000000)).toBe('1.23B');
   });
 
+  it('count：M 和 B 的中点按半入舍入', async () => {
+    const fmt = await load();
+    expect(fmt.count(1004999)).toBe('1M');
+    expect(fmt.count(1005000)).toBe('1.01M');
+    expect(fmt.count(1005001)).toBe('1.01M');
+    expect(fmt.count(999994999)).toBe('999.99M');
+    expect(fmt.count(999995000)).toBe('1B');
+    expect(fmt.count(1004999999)).toBe('1B');
+    expect(fmt.count(1005000000)).toBe('1.01B');
+    expect(fmt.count(1005000001)).toBe('1.01B');
+  });
+
+
   it('bytes：空值给空串，1024 进制', async () => {
     const fmt = await load();
     expect(fmt.bytes(null)).toBe('');

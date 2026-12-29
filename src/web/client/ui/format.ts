@@ -49,9 +49,9 @@ export const webUiFormat: WebUiFormat = {
     if (n < 10000) return String(n);
     const k = (n / 1000).toFixed(1);
     if (Number(k) < 1000) return k + 'k';
-    const m = Number((n / 1000000).toFixed(2));
+    const m = Math.round(n / 10000) / 100;
     if (m < 1000) return m + 'M';
-    return Number((n / 1000000000).toFixed(2)) + 'B';
+    return Math.round(n / 10000000) / 100 + 'B';
   },
 
   /** null 给空串（不是 `—`），单位是 1024 进制的 `B/K/M` */
