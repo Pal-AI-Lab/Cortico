@@ -416,7 +416,7 @@ export interface ChartOptions {
   sort?: boolean;
 }
 
-const PAD_L = 52;
+const PAD_L = 68;
 const PAD_R = 8;
 const PAD_B = 26;
 const PAD_T = 12;

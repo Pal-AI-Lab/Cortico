@@ -578,7 +578,7 @@ export interface WebUiCopyOptions {
 export type WebUiDisablable = { disabled: boolean } | null | undefined;
 
 export interface WebUiFormat {
-  /** 12345 → `12.3k` */
+  /** 小于 10000 原样显示；更大的数使用 k、M、B。 */
   count(n: number | null | undefined): string;
   /** 1536 → `1.5K` */
   bytes(n: number | null | undefined): string;

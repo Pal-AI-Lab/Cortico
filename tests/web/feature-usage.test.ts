@@ -716,7 +716,7 @@ describe('标签与配色', () => {
 // ---------------------------------------------------------------------------
 
 describe('格式化', () => {
-  it('fmtMetric：成本两位小数带币种符号、调用带次、token 走 k 口径', async () => {
+  it('fmtMetric：成本两位小数带币种符号、调用带次、token 走 k/M/B 口径', async () => {
     const c = (await import(CHART)) as Any;
     expect(c.fmtMetric(0.5, 'cost')).toBe('$0.50');
     expect(c.fmtMetric(12.345, 'cost')).toBe('$12.35');
@@ -724,6 +724,8 @@ describe('格式化', () => {
     expect(c.fmtMetric(3.7, 'calls')).toBe('4 次');
     expect(c.fmtMetric(9999, 'tokens')).toBe('9999 tok');
     expect(c.fmtMetric(12345, 'tokens')).toBe('12.3k tok');
+    expect(c.fmtMetric(12300000, 'tokens')).toBe('12.3M tok');
+    expect(c.fmtMetric(1230000000, 'tokens')).toBe('1.23B tok');
   });
 
   it('fmtAxis：不带单位；成本两位小数', async () => {
@@ -732,6 +734,8 @@ describe('格式化', () => {
     expect(c.fmtAxis(2.5, 'cost')).toBe('2.50');
     expect(c.fmtAxis(3.6, 'calls')).toBe('4');
     expect(c.fmtAxis(12345, 'tokens')).toBe('12.3k');
+    expect(c.fmtAxis(12300000, 'tokens')).toBe('12.3M');
+    expect(c.fmtAxis(1230000000, 'tokens')).toBe('1.23B');
   });
 
   it('bucketLabel / bucketFull：五种粒度各切各的位置', async () => {
