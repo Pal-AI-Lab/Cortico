@@ -89,7 +89,7 @@ async function mount() {
   await mountPrompts({ root, ui, router, route: router.route, signal: life.signal, lifecycle: life, capabilities: { prompts: true, storage: true, sessionControl: true }, onError: (error: Any) => { throw error; } });
   await vi.waitFor(() => expect($(`[data-source="${worldKey}"]`, root).textContent).toContain('Fixture World'));
   const view = EditorView.findFromDOM($('.cm-editor', root))!;
-  const button = (label: Any) => $$('.prompt-actions button', root).find((el: Any) => el.textContent === label);
+  const button = (label: Any) => $$('.prompt-actions button', root).find((el: Any) => (el.getAttribute('aria-label') ?? el.textContent) === label);
   const edit = (text: Any) => view.dispatch({ changes: { from: 0, insert: text }, userEvent: 'input.type' });
   return { root, life, router, view, button, edit };
 }
@@ -311,7 +311,7 @@ it('asks before replacing a template changed elsewhere since the page opened, an
     button(S.saveToFile).click();
     await vi.waitFor(() => expect($('.confirm-card')).not.toBe(null));
     expect($('.confirm-card').textContent).toContain(S.conflictBody);
-    $$('.confirm-card button').find((el: Any) => el.textContent === label).click();
+    $$('.confirm-card button').find((el: Any) => (el.getAttribute('aria-label') ?? el.textContent) === label).click();
   };
   await answer('取消');
   await vi.waitFor(() => expect(button(S.saveToFile).disabled).toBe(false));

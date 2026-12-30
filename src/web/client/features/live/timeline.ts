@@ -305,7 +305,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     const text = partsText(item.content);
     const card = tag(ui.h('div', live ? 'tcard syscard anim-in' : 'tcard syscard'), entry);
     const head = ui.h('div', 'cardhead');
-    const chev = ui.h('span', 'chev', '▼');
+    const chev = ui.h('span', 'chev');
     const firstLine = text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? '';
     head.append(
       ui.h('span', 'badge', item.role.toUpperCase()),
@@ -387,7 +387,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       block.appendChild(head);
       return block;
     }
-    const chev = ui.h('span', 'chev up', '▼');
+    const chev = ui.h('span', 'chev up');
     head.appendChild(chev);
     const content = ui.h('div');
     const main = ui.h('div', 'think-body');

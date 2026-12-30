@@ -26,7 +26,7 @@ const RULES: Array<{ property: RegExp; off(value: string): boolean }> = [
 
 /** `property:value` off its scale: bubbles' corners, room left for a fixed control, offsets that centre one, small marks. */
 const EXCEPTIONS: Record<string, string[]> = {
-  'src/web/client/features/prompts/prompts.css': ['font-size:10px'],
+  'src/web/client/features/prompts/prompts.css': ['font-size:10px', 'padding-right:74px'],
   'src/web/client/features/usage/usage.css': ['border-radius:min(3px, 25%)'],
   'src/web/public/styles.css': [
     'animation-duration:2000ms !important',

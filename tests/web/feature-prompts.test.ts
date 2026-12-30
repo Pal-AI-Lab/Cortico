@@ -120,7 +120,7 @@ describe('整条前缀是一份文档', () => {
     expect(document.querySelector('.varpop')).toBeTruthy();
 
     // 点浮层以外的任何地方 → 立刻收起
-    (root.querySelector('.prompt-toolbar') as HTMLElement).click();
+    root.querySelector('.prompt-toolbar')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     expect(document.querySelector('.varpop')).toBe(null);
 
     chip.click();
@@ -163,7 +163,7 @@ describe('分割线与栏宽', () => {
     const { ctx, root } = mkCtx();
     await prompts.mountPrompts(ctx);
     await flush();
-    const line = root.querySelector('.prompt-toolbar .msgline')!;
+    const line = root.querySelector('.prompt-toolbar .prompt-status')!;
     expect(line.textContent).toContain('3 块');
     expect(line.textContent).toContain('tokens');
   });

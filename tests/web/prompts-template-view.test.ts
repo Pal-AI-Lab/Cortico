@@ -18,8 +18,9 @@ beforeEach(() => {
   Range.prototype.getBoundingClientRect = () => new DOMRect();
   vi.stubGlobal('fetch', async (path: string, options: Any) => {
     if (options.method === 'GET') return json({ prompts: docs });
-    const body = JSON.parse(options.body), doc = docs.find((d) => d.key === body.key);
+    const body = JSON.parse(options.body ?? '{}'), doc = docs.find((d) => d.key === body.key);
     writes.push([path, body]);
+    if (path === '/api/session/reload-prefix') return json({ ok: true });
     if (path.endsWith('/reset')) { doc.content = 'shipped'; doc.origin = 'module'; doc.revision = '9'; return json({ result: 'reset' }); }
     doc.content = body.content; doc.revision = '2';
     return json({ revision: doc.revision });
@@ -31,11 +32,11 @@ async function mount() {
   life = new Lifecycle((error: Any) => { throw error; });
   const ui = createWebUi({ doc: document, overlayHost: document.body, signal: life.signal, memo: { get: (_: Any, fallback: Any) => fallback, set() {} } });
   let guard = (): string | null => null;
-  const view = createTemplateView({ ui, lifecycle: life, signal: life.signal, keys: ['one', 'two'], onError: (error) => { throw error; }, addLeaveGuard: (fn) => { guard = fn; return { dispose() {} }; } });
+  const view = createTemplateView({ ui, lifecycle: life, signal: life.signal, keys: ['one', 'two'], capabilities: { sessionControl: true }, onError: (error) => { throw error; }, addLeaveGuard: (fn) => { guard = fn; return { dispose() {} }; } });
   document.body.append(view.el);
   await view.load();
   const editors = () => [...view.el.querySelectorAll<HTMLElement>('.cm-editor')].map((el) => EditorView.findFromDOM(el)!);
-  const press = (label: string, at = 0) => [...view.el.querySelectorAll('button')].filter((el) => el.textContent === label)[at].click();
+  const press = (label: string, at = 0) => [...view.el.querySelectorAll('button')].filter((el) => (el.getAttribute('aria-label') ?? el.textContent) === label)[at].click();
   return { editors, press, unsaved: () => guard() };
 }
 
@@ -56,4 +57,26 @@ it('restoring one template to its default keeps the unsaved edits of the others'
   await vi.waitFor(() => expect(editors()[0].state.doc.toString()).toContain('shipped'));
   expect(editors()[1].state.doc.toString()).toContain('unsaved two line');
   expect(unsaved()).not.toBe(null);
+});
+
+it('applying the prompt takes every saved template, so none still says it waits', async () => {
+  const { editors, press } = await mount();
+  const states = () => [...document.querySelectorAll('.prompt-status')].map((el) => el.textContent);
+  for (const [at, editor] of editors().entries()) {
+    editor.dispatch({ changes: { from: 0, insert: 'new ' }, userEvent: 'input.type' });
+    press(S.saveToFile, at);
+    await vi.waitFor(() => expect(states()[at]).toBe(S.pendingApply));
+  }
+  press(S.reloadSession);
+  await vi.waitFor(() => expect(states()).toEqual([S.loadedFromDeployment, S.loadedFromDeployment]));
+  expect(writes.map(([path]) => path)).toEqual(['/api/prompts', '/api/prompts', '/api/session/reload-prefix']);
+});
+
+it('reverting drops the unsaved edits of its own template only, and can be undone', async () => {
+  const { editors, press } = await mount();
+  for (const editor of editors()) editor.dispatch({ changes: { from: 0, insert: 'new ' }, userEvent: 'input.type' });
+  press(S.undoAll);
+  expect(editors().map((editor) => editor.state.doc.line(1).text)).toEqual(['one line', 'new two line']);
+  press(S.undo);
+  expect(editors()[0].state.doc.line(1).text).toBe('new one line');
 });

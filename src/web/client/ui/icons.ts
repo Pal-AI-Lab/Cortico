@@ -53,7 +53,20 @@ export type WebUiIconName =
   | 'radio-off'
   | 'help'
   | 'plus'
-  | 'more';
+  | 'more'
+  | 'undo'
+  | 'undo-all'
+  | 'reset'
+  | 'save'
+  | 'expand-all'
+  | 'collapse-all'
+  | 'arrow-up'
+  | 'arrow-down'
+  | 'replace'
+  | 'replace-all'
+  | 'case-sensitive'
+  | 'whole-word'
+  | 'regex';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
 
@@ -267,6 +280,19 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'M16 3v4' }],
     ['path', { d: 'M3.5 10h17' }],
   ],
+  undo: [['path', { d: 'M9 13.5 4 8.5l5-5M4 8.5h9.5a6 6 0 0 1 0 12H11' }]],
+  'undo-all': [['path', { d: 'M7 13.5 2 8.5l5-5M12.5 13.5l-5-5 5-5M7.5 8.5H15a6 6 0 0 1 0 12h-2.5' }]],
+  reset: [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5' }]],
+  save: [['path', { d: 'M6 4h9.6L20 8.4V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z' }], ['path', { d: 'M8 4v4.6h6.6V4M7.4 20v-6.6h9.2V20' }]],
+  'expand-all': [['path', { d: 'm7 15 5 5 5-5M7 9l5-5 5 5' }]],
+  'collapse-all': [['path', { d: 'm7 20 5-5 5 5M7 4l5 5 5-5' }]],
+  'arrow-up': [['path', { d: 'm5 12 7-7 7 7M12 19V5' }]],
+  'arrow-down': [['path', { d: 'M12 5v14M19 12l-7 7-7-7' }]],
+  replace: [['path', { d: 'M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M20 2a2 2 0 0 1 2 2M22 8a2 2 0 0 1-2 2' }], ['path', { d: 'm3 7 3 3 3-3M6 10V5a3 3 0 0 1 3-3h1' }], ['rect', { x: '2', y: '14', width: '8', height: '8', rx: '2' }]],
+  'replace-all': [['path', { d: 'M14 14a2 2 0 0 1 2-2M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M16 22a2 2 0 0 1-2-2M20 12a2 2 0 0 1 2 2M20 2a2 2 0 0 1 2 2M22 20a2 2 0 0 1-2 2M22 8a2 2 0 0 1-2 2' }], ['path', { d: 'm3 7 3 3 3-3M6 10V5a3 3 0 0 1 3-3h1' }], ['rect', { x: '2', y: '14', width: '8', height: '8', rx: '2' }]],
+  'case-sensitive': [['path', { d: 'm3 15 4-8 4 8M4 13h6M21 9v6' }], ['circle', { cx: '18', cy: '12', r: '3' }]],
+  'whole-word': [['circle', { cx: '7', cy: '12', r: '3' }], ['circle', { cx: '17', cy: '12', r: '3' }], ['path', { d: 'M10 9v6M14 7v8M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1' }]],
+  regex: [['path', { d: 'M17 3v10M12.67 5.5l8.66 5M12.67 10.5l8.66-5' }], ['path', { d: 'M9 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2z' }]],
 };
 
 /**

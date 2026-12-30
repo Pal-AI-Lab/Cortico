@@ -43,7 +43,6 @@ const zh = {
   prefixReloaded: "已应用，保留当前对话。",
   undo: "撤销",
   undoAll: "撤销全部改动",
-  undoAllHint: "恢复到上次保存的内容；可用撤销恢复这些改动。",
   saveToFile: "保存",
   // index.ts
   title: '系统提示词',
@@ -82,19 +81,14 @@ const zh = {
   resetToWorld: '恢复默认版本',
   savedResult: (result: string) => `✓ ${result}；重载前缀后生效`,
   saveFailed: (msg: string) => `保存失败：${msg}`,
-  saveFailedToast: '保存失败',
   resetTitle: (title: string) => `把“${title}”恢复为默认版本？`,
   resetBody: '删除后使用 bot 包的覆盖版本；没有包覆盖时使用 World 默认版本。未保存的修改将丢失。',
   resetting: '恢复中…',
   resetDone: '已恢复默认版本',
   resetFailed: (msg: string) => `恢复失败：${msg}`,
-  resetFailedToast: '恢复失败',
   noTemplatesScoped: '这个归属下没有可编辑的模板',
   noTemplates: '没有可编辑的提示词模板',
   templatesLoadFailed: (msg: string) => `模板加载失败：${msg}`,
-
-  // editor.ts
-  saveHintDirty: '按 Ctrl+S 保存',
 
   // 清空对话并重开
   restartSession: '清空对话并重开',
@@ -102,6 +96,22 @@ const zh = {
   restartBody: '将先保存本页修改，再清空当前对话的上下文，使用更新后的系统提示词重新开始。清空无法撤销；Memory 与 Persona 保留。',
   restartClearing: '正在开始新对话…',
   restartCleared: '已开始新对话',
+  afterReload: '重载前缀后生效',
+  resetUnread: (msg: string) => `已恢复默认，但没有读取到新内容，再点一次重新读取：${msg}`,
+  findPlaceholder: '查找',
+  findPrevious: '上一个 (Shift+Enter)',
+  findNext: '下一个 (Enter)',
+  findNone: '无结果',
+  findInvalid: '正则表达式无效',
+  findMatchCase: '区分大小写',
+  findWholeWord: '全字匹配',
+  findRegexp: '使用正则表达式',
+  findClose: '关闭 (Esc)',
+  findToggleReplace: '替换',
+  replacePlaceholder: '替换为',
+  replaceOne: '替换 (Enter)',
+  replaceAll: '全部替换 (Ctrl+Alt+Enter)',
+  editorPhrases: { Completions: '补全列表' } as Record<string, string>,
 };
 
 export const en: typeof zh = {
@@ -138,7 +148,6 @@ export const en: typeof zh = {
   prefixReloaded: "Applied; conversation kept.",
   undo: "Undo",
   undoAll: "Revert all edits",
-  undoAllHint: "Restore the last saved content. Undo can bring these edits back.",
   saveToFile: "Save",
   // index.ts
   title: 'System prompt',
@@ -177,19 +186,14 @@ export const en: typeof zh = {
   resetToWorld: 'Restore default',
   savedResult: (result: string) => `✓ ${result}; takes effect after a prefix reload`,
   saveFailed: (msg: string) => `Save failed: ${msg}`,
-  saveFailedToast: 'Save failed',
   resetTitle: (title: string) => `Restore "${title}" to the default?`,
   resetBody: 'Uses the bot package\'s override after deletion, or the World default if the package has no override. Unsaved changes will be lost.',
   resetting: 'Restoring…',
   resetDone: 'Restored the default',
   resetFailed: (msg: string) => `Restore failed: ${msg}`,
-  resetFailedToast: 'Restore failed',
   noTemplatesScoped: 'No editable templates under this owner',
   noTemplates: 'No editable prompt templates',
   templatesLoadFailed: (msg: string) => `Failed to load templates: ${msg}`,
-
-  // editor.ts
-  saveHintDirty: 'Ctrl+S to save',
 
   // 清空对话并重开
   restartSession: 'Clear conversation and restart',
@@ -197,6 +201,22 @@ export const en: typeof zh = {
   restartBody: 'Saves edits on this page, then clears the current conversation’s context and restarts with the updated system prompt. Clearing cannot be undone. Memory and Persona are kept.',
   restartClearing: 'Starting a new conversation…',
   restartCleared: 'New conversation started',
+  afterReload: 'Takes effect after a prefix reload',
+  resetUnread: (msg: string) => `Restored the default, but its text could not be read. Click again to read it: ${msg}`,
+  findPlaceholder: 'Find',
+  findPrevious: 'Previous (Shift+Enter)',
+  findNext: 'Next (Enter)',
+  findNone: 'No results',
+  findInvalid: 'Invalid regular expression',
+  findMatchCase: 'Match case',
+  findWholeWord: 'Match whole word',
+  findRegexp: 'Use regular expression',
+  findClose: 'Close (Esc)',
+  findToggleReplace: 'Replace',
+  replacePlaceholder: 'Replace with',
+  replaceOne: 'Replace (Enter)',
+  replaceAll: 'Replace all (Ctrl+Alt+Enter)',
+  editorPhrases: { Completions: 'Completions' } as Record<string, string>,
 };
 
 export const S = pick({
