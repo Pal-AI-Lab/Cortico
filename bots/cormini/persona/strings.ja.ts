@@ -40,6 +40,13 @@ export const panelText: Partial<typeof panelEn> = {
   nameTaken: '同じ名前のファイルがすでにあります',
   unknownMethod: (panel: string, method: string) => `不明なパネルメソッド：${panel}.${method}`,
   unknownPanel: (panel: string) => `不明なパネル：${panel}`,
+  pathRefused: (path: string) => `このパスは使えません：${path}`,
+  gitUnavailable: 'Git を利用できません',
+  badRevision: (rev: string) => `リビジョンの形式が正しくありません：${rev}`,
+  badCheckpointName: (name: string) => `チェックポイント名に使えるのは英数字、下線、ピリオド、ハイフン、漢字だけです：${name}`,
+  checkpointExists: (name: string) => `チェックポイントはすでにあります：${name}`,
+  baselineKept: 'checkpoint0 は初期状態なので削除できません',
+  checkpointMissing: (name: string) => `このチェックポイントはありません：${name}`,
 };
 
 export const configText: Partial<typeof configEn> = {

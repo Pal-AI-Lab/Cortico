@@ -40,6 +40,13 @@ export const panelText: Partial<typeof panelEn> = {
   nameTaken: '같은 이름의 파일이 이미 있습니다',
   unknownMethod: (panel: string, method: string) => `알 수 없는 패널 메서드: ${panel}.${method}`,
   unknownPanel: (panel: string) => `알 수 없는 패널: ${panel}`,
+  pathRefused: (path: string) => `이 경로는 사용할 수 없습니다: ${path}`,
+  gitUnavailable: 'Git을 사용할 수 없습니다',
+  badRevision: (rev: string) => `리비전 형식이 올바르지 않습니다: ${rev}`,
+  badCheckpointName: (name: string) => `체크포인트 이름에는 영문자, 숫자, 밑줄, 점, 하이픈, 한자만 쓸 수 있습니다: ${name}`,
+  checkpointExists: (name: string) => `체크포인트가 이미 있습니다: ${name}`,
+  baselineKept: 'checkpoint0은 초기 상태라 삭제할 수 없습니다',
+  checkpointMissing: (name: string) => `이 체크포인트가 없습니다: ${name}`,
 };
 
 export const configText: Partial<typeof configEn> = {

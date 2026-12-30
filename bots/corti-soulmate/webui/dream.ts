@@ -8,14 +8,16 @@ import type {
 } from 'cortico/web/shared/client-panel.ts';
 import { autoload, errText, setMsg } from '../../cormini/webui/shared.ts';
 import type { DreamState, DreamTriggered } from './client.ts';
+import { opsText } from './strings.ts';
 
 const POLL_MS = 4000;
 
 export const dreamPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
+    const T = opsText(ctx.language);
     autoload<DreamState>(ctx, {
-      loading: '读取潜意识状态…',
-      failed: (err) => `潜意识状态不可用：${err}`,
+      loading: T.dreamLoading,
+      failed: T.dreamFailed,
       load: () => ctx.invoke<DreamState>('state'),
       render: (st) => [card(ctx, st)],
     });
@@ -24,18 +26,19 @@ export const dreamPanel: WebUiPanel = {
 
 function card(ctx: WebUiPanelContext, initial: DreamState): HTMLElement {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const sheet = ui.sheet({
-    title: '强制入梦',
-    en: 'handoff → dream',
-    desc: '强制交接上下文，并将交接前的快照交给梦 fork 整理工作区。正在入梦或交接时不重复触发。',
+    title: T.dreamTitle,
+    en: 'handoff, dream',
+    desc: T.dreamDesc,
   });
 
   const pills = ui.rowbar();
   const dreamPill = ui.pill('—', 'plain');
-  pills.append(ui.h('span', 'ct-dim', '梦'), dreamPill, ui.h('span', 'grow'));
+  pills.append(ui.h('span', 'ct-dim', T.dream), dreamPill, ui.h('span', 'grow'));
 
   const msg = ui.msgline('');
-  const trigger = ui.button('强制交接并入梦', {
+  const trigger = ui.button(T.dreamRun, {
     variant: 'primary',
     onClick: () => { void fire(); },
   });
@@ -45,10 +48,10 @@ function card(ctx: WebUiPanelContext, initial: DreamState): HTMLElement {
   sheet.body.append(pills, bar);
 
   const paint = (st: DreamState): void => {
-    dreamPill.textContent = st.dreaming ? '进行中' : '空闲';
+    dreamPill.textContent = st.dreaming ? T.dreamActive : T.dreamIdle;
     dreamPill.className = `pill ${st.dreaming ? 'on' : 'off'}`;
     trigger.disabled = st.dreaming;
-    trigger.textContent = st.dreaming ? '入梦中…' : '强制交接并入梦';
+    trigger.textContent = st.dreaming ? T.dreamRunning : T.dreamRun;
   };
   paint(initial);
 
@@ -59,7 +62,7 @@ function card(ctx: WebUiPanelContext, initial: DreamState): HTMLElement {
       setMsg(msg, out.message, !out.ok);
       paint(out.state);
     } catch (err) {
-      setMsg(msg, `触发失败：${errText(err)}`, true);
+      setMsg(msg, T.dreamRunFailed(errText(err)), true);
       trigger.disabled = false;
     }
   };

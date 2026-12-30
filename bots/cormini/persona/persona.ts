@@ -432,11 +432,11 @@ export class Cormini implements Persona {
           ...(sources[section.name] ? { sourceKey: sources[section.name] } : {}),
         }];
       }
-      if (moduleSections.length === 0) return [{ title: 'ENVIRONMENT(无)', text: section.text }];
+      if (moduleSections.length === 0) return [{ title: 'ENVIRONMENT', text: section.text }];
       const joined = moduleSections.map((s) => s.text).join('\n');
       const lead = section.text.slice(0, section.text.length - joined.length);
       return moduleSections.map((s, i) => ({
-        title: `ENVIRONMENT · ${s.id}`,
+        title: `ENVIRONMENT ${s.id}`,
         text: (i === 0 ? lead : '\n') + s.text,
         ...(s.sourceKey ? { sourceKey: s.sourceKey } : {}),
       }));

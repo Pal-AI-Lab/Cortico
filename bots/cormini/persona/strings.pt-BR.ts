@@ -39,6 +39,13 @@ export const panelText: Partial<typeof panelEn> = {
   nameTaken: 'Já existe um arquivo com esse nome',
   unknownMethod: (panel: string, method: string) => `Método de painel desconhecido: ${panel}.${method}`,
   unknownPanel: (panel: string) => `Painel desconhecido: ${panel}`,
+  pathRefused: (path: string) => `Este caminho não pode ser usado: ${path}`,
+  gitUnavailable: 'O Git não está disponível',
+  badRevision: (rev: string) => `Revisão inválida: ${rev}`,
+  badCheckpointName: (name: string) => `O nome de um ponto de controle só aceita letras, números, sublinhados, pontos, hifens ou caracteres chineses: ${name}`,
+  checkpointExists: (name: string) => `O ponto de controle já existe: ${name}`,
+  baselineKept: 'checkpoint0 é o estado de fábrica e não pode ser excluído',
+  checkpointMissing: (name: string) => `Este ponto de controle não existe: ${name}`,
 };
 
 export const configText: Partial<typeof configEn> = {

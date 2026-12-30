@@ -102,6 +102,13 @@ const panelZh = {
   nameTaken: '同名文件已经存在',
   unknownMethod: (panel: string, method: string) => `未知面板方法：${panel}.${method}`,
   unknownPanel: (panel: string) => `未知面板：${panel}`,
+  pathRefused: (path: string) => `不能使用这个路径：${path}`,
+  gitUnavailable: 'Git 不可用',
+  badRevision: (rev: string) => `版本号不合格式：${rev}`,
+  badCheckpointName: (name: string) => `存档点名只能用字母、数字、下划线、点、连字符或中文：${name}`,
+  checkpointExists: (name: string) => `存档点已存在：${name}`,
+  baselineKept: 'checkpoint0 是出厂基线，不能删除',
+  checkpointMissing: (name: string) => `没有这个存档点：${name}`,
 };
 export const panelEn: typeof panelZh = {
   workspace: 'Workspace',
@@ -127,6 +134,13 @@ export const panelEn: typeof panelZh = {
   nameTaken: 'A file with this name already exists',
   unknownMethod: (panel: string, method: string) => `Unknown panel method: ${panel}.${method}`,
   unknownPanel: (panel: string) => `Unknown panel: ${panel}`,
+  pathRefused: (path: string) => `This path cannot be used: ${path}`,
+  gitUnavailable: 'Git is unavailable',
+  badRevision: (rev: string) => `Not a valid revision: ${rev}`,
+  badCheckpointName: (name: string) => `A checkpoint name can only use letters, digits, underscores, dots, hyphens or Chinese characters: ${name}`,
+  checkpointExists: (name: string) => `The checkpoint already exists: ${name}`,
+  baselineKept: 'checkpoint0 is the factory baseline and cannot be deleted',
+  checkpointMissing: (name: string) => `No such checkpoint: ${name}`,
 };
 export const panelText = (language: Language) => pick(language, {
   zh: panelZh, en: panelEn, 'zh-Hant': panelZhHant, ja: panelJa, ko: panelKo, fr: panelFr,

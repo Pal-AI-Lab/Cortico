@@ -32,7 +32,7 @@ import { QQWorld } from '../src/worlds/qq/world.ts';
 import { qqConfigGroup } from '../src/worlds/qq/config.ts';
 import { ConsoleWorld } from '../src/worlds/console/world.ts';
 import { WebSearchWorld } from '../src/worlds/websearch/world.ts';
-import { LocalizedError, type Language } from '../src/core/language.ts';
+import { LocalizedError, perLanguage, type Language } from '../src/core/language.ts';
 import { webSearchConfigGroup, WEBSEARCH_DEFAULTS } from '../src/worlds/websearch/config.ts';
 import { minecraftClientConfigGroup, minecraftConfigGroup, MINECRAFT_DEFAULTS, minecraftPlayerConfigGroup, minecraftRhythmConfigGroup, type MinecraftConfigSection } from '../src/worlds/minecraft/config.ts';
 import { minecraftPanelDecls } from '../src/worlds/minecraft/world.ts';
@@ -52,6 +52,8 @@ import { deriveWebUiPageSources, ioPageContribution } from '../src/bot.ts';
 import { WorldAssembly } from '../src/world.ts';
 import { WebUiFixtureWorld } from '../src/worlds/webui-fixture/world.ts';
 import { CORE_CONFIG_GROUP } from '../src/core/config.ts';
+import { cortiWebUiPages } from '../bots/corti-soulmate/webui-page.ts';
+import { soulmateText } from '../bots/corti-soulmate/persona/strings.ts';
 import { PERSONA_CONFIG_GROUP } from '../bots/corti-soulmate/persona/config.ts';
 import { readGroupValues, setByPath, type ConfigGroup } from '../src/core/config-schema.ts';
 import { WorkspaceGit, AUTHOR_SELF, AUTHOR_OPERATOR } from '../bots/cormini/persona/workspaceGit.ts';
@@ -289,7 +291,7 @@ const toolSchemas: Array<ToolSchema & { owner: ToolOwner; tags: readonly ToolTag
 
 const sessionsList: SessionStats[] = [
   { id: 'main', role: 'main', label: '主意识', startedAt: '2026-07-19T09:00:00+08:00', endedAt: null, calls: 42, promptTokens: 358000, completionTokens: 12400, cacheHitTokens: 322000, cacheMissTokens: 36000, reasoningTokens: 5200, cacheHitRate: 322000 / 358000, messageCount: 96 } as SessionStats,
-  { id: 'dream-1', role: 'dream', label: '梦', startedAt: '2026-07-19T04:00:00+08:00', endedAt: '2026-07-19T04:06:00+08:00', calls: 8, promptTokens: 61000, completionTokens: 3400, cacheHitTokens: 40000, cacheMissTokens: 21000, reasoningTokens: 1200, cacheHitRate: 40000 / 61000, messageCount: 18 } as SessionStats,
+  { id: 'dream-1', role: 'dream', label: '梦', labels: perLanguage((l) => soulmateText(l).dreamSession), startedAt: '2026-07-19T04:00:00+08:00', endedAt: '2026-07-19T04:06:00+08:00', calls: 8, promptTokens: 61000, completionTokens: 3400, cacheHitTokens: 40000, cacheMissTokens: 21000, reasoningTokens: 1200, cacheHitRate: 40000 / 61000, messageCount: 18 } as SessionStats,
 ];
 
 const storage: OwnedStoragePart[] = [
@@ -309,7 +311,7 @@ let watched = {
   privates: [{ id: 10086, enabled: true }],
 };
 let paused = false;
-let devDreaming = false;
+let devDreaming = process.env.CORTICO_DEV_DREAMING === '1';
 /** CORTICO_DEV_ONBOARDING=1 起一个带开场引导的 WebUI(真机上这个标记由自建部署写下)。 */
 let onboardingPending = process.env.CORTICO_DEV_ONBOARDING === '1';
 
@@ -1204,6 +1206,20 @@ const devPersonaPageSources = deriveWebUiPageSources(
   { assembly: WorldAssembly.ofInstances([]), persona },
   // bot id 就是这个人格的目录名:面板产物按它查(`assetKeyForPage`),换个名字就找不到产物。
   { id: 'corti-soulmate', label: devCfg.displayName, memoryName: 'GitMem' },
+  // 产线上由 bots/corti-soulmate/index.ts 给出,这里的操作都不改动任何东西。
+  (language) => cortiWebUiPages({
+    name: 'corti-soulmate', label: devCfg.displayName, language,
+    checkpoints: {
+      list: () => [{ name: 'checkpoint0', message: '出厂状态 (dev)', hash: '1a2b3c4', date: '2026-07-01T08:00:00+08:00' }, { name: 'before-trip', message: '', hash: '5d6e7f8', date: '2026-07-18T21:30:00+08:00' }],
+      create: (name) => soulmateText(language).created(name),
+      remove: (name) => soulmateText(language).deleted(name),
+    },
+    status: () => persona.git.status(),
+    storage: () => storage,
+    reset: { run: async (name, parts) => ({ ok: false, persona: soulmateText(language).rolledBack(name), results: parts.map((p, i) => ({ key: p.key, ok: i !== 1, result: i !== 1 ? '(dev)' : 'EBUSY (dev)' })) }) },
+    dream: { trigger: () => ({ ok: true, message: soulmateText(language).dreamStarted }) },
+    dreamState: () => ({ dreaming: devDreaming }),
+  }),
 );
 
 /** 扩展页 npm 源输入框写下的值;只存在内存里。 */
@@ -1246,7 +1262,7 @@ const devLinked: Array<{ world: World; package: { name: string; version: string 
   return {
     ...rest, connected,
     world: devFakeWorld(id, () => [], [
-      { label: '连接', state: connected ? 'online' : 'offline', hint: connected ? `在${device}上运行，经 Cortico Link 连接` : `${device}没有连接` },
+      { label: '连接', state: connected ? 'online' : 'offline', hint: connected ? `在“${device}”上运行，经 Cortico Link 连接` : `“${device}”没有连接` },
     ], [], [], `(dev) ${label}的环境提示词假数据。`, () => []),
   };
 });
@@ -1258,8 +1274,8 @@ const devTakeOff = (keep: (entry: (typeof devLinked)[number]) => boolean): void 
 };
 const devLinkIcon = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2f7d62"/><rect x="21" y="12" width="22" height="40" rx="4" fill="#fff"/></svg>');
 
-/** 启动后装上并加载的 World(dev):扩展页记为已加载,World 总览列为未激活。 */
-const devAddedWorlds: Array<{ id: string; label: string }> = [];
+/** 启动后装上并加载的 World(dev):扩展页记为已加载,“我的 World”列为未激活。 */
+const devAddedWorlds: Array<{ id: string; label: string }> = [{ id: 'almanac', label: '黄历' }];
 
 /**
  * 扩展搜索的假命中表。条数超过一页,下载量、发布时间、许可证、发布者各不相同:
@@ -1466,7 +1482,7 @@ const app = new WebApp({
   getStatus: () => ({
     modelConnection: devHub.current(devCfg.language ?? 'zh'),
     loop: { estTokens: 90200, messageCount: session.length, roundsLastBatch: 3, batchesHandled: 37, paused, truncating: false, softNoticeSent: false, lastUsage: { promptTokens: 358000, cacheHitTokens: 322000, cacheMissTokens: 36000, completionTokens: 420, reasoningTokens: 180 } },
-    chips: devDreaming ? [{ label: '梦中', tone: 'accent' }] : [],
+    chips: devDreaming ? [{ label: '梦中', labels: perLanguage((l) => soulmateText(l).dreaming), tone: 'accent' }] : [],
     consoleOnline: consoleWorld.onlineCount(),
     latestEventCursor: store.latestCursor(),
     onboardingPending,

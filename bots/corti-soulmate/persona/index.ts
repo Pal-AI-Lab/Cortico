@@ -17,6 +17,8 @@ import type { BotConfig } from '../index.ts';
 import { hourIn, readTextFile } from 'cortico/core/util.ts';
 import { renderTemplate } from 'cortico/core/template.ts';
 import { Cormini, MAIN, type CorminiOptions } from '../../cormini/persona/persona.ts';
+import { perLanguage } from 'cortico/core/language.ts';
+import { soulmateText } from './strings.ts';
 import { WorkspaceError, normalizeWorkspacePath } from '../../cormini/persona/memory.ts';
 import { AUTHOR_SELF, type WorkspaceGit } from '../../cormini/persona/workspaceGit.ts';
 import { MemoTiers } from './memoTiers.ts';
@@ -45,9 +47,9 @@ export const WORKSPACE_DIRS = [
 /** 仅供 WebUI 显示的段名，不写入前缀。 */
 const SEGMENT_TITLES: Record<string, string> = {
   'persona.orientation': 'ORIENTATION',
-  'persona.constitution': '宪法',
+  'persona.constitution': 'CONSTITUTION',
   'persona.toolUsage': 'Using your tools',
-  'memory.all': '记忆',
+  'memory.all': 'MEMORY',
 };
 
 /** 段 → 可编辑源的 key。没列的段(工具用法)是代码拼的,WebUI 标只读。 */
@@ -168,7 +170,8 @@ export class CortiSoulmate extends Cormini {
       ...super.declareSessions(),
       {
         id: DREAM,
-        label: '梦(交接后整理)',
+        label: soulmateText('zh').dreamSession,
+        labels: perLanguage((l) => soulmateText(l).dreamSession),
         rounds: () => ({ soft: Math.max(1, cfg.dream.maxRounds - 1), hard: cfg.dream.maxRounds }),
         persistent: false,
         receivesEvents: false,

@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const de: Partial<typeof en> = {
+  templateBlank: 'Leer',
+  templateNote: 'Notiz',
+  templateViewer: 'Personenakte',
+  loading: 'Gedächtnisübersicht wird gelesen…',
+  failed: (err) => `Gedächtnisübersicht nicht verfügbar: ${err}`,
+  workspaceTitle: 'Arbeitsbereich',
+  workspaceDesc: 'Gedächtnisdateien, die der Bot selbst geschrieben hat. Personenakten liegen unter viewers/, je Quelle ein Ordner; die Verfassung enthält die langfristigen Grundsätze.',
+  files: 'Dateien',
+  filesUnit: '',
+  archives: 'Personenakten',
+  archivesUnit: '',
+  constitution: 'Verfassung',
+  charsUnit: 'Zeichen',
+  empty: 'workspace/ ist leer.',
+  viewersDesc: 'Die erste Zeile ist eine Zusammenfassung in einem Satz und wird beim ersten Auftauchen in der session von selbst abgerufen. Unter „Arbeitsbereich“ lässt sich jede bearbeiten.',
+  noArchives: 'Es gibt noch keine Personenakten.',
+  colArchive: 'Akte',
+  colSummary: 'Zusammenfassung der ersten Zeile',
+  emptySummary: '(leer)',
+  truncated: (n) => `Nur die ersten ${n} werden aufgeführt; alle liegen im Arbeitsbereich.`,
+  noteTitle: 'Gedächtniskonventionen',
+  noteDesc: 'Der Abschnitt im Präfix, der die Funktionsweise erklärt. Er ist keine Personenliste.',
+};

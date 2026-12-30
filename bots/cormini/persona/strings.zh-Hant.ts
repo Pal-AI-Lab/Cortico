@@ -40,6 +40,13 @@ export const panelText: Partial<typeof panelEn> = {
   nameTaken: '已有同名檔案',
   unknownMethod: (panel: string, method: string) => `未知的面板方法：${panel}.${method}`,
   unknownPanel: (panel: string) => `未知的面板：${panel}`,
+  pathRefused: (path: string) => `不能使用這個路徑：${path}`,
+  gitUnavailable: 'Git 無法使用',
+  badRevision: (rev: string) => `版本號不合格式：${rev}`,
+  badCheckpointName: (name: string) => `存檔點名只能用字母、數字、底線、點、連字號或中文：${name}`,
+  checkpointExists: (name: string) => `存檔點已存在：${name}`,
+  baselineKept: 'checkpoint0 是出廠基線，不能刪除',
+  checkpointMissing: (name: string) => `沒有這個存檔點：${name}`,
 };
 
 export const configText: Partial<typeof configEn> = {

@@ -8,6 +8,8 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { WorkspaceError } from './refusal.ts';
+
 /** 幂等补齐 Git 忽略规则与禁止行尾转换的属性文件，已有文件保持原样。 */
 const REPO_FILES: ReadonlyArray<readonly [string, string]> = [
   ['.gitignore', '# workspace 版本管理:忽略原子写临时文件\n*.tmp-*\n'],
@@ -75,7 +77,7 @@ const LOG_FMT = `%H${FS}%an${FS}%ae${FS}%aI${FS}%s${RS}`;
  */
 function assertRevision(rev: string): string {
   if (!rev || rev.length > 200 || rev.startsWith('-') || !/^[\w./\-~^{}@一-鿿]+$/.test(rev)) {
-    throw new Error(`revision 形状不合法:${rev}`);
+    throw new WorkspaceError(`revision 形状不合法:${rev}`, (t) => t.badRevision(rev));
   }
   return rev;
 }
@@ -83,7 +85,7 @@ function assertRevision(rev: string): string {
 /** checkpoint 名(tag)同样先卡形状:不以 `-` 开头,只留安全字形 */
 function assertTagName(name: string): string {
   if (!name || name.startsWith('-') || !/^[\w.\-一-鿿]+$/.test(name)) {
-    throw new Error(`checkpoint 名只能含字母数字、下划线、点、连字符或中文:${name}`);
+    throw new WorkspaceError(`checkpoint 名只能含字母数字、下划线、点、连字符或中文:${name}`, (t) => t.badCheckpointName(name));
   }
   return name;
 }
@@ -380,7 +382,7 @@ export class WorkspaceGit {
 
   diff(hash: string, opts?: { path?: string }): string {
     this.ensureRepo();
-    if (!this.available() || !this.isRepo()) throw new Error('git 不可用');
+    if (!this.available() || !this.isRepo()) throw new WorkspaceError('git 不可用', (t) => t.gitUnavailable);
     const args = [
       'show', '--no-color', '--pretty=format:%H %an %aI%n%s%n',
       '--end-of-options', assertRevision(hash),
@@ -391,7 +393,7 @@ export class WorkspaceGit {
 
   fileAt(hash: string, path: string): string {
     this.ensureRepo();
-    if (!this.available() || !this.isRepo()) throw new Error('git 不可用');
+    if (!this.available() || !this.isRepo()) throw new WorkspaceError('git 不可用', (t) => t.gitUnavailable);
     return this.run(['show', '--end-of-options', `${assertRevision(hash)}:${path}`]);
   }
 
@@ -420,18 +422,18 @@ export class WorkspaceGit {
    * 与 `listTags` 一样不 ensureRepo:存档点是对已有历史的操作,不该顺手建仓。
    */
   tag(name: string, message: string, author: GitAuthor = AUTHOR_OPERATOR): void {
-    if (!this.available() || !this.isRepo()) throw new Error('git 不可用');
+    if (!this.available() || !this.isRepo()) throw new WorkspaceError('git 不可用', (t) => t.gitUnavailable);
     assertTagName(name);
     if (this.listTags().some((t) => t.name === name)) {
-      throw new Error(`checkpoint 已存在:${name}`);
+      throw new WorkspaceError(`checkpoint 已存在:${name}`, (t) => t.checkpointExists(name));
     }
     this.commitAll(`checkpoint「${name}」`, author);
     this.run([...this.authorArgs(author), 'tag', '-a', name, '-m', message || name]);
   }
 
   deleteTag(name: string): void {
-    if (!this.available() || !this.isRepo()) throw new Error('git 不可用');
-    if (name === 'checkpoint0') throw new Error('checkpoint0 是出厂基线,不能删除');
+    if (!this.available() || !this.isRepo()) throw new WorkspaceError('git 不可用', (t) => t.gitUnavailable);
+    if (name === 'checkpoint0') throw new WorkspaceError('checkpoint0 是出厂基线,不能删除', (t) => t.baselineKept);
     this.run(['tag', '-d', assertTagName(name)]);
   }
 
@@ -440,9 +442,9 @@ export class WorkspaceGit {
    * 之后的提交仍可经 reflog 找回;这是一次显式的人工重置。
    */
   checkoutTag(name: string): void {
-    if (!this.available() || !this.isRepo()) throw new Error('git 不可用');
+    if (!this.available() || !this.isRepo()) throw new WorkspaceError('git 不可用', (t) => t.gitUnavailable);
     if (!this.listTags().some((t) => t.name === name)) {
-      throw new Error(`没有这个 checkpoint:${name}`);
+      throw new WorkspaceError(`没有这个 checkpoint:${name}`, (t) => t.checkpointMissing(name));
     }
     this.run(['reset', '--hard', name]);
     this.run(['clean', '-fd']); // 删除未跟踪且未被忽略的文件。

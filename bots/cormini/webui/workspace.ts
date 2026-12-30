@@ -6,11 +6,13 @@
  */
 
 import type {
+  WebUiIconName,
   WebUiPanelContext,
   WebUiPanel,
 } from 'cortico/web/shared/client-panel.ts';
+import type { Language } from 'cortico/core/language.ts';
 import {
-  autoload, colorDiff, dimLine, errText, setMsg, stamp,
+  autoload, colorDiff, dimLine, errText, mark, setMsg, stamp,
   type Commit, type WorkspaceFile, type WorkspaceNode, type WorkspaceTree,
   type WorkspaceWriteResult,
 } from './shared.ts';
@@ -27,7 +29,7 @@ export interface NewFileTemplate {
 
 export interface WorkspacePanelOptions {
   /** 首项默认选中。 */
-  templates?: readonly NewFileTemplate[];
+  templates?(language: Language): readonly NewFileTemplate[];
   /** 新建文件的默认目录。 */
   defaultDir?: string;
 }
@@ -90,34 +92,11 @@ function markdownPreview(ctx: WebUiPanelContext, source: string): string {
   return out;
 }
 
-const svg = (body: string): string =>
-  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-const ICON_NEW = svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 12v6M9 15h6"/>');
-const ICON_REFRESH = svg('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>');
-const ICON_SIDE = svg('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>');
-const ICON_UNDO = svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
-const ICON_REDO = svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>');
-const ICON_REVERT = svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>');
-const ICON_SAVE = svg('<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>');
-const ICON_RENAME = svg('<path d="M21.17 6.81a2.82 2.82 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>');
-const ICON_DELETE = svg('<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>');
-const ICON_FIND = svg('<circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/>');
-const ICON_HISTORY = svg('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.5 2"/>');
-const ICON_UP = svg('<path d="m5 12 7-7 7 7M12 19V5"/>');
-const ICON_DOWN = svg('<path d="M12 5v14M19 12l-7 7-7-7"/>');
-const ICON_CLOSE = svg('<path d="M18 6 6 18M6 6l12 12"/>');
-const ICON_CHEVRON = svg('<path d="m9 18 6-6-6-6"/>');
-const ICON_REPLACE = svg('<path d="M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M20 2a2 2 0 0 1 2 2M22 8a2 2 0 0 1-2 2"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a3 3 0 0 1 3-3h1"/><rect x="2" y="14" width="8" height="8" rx="2"/>');
-const ICON_CASE = svg('<path d="m3 15 4-8 4 8M4 13h6M21 9v6"/><circle cx="18" cy="12" r="3"/>');
-const ICON_WORD = svg('<circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M10 9v6M14 7v8M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1"/>');
-const ICON_REGEX = svg('<path d="M17 3v10M12.67 5.5l8.66 5M12.67 10.5l8.66-5"/><path d="M9 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2z"/>');
-const ICON_REPLACE_ALL = svg('<path d="M14 14a2 2 0 0 1 2-2M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M16 22a2 2 0 0 1-2-2M20 12a2 2 0 0 1 2 2M20 2a2 2 0 0 1 2 2M22 20a2 2 0 0 1-2 2M22 8a2 2 0 0 1-2 2"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a3 3 0 0 1 3-3h1"/><rect x="2" y="14" width="8" height="8" rx="2"/>');
-
 /** 只有图标的小按钮(侧栏标题行、文件头、查找框),名字在 title 和 aria-label 里。 */
-function iconButton(ctx: WebUiPanelContext, cls: string, icon: string, label: string, onClick: () => void): HTMLButtonElement {
+function iconButton(ctx: WebUiPanelContext, cls: string, icon: WebUiIconName, label: string, onClick: () => void): HTMLButtonElement {
   const btn = ctx.ui.h('button', ('ct-iconbtn ' + cls).trim());
   btn.type = 'button';
-  btn.innerHTML = icon;
+  btn.append(ctx.ui.icon(icon));
   btn.title = label;
   btn.setAttribute('aria-label', label);
   btn.addEventListener('click', onClick, { signal: ctx.signal });
@@ -170,6 +149,8 @@ class WorkspaceView {
   private readonly fileArea: HTMLDivElement;
   private readonly emptyNote: HTMLElement;
   private readonly pathLabel: HTMLElement;
+  /** 文件名旁边的笔,有未保存的改动时显示。 */
+  private readonly dirtyMark: HTMLElement;
   private readonly metaLabel: HTMLElement;
   private readonly stateLabel: HTMLElement;
   private readonly msg: HTMLDivElement;
@@ -198,7 +179,7 @@ class WorkspaceView {
     this.T = T;
     this.nodes = tree.nodes;
     this.root = rootName(tree.root);
-    this.templates = options.templates ?? defaultTemplates(T);
+    this.templates = options.templates?.(ctx.language) ?? defaultTemplates(T);
     this.defaultDir = options.defaultDir ?? '';
     const { ui } = ctx;
 
@@ -210,7 +191,7 @@ class WorkspaceView {
       onInput: (v) => { this.filter = v.trim(); this.renderTree(); },
     });
     filterInput.classList.add('ct-filter');
-    const sideToggle = iconButton(ctx, 'ct-sidetoggle', ICON_SIDE, T.collapseSide, () => {
+    const sideToggle = iconButton(ctx, 'ct-sidetoggle', 'sidebar', T.collapseSide, () => {
       setCollapsed(!split.classList.contains('is-collapsed'));
     });
     const setCollapsed = (on: boolean): void => {
@@ -224,8 +205,8 @@ class WorkspaceView {
     const sideHead = ui.h('div', 'ct-sidehead');
     sideHead.append(
       ui.h('span', 'ct-sidetitle', T.workspaceTitle),
-      iconButton(ctx, '', ICON_NEW, T.newFile, () => this.openNewDialog()),
-      iconButton(ctx, '', ICON_REFRESH, T.refresh, () => { void this.refreshTree(); }),
+      iconButton(ctx, '', 'file-plus', T.newFile, () => this.openNewDialog()),
+      iconButton(ctx, '', 'refresh', T.refresh, () => { void this.refreshTree(); }),
       sideToggle,
     );
     const filterRow = ui.h('div', 'ct-filterrow');
@@ -238,18 +219,22 @@ class WorkspaceView {
     this.pane = ui.h('div', 'ct-pane');
 
     this.pathLabel = ui.h('div', 'ct-path');
+    this.dirtyMark = ui.h('span', 'ct-dirty');
+    this.dirtyMark.title = T.unsaved;
+    this.dirtyMark.append(ui.icon('pencil'));
+    this.dirtyMark.hidden = true;
     this.metaLabel = ui.h('span', 'ct-dim');
     this.stateLabel = ui.h('span', 'ct-dim');
     this.msg = ui.msgline('');
 
-    this.undoBtn = iconButton(ctx, '', ICON_UNDO, T.undo, () => this.undo());
-    this.redoBtn = iconButton(ctx, '', ICON_REDO, T.redo, () => this.redo());
-    const reloadBtn = iconButton(ctx, '', ICON_REVERT, T.revert, () => { void this.revert(); });
-    this.saveBtn = iconButton(ctx, 'is-primary', ICON_SAVE, T.save, () => { void this.save(); });
-    const renameBtn = iconButton(ctx, '', ICON_RENAME, T.rename, () => this.openRenameDialog());
-    const delBtn = iconButton(ctx, 'is-danger', ICON_DELETE, T.remove, () => { void this.remove(); });
-    const findBtn = iconButton(ctx, '', ICON_FIND, T.find, () => this.toggleFind(this.findBar.dataset.open !== '1'));
-    const histBtn = iconButton(ctx, '', ICON_HISTORY, T.history, () => { void this.showHistory(); });
+    this.undoBtn = iconButton(ctx, '', 'undo', T.undo, () => this.undo());
+    this.redoBtn = iconButton(ctx, '', 'redo', T.redo, () => this.redo());
+    const reloadBtn = iconButton(ctx, '', 'undo-all', T.revert, () => { void this.revert(); });
+    this.saveBtn = iconButton(ctx, 'is-primary', 'save', T.save, () => { void this.save(); });
+    const renameBtn = iconButton(ctx, '', 'pencil', T.rename, () => this.openRenameDialog());
+    const delBtn = iconButton(ctx, 'is-danger', 'trash', T.remove, () => { void this.remove(); });
+    const findBtn = iconButton(ctx, '', 'search', T.find, () => this.toggleFind(this.findBar.dataset.open !== '1'));
+    const histBtn = iconButton(ctx, '', 'clock', T.history, () => { void this.showHistory(); });
     this.fileBtns = [this.undoBtn, this.redoBtn, reloadBtn, this.saveBtn, renameBtn, delBtn, findBtn, histBtn];
 
     const mode = ui.segmented(
@@ -264,6 +249,7 @@ class WorkspaceView {
     const head = ui.h('div', 'ct-filehead');
     head.append(
       this.pathLabel,
+      this.dirtyMark,
       this.undoBtn, this.redoBtn, ui.h('span', 'ct-sep'),
       reloadBtn, this.saveBtn, ui.h('span', 'ct-sep'),
       renameBtn, delBtn,
@@ -277,7 +263,7 @@ class WorkspaceView {
       onInput: () => this.seekFind(),
     });
     this.findInput.spellcheck = false;
-    const toggle = (icon: string, label: string, key: keyof typeof this.findFlags): HTMLButtonElement => {
+    const toggle = (icon: WebUiIconName, label: string, key: keyof typeof this.findFlags): HTMLButtonElement => {
       const btn = iconButton(ctx, 'ct-findtoggle', icon, label, () => {
         this.findFlags[key] = !this.findFlags[key];
         btn.setAttribute('aria-pressed', String(this.findFlags[key]));
@@ -290,16 +276,16 @@ class WorkspaceView {
     this.findField = ui.h('div', 'ct-findfield');
     this.findField.append(
       this.findInput,
-      toggle(ICON_CASE, T.matchCase, 'caseSensitive'),
-      toggle(ICON_WORD, T.wholeWord, 'wholeWord'),
-      toggle(ICON_REGEX, T.regex, 'regexp'),
+      toggle('case-sensitive', T.matchCase, 'caseSensitive'),
+      toggle('whole-word', T.wholeWord, 'wholeWord'),
+      toggle('regex', T.regex, 'regexp'),
     );
     this.replaceInput = ui.input({ placeholder: T.replaceWith });
     this.replaceInput.spellcheck = false;
     this.findCount = ui.h('span', 'ct-findcount');
     this.findCount.setAttribute('aria-live', 'polite');
     this.findBar = ui.h('div', 'ct-find ct-hidden');
-    const expand = iconButton(ctx, 'ct-findexpand', ICON_CHEVRON, T.replace, () => {
+    const expand = iconButton(ctx, 'ct-findexpand', 'chevron-right', T.replace, () => {
       const on = this.findBar.classList.toggle('is-replacing');
       expand.setAttribute('aria-expanded', String(on));
       if (on) this.replaceInput.focus();
@@ -309,15 +295,15 @@ class WorkspaceView {
     findRow.append(
       this.findField,
       this.findCount,
-      iconButton(ctx, '', ICON_UP, T.previous, () => this.jumpFind(-1)),
-      iconButton(ctx, '', ICON_DOWN, T.next, () => this.jumpFind(1)),
-      iconButton(ctx, '', ICON_CLOSE, T.close, () => this.toggleFind(false)),
+      iconButton(ctx, '', 'arrow-up', T.previous, () => this.jumpFind(-1)),
+      iconButton(ctx, '', 'arrow-down', T.next, () => this.jumpFind(1)),
+      iconButton(ctx, '', 'close', T.close, () => this.toggleFind(false)),
     );
     const replaceRow = ui.h('div', 'ct-findrow ct-replacerow');
     replaceRow.append(
       this.replaceInput,
-      iconButton(ctx, '', ICON_REPLACE, T.replace, () => this.replaceOne()),
-      iconButton(ctx, '', ICON_REPLACE_ALL, T.replaceAll, () => this.replaceAll()),
+      iconButton(ctx, '', 'replace', T.replace, () => this.replaceOne()),
+      iconButton(ctx, '', 'replace-all', T.replaceAll, () => this.replaceAll()),
     );
     const findRows = ui.h('div', 'ct-findrows');
     findRows.append(findRow, replaceRow);
@@ -490,18 +476,17 @@ class WorkspaceView {
       row.setAttribute('role', 'button');
       if (n.type === 'dir') {
         const shown = forceOpen || depth === 0 || open.has(n.path);
-        const label = ui.h('span', 'ct-name', `${shown ? '▾ ' : '▸ '}${n.name}/`);
+        const label = ui.h('span', 'ct-name', `${n.name}/`);
         // 名字太长时截成省略号,悬停看全路径
         row.title = `${n.path}/`;
         const box = ui.h('div', shown ? null : 'ct-hidden');
-        row.appendChild(label);
+        row.append(ui.h('span', 'chev'), label);
         row.setAttribute('aria-expanded', String(shown));
         const toggle = (): void => {
           const hidden = box.classList.toggle('ct-hidden');
           const dirs = this.openDirs();
           if (hidden) dirs.delete(n.path); else dirs.add(n.path);
           this.saveOpenDirs(dirs);
-          label.textContent = `${hidden ? '▸ ' : '▾ '}${n.name}/`;
           row.setAttribute('aria-expanded', String(!hidden));
         };
         row.addEventListener('click', toggle, { signal: this.ctx.signal });
@@ -607,7 +592,7 @@ class WorkspaceView {
       }
       this.cur.content = content;
       this.cur.revision = out.revision;
-      setMsg(this.msg, out.result);
+      setMsg(this.msg, out.result, false, mark(this.ctx, true));
       void this.refreshTree();
     } catch (err) {
       setMsg(this.msg, this.T.saveFailed(errText(err)), true);
@@ -643,7 +628,7 @@ class WorkspaceView {
       this.cur = null;
       this.editor.value = '';
       this.setPane('empty');
-      setMsg(this.msg, out.result);
+      setMsg(this.msg, out.result, false, mark(this.ctx, true));
       void this.refreshTree();
     } catch (err) {
       setMsg(this.msg, this.T.removeFailed(errText(err)), true);
@@ -771,7 +756,7 @@ class WorkspaceView {
     if (this.ctx.signal.aborted) return;
     const back = ui.rowbar();
     back.append(
-      ui.button(this.T.backToEditor, { size: 'sm', onClick: () => this.setPane('edit') }),
+      ui.button(this.T.backToEditor, { size: 'sm', icon: 'arrow-left', onClick: () => this.setPane('edit') }),
       ui.h('span', 'grow'),
       ui.h('span', 'ct-dim', `${this.root}/${path}`),
     );
@@ -864,7 +849,7 @@ class WorkspaceView {
       ? this.T.cursor(line, col, text.split('\n').length, text.length, dirty)
       : '';
     this.saveBtn.disabled = !dirty;
-    this.pathLabel.classList.toggle('is-dirty', dirty);
+    this.dirtyMark.hidden = !dirty;
     if (!this.editWrap.classList.contains('ct-mode-edit')) {
       this.preview.innerHTML = markdownPreview(this.ctx, text);
     }

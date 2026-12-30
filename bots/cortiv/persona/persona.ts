@@ -42,6 +42,8 @@ import type { Language } from 'cortico/core/language.ts';
 import { DeadlineError, estimateTokens, withDeadline, readTextFile } from 'cortico/core/util.ts';
 import { CORMINI_TOOL_DECLS, Cormini, HANDOFF_DIR, MAIN, type CorminiOptions } from '../../cormini/persona/persona.ts';
 import { AUTHOR_SELF, type WorkspaceGit } from '../../cormini/persona/workspaceGit.ts';
+import { perLanguage } from 'cortico/core/language.ts';
+import { cortivText } from './strings.ts';
 import { personaWebUiDecl } from './webUiSurface.ts';
 import { VIEWERS_DIR, VIEWER_MEMORY_NOTE_FILE, viewerMemoryNote } from './viewers.ts';
 
@@ -407,7 +409,8 @@ export class CortiV extends Cormini {
       ...super.declareSessions(),
       {
         id: DREAM,
-        label: '梦(交接后台整理)',
+        label: cortivText('zh').dreamSession,
+        labels: perLanguage((l) => cortivText(l).dreamSession),
         rounds: () => ({ soft: DREAM_ROUNDS - 1, hard: DREAM_ROUNDS }),
         persistent: false,
         receivesEvents: false,
@@ -416,7 +419,8 @@ export class CortiV extends Cormini {
       },
       {
         id: COGNITION,
-        label: '代想(World 请托的后台构思)',
+        label: cortivText('zh').cognitionSession,
+        labels: perLanguage((l) => cortivText(l).cognitionSession),
         rounds: () => ({ ...COGNITION_ROUNDS }),
         persistent: false,
         receivesEvents: false,

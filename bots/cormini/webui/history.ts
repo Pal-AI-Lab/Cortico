@@ -130,8 +130,10 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
 
     pager.append(ui.h('span', 'ct-dim', T.shown(from + 1, from + shown.length, commits.length)), ui.h('span', 'grow'));
     if (pages > 1) {
-      const prev = ui.button(T.prevPage, { size: 'sm', onClick: () => { page -= 1; render(); } });
+      const prev = ui.button(T.prevPage, { size: 'sm', icon: 'chevron-left', onClick: () => { page -= 1; render(); } });
       const next = ui.button(T.nextPage, { size: 'sm', onClick: () => { page += 1; render(); } });
+      next.classList.add('has-icon');
+      next.append(ui.icon('chevron-right'));
       prev.disabled = page === 0;
       next.disabled = page === pages - 1;
       pager.append(prev, ui.h('span', 'ct-pageof', T.pageOf(page + 1, pages)), next);

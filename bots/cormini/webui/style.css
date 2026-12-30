@@ -213,15 +213,10 @@
 .ct-path:has(> .ct-pathname) { display: flex; }
 .ct-pathdir { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--ink-soft); }
 .ct-pathname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ct-path:has(> .ct-pathname)::after { flex: none; }
 
-.ct-path.is-dirty::after {
-  content: '●';
-  margin-left: 6px;
-  font-size: 10px;
-  color: var(--warn);
-  vertical-align: 1px;
-}
+.ct-dirty { flex: none; display: inline-flex; color: var(--warn); }
+.ct-dirty[hidden] { display: none; }
+.ct-dirty .icon { width: 12px; height: 12px; }
 
 .ct-filetools {
   display: flex;
@@ -347,7 +342,9 @@
 .ct-findfield > .ct-findtoggle:nth-child(3) { grid-column: 3; }
 .ct-findfield > .ct-findtoggle:nth-child(4) { grid-column: 4; margin-right: 2px; }
 .ct-find .ct-findtoggle { width: 22px; height: 22px; border-radius: 4px; }
-.ct-findtoggle svg { width: 14px; height: 14px; }
+
+.ct-iconbtn .icon { width: 16px; height: 16px; stroke-width: 1.9; }
+.ct-findtoggle .icon { width: 14px; height: 14px; }
 .ct-findtoggle[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
@@ -550,3 +547,10 @@
   .ct-model-row > .btn { grid-column: 1; grid-row: auto; }
   .ct-model-row > .btn { justify-self: start; }
 }
+
+/* 重置的逐项结果 */
+.ct-results { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ct-results li { display: flex; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; }
+.ct-results .icon { flex: none; width: 14px; height: 14px; margin-top: 4px; }
+.ct-results .is-ok > .icon { color: var(--ok); }
+.ct-results .is-bad > .icon { color: var(--danger); }

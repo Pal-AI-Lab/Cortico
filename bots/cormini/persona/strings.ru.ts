@@ -45,6 +45,13 @@ export const panelText: Partial<typeof panelEn> = {
   nameTaken: 'Файл с таким именем уже существует',
   unknownMethod: (panel: string, method: string) => `Неизвестный метод панели: ${panel}.${method}`,
   unknownPanel: (panel: string) => `Неизвестная панель: ${panel}`,
+  pathRefused: (path: string) => `Этот путь использовать нельзя: ${path}`,
+  gitUnavailable: 'Git недоступен',
+  badRevision: (rev: string) => `Неверный формат ревизии: ${rev}`,
+  badCheckpointName: (name: string) => `В имени контрольной точки допустимы только буквы, цифры, подчёркивания, точки, дефисы и китайские иероглифы: ${name}`,
+  checkpointExists: (name: string) => `Контрольная точка уже существует: ${name}`,
+  baselineKept: 'checkpoint0 — исходное состояние, удалить его нельзя',
+  checkpointMissing: (name: string) => `Такой контрольной точки нет: ${name}`,
 };
 
 export const configText: Partial<typeof configEn> = {

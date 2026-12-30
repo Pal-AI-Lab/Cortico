@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const zhHant: Partial<typeof en> = {
+  templateBlank: '空白',
+  templateNote: '筆記',
+  templateViewer: '人物檔案',
+  loading: '讀取記憶概覽…',
+  failed: (err) => `記憶概覽無法使用：${err}`,
+  workspaceTitle: '工作區',
+  workspaceDesc: 'bot 自己寫的記憶檔案。人物檔案在 viewers/ 下按來源分目錄，憲法是長期原則。',
+  files: '檔案',
+  filesUnit: '個',
+  archives: '人物檔案',
+  archivesUnit: '份',
+  constitution: '憲法',
+  charsUnit: '字',
+  empty: 'workspace/ 是空的。',
+  viewersDesc: '首行是一句話摘要，本 session 首次出現時會自動喚起。點開「工作區」可以改任何一份。',
+  noArchives: '還沒有人物檔案。',
+  colArchive: '檔案',
+  colSummary: '首行摘要',
+  emptySummary: '（空）',
+  truncated: (n) => `只列出前 ${n} 份，全部都在工作區裡。`,
+  noteTitle: '記憶約定',
+  noteDesc: '前綴裡那一段機制說明，不是花名冊。',
+};

@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const ja: Partial<typeof en> = {
+  templateBlank: '空白',
+  templateNote: 'ノート',
+  templateViewer: '人物ファイル',
+  loading: '記憶の概要を読み込み中…',
+  failed: (err) => `記憶の概要を利用できません：${err}`,
+  workspaceTitle: 'ワークスペース',
+  workspaceDesc: 'ボット自身が書いた記憶ファイルです。人物ファイルは viewers/ の下に出どころごとに分かれ、憲法は長期的な原則です。',
+  files: 'ファイル',
+  filesUnit: '個',
+  archives: '人物ファイル',
+  archivesUnit: '件',
+  constitution: '憲法',
+  charsUnit: '文字',
+  empty: 'workspace/ は空です。',
+  viewersDesc: '1 行目は一文の要約で、その session に初めて現れたときに自動で呼び出されます。「ワークスペース」でどれでも編集できます。',
+  noArchives: '人物ファイルはまだありません。',
+  colArchive: 'ファイル',
+  colSummary: '1 行目の要約',
+  emptySummary: '（空）',
+  truncated: (n) => `最初の ${n} 件だけを表示しています。すべてワークスペースにあります。`,
+  noteTitle: '記憶の約束ごと',
+  noteDesc: 'プレフィックスにある仕組みの説明です。人物の一覧ではありません。',
+};

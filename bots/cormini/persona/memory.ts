@@ -11,10 +11,11 @@ import { MEM_SCHEME, mimeOfHandle } from 'cortico/core/blobs.ts';
 import { retryBusy } from 'cortico/core/fs-busy.ts';
 import type { BlobStore } from 'cortico/core/types.ts';
 import { SYSTEM_TIMEZONE, decodeText, isUtf16Le, nowIso, readTextFile } from 'cortico/core/util.ts';
+import { WorkspaceError } from './refusal.ts';
 import { WorkspaceGit } from './workspaceGit.ts';
 
 /** 工作区层的可预期错误(路径逃逸、文件不存在等),消息可直接作为 tool result */
-export class WorkspaceError extends Error {}
+export { WorkspaceError };
 
 /** 二进制工件落在工作区的哪个子目录(不带目录的名字提示进这里) */
 export const BLOBS_DIR = 'blobs/';
@@ -214,7 +215,7 @@ export class WorkspaceBlobStore implements BlobStore {
     let rel = normalizeWorkspacePath(nameHint);
     if (!rel.includes('/')) rel = `${this.dir}${rel}`;
     const blocked = writeBlockReason(this.root, rel);
-    if (blocked) throw new WorkspaceError(blocked);
+    if (blocked) throw new WorkspaceError(blocked, (t) => t.pathRefused(rel));
     return rel;
   }
 
@@ -331,15 +332,15 @@ export class GitWorkspaceMemory {
   resolveSafe(relPath: string): string {
     const s = this.normalize(relPath);
     if (/^[a-zA-Z]:/.test(s) || s.startsWith('/') || isAbsolute(s)) {
-      throw new WorkspaceError(`只接受工作区内的相对路径,不接受绝对路径:${s}`);
+      throw new WorkspaceError(`只接受工作区内的相对路径,不接受绝对路径:${s}`, (t) => t.pathRefused(s));
     }
     if (s.split('/').some((seg) => seg === '..')) {
-      throw new WorkspaceError(`路径不能包含"..",不允许离开工作区:${s}`);
+      throw new WorkspaceError(`路径不能包含"..",不允许离开工作区:${s}`, (t) => t.pathRefused(s));
     }
     const abs = resolve(this.memoryDir, s);
     const rel = relative(this.memoryDir, abs);
     if (rel.startsWith('..') || isAbsolute(rel)) {
-      throw new WorkspaceError(`路径解析后越出了工作区:${s}`);
+      throw new WorkspaceError(`路径解析后越出了工作区:${s}`, (t) => t.pathRefused(s));
     }
     return abs;
   }
@@ -347,7 +348,7 @@ export class GitWorkspaceMemory {
   /** 写、追加、移动和删除用的路径：先过 writeBlockReason，再按 resolveSafe 解析。 */
   private resolveWritable(relPath: string): string {
     const blocked = writeBlockReason(this.memoryDir, relPath);
-    if (blocked) throw new WorkspaceError(blocked);
+    if (blocked) throw new WorkspaceError(blocked, (t) => t.pathRefused(this.normalize(relPath)));
     return this.resolveSafe(relPath);
   }
 
@@ -379,9 +380,9 @@ export class GitWorkspaceMemory {
 
   readFile(relPath: string): string {
     const abs = this.resolveSafe(relPath);
-    if (!existsSync(abs)) throw new WorkspaceError(`文件不存在:${this.normalize(relPath)}`);
+    if (!existsSync(abs)) throw new WorkspaceError(`文件不存在:${this.normalize(relPath)}`, (t) => t.fileMissing(this.normalize(relPath)));
     if (statSync(abs).isDirectory()) {
-      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,用 list_dir 查看它`);
+      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,用 list_dir 查看它`, (t) => t.isDirectory(this.normalize(relPath)));
     }
     return readTextFile(abs);
   }
@@ -390,7 +391,7 @@ export class GitWorkspaceMemory {
   writeFileAtomic(relPath: string, content: string): void {
     const abs = this.resolveWritable(relPath);
     if (existsSync(abs) && statSync(abs).isDirectory()) {
-      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,不能作为文件写入`);
+      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,不能作为文件写入`, (t) => t.isDirectory(this.normalize(relPath)));
     }
     mkdirSync(dirname(abs), { recursive: true });
     const tmp = `${abs}.tmp-${Math.random().toString(36).slice(2, 8)}`;
@@ -411,7 +412,7 @@ export class GitWorkspaceMemory {
   appendFile(relPath: string, content: string): void {
     const abs = this.resolveWritable(relPath);
     if (existsSync(abs) && statSync(abs).isDirectory()) {
-      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,不能追加`);
+      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,不能追加`, (t) => t.isDirectory(this.normalize(relPath)));
     }
     mkdirSync(dirname(abs), { recursive: true });
     let payload = content;
@@ -430,12 +431,12 @@ export class GitWorkspaceMemory {
   renameFile(fromRel: string, toRel: string): void {
     const from = this.resolveWritable(fromRel);
     const to = this.resolveWritable(toRel);
-    if (!existsSync(from)) throw new WorkspaceError(`文件不存在:${this.normalize(fromRel)}`);
+    if (!existsSync(from)) throw new WorkspaceError(`文件不存在:${this.normalize(fromRel)}`, (t) => t.fileMissing(this.normalize(fromRel)));
     if (statSync(from).isDirectory()) {
-      throw new WorkspaceError(`${this.normalize(fromRel)} 是目录,只能移动文件`);
+      throw new WorkspaceError(`${this.normalize(fromRel)} 是目录,只能移动文件`, (t) => t.isDirectory(this.normalize(fromRel)));
     }
     if (existsSync(to)) {
-      throw new WorkspaceError(`目标已存在:${this.normalize(toRel)},换个名字或先删除它`);
+      throw new WorkspaceError(`目标已存在:${this.normalize(toRel)},换个名字或先删除它`, (t) => t.nameTaken);
     }
     mkdirSync(dirname(to), { recursive: true });
     renameSync(from, to);
@@ -443,9 +444,9 @@ export class GitWorkspaceMemory {
 
   deleteFile(relPath: string): void {
     const abs = this.resolveWritable(relPath);
-    if (!existsSync(abs)) throw new WorkspaceError(`文件不存在:${this.normalize(relPath)}`);
+    if (!existsSync(abs)) throw new WorkspaceError(`文件不存在:${this.normalize(relPath)}`, (t) => t.fileMissing(this.normalize(relPath)));
     if (statSync(abs).isDirectory()) {
-      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,只能删除文件`);
+      throw new WorkspaceError(`${this.normalize(relPath)} 是目录,只能删除文件`, (t) => t.isDirectory(this.normalize(relPath)));
     }
     unlinkSync(abs);
   }

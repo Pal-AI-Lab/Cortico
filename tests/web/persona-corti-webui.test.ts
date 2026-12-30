@@ -3,13 +3,14 @@
  * 浏览器扩展键与合并后的面板声明一致；checkpoints、reset、dream 按各自面板分派。
  * 重置必须取得完整存储清单，避免人格状态与 session 只重置一部分。
  */
+import { WorkspaceGit } from '../../bots/cormini/persona/workspaceGit.ts';
 import { describe, it, expect } from 'vitest';
 
 import { mergePersonaContributions, personaPageContribution } from '../../src/bot.ts';
 import { pageIdFor, validateContributions } from '../../src/web/shared/webui-protocol.ts';
 import type { StoragePart } from '../../src/core/types.ts';
 import {
-  CORTI_OPS_PANELS, cortiWebUiPages,
+  cortiOpsPanels, cortiWebUiPages,
 } from '../../bots/corti-soulmate/webui-page.ts';
 import definition from '../../bots/corti-soulmate/index.ts';
 import { personaPanels, personaWebUiDecl } from '../../bots/corti-soulmate/persona/webUiSurface.ts';
@@ -55,6 +56,7 @@ function ops(storage: StoragePart[] = [part('session'), part('events')]): OpsFix
   const fixture: OpsFixture = { cleared, triggered: 0, contribution: null as never };
   let tags = ['checkpoint0'];
   fixture.contribution = cortiWebUiPages({
+    language: 'zh',
     name: definition.id,
     label: 'Yukima · 部署',
     checkpoints: {
@@ -104,7 +106,7 @@ describe('两条接缝各出一个 provider', () => {
     expect(decl.promptDocs?.[0]).toEqual({
       key: 'constitution',
       title: '宪法',
-      description: 'Persona的长期原则；重载系统前缀后对当前 session 生效。',
+      description: 'Persona 的长期原则。重载系统前缀后对当前 session 生效。',
       path: 'C:\\persona\\CONSTITUTION.md',
     });
     // 顶层装配那份带 role=prefix,WebUI 据此认得出"这是段序表"
@@ -129,7 +131,7 @@ describe('两条接缝各出一个 provider', () => {
     expect(c.kind).toBe('persona');
     expect(c.panels?.map((p) => p.id)).toEqual(['checkpoints', 'reset', 'dream']);
     expect(c.panels?.map((p) => p.title)).toEqual(['存档点', '统一重置', '强制入梦']);
-    for (const p of CORTI_OPS_PANELS) expect(p.description).toBeTruthy();
+    for (const p of cortiOpsPanels('zh')) expect(p.description).toBeTruthy();
   });
 
   it('两条接缝共用同一个 id,由装配层合成一份', () => {
@@ -171,7 +173,7 @@ describe('部署面的 invoke 分派', () => {
 
     const gone = await call<{ state: OpsCheckpointsState }>(f, 'checkpoints', 'remove', ['v1']);
     expect(gone.state.checkpoints.map((c) => c.name)).toEqual(['checkpoint0']);
-    await expect(call(f, 'checkpoints', 'create', ['  '])).rejects.toThrow('缺少 checkpoint 名');
+    await expect(call(f, 'checkpoints', 'create', ['  '])).rejects.toThrow('缺少存档点名');
   });
 
   it('dream:状态与触发;触发回执带最新状态', async () => {
@@ -219,15 +221,28 @@ describe('统一重置', () => {
     const out = await call<{ ok: boolean }>(f, 'checkpoints', 'rollback', ['checkpoint0']);
     expect(out.ok).toBe(true);
     expect(f.cleared).toEqual(['session', 'events']);
-    await expect(call(f, 'reset', 'run', ['  '])).rejects.toThrow('缺少 checkpoint 名');
+    await expect(call(f, 'reset', 'run', ['  '])).rejects.toThrow('缺少存档点名');
   });
 });
 
 describe('浏览器扩展', () => {
   it('default export 的面板键 = 两个 provider 声明的七个局部 id,且都能 mount', async () => {
     const bundle = ((await import(CORTI_BUNDLE_ENTRY)) as any).default;
-    const declared = [...personaPanels(), ...CORTI_OPS_PANELS].map((p) => p.id);
+    const declared = [...personaPanels(), ...cortiOpsPanels('zh')].map((p) => p.id);
     expect(Object.keys(bundle.panels).sort()).toEqual([...declared].sort());
     for (const id of declared) expect(typeof bundle.panels[id].mount).toBe('function');
+  });
+});
+
+describe('界面语言', () => {
+  it('面板标题、说明与 Git 的拒绝理由按请求语言给出', async () => {
+    expect(cortiOpsPanels('de').map((p) => p.title)).toEqual(['Checkpoints', 'Vollständig zurücksetzen', 'Traum erzwingen']);
+    const git = new WorkspaceGit('C:/nowhere');
+    const [page] = cortiWebUiPages({
+      name: 'corti-soulmate', label: 'x', language: 'de',
+      checkpoints: { list: () => [], create: () => '', remove: (name: string) => { git.deleteTag(name); return ''; } },
+    } as never);
+    await expect(page!.invoke!('checkpoints', 'remove', ['a'])).rejects.toThrow('Git ist nicht verfügbar');
+    expect(() => git.deleteTag('a')).toThrow('git 不可用');
   });
 });

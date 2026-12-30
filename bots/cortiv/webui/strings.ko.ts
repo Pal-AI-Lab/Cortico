@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const ko: Partial<typeof en> = {
+  templateBlank: '빈 파일',
+  templateNote: '노트',
+  templateViewer: '인물 파일',
+  loading: '기억 개요를 읽는 중…',
+  failed: (err) => `기억 개요를 사용할 수 없습니다: ${err}`,
+  workspaceTitle: '작업 공간',
+  workspaceDesc: '봇이 직접 쓴 기억 파일입니다. 인물 파일은 viewers/ 아래에 출처별 폴더로 나뉘고, 헌법은 장기 원칙입니다.',
+  files: '파일',
+  filesUnit: '개',
+  archives: '인물 파일',
+  archivesUnit: '개',
+  constitution: '헌법',
+  charsUnit: '자',
+  empty: 'workspace/가 비어 있습니다.',
+  viewersDesc: '첫 줄은 한 문장 요약이며, session에 처음 나타날 때 자동으로 불러옵니다. 작업 공간에서 어느 파일이든 고칠 수 있습니다.',
+  noArchives: '아직 인물 파일이 없습니다.',
+  colArchive: '파일',
+  colSummary: '첫 줄 요약',
+  emptySummary: '(비어 있음)',
+  truncated: (n) => `처음 ${n}개만 표시합니다. 전체는 작업 공간에 있습니다.`,
+  noteTitle: '기억 규칙',
+  noteDesc: '프리픽스에 있는 작동 방식 설명이며, 인물 목록이 아닙니다.',
+};

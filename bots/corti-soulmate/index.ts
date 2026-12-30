@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 
 import type { BotDefinition, BotParts, WebUiContribution } from 'cortico/bot.ts';
+import { perLanguage, type Language } from 'cortico/core/language.ts';
 import type { World } from 'cortico/core/types.ts';
 import type { LoadedConfig } from 'cortico/deploy.ts';
 import { CORE_DEFAULTS } from 'cortico/core/config.ts';
@@ -12,12 +13,14 @@ import {
   cortiWebUiPages,
   type CortiResetDeps,
 } from './webui-page.ts';
+import { webUiText } from '../cormini/persona/strings.ts';
 import { AUTHOR_OPERATOR } from '../cormini/persona/workspaceGit.ts';
 import { CORMINI_TOOL_DECLS, CORMINI_TOOL_SUMMARIES } from '../cormini/persona/persona.ts';
 import { SURFACE_DECL } from './persona/subconscious/index.ts';
 import { scheduleWakeSpec } from './persona/tools.ts';
-import { PERSONA_CONFIG_GROUP, PERSONA_DEFAULTS } from './persona/config.ts';
+import { personaConfigGroup, PERSONA_DEFAULTS } from './persona/config.ts';
 import type { PersonaConfig } from './persona/config.ts';
+import { soulmateText, type SoulmateText } from './persona/strings.ts';
 
 import { type QQConfigSection } from 'cortico/worlds/qq/config.ts';
 import type { ConsoleConfigSection } from 'cortico/worlds/console/config.ts';
@@ -106,36 +109,36 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
   const consoleWorld = (): ConsoleWorld | undefined => worlds.find((m) => m.id === 'console') as ConsoleWorld | undefined;
 
   // 各 World 的环境提示词由 World 自报(webUi().promptDocs);这里只声明Persona自己那份。
-  const promptDocs = [{
+  const promptDocs = (language: Language) => [{
     key: 'orientation',
     title: 'ORIENTATION',
-    description: 'Persona的存在方式与元认知说明。',
+    description: webUiText(language).orientation,
     path: persona.textFile('ORIENTATION.md'),
     deploymentPath: persona.textWritePath('ORIENTATION.md'),
   }];
 
-  const checkpointDeps: WebAppCheckpointDeps = {
+  const checkpointDeps = (t: SoulmateText): WebAppCheckpointDeps => ({
     list: () => persona.git.listTags(),
     create: (name, note) => {
       persona.git.tag(name, note, AUTHOR_OPERATOR);
-      return `checkpoint「${name}」已创建`;
+      return t.created(name);
     },
     remove: (name) => {
       persona.git.deleteTag(name);
-      return `checkpoint「${name}」已删除`;
+      return t.deleted(name);
     },
-  };
+  });
 
   // 顺序要紧:persona 先回滚,storage 的 session 项(order 10 最后清)清完即用
   // 回滚后的 persona 重建前缀,保证"重开"落在该 checkpoint 的世界上。
-  const resetDeps: CortiResetDeps = {
+  const resetDeps = (t: SoulmateText): CortiResetDeps => ({
     run: async (checkpoint, parts) => {
       let note = '';
       try {
         persona.git.checkoutTag(checkpoint);
-        note = `persona 已回滚到 checkpoint「${checkpoint}」`;
+        note = t.rolledBack(checkpoint);
       } catch (e) {
-        throw new Error(`回滚 persona 失败,未清数据: ${String(e)}`);
+        throw new Error(t.rollbackFailed(String(e)));
       }
       const ordered = [...parts].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       const results: Array<{ key: string; ok: boolean; result: string }> = [];
@@ -148,26 +151,26 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
       }
       return { ok: results.every((r) => r.ok), persona: note, results };
     },
-  };
+  });
 
   // 强制入梦(那一页的「梦」面板数据面):走统一交接入口,交接后梦在后台跑。
-  const dreamDeps = {
+  const dreamDeps = (t: SoulmateText) => ({
     trigger: (): { ok: boolean; message: string } => {
       if (!dream().forceDreamAndTruncate()) {
-        return { ok: false, message: '入梦或交接已经在进行中,没有重复触发' };
+        return { ok: false, message: t.dreamBusy };
       }
-      return { ok: true, message: '已触发交接;交接完成后梦在后台整理工作区' };
+      return { ok: true, message: t.dreamStarted };
     },
-  };
+  });
 
   return {
-    configGroups: [PERSONA_CONFIG_GROUP],
+    configGroups: (language) => [personaConfigGroup(language)],
     promptDocs,
     // 梦 session 的工具 schema。
     extraToolSchemas: () => dream().getBaseToolSchemas(),
     status: () => ({
       // 「梦」是人格概念,框架不认识它:自报成一枚通用筹码,状态条照文本画。
-      chips: dream().getStatus().dreaming ? [{ label: '梦中', tone: 'accent' }] : [],
+      chips: dream().getStatus().dreaming ? [{ label: soulmateText('zh').dreaming, labels: perLanguage((l) => soulmateText(l).dreaming), tone: 'accent' }] : [],
       consoleOnline: consoleWorld()?.onlineCount() ?? 0,
       memo: { residentCap: cfg.memo.residentCap, activeCap: cfg.memo.activeCap },
       // Persona的阶段预算与软预警线(控制台页上下文圈的分母与黄线);计数与物理上限由 core 报
@@ -184,15 +187,16 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
      */
     webUiPages: (ctx) => cortiWebUiPages({
       name: definition.id,
-      label: `${cfg.displayName || definition.id} · 部署`,
-      checkpoints: checkpointDeps,
+      label: soulmateText(ctx.language).deployment(cfg.displayName || definition.id),
+      language: ctx.language,
+      checkpoints: checkpointDeps(soulmateText(ctx.language)),
       status: () => persona.git.status(),
-      reset: resetDeps,
+      reset: resetDeps(soulmateText(ctx.language)),
       // 框架在问这一页时把**权威**清单交进来(core 派生 + 各 World
       // webUi().storage + 本 bot 追加),与 /api/storage 看到的是同一批对象。
       // 统一重置要清的正是它们;bot 自己再拼一份就是两套实现。
       storage: () => [...ctx.storage],
-      dream: dreamDeps,
+      dream: dreamDeps(soulmateText(ctx.language)),
       dreamState: () => dream().getStatus(),
     }),
   };

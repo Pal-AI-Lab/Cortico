@@ -101,7 +101,7 @@ describe('工作区:目录树与读取', () => {
   });
 
   it('路径逃逸被工作区层拦下', async () => {
-    await expect(call('workspace', 'read', ['../outside.md'])).rejects.toThrow('不允许离开');
+    await expect(call('workspace', 'read', ['../outside.md'])).rejects.toThrow('不能使用这个路径');
   });
 });
 

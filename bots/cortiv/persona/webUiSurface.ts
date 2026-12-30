@@ -10,16 +10,13 @@ import {
   workspacePanelDecl,
 } from '../../cormini/persona/webUiSurface.ts';
 import type { GitWorkspaceMemory } from '../../cormini/persona/memory.ts';
+import { panelText } from '../../cormini/persona/strings.ts';
+import { cortivText } from './strings.ts';
 import { VIEWERS_DIR, viewerMemoryNote } from './viewers.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 
-export const MEMORY_PANEL: WorldPanelDecl = {
-  id: 'memory',
-  title: 'Memory',
-};
-
 export function personaPanels(language: Language = 'zh'): WorldPanelDecl[] {
-  return [workspacePanelDecl(language), MEMORY_PANEL, historyPanelDecl(language)];
+  return [workspacePanelDecl(language), { id: 'memory', title: cortivText(language).memory }, historyPanelDecl(language)];
 }
 
 const VIEWER_LIST_CAP = 80;
@@ -136,7 +133,7 @@ export function personaWebUiDecl(
     invoke: async (panel: string, method: string, args: unknown[]): Promise<unknown> => {
       if (panel === 'memory') {
         if (method === 'state') return memoryState(ws);
-        throw new Error(`未知面板方法: ${panel}.${method}`);
+        throw new Error(panelText(language).unknownMethod(panel, method));
       }
       return workspace(panel, method, args);
     },
