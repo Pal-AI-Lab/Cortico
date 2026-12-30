@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: '關閉步驟已執行。',
   noReceipt: (msg: string) =>
     `未收到關閉結果（${msg}）；處理程序可能已結束。詳情見目前執行的 data/runs/<run>/log.jsonl 中的 shutdown 記錄。`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI：${name}`,
   renameTitle: '點擊重新命名',
   renameSaved: '顯示名稱已儲存',
   renameFailed: (msg: string) => `顯示名稱未能儲存:${msg}`,

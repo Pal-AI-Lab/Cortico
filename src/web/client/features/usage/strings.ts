@@ -100,11 +100,11 @@ const zh = {
   totalPrefix: '合计 ',
   callsUnit: ' 次',
   weekShort: (s: string) => s + '周',
-  weekFull: (bucket: string) => bucket + ' 起 · 周',
-  monthFull: (bucket: string) => bucket + ' · 月',
+  weekFull: (bucket: string) => bucket + ' 起（周）',
+  monthFull: (bucket: string) => bucket + '（月）',
   restOmitted: '… 其余从略',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `调用 ${calls} · 命中率 ${hitRate} · 思维链 ${reasoning}`,
+    `调用 ${calls}，命中率 ${hitRate}，思维链 ${reasoning}`,
   tipUnpriced: (n: number) => `${n} 次未完整计价，成本柱只含已知部分`,
   noCalls: '这个范围内没有调用记录',
 
@@ -205,11 +205,11 @@ export const en: typeof zh = {
   totalPrefix: 'Total ',
   callsUnit: ' calls',
   weekShort: (s: string) => s + ' wk',
-  weekFull: (bucket: string) => bucket + ' · week',
-  monthFull: (bucket: string) => bucket + ' · month',
+  weekFull: (bucket: string) => bucket + ' (week)',
+  monthFull: (bucket: string) => bucket + ' (month)',
   restOmitted: '… rest omitted',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `calls ${calls} · hit rate ${hitRate} · reasoning ${reasoning}`,
+    `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,
   tipUnpriced: (n: number) => `${n} calls not fully priced; the cost bar holds the known part only`,
   noCalls: 'No calls recorded in this range',
 

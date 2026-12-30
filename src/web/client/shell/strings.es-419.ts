@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Pasos de apagado ejecutados.',
   noReceipt: (msg: string) =>
     `No se recibió el resultado del apagado (${msg}); es posible que el proceso haya terminado. Consulta los registros de shutdown en data/runs/<run>/log.jsonl de la ejecución actual.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: 'Haz clic para cambiar el nombre',
   renameSaved: 'Nombre visible guardado',
   renameFailed: (msg: string) => `No se guardó el nombre visible: ${msg}`,

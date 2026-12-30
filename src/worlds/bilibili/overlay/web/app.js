@@ -448,7 +448,7 @@
     if (component.kind === 'fixed-notice') {
       for (const element of elements) {
         const content = element.querySelector('.component-content');
-        if (content) content.replaceChildren(textElement('Mock · 这是一条固定公告测试内容', styleById(component.styleId).body));
+        if (content) content.replaceChildren(textElement('Mock：这是一条固定公告测试内容', styleById(component.styleId).body));
       }
       return;
     }
@@ -471,7 +471,7 @@
       for (const element of elements) {
         const content = element.querySelector('.component-content');
         if (content) renderVideoQueue(element, content, component, styleById(component.styleId), [
-          { bvid: 'BV1Ab4y1C7dE', note: '一起看新番预告 · 星野' },
+          { bvid: 'BV1Ab4y1C7dE', note: '一起看新番预告，星野' },
           { bvid: 'BV1Qx411m7Ks', note: '这是一条为了验证省略号而故意写得很长很长很长很长的视频备注' },
           { bvid: 'BV1Zr4y1N7pQ', note: '' },
         ]);

@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: "Étapes d'arrêt exécutées.",
   noReceipt: (msg: string) =>
     `Aucun résultat d'arrêt reçu (${msg}) ; le processus s'est peut-être terminé. Consultez les entrées shutdown dans data/runs/<run>/log.jsonl de l'exécution en cours.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI : ${name}`,
   renameTitle: 'Cliquer pour renommer',
   renameSaved: 'Nom affiché enregistré',
   renameFailed: (msg: string) => `Nom affiché non enregistré : ${msg}`,

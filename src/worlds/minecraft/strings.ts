@@ -63,13 +63,13 @@ const zh = {
     },
   },
   // ── 提示词模板 ─────────────────────────────────────────────────────
-  envPromptTitle: 'Minecraft · 环境提示词',
+  envPromptTitle: 'Minecraft：环境提示词',
   envPromptDescription: 'Minecraft World 的常驻事实（技能序列、世界观察、反射层）。',
   worldVar: '世界身份:本地托管=「当前存档:名字」,外部服务器=「当前服务器:地址」。她的位置类记忆按它划界。',
   exploredVar: '探索覆盖摘要(8 方向历史最远与末端群系);一处没探过时为空。',
   policyVar: 'mc_policy 六格里与默认不同的那几条;全默认时为空。',
   cameraVar: '观察者摄像机说明;没开客户端时为空。措辞在「摄像机说明」那份里改。',
-  cameraNoteTitle: 'Minecraft · 摄像机说明',
+  cameraNoteTitle: 'Minecraft：摄像机说明',
   cameraNoteDescription: '开了观察者客户端时,追加到环境提示词末尾的那一段。',
   // ── 面板调用的错误与回执 ───────────────────────────────────────────
   unknownMethod: (panel: string, method: string) => `未知面板方法: ${panel}.${method}`,
@@ -142,7 +142,7 @@ const zh = {
   blocks: '格',
   times: '次',
   connection: {
-    title: 'Minecraft · 连接',
+    title: 'Minecraft：连接',
     description: '地址、端口、用户名和版本在下次连接时采用：外部服务器在挂载面板点击「重连」，'
       + '本地托管停止并重新启动服务器。服务器路径在下次启动服务器时采用。',
     serverModeTitle: '连接方式',
@@ -170,7 +170,7 @@ const zh = {
       + '关掉则只按名单现状来。名单与相关的服务器项在「权限与作弊」面板里改。',
   },
   rhythm: {
-    title: 'Minecraft · 节奏与反射',
+    title: 'Minecraft：节奏与反射',
     description:
       '节流决定多久才值得说一次话;反射是不经 LLM 的自保,做了什么一律事后汇报。都热改即生效。',
     tickSecTitle: '世界节流 tick',
@@ -207,21 +207,21 @@ const zh = {
     busyRatioDescription: '5 分钟滑窗里战斗时长占比超过此值就强制冷却,不再自动进场——怪一波接一波的地方该换地方,不该无限打。',
     cooldownSecTitle: '战斗冷却',
     cooldownSecDescription: '占比闸触发后这么久内不自动进场(挨打了照样还手)。',
-    clickMsTitle: '演出·逐格间隔',
+    clickMsTitle: '演出：逐格间隔',
     clickMsDescription: 'GUI 演出开着时,逐格摆料/逐栈存取之间停这么久。0=瞬时。'
       + '摄像机没开或「GUI 演出」关着时,整套节拍自动归零。',
-    dwellOpenMsTitle: '演出·开窗停顿',
+    dwellOpenMsTitle: '演出：开窗停顿',
     dwellOpenMsDescription: '打开容器界面后，等待此时长再操作。',
-    dwellResultMsTitle: '演出·产物亮相',
+    dwellResultMsTitle: '演出：产物亮相',
     dwellResultMsDescription: '合成材料摆齐后停一拍,让产出槽在画面上亮一会儿再收。',
-    dwellCloseMsTitle: '演出·关窗停顿',
-    reopenGapMsTitle: '演出·再开窗间隔',
+    dwellCloseMsTitle: '演出：关窗停顿',
+    reopenGapMsTitle: '演出：再开窗间隔',
     reopenGapMsDescription: '关闭容器界面到下次打开的最短间隔，不计入单次预算。',
-    budgetMsTitle: '演出·单次预算',
+    budgetMsTitle: '演出：单次预算',
     budgetMsDescription: '一单操作的节拍总预算,超了剩余步骤恢复瞬时——整箱掏空不会变成慢动作长镜头。',
   },
   client: {
-    title: 'Minecraft · 观察者客户端',
+    title: 'Minecraft：观察者客户端',
     description:
       '真游戏窗口以观察者模式跟着 bot,与观众同一幅画面(含光影/模组),代价是一份客户端进程。' +
       '观众看到的画面由 OBS 采集这扇窗口或 viewer 网页,不经 World。',
@@ -261,7 +261,7 @@ const zh = {
       + '演不了。客户端重启生效。',
   },
   player: {
-    title: 'Minecraft · 玩家客户端',
+    title: 'Minecraft：玩家客户端',
     description:
       '以普通玩家身份再开一份客户端进同一个服务器,跟她一起玩。与观察者摄像机是两份进程、'
       + '两个账号名。默认用摄像机那份 .minecraft;要装不同的 World 就另指一个目录。'
@@ -363,14 +363,14 @@ export const en: typeof zh = {
         + 'view, namespaced per world. It does not survive a restart; clearing it is the same as starting the next session early',
     },
   },
-  envPromptTitle: 'Minecraft · Environment prompt',
+  envPromptTitle: 'Minecraft: Environment prompt',
   envPromptDescription: 'Standing facts for the Minecraft World (skill sequences, world observation, reflexes).',
   worldVar: 'World identity: the save name for a hosted local server, the server address for an external one. '
     + 'The bot\'s location memories are scoped by it.',
   exploredVar: 'Exploration summary (farthest distance and end biome in 8 directions); empty before any exploration.',
   policyVar: 'The mc_policy entries (of six) that differ from the defaults; empty when all are default.',
   cameraVar: 'Spectator camera note; empty when the client is off. Edit its wording in the Camera note document.',
-  cameraNoteTitle: 'Minecraft · Camera note',
+  cameraNoteTitle: 'Minecraft: Camera note',
   cameraNoteDescription: 'Appended to the end of the environment prompt when the spectator client is on.',
   unknownMethod: (panel, method) => `Unknown panel method: ${panel}.${method}`,
   unknownPanel: (panel) => `Unknown panel: ${panel}`,
@@ -446,7 +446,7 @@ export const en: typeof zh = {
   blocks: 'blocks',
   times: 'times',
   connection: {
-    title: 'Minecraft · Connection',
+    title: 'Minecraft: Connection',
     description: 'Address, port, username and version take effect on the next connection: for an external server, '
       + 'click "Reconnect" in the Bring-up panel; when hosting locally, stop and start the server. '
       + 'The server path takes effect the next time the server starts.',
@@ -477,7 +477,7 @@ export const en: typeof zh = {
       + 'Cheats & permissions panel.',
   },
   rhythm: {
-    title: 'Minecraft · Pacing & reflexes',
+    title: 'Minecraft: Pacing & reflexes',
     description: 'Throttling sets how often a change is worth reporting. Reflexes are self-preservation without the LLM; '
       + 'every reflex action is reported afterwards. All take effect immediately.',
     tickSecTitle: 'World throttle tick',
@@ -527,22 +527,22 @@ export const en: typeof zh = {
       + 'entering fights automatically. Where mobs come in endless waves, the bot should move elsewhere.',
     cooldownSecTitle: 'Combat cooldown',
     cooldownSecDescription: 'After the share limit triggers, do not enter fights automatically for this long (still fights back when hit).',
-    clickMsTitle: 'Show · Slot interval',
+    clickMsTitle: 'Show: Slot interval',
     clickMsDescription: 'With GUI show on, pause this long between placing each ingredient or moving each stack. 0 = instant. '
       + 'All show timings drop to zero when the camera is off or "GUI show" is off.',
-    dwellOpenMsTitle: 'Show · Pause after opening',
+    dwellOpenMsTitle: 'Show: Pause after opening',
     dwellOpenMsDescription: 'Wait this long after opening a container screen before acting.',
-    dwellResultMsTitle: 'Show · Result display',
+    dwellResultMsTitle: 'Show: Result display',
     dwellResultMsDescription: 'After all ingredients are placed, pause so the result slot stays on screen before it is taken.',
-    dwellCloseMsTitle: 'Show · Pause before closing',
-    reopenGapMsTitle: 'Show · Reopen gap',
+    dwellCloseMsTitle: 'Show: Pause before closing',
+    reopenGapMsTitle: 'Show: Reopen gap',
     reopenGapMsDescription: 'Minimum gap between closing a container screen and opening the next; not counted in the per-task budget.',
-    budgetMsTitle: 'Show · Per-task budget',
+    budgetMsTitle: 'Show: Per-task budget',
     budgetMsDescription: 'Total show time for one operation; once exceeded, the remaining steps run instantly, '
       + 'so emptying a whole chest does not turn into a long slow-motion shot.',
   },
   client: {
-    title: 'Minecraft · Spectator client',
+    title: 'Minecraft: Spectator client',
     description: 'A real game window follows the bot in spectator mode and shows the same picture viewers see '
       + '(including shaders and mods), at the cost of one client process. OBS captures this window or the viewer page '
       + 'for the audience; the World is not involved.',
@@ -586,7 +586,7 @@ export const en: typeof zh = {
       + 'Takes effect after a client restart.',
   },
   player: {
-    title: 'Minecraft · Player client',
+    title: 'Minecraft: Player client',
     description: 'A second client joins the same server as a regular player to play alongside the bot. It is a separate '
       + 'process and account from the spectator camera. Uses the camera\'s .minecraft by default; point it at another '
       + 'directory for a different install. When the bot\'s player list shows the player joining, the player is '

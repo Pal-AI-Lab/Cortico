@@ -1,5 +1,6 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
+import { joined, named as withColon } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
 import { get, post, pickPath } from '../../core/api.ts';
 import { deviceName, type RemoteWorldView } from '../../core/link.ts';
@@ -1791,7 +1792,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       if (report && incomplete.length) {
         void notice(ui, {
           title: supervised ? S.doneRestartSupervised : S.doneRestart,
-          body: [report.result ?? S.resultDefault, '', ...incomplete.map(step => `✗ ${step.label} · ${step.detail ?? S.stepIncomplete}`)].join('\n'),
+          body: [report.result ?? S.resultDefault, '', ...incomplete.map(step => `✗ ${withColon(step.label, step.detail ?? S.stepIncomplete)}`)].join('\n'),
         });
       }
       watchRestart(before);
@@ -1868,7 +1869,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     manualBar.append(input, folder);
     const target = (): Target => { if (state.source === 'local' && state.input.trim()) return { path: state.input.trim() }; const value = parseInstallInput(state.input); if (!value) throw new Error(S.invalidInput); return value; };
     const owner = kind;
-    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) message(owner, 'manual', errText(error), true); } finally { lock.dispose(); } } });
+    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', joined(S.checkOk, `${data.name}@${data.version}`, data.kind)); } catch (error) { if (revision === inputRevision && !signal.aborted) message(owner, 'manual', errText(error), true); } finally { lock.dispose(); } } });
     const install = ui.button(S.install, { variant: 'primary', onClick: () => { try { void operate('install', target(), 'manual', owner); } catch (error) { message(owner, 'manual', errText(error), true); } } });
     const manualActions = ui.rowbar(); manualActions.classList.add('extension-manual-actions'); manualActions.append(check, install, messageNodes.manual);
     const installHelp = ui.h('div', 'sh-desc extension-install-help');

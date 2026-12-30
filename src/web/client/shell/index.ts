@@ -4,6 +4,7 @@
  * 外壳不探测整站可达性，单个接口失败不代表整站状态。DOM 复用 WebUi 与现存样式，窄屏折叠交给 CSS。
  */
 
+import { noted } from '../core/punctuation.ts';
 import { get, post, setConfig } from '../core/api.ts';
 import { errText } from '../ui/errors.ts';
 import { actionProblem } from '../ui/problem.ts';
@@ -221,7 +222,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const externalUnverified = (out?.externalChecks ?? [])
         .some((check) => check.status !== 'verified-ended');
       const lines = steps.map((s) =>
-        `${s.ok ? '✓' : '✗'} ${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
+        `${s.ok ? '✓' : '✗'} ${noted(s.label, `${(s.elapsedMs / 1000).toFixed(1)}s`)}${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
       void notice(ui, {
         title: !localComplete
           ? S.resultLocalIncomplete

@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   partnerTitle: "利用者のプロフィール",
   partnerDesc: "利用者に関する長期的な情報を提供します。",
   generatedDesc: "実行時の状態から生成され、システムプロンプトに含まれます。",
-  prefixStats: (n: number, tok: string) => `${n} ブロック · 展開後 約 ${tok} tokens`,
+  prefixStats: (n: number, tok: string) => `${n} ブロック、展開後 約 ${tok} tokens`,
   pendingApply: "保存済み。現在の会話には未適用です。",
   applyHint: "編集を保存して Bot のシステムプロンプトを即時更新します。現在の会話は保持します。",
   expanded: "展開中",

@@ -3,7 +3,7 @@ import { pick, type Language } from '../../core/language.ts';
 /** 给操作员看的文案。 */
 const zh = {
   // ── 配置组 ─────────────────────────────────────────────────────────
-  configTitle: 'WebSearch · 检索偏好',
+  configTitle: 'WebSearch：检索偏好',
   configDescription: '地区、语言和安全搜索只对 Brave Search 生效。',
   providerTitle: '搜索服务',
   providerDescription: 'brave = Brave Search,deepseek = DeepSeek 搜索。密钥在「快速配置」页签填写。',
@@ -29,7 +29,7 @@ const zh = {
   keySet: '已配置',
   keyUnset: '未配置',
   keyUnsetBadge: '未配置(工具仍在，调用会提示)',
-  promptDocTitle: 'WebSearch · 环境提示词',
+  promptDocTitle: 'WebSearch：环境提示词',
   promptDocDescription: '搜索工具 World 的可选常驻环境;留空时不进入系统前缀。',
   // ── 快速配置页签 ───────────────────────────────────────────────────
   panelTitle: '快速配置',
@@ -51,13 +51,13 @@ const zh = {
   keyCleared: '密钥已清除',
   keyEmpty: '先粘贴密钥',
   clearConfirm: (name: string) => `清除 ${name} 的密钥?`,
-  testOk: (n: number, endpoint: string) => `搜到 ${n} 条 · ${endpoint}`,
+  testOk: (n: number, endpoint: string) => `搜到 ${n} 条，${endpoint}`,
   unknownMethod: (method: string) => `未知方法: ${method}`,
   unknownPanel: (panel: string) => `未知面板: ${panel}`,
 };
 
 export const en: typeof zh = {
-  configTitle: 'WebSearch · Search preferences',
+  configTitle: 'WebSearch: Search preferences',
   configDescription: 'Region, language and safe search apply to Brave Search only.',
   providerTitle: 'Search service',
   providerDescription: 'brave = Brave Search, deepseek = DeepSeek search. Enter the key on the Quick setup tab.',
@@ -82,7 +82,7 @@ export const en: typeof zh = {
   keySet: 'Set',
   keyUnset: 'Not set',
   keyUnsetBadge: 'Not set (the tool stays available and reports this when called)',
-  promptDocTitle: 'WebSearch · Environment prompt',
+  promptDocTitle: 'WebSearch: Environment prompt',
   promptDocDescription: 'Optional standing environment for the search World. Left empty, it stays out of the system prefix.',
   panelTitle: 'Quick setup',
   panelDescription: 'Choose the search service and enter its base URL and key.',
@@ -103,7 +103,7 @@ export const en: typeof zh = {
   keyCleared: 'Key cleared',
   keyEmpty: 'Paste a key first',
   clearConfirm: (name: string) => `Clear the ${name} key?`,
-  testOk: (n: number, endpoint: string) => `${n} result(s) · ${endpoint}`,
+  testOk: (n: number, endpoint: string) => `${n} result(s), ${endpoint}`,
   unknownMethod: (method: string) => `Unknown method: ${method}`,
   unknownPanel: (panel: string) => `Unknown panel: ${panel}`,
 };

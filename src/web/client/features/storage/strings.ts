@@ -16,7 +16,7 @@ const zh = {
   clear: '清除',
   dangerTitle: (label: string) => `⚠ 危险操作：${label}`,
   dangerBody: (note: string) => `${note}\n\n确定不可恢复地清除？`,
-  clearTitle: (label: string) => `清除「${label}」？`,
+  clearTitle: (label: string) => `清除“${label}”？`,
   cleared: '已清除',
   clearFailed: (err: string) => '清除失败: ' + err,
   nukeTitle: '⚠⚠ 一键清空全部存储',

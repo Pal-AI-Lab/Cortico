@@ -1,4 +1,5 @@
 /** 其他设备:允许别的设备经 Cortico Link 连接的开关、配对码与已配对的设备。 */
+import { joined } from '../../core/punctuation.ts';
 import { get, post } from '../../core/api.ts';
 import { errText } from '../../ui/errors.ts';
 import { deviceName, watchLink, type LinkHubView, type LinkStateView } from '../../core/link.ts';
@@ -100,7 +101,7 @@ export function mountDevices(ctx: FeatureContext, shown: () => boolean): void {
     const app = [hub.app.name, hub.app.version].filter(Boolean).join(' ');
     info.append(
       ui.h('div', 'stlabel', nameOf(hub)),
-      ui.h('div', 'stnote', [app, S.devicePaired(new Date(hub.pairedAt).toLocaleDateString(doc.documentElement.lang || undefined))].filter(Boolean).join(' · ')),
+      ui.h('div', 'stnote', joined(app, S.devicePaired(new Date(hub.pairedAt).toLocaleDateString(doc.documentElement.lang || undefined)))),
     );
     const names = worldNames(hub);
     if (names) info.append(ui.h('div', 'stnote', S.deviceWorlds(names)));

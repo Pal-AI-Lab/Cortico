@@ -2,6 +2,7 @@
  * 控制台页只读状态条，使用 ui.chip 的统一 tone。控制动作归其他控制页；本 feature 仅更新 document.title，品牌名与面包屑由 host 根据状态渲染。
  */
 
+import { joined, named } from '../../core/punctuation.ts';
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
 import { S } from './strings.ts';
@@ -43,7 +44,7 @@ export function phaseLabel(ui: WebUi, phase: RunPhase | null): string | null {
   const parts = [head];
   if (phase.round !== undefined) parts.push(S.phaseRound(phase.round));
   if (phase.running.length > 0) parts.push(S.phaseRunning(phase.running.join(', ')));
-  return parts.join(' · ');
+  return joined(...parts);
 }
 
 export interface ConnectionButton {
@@ -64,7 +65,7 @@ export function createConnectionButton(ui: WebUi, open: (name: string | null) =>
     render(st) {
       const conn = st?.modelConnection;
       name = conn?.name ?? null;
-      value.textContent = conn ? `${conn.name} · ${conn.model ?? '-'}` : S.noProvider;
+      value.textContent = conn ? joined(conn.name, conn.model ?? '-') : S.noProvider;
       el.title = conn ? `${conn.moduleTitle} (${conn.module})\n${conn.baseUrl}` : S.noProvider;
     },
   };
@@ -107,7 +108,7 @@ export function createStatusBand(ui: WebUi): StatusBand {
       // 人格概念(「梦中」这类)由Persona自报文本,框架照画不解释。
       for (const chip of chipsOf(st)) el.appendChild(ui.chip(chip.label, chip.tone));
       // token 三项:下次提交的上下文估算，累计的输入与缓存命中率。看着 fork 时报它的，前面写它的名字。
-      const prefix = viewed ? `${viewed.label} · ` : '';
+      const prefix = viewed ? named(viewed.label, '') : '';
       const ended = viewed?.stat?.endedAt != null;
       const estTokens = viewed ? (ended ? null : viewed.estTokens) : loop.estTokens;
       if (estTokens != null) {

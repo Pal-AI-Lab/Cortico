@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   partnerTitle: "사용자 프로필",
   partnerDesc: "사용자에 관한 장기 정보를 제공합니다.",
   generatedDesc: "실행 상태에서 생성되어 시스템 프롬프트에 포함됩니다.",
-  prefixStats: (n: number, tok: string) => `블록 ${n}개 · 렌더링 후 약 ${tok} tokens`,
+  prefixStats: (n: number, tok: string) => `블록 ${n}개, 렌더링 후 약 ${tok} tokens`,
   pendingApply: "저장됨. 현재 대화에는 아직 적용되지 않았습니다.",
   applyHint: "수정을 저장하고 Bot의 시스템 프롬프트를 즉시 업데이트합니다. 현재 대화는 유지합니다.",
   expanded: "펼쳐짐",

@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: '종료 단계를 실행했습니다.',
   noReceipt: (msg: string) =>
     `종료 결과를 받지 못했습니다(${msg}). 프로세스가 이미 종료되었을 수 있습니다. 자세한 내용은 현재 실행의 data/runs/<run>/log.jsonl에 있는 shutdown 기록을 확인하세요.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: '클릭하여 이름 변경',
   renameSaved: '표시 이름을 저장했습니다',
   renameFailed: (msg: string) => `표시 이름을 저장하지 못했습니다: ${msg}`,

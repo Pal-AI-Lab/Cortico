@@ -5,6 +5,7 @@
  * 柱图由 chart.ts 提供，活跃度格子图由 activity.ts 提供。
  */
 
+import { joined, noted } from '../../core/punctuation.ts';
 import type { WebUi, WebUiSheet, Disposable } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
 import { createMemo } from '../../core/memo.ts';
@@ -336,7 +337,7 @@ export function mountUsage(ctx: FeatureContext): void {
       {
         k: S.cardCalls, v: calls.toLocaleString(),
         unit: failed > 0
-          ? `${S.cardFailed} ${S.failedCalls(failed.toLocaleString())} · ${S.burned(webUiFormat.count((f.promptTokens || 0) + (f.completionTokens || 0)))}`
+          ? joined(`${S.cardFailed} ${S.failedCalls(failed.toLocaleString())}`, S.burned(webUiFormat.count((f.promptTokens || 0) + (f.completionTokens || 0))))
           : '',
       },
       { k: S.cardInput, v: webUiFormat.count(t.promptTokens || 0), unit: S.hitRate(webUiFormat.percent(t.cacheHitRate)) },
@@ -380,7 +381,7 @@ export function mountUsage(ctx: FeatureContext): void {
       seg.style.width = (p.val / total) * 100 + '%';
       seg.style.background = p.color;
       const it = ui.h('span', 'compitem');
-      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${webUiFormat.money(p.val, cur)} · ${webUiFormat.percent(p.val / total)}</div>`;
+      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${noted(webUiFormat.money(p.val, cur), webUiFormat.percent(p.val / total))}</div>`;
       seg.addEventListener('mouseenter', () => { focus(seg, it); tip.show(tipHtml, p.label); }, { signal: ctx.signal });
       seg.addEventListener('mousemove', (ev) => tip.move(ev), { signal: ctx.signal });
       seg.addEventListener('mouseleave', () => { focus(null, null); tip.hide(); }, { signal: ctx.signal });

@@ -1,4 +1,5 @@
 /** Both World views keep the same avatar nodes and row geometry. */
+import { named, noted } from '../../core/punctuation.ts';
 import { pageIdFor } from '../../../shared/webui-protocol.ts';
 import type { WebUiBadge, WebUiLamp, WebUiLink } from '../../../shared/webui-protocol.ts';
 import { get, post } from '../../core/api.ts';
@@ -708,7 +709,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     host.dataset.lamps = signature;
     host.replaceChildren(...lamps.map(lamp => {
       const reading = ui.h('span', 'world-signal');
-      const text = `${lamp.label} · ${lamp.hint || UI.lamp[lamp.state]}`;
+      const text = named(lamp.label, lamp.hint || UI.lamp[lamp.state]);
       reading.title = text; reading.append(lampRow(doc, [lamp]), ui.h('span', '', text)); return reading;
     }));
     host.hidden = !lamps.length;
@@ -734,7 +735,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.name ?? item.key));
     if (elsewhere) {
-      const place = ui.h('span', 'world-place', `${S.onDevice(device!)} · ${elsewhere.connected ? S.linkOnline : S.linkOffline}`);
+      const place = ui.h('span', 'world-place', noted(S.onDevice(device!), elsewhere.connected ? S.linkOnline : S.linkOffline));
       place.prepend(icon(doc, 'monitor')); place.classList.toggle('is-offline', !elsewhere.connected); identity.append(place);
     }
     const signals = ui.h('div', 'world-blade-signals');

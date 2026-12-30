@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Etapas de desligamento executadas.',
   noReceipt: (msg: string) =>
     `Nenhum resultado de desligamento recebido (${msg}); o processo pode ter sido encerrado. Veja os registros de shutdown em data/runs/<run>/log.jsonl da execução atual.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: 'Clique para renomear',
   renameSaved: 'Nome de exibição salvo',
   renameFailed: (msg: string) => `Nome de exibição não salvo: ${msg}`,

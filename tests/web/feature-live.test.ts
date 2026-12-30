@@ -603,7 +603,7 @@ describe('live feature 挂载', () => {
 
     expect((root.find('sesscards') as FakeEl).children.length).toBe(2);
     // 展示名来自部署配置,只落在标题上(品牌名归外壳)
-    expect(doc.title).toBe('WebUI · 某某');
+    expect(doc.title).toBe('WebUI：某某');
   });
 
   it('时间线下方那行只按 core 的运行阶段显示:追加 user 消息不显示,phase 帧给出轮次与工具名,idle 收起', () => {
@@ -619,7 +619,7 @@ describe('live feature 挂载', () => {
 
     sockets[0].emit({ t: 'phase', phase: { state: 'tools', round: 2, running: ['walk'], enteredAt: '2026-10-05T10:00:01+08:00' } });
     expect(line.className).not.toContain('hidden');
-    expect(line.textContent).toBe('执行工具 · 第 2 轮 · 运行中：walk');
+    expect(line.textContent).toBe('执行工具，第 2 轮，运行中：walk');
 
     sockets[0].emit({ t: 'phase', phase: idle });
     expect(line.className).toContain('hidden');
@@ -865,7 +865,7 @@ describe('live feature 挂载', () => {
     expect(answer.map((b) => b.find('monolog-body')!.textContent)).toEqual(['可以继续处理事件。', '该操作无法执行。', '其余结果保持有效。']);
     // final_answer 的气泡不印标签;拒绝印「拒绝」;phase 只在 hover
     expect(answer.map((b) => b.find('monolog-label')?.textContent ?? null)).toEqual([null, '拒绝', null]);
-    expect(answer[0].title).toBe('assistant 正文 · final_answer');
+    expect(answer[0].title).toBe('assistant 正文：final_answer');
     // 回执按 call_id 对号,与到达顺序无关
     expect(blocks[1].find('toolresult')!.textContent).toContain('队列中有 2 条事件');
     expect(blocks[3].find('toolresult')!.textContent).toContain('已发送');
@@ -1087,13 +1087,13 @@ describe('fork 视图', () => {
     expect(band()).toContain('下次提交 12.3k tok');
     expect(band()).toContain('累计输入 50.0k tok');
     // 会话卡写缓存与累计输入
-    expect((root.find('sesscards') as FakeEl).children[1].textContent).toContain('缓存 66% · 累计 1500');
+    expect((root.find('sesscards') as FakeEl).children[1].textContent).toContain('缓存 66%，累计 1500');
 
     (root.find('sesscards') as FakeEl).children[1].dispatchEvent({ type: 'click' });
     await flush();
-    expect(band()).toContain('梦 · 下次提交 4200 tok');
-    expect(band()).toContain('梦 · 累计输入 1500 tok');
-    expect(band()).toContain('梦 · 缓存 66%');
+    expect(band()).toContain('梦：下次提交 4200 tok');
+    expect(band()).toContain('梦：累计输入 1500 tok');
+    expect(band()).toContain('梦：缓存 66%');
     expect(band()).not.toContain('12.3k');
     // 运行状态各项仍是整个 bot 的
     expect(band()).toContain('暂停');
@@ -1101,7 +1101,7 @@ describe('fork 视图', () => {
     (root.find('forkbanner') as FakeEl).findAll('btn')[0].dispatchEvent({ type: 'click' });
     await flush();
     expect(band()).toContain('下次提交 12.3k tok');
-    expect(band()).not.toContain('梦 ·');
+    expect(band()).not.toContain('梦：');
     lifecycle.dispose();
   });
 
@@ -1295,11 +1295,11 @@ describe('开场引导', () => {
     expect(root.find('live-connection-value')!.textContent).toBe('未选择模型供应商');
     const modelConnection = { name: 'Alpha', model: 'test-model', module: 'fixture', moduleTitle: 'Fixture', baseUrl: 'https://example.invalid', ready: true };
     sockets[0].emit({ t: 'status', status: { modelConnection, onboardingPending: true } });
-    expect(root.find('live-connection-value')!.textContent).toBe('Alpha · test-model');
+    expect(root.find('live-connection-value')!.textContent).toBe('Alpha，test-model');
     expect(root.find('live-connection')!.title).toContain('https://example.invalid');
     expect(root.findAll('ob-acts').at(-1)!.children[0].disabled).toBe(false);
     sockets[0].emit({ t: 'status', status: { modelConnection: { ...modelConnection, name: 'Beta', model: 'other-model' } } });
-    expect(root.find('live-connection-value')!.textContent).toBe('Beta · other-model');
+    expect(root.find('live-connection-value')!.textContent).toBe('Beta，other-model');
     expect(fetched).not.toContain('/api/providers');
   });
 

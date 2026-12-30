@@ -58,7 +58,7 @@ const zh = {
   copyEntry: '复制这一条',
 
   // sessions.ts
-  sessionsDesc: '本次进程内各 session 的 token 用量与缓存命中，重启后从零计数；已结束的临时 session 只保留最近 8 个。跨重启的统计见「用量与成本」。',
+  sessionsDesc: '本次进程内各 session 的 token 用量与缓存命中，重启后从零计数；已结束的临时 session 只保留最近 8 个。跨重启的统计见“用量与成本”。',
   sesHeadStatus: '状态',
   sesHeadCalls: '调用',
   sesHeadInput: '输入 tok',

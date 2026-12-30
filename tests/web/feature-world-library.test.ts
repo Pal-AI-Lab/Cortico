@@ -604,7 +604,7 @@ describe('restart', () => {
     await flush();
     expect(calls.find((c: Any) => c.url === '/api/run/restart')?.method).toBe('POST');
     expect(calls.some((c: Any) => c.url === '/api/run/lifecycle')).toBe(true);
-    expect(document.body.textContent).toContain('✗ 外部直播平台 · 需手动结束');
+    expect(document.body.textContent).toContain('✗ 外部直播平台：需手动结束');
     expect($('.extension-restart', root).disabled).toBe(true);
   });
   it('allows retrying a rejected restart and removes its recovery marker', async () => {
@@ -662,7 +662,7 @@ describe('extension review interactions', () => {
     expect(byline).toContain('3.1.0');
     const downloads = $('.extension-stat-downloads', card);
     expect(downloads.textContent).toBe('42');
-    expect(downloads.getAttribute('aria-description')).toBe('累计 130 · 30 天 42 · 7 天 9');
+    expect(downloads.getAttribute('aria-description')).toBe('累计 130，30 天 42，7 天 9');
   });
   it('keeps installed metadata available when registry details fail', async () => {
     stub({ detailStatus: 503, list: { dir: LIST.dir, extensions: [{ ...LIST.extensions[0], metadata: { license: 'MIT', dependencies: ['example-dependency'], links: { repository: 'https://git.example/module' } } }] } });
@@ -1043,7 +1043,7 @@ describe('World library and catalog', () => {
     const worlds = [{ id: 'alpha', status: 'active', visible: true, tools: ['read'], lamps: [{ label: 'Link', state: 'online', hint: '2 clients' }] }];
     const { root } = await openWorlds({ worlds }, { worlds: true, worldVisibility: true, worldActivation: true });
     const row = $('.world-blade', root);
-    expect(row.textContent).toContain('Link · 2 clients');
+    expect(row.textContent).toContain('Link：2 clients');
     expect($('.world-modes', row)).toBeNull();
     $('[aria-label="停用 World"]', row).click(); await flush();
     expect(calls.some((call: Any) => call.url === '/api/worlds/activation')).toBe(false);
@@ -1294,7 +1294,7 @@ describe('World library and catalog', () => {
     it('can be switched like an extension, and is uninstalled on its device while that one is connected', async () => {
       const { root } = await openMine({ worlds: [world('pocket')], linked: [linked(true)] });
       const row = rowOf(root, 'pocket');
-      expect(row.textContent).toContain('在「小米 17」上 · 在线');
+      expect(row.textContent).toContain('在“小米 17”上（在线）');
       expect($('[data-slot="power"]', row).getAttribute('aria-disabled')).toBeNull();
       expect($('.iobtn-remove', row).getAttribute('aria-disabled')).toBe('true');
       expect($('.iobtn-remove', row).title).toContain('小米 17');
@@ -1302,7 +1302,7 @@ describe('World library and catalog', () => {
     });
     it('says its actions wait for the device, and can be taken off while the device is away', async () => {
       const { root } = await openMine({ worlds: [world('pocket'), world('other')], linked: [linked(false)] });
-      expect(rowOf(root, 'pocket').textContent).toContain('等「小米 17」连上');
+      expect(rowOf(root, 'pocket').textContent).toContain('等“小米 17”连上');
       $('.iobtn-remove', rowOf(root, 'pocket')).click(); await flush();
       expect(calls.some((call: Any) => call.url.endsWith('/remove'))).toBe(false);
       answer(true); await flush(100);
@@ -1323,11 +1323,11 @@ describe('World library and catalog', () => {
     it('is marked in the market, with nothing to install, update or switch versions with', async () => {
       const { root } = await openWorlds({ worlds: [world('pocket')], linked: [linked(true)] }, CAPS);
       const card = cardOf(root, 'found-mod');
-      expect(card.textContent).toContain('装在「小米 17」');
+      expect(card.textContent).toContain('装在“小米 17”');
       expect($('.extension-get', card)).toBeNull();
       card.click(); await flush(100);
       const detail = $('.extension-detail');
-      expect(detail.textContent).toContain('更新和卸载要在「小米 17」上操作');
+      expect(detail.textContent).toContain('更新和卸载要在“小米 17”上操作');
       expect($('.extension-get', detail)).toBeNull();
       expect($('.extension-history', detail).textContent).toContain('3.1.0');
       expect($('.extension-version-action', detail)).toBeNull();

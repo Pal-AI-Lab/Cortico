@@ -25,14 +25,14 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'メッセージは送信されませんでした。接続が戻ったらもう一度送信してください。',
   emptyConnecting: 'デバッグチャネルに接続中…',
   ctxTitle: (total: string, max: string | null) =>
-    `コンテキスト ${total}${max !== null ? ` / ${max}` : ''} tok · クリックで内訳を表示`,
+    `コンテキスト ${total}${max !== null ? ` / ${max}` : ''} tok、クリックで内訳を表示`,
   ctxWaiting: 'コンテキストのデータを待っています',
   sessionResetNote: 'SESSION を切り詰めて再構築しました',
   debugUnavailable: 'デバッグチャネルを利用できません',
   debugNotMounted: 'デバッグチャネルを利用できないため、タイムラインを表示できません。',
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI：${name}`,
   chipDisconnected: '未接続',
   chipMsgs: ' 件',
   chipCache: 'キャッシュ ',
@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: 'メインセッション',
   forkViewing: '◉ バックグラウンドセッションを表示中 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} 件 · ~${tok} tok · ` + (ended ? '終了（固定）' : `未終了（${sec} 秒ごとに更新）`),
+    `、${count} 件、~${tok} tok、` + (ended ? '終了（固定）' : `未終了（${sec} 秒ごとに更新）`),
   forkReadOnly: 'この表示は読み取り専用です。入力欄から送信したメッセージはメインセッションに届きます。',
   forkBack: '⏎ メインセッションに戻る',
   forkEmpty: '（このセッションにはまだメッセージがありません）',
@@ -68,7 +68,7 @@ export const S: Partial<typeof en> = {
 
   // sessions.ts
   sessionBandTitle: '今回の実行におけるセッションごとの累計使用量',
-  sessionStats: (pct: string, tokens: string) => `キャッシュ ${pct} · 累計 ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `キャッシュ ${pct}、累計 ${tokens}`,
   sessionTotalInputTitle: (label: string) => `${label} の今回の実行の全呼び出しの入力トークン合計`,
   sessionCacheTitle: (label: string) => `${label} の今回の実行の全呼び出しのキャッシュヒット率`,
   sessionCardTitle: (
@@ -93,13 +93,13 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `表示される思考 ${n} 文字`,
   encryptedReasoning: (n: number) => `暗号化された思考 ${n} 文字`,
   summary: '要約',
-  monologTitle: (phase: string) => `assistant 本文${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant 本文${phase ? `：${phase}` : ''}`,
   refusal: '拒否',
   synthetic: '合成',
   encryptedPayload: (n: number) => `暗号化されたペイロード ${n} 文字`,
   rawItems: '元の Item',
-  headStart: '合成された冒頭 · 保存されない',
-  headEnd: '合成された冒頭 · ここまで',
+  headStart: '合成された冒頭（保存されない）',
+  headEnd: '合成された冒頭（ここまで）',
   sessionEmpty: 'セッションは空です',
 
   // context.ts
@@ -108,14 +108,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: '会話',
   catOrient: 'ORIENTATION',
   catConstitution: '憲法 CONSTITUTION',
-  catEnv: '環境の説明 · World',
+  catEnv: '環境の説明（World）',
   catToolsUsage: 'ツールの使い方の説明',
   catMemory: '記憶 MEMORY',
   catPrefixMisc: '前置き / 区切り / 構造',
   catToolsSchema: 'ツールの schema',
   catHead: '合成された冒頭',
   catReasoning: '思考',
-  catDialogue: '会話のやり取り · イベント',
+  catDialogue: '会話のやり取り（イベント）',
   catToolIO: 'ツールの呼び出しと結果',
   ctxNone: 'コンテキストのデータはまだありません。',
   ctxUsage: 'コンテキストの推定内訳',

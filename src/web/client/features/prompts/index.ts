@@ -3,6 +3,7 @@
  * The full prompt is the sections' text joined in order, as Core joins them for the model, rendered
  * from the current files.
  */
+import { joined } from '../../core/punctuation.ts';
 import { fetchManifest, get, post } from '../../core/api.ts';
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
@@ -100,7 +101,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     for (const { doc, toggle, badge } of sections) {
       const changed = !!doc && dirty.has(doc.key);
       badge.textContent = changed ? S.unsaved : doc ? S.editable : S.readOnly;
-      if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent += ` · ${S.outsidePrefix}`;
+      if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent = joined(badge.textContent, S.outsidePrefix);
       badge.classList.toggle('is-dirty', changed);
       // a narrow label column cuts the title, key and badge short; the tooltip carries them whole
       toggle.title = [...toggle.querySelectorAll('.prefix-flag-title, .prefix-flag-key, .prompt-section-badge')].map((part) => part.textContent).join('\n');

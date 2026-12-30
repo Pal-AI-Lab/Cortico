@@ -25,14 +25,14 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '메시지를 보내지 못했습니다. 연결이 복구되면 다시 보내세요.',
   emptyConnecting: '디버그 채널에 연결하는 중…',
   ctxTitle: (total: string, max: string | null) =>
-    `컨텍스트 ${total}${max !== null ? ` / ${max}` : ''} tok · 클릭하여 구성 보기`,
+    `컨텍스트 ${total}${max !== null ? ` / ${max}` : ''} tok, 클릭하여 구성 보기`,
   ctxWaiting: '컨텍스트 데이터를 기다리는 중',
   sessionResetNote: 'SESSION을 잘라 내고 다시 만들었습니다',
   debugUnavailable: '디버그 채널을 사용할 수 없음',
   debugNotMounted: '디버그 채널을 사용할 수 없어 타임라인을 표시할 수 없습니다.',
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   chipDisconnected: '연결 안 됨',
   chipMsgs: '개',
   chipCache: '캐시 ',
@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: '기본 세션',
   forkViewing: '◉ 백그라운드 세션 보는 중 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count}개 · ~${tok} tok · ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
+    `, ${count}개, ~${tok} tok, ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
   forkReadOnly: '이 보기는 읽기 전용이며, 입력란에서 보낸 메시지는 기본 세션으로 갑니다.',
   forkBack: '⏎ 기본 세션으로 돌아가기',
   forkEmpty: '(이 세션에는 아직 메시지가 없습니다)',
@@ -68,7 +68,7 @@ export const S: Partial<typeof en> = {
 
   // sessions.ts
   sessionBandTitle: '이번 실행의 세션별 누적 사용량',
-  sessionStats: (pct: string, tokens: string) => `캐시 ${pct} · 누적 ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `캐시 ${pct}, 누적 ${tokens}`,
   sessionTotalInputTitle: (label: string) => `${label}의 이번 실행 모든 호출의 입력 토큰 합계`,
   sessionCacheTitle: (label: string) => `${label}의 이번 실행 모든 호출의 캐시 적중률`,
   sessionCardTitle: (
@@ -93,13 +93,13 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `보이는 추론 ${n}자`,
   encryptedReasoning: (n: number) => `암호화된 추론 ${n}자`,
   summary: '요약',
-  monologTitle: (phase: string) => `assistant 본문${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant 본문${phase ? `: ${phase}` : ''}`,
   refusal: '거부',
   synthetic: '합성',
   encryptedPayload: (n: number) => `암호화된 페이로드 ${n}자`,
   rawItems: '원본 Item',
-  headStart: '합성된 시작부 · 저장 안 됨',
-  headEnd: '합성된 시작부 · 끝',
+  headStart: '합성된 시작부(저장 안 됨)',
+  headEnd: '합성된 시작부(끝)',
   sessionEmpty: '세션이 비어 있습니다',
 
   // context.ts
@@ -108,14 +108,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: '대화',
   catOrient: 'ORIENTATION',
   catConstitution: '헌법 CONSTITUTION',
-  catEnv: '환경 설명 · World',
+  catEnv: '환경 설명(World)',
   catToolsUsage: '도구 사용법 설명',
   catMemory: '기억 MEMORY',
   catPrefixMisc: '머리말 / 구분자 / 구조',
   catToolsSchema: '도구 schema',
   catHead: '합성된 시작부',
   catReasoning: '추론',
-  catDialogue: '대화 주고받기 · 이벤트',
+  catDialogue: '대화 주고받기(이벤트)',
   catToolIO: '도구 호출과 결과',
   ctxNone: '아직 컨텍스트 데이터가 없습니다.',
   ctxUsage: '컨텍스트 추정 구성',

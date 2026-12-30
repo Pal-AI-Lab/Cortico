@@ -90,11 +90,11 @@ export const S: Partial<typeof en> = {
   totalPrefix: 'Totale ',
   callsUnit: ' chiamate',
   weekShort: (s: string) => s + ' sett.',
-  weekFull: (bucket: string) => bucket + ' · settimana',
-  monthFull: (bucket: string) => bucket + ' · mese',
+  weekFull: (bucket: string) => bucket + ' (settimana)',
+  monthFull: (bucket: string) => bucket + ' (mese)',
   restOmitted: '… resto omesso',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `chiamate ${calls} · tasso di hit ${hitRate} · ragionamento ${reasoning}`,
+    `chiamate ${calls}, tasso di hit ${hitRate}, ragionamento ${reasoning}`,
   tipUnpriced: (n: number) => `${n} ${n === 1 ? 'chiamata non del tutto prezzata' : 'chiamate non del tutto prezzate'}; la barra del costo contiene solo la parte nota`,
   noCalls: 'Nessuna chiamata registrata in questo intervallo',
 

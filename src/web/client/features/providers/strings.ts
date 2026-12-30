@@ -22,7 +22,7 @@ const zh = {
   restartPending: "供应商类型已变更，重启进程后生效。",
   test: '测试连接', testOk: '测试成功', testFailed: '测试失败',
   keyEmpty: '输入 API Key', fetchModels: '获取模型列表', noModels: '服务没有返回模型。',
-  keyMoved: "地址的协议、主机或端口变了，已存的 Key 不会发到新地址。重新填写，或勾选「沿用已存的 Key」。",
+  keyMoved: "地址的协议、主机或端口变了，已存的 Key 不会发到新地址。重新填写，或勾选“沿用已存的 Key”。",
   keepKey: '沿用已存的 Key',
   reasoning: '推理强度', temperature: '温度', maxTokens: '最大输出 token', context: '上下文上限', tier: '服务档位', images: '接受图片', yes: '是', no: '否',
   catalogNoWindow: '目录没有给出这个模型的上下文上限；请按服务商文档手动填写。',

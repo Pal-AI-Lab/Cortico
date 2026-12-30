@@ -51,7 +51,7 @@
       interactionLayer: '布局交互层',
       loading: '正在装入编辑器',
       selectObject: '请选择一个对象',
-      shortcutHint: '拖动移动 · 八向缩放 · 方向键 1px · Shift 10px · Delete 删除',
+      shortcutHint: '拖动移动，八向缩放，方向键 1px，Shift 10px，Delete 删除',
       stylesEditor: '样式编辑器',
       componentsEditor: '组件编辑器',
       layoutEditor: '布局编辑器',
@@ -314,7 +314,7 @@
       editComponent: (name) => `编辑组件：${name}`,
       editStyle: (name) => `编辑样式：${name}`,
       draftPreview: '草稿预览',
-      lockedSuffix: ' · 已锁定',
+      lockedSuffix: '（已锁定）',
       selectPlacement: '请选择一个布局项',
       cancel: '取消',
       helpTitle: '编辑器使用说明',
@@ -362,7 +362,7 @@
       interactionLayer: 'Layout interaction layer',
       loading: 'Loading editor',
       selectObject: 'Select an object',
-      shortcutHint: 'Drag to move · resize from 8 handles · arrow keys 1px · Shift 10px · Delete removes',
+      shortcutHint: 'Drag to move, resize from 8 handles, arrow keys 1px, Shift 10px, Delete removes',
       stylesEditor: 'Style editor',
       componentsEditor: 'Component editor',
       layoutEditor: 'Layout editor',
@@ -625,7 +625,7 @@
       editComponent: (name) => `Edit component: ${name}`,
       editStyle: (name) => `Edit style: ${name}`,
       draftPreview: 'Draft preview',
-      lockedSuffix: ' · locked',
+      lockedSuffix: ' (locked)',
       selectPlacement: 'Select a layout item',
       cancel: 'Cancel',
       helpTitle: 'Editor help',
@@ -2367,7 +2367,7 @@
       row.type = 'button';
       const icon = h('span', 'resource-icon', componentKinds[component?.kind]?.[1] || '?');
       const copy = h('span', 'resource-copy');
-      copy.append(h('strong', null, component?.name || T.missingComponent), h('span', null, `${Math.round(placement.x)}, ${Math.round(placement.y)} · ${Math.round(placement.width)} × ${Math.round(placement.height)}`));
+      copy.append(h('strong', null, component?.name || T.missingComponent), h('span', null, `${Math.round(placement.x)}, ${Math.round(placement.y)}, ${Math.round(placement.width)} × ${Math.round(placement.height)}`));
       const label = !placement.visible ? T.hidden : placement.locked ? T.locked : `z ${placement.z}`;
       row.append(icon, copy, h('span', `row-badge${placement.visible ? '' : ' hidden-badge'}`, label));
       row.addEventListener('click', () => selectPlacement(placement.id));
@@ -2524,7 +2524,7 @@
     const selected = editor.design.placements.find((item) => item.id === editor.selectedPlacement);
     const component = selected ? componentById(selected.componentId) : null;
     refs.selectionStatus.textContent = selected
-      ? `${component?.name || selected.componentId} · X ${Math.round(selected.x)} · Y ${Math.round(selected.y)} · ${Math.round(selected.width)} × ${Math.round(selected.height)}`
+      ? `${component?.name || selected.componentId}, X ${Math.round(selected.x)}, Y ${Math.round(selected.y)}, ${Math.round(selected.width)} × ${Math.round(selected.height)}`
       : T.selectPlacement;
   }
 
@@ -2548,7 +2548,7 @@
       Object.assign(box.style, {
         left: `${placement.x}px`, top: `${placement.y}px`, width: `${placement.width}px`, height: `${placement.height}px`,
       });
-      refs.selectionStatus.textContent = `${componentById(placement.componentId)?.name || placement.componentId} · X ${Math.round(placement.x)} · Y ${Math.round(placement.y)} · ${Math.round(placement.width)} × ${Math.round(placement.height)}`;
+      refs.selectionStatus.textContent = `${componentById(placement.componentId)?.name || placement.componentId}, X ${Math.round(placement.x)}, Y ${Math.round(placement.y)}, ${Math.round(placement.width)} × ${Math.round(placement.height)}`;
       markChanged({ render: false, interaction: false, checkpoint: false });
     };
     const finish = (cancel = false) => {

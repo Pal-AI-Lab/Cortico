@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'シャットダウン手順を実行しました。',
   noReceipt: (msg: string) =>
     `シャットダウンの結果を受信できませんでした（${msg}）。プロセスは既に終了している可能性があります。詳細は現在の実行の data/runs/<run>/log.jsonl にある shutdown レコードを参照してください。`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI：${name}`,
   renameTitle: 'クリックして名前を変更',
   renameSaved: '表示名を保存しました',
   renameFailed: (msg: string) => `表示名を保存できませんでした：${msg}`,

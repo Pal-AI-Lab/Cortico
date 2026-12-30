@@ -38,7 +38,7 @@ const zh = {
   resultDefault: '关闭步骤已执行。',
   noReceipt: (msg: string) =>
     `未收到关闭结果（${msg}）；进程可能已退出。详情见当前运行的 data/runs/<run>/log.jsonl 中的 shutdown 记录。`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI：${name}`,
   renameTitle: '点击改名',
   renameSaved: '展示名已保存',
   renameFailed: (msg: string) => `展示名没保存成:${msg}`,
@@ -57,7 +57,7 @@ const zh = {
   noCanvas: '浏览器无法创建图片画布',
   saved: '头像已保存',
   // ../main.ts
-  featureLoadFailed: (label: string) => `「${label}」没能加载`,
+  featureLoadFailed: (label: string) => `“${label}”没能加载`,
 };
 
 export const en: typeof zh = {
@@ -89,7 +89,7 @@ export const en: typeof zh = {
   resultDefault: 'Shutdown steps executed.',
   noReceipt: (msg: string) =>
     `No shutdown result received (${msg}); the process may have exited. See the shutdown records in data/runs/<run>/log.jsonl for the current run.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: 'Click to rename',
   renameSaved: 'Display name saved',
   renameFailed: (msg: string) => `Display name not saved: ${msg}`,

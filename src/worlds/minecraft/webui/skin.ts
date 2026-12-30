@@ -139,7 +139,7 @@ export const skinPanel: WebUiPanel = {
         const laid = role.installed.camera && (shared || role.installed.player);
         const line = ui.h('div', 'mc-worldmeta');
         line.append(
-          ui.h('span', null, `${role.skin.width}×${role.skin.height} · ${ui.fmt.bytes(role.skin.bytes)}`),
+          ui.h('span', null, `${role.skin.width}×${role.skin.height}, ${ui.fmt.bytes(role.skin.bytes)}`),
           ui.h('span', null, K.chosenAt(ui.fmt.clock(role.skin.at))),
           laid ? ui.pill(K.installed, 'on') : ui.pill(K.notInstalled, 'off'),
         );

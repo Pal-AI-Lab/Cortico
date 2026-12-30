@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   partnerTitle: "Profil utilisateur",
   partnerDesc: "Fournit des informations durables sur la personne.",
   generatedDesc: "Généré à partir de l’état courant et inclus dans le prompt système.",
-  prefixStats: (n: number, tok: string) => `${n} bloc${n > 1 ? 's' : ''} · environ ${tok} tokens après rendu`,
+  prefixStats: (n: number, tok: string) => `${n} bloc${n > 1 ? 's' : ''}, environ ${tok} tokens après rendu`,
   pendingApply: "Enregistré, mais pas encore appliqué à cette conversation.",
   applyHint: "Enregistre les modifications et actualise immédiatement le prompt système du bot en conservant la conversation.",
   expanded: "Déplié",

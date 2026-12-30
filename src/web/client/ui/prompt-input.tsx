@@ -5,6 +5,7 @@
  * 图片在进托盘时就归一化成 base64,提交时与文本一并交出。拖入、粘贴、选择三条入口共用
  * addFiles:超出张数整批拒,单张失败只报那一张。
  */
+import { joined } from '../core/punctuation.ts';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -66,7 +67,7 @@ interface Attached {
 function sizeCaption(image: WebUiImageAttachment): string {
   const kb = image.bytes / 1024;
   const size = kb >= 1024 ? `${(kb / 1024).toFixed(1)}MB` : `${Math.round(kb)}KB`;
-  return `${size} · ${image.width}×${image.height}`;
+  return joined(size, `${image.width}×${image.height}`);
 }
 
 const FORM_CLASS =

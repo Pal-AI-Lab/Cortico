@@ -90,11 +90,11 @@ export const S: Partial<typeof en> = {
   totalPrefix: '합계 ',
   callsUnit: '회',
   weekShort: (s: string) => s + ' 주',
-  weekFull: (bucket: string) => bucket + ' 시작 · 주',
-  monthFull: (bucket: string) => bucket + ' · 월',
+  weekFull: (bucket: string) => bucket + ' 시작(주)',
+  monthFull: (bucket: string) => bucket + '(월)',
   restOmitted: '… 나머지 생략',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `호출 ${calls} · 적중률 ${hitRate} · 추론 ${reasoning}`,
+    `호출 ${calls}, 적중률 ${hitRate}, 추론 ${reasoning}`,
   tipUnpriced: (n: number) => `${n}회는 가격이 완전히 산정되지 않아 비용 막대에는 알려진 부분만 들어 있습니다`,
   noCalls: '이 범위에는 호출 기록이 없습니다',
 

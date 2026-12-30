@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Passaggi di arresto eseguiti.',
   noReceipt: (msg: string) =>
     `Nessun risultato di arresto ricevuto (${msg}); il processo potrebbe essere terminato. Vedi le voci shutdown in data/runs/<run>/log.jsonl dell'esecuzione corrente.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: 'Clicca per rinominare',
   renameSaved: 'Nome visualizzato salvato',
   renameFailed: (msg: string) => `Nome visualizzato non salvato: ${msg}`,

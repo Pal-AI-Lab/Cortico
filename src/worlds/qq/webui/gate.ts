@@ -99,7 +99,7 @@ function connSheet(ctx: WebUiPanelContext, st: QQGateState, T: Text): HTMLElemen
       ? T.connected
       : T.disconnected;
   const self = st.selfId != null
-    ? `${st.selfId}${st.nickname ? ` · ${st.nickname}` : ''}`
+    ? `${st.selfId}${st.nickname ? ` (${st.nickname})` : ''}`
     : '—';
   const groups = st.groups.length
     ? st.groups

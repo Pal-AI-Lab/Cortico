@@ -25,14 +25,14 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Mensaje no enviado. Envíalo de nuevo cuando vuelva la conexión.',
   emptyConnecting: 'Conectando al canal de depuración…',
   ctxTitle: (total: string, max: string | null) =>
-    `Contexto ${total}${max !== null ? ` / ${max}` : ''} tok · haz clic para ver el desglose`,
+    `Contexto ${total}${max !== null ? ` / ${max}` : ''} tok, haz clic para ver el desglose`,
   ctxWaiting: 'Esperando datos del contexto',
   sessionResetNote: 'SESSION truncada y reconstruida',
   debugUnavailable: 'Canal de depuración no disponible',
   debugNotMounted: 'El canal de depuración no está disponible; no se puede mostrar la línea de tiempo.',
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   chipDisconnected: 'Desconectado',
   chipMsgs: ' msj.',
   chipCache: 'caché ',
@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: 'Sesión principal',
   forkViewing: '◉ Viendo la sesión en segundo plano ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} ${count === 1 ? 'mensaje' : 'mensajes'} · ~${tok} tok · ` + (ended ? 'terminada (congelada)' : `sin terminar (se actualiza cada ${sec} s)`),
+    `, ${count} ${count === 1 ? 'mensaje' : 'mensajes'}, ~${tok} tok, ` + (ended ? 'terminada (congelada)' : `sin terminar (se actualiza cada ${sec} s)`),
   forkReadOnly: 'Esta vista es de solo lectura; el cuadro de entrada sigue enviando a la sesión principal.',
   forkBack: '⏎ Volver a la sesión principal',
   forkEmpty: '(Esta sesión aún no tiene mensajes)',
@@ -68,7 +68,7 @@ export const S: Partial<typeof en> = {
 
   // sessions.ts
   sessionBandTitle: 'Uso de sesiones en esta ejecución',
-  sessionStats: (pct: string, tokens: string) => `caché ${pct} · total ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `caché ${pct}, total ${tokens}`,
   sessionTotalInputTitle: (label: string) => `Tokens de entrada de todas las llamadas de ${label} en esta ejecución`,
   sessionCacheTitle: (label: string) => `Tasa de aciertos de caché de todas las llamadas de ${label} en esta ejecución`,
   sessionCardTitle: (
@@ -93,13 +93,13 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `Razonamiento visible: ${n} ${n === 1 ? 'carácter' : 'caracteres'}`,
   encryptedReasoning: (n: number) => `Razonamiento cifrado: ${n} ${n === 1 ? 'carácter' : 'caracteres'}`,
   summary: 'Resumen',
-  monologTitle: (phase: string) => `texto del asistente${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `texto del asistente${phase ? `: ${phase}` : ''}`,
   refusal: 'Rechazo',
   synthetic: 'sintético',
   encryptedPayload: (n: number) => `Carga cifrada: ${n} ${n === 1 ? 'carácter' : 'caracteres'}`,
   rawItems: 'Elementos sin procesar',
-  headStart: 'Inicio de la sesión · no se guarda',
-  headEnd: 'Inicio de la sesión · fin',
+  headStart: 'Inicio de la sesión (no se guarda)',
+  headEnd: 'Inicio de la sesión (fin)',
   sessionEmpty: 'la sesión está vacía',
 
   // context.ts
@@ -108,14 +108,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Conversación',
   catOrient: 'ORIENTATION',
   catConstitution: 'Constitución (CONSTITUTION)',
-  catEnv: 'Entorno · World',
+  catEnv: 'Entorno (World)',
   catToolsUsage: 'Notas de uso de herramientas',
   catMemory: 'Memoria (MEMORY)',
   catPrefixMisc: 'Preámbulo / separadores / estructura',
   catToolsSchema: 'Esquemas de herramientas',
   catHead: 'Inicio de la sesión (sintético)',
   catReasoning: 'Razonamiento',
-  catDialogue: 'Diálogo · eventos',
+  catDialogue: 'Diálogo (eventos)',
   catToolIO: 'Llamadas a herramientas y resultados',
   ctxNone: 'Aún no hay datos de contexto.',
   ctxUsage: 'Desglose estimado del contexto',

@@ -1,3 +1,4 @@
+import { joined } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
 import { actionProblem, listProblem } from '../../ui/problem.ts';
 import { pageIntro } from '../../ui/page.ts';
@@ -198,7 +199,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       const problems = [...readiness !== 'ready' && readiness !== 'draft' ? [S.readiness[readiness] ?? readiness, ...item.readiness.reason ? [item.readiness.reason] : []] : [], ...running.length ? [S.inUse(S.names(running))] : []];
       const drafted = isNew || drafts.has(identity);
       const mode = problems.length ? 'problem' : drafted ? 'draft' : active ? 'current' : 'connect';
-      const label = mode === 'problem' ? problems.join(' · ') : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
+      const label = mode === 'problem' ? joined(...problems) : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
         node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);

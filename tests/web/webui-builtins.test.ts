@@ -95,7 +95,7 @@ describe('声明了 builtin 的面板', () => {
     const s = stage([MIXED]);
     await s.host.load();
     await expect(s.host.show('llm:beta', 'settings')).resolves.toBeUndefined();
-    expect(s.text()).toContain('内置面板「nope」不存在');
+    expect(s.text()).toContain('内置面板“nope”不存在');
     expect(s.errors).toHaveLength(1);
     expect(s.imported).toEqual([]);
 

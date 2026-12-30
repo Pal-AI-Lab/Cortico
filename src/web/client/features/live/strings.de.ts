@@ -25,14 +25,14 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Nachricht nicht gesendet. Sende sie erneut, sobald die Verbindung wieder steht.',
   emptyConnecting: 'Verbinde mit dem Debug-Kanal…',
   ctxTitle: (total: string, max: string | null) =>
-    `Kontext ${total}${max !== null ? ` / ${max}` : ''} tok · für Aufschlüsselung klicken`,
+    `Kontext ${total}${max !== null ? ` / ${max}` : ''} tok, für Aufschlüsselung klicken`,
   ctxWaiting: 'Warte auf Kontextdaten',
   sessionResetNote: 'SESSION gekürzt und neu aufgebaut',
   debugUnavailable: 'Debug-Kanal nicht verfügbar',
   debugNotMounted: 'Debug-Kanal nicht verfügbar; die Zeitleiste kann nicht angezeigt werden.',
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   chipDisconnected: 'Getrennt',
   chipMsgs: ' Nachr.',
   chipCache: 'Cache ',
@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: 'Haupt-Session',
   forkViewing: '◉ Hintergrund-Session wird angezeigt ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} Nachr. · ~${tok} tok · ` + (ended ? 'beendet (eingefroren)' : `nicht beendet (Aktualisierung alle ${sec} s)`),
+    `, ${count} Nachr., ~${tok} tok, ` + (ended ? 'beendet (eingefroren)' : `nicht beendet (Aktualisierung alle ${sec} s)`),
   forkReadOnly: 'Diese Ansicht ist schreibgeschützt; das Eingabefeld sendet weiterhin an die Haupt-Session.',
   forkBack: '⏎ Zurück zur Haupt-Session',
   forkEmpty: '(Diese Session hat noch keine Nachrichten)',
@@ -68,7 +68,7 @@ export const S: Partial<typeof en> = {
 
   // sessions.ts
   sessionBandTitle: 'Session-Verbrauch in diesem Lauf',
-  sessionStats: (pct: string, tokens: string) => `Cache ${pct} · gesamt ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `Cache ${pct}, gesamt ${tokens}`,
   sessionTotalInputTitle: (label: string) => `Eingabe-Token aller ${label}-Aufrufe in diesem Lauf`,
   sessionCacheTitle: (label: string) => `Cache-Trefferquote aller ${label}-Aufrufe in diesem Lauf`,
   sessionCardTitle: (
@@ -93,13 +93,13 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `Sichtbarer Denkprozess ${n} Zeichen`,
   encryptedReasoning: (n: number) => `Verschlüsselter Denkprozess ${n} Zeichen`,
   summary: 'Zusammenfassung',
-  monologTitle: (phase: string) => `assistant-Text${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant-Text${phase ? `: ${phase}` : ''}`,
   refusal: 'Ablehnung',
   synthetic: 'synthetisch',
   encryptedPayload: (n: number) => `Verschlüsselte Nutzlast ${n} Zeichen`,
   rawItems: 'Rohe Items',
-  headStart: 'Session-Anfang · nicht gespeichert',
-  headEnd: 'Session-Anfang · Ende',
+  headStart: 'Session-Anfang (nicht gespeichert)',
+  headEnd: 'Session-Anfang (Ende)',
   sessionEmpty: 'Session ist leer',
 
   // context.ts
@@ -108,14 +108,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Gespräch',
   catOrient: 'ORIENTATION',
   catConstitution: 'Verfassung CONSTITUTION',
-  catEnv: 'Umgebung · World',
+  catEnv: 'Umgebung (World)',
   catToolsUsage: 'Hinweise zur Tool-Nutzung',
   catMemory: 'MEMORY',
   catPrefixMisc: 'Präambel / Trenner / Struktur',
   catToolsSchema: 'Tool-Schemas',
   catHead: 'Session-Anfang (synthetisch)',
   catReasoning: 'Denkprozess',
-  catDialogue: 'Dialog · Ereignisse',
+  catDialogue: 'Dialog (Ereignisse)',
   catToolIO: 'Tool-Aufrufe und Ergebnisse',
   ctxNone: 'Noch keine Kontextdaten.',
   ctxUsage: 'Geschätzte Kontextaufteilung',

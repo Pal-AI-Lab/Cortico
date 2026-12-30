@@ -3,7 +3,7 @@ import { pick, type Language } from '../../core/language.ts';
 /** 给操作员看的文案。 */
 const zh = {
   // ── 配置组 ─────────────────────────────────────────────────────────
-  configTitle: 'QQ · 辅助视觉',
+  configTitle: 'QQ：辅助视觉',
   configDescription: '图片描述写入事件库。',
   visionEnabledTitle: '开启辅助视觉',
   visionEnabledDescription: '关掉后不生成图片描述；主模型接受图片时，原图仍随消息投递。开启需配置 OPENROUTER_API_KEY 并重启。',
@@ -26,7 +26,7 @@ const zh = {
   disconnected: '未连接',
   connectedAs: (who: string) => `已连接 ${who}`.trim(),
   watch: '监听',
-  watchCounts: (groups: number, privates: number) => `群 ${groups} · 私聊 ${privates}`,
+  watchCounts: (groups: number, privates: number) => `群 ${groups}，私聊 ${privates}`,
   rosterEmpty: '名单为空',
   gatePanelTitle: '接入门',
   gatePanelDescription: '接入开关、连接状态与 OneBot 协议端地址。',
@@ -34,7 +34,7 @@ const zh = {
   rosterPanelDescription: '监听哪些群、哪些私聊;改动热生效。',
   eventsPanelTitle: '事件',
   eventsPanelDescription: '事件库里 source=qq 的历史,按会话翻。',
-  promptDocTitle: 'QQ · 环境提示词',
+  promptDocTitle: 'QQ：环境提示词',
   promptDocDescription: 'QQ 渠道的常驻事实(消息形态、起草确认门、图片)。',
   conversationsVarDescription: '当前监听的群与私聊清单,每行一条:群名、群号、你在该群的昵称。',
   identityVarDescription: '你自己的 QQ 号;未连接协议端时为空(此时用缺省文案)。',
@@ -57,7 +57,7 @@ const zh = {
 };
 
 export const en: typeof zh = {
-  configTitle: 'QQ · Auxiliary vision',
+  configTitle: 'QQ: Auxiliary vision',
   configDescription: 'Image descriptions are written to the event store.',
   visionEnabledTitle: 'Enable auxiliary vision',
   visionEnabledDescription: 'Off: no image descriptions are generated; if the main model accepts images, the original image still comes with the message. On: requires OPENROUTER_API_KEY and a restart.',
@@ -79,7 +79,7 @@ export const en: typeof zh = {
   disconnected: 'Not connected',
   connectedAs: (who: string) => `Connected ${who}`.trim(),
   watch: 'Watching',
-  watchCounts: (groups: number, privates: number) => `Groups ${groups} · Private ${privates}`,
+  watchCounts: (groups: number, privates: number) => `Groups ${groups}, Private ${privates}`,
   rosterEmpty: 'Watch list empty',
   gatePanelTitle: 'Access',
   gatePanelDescription: 'Access switch, connection status and OneBot endpoint address.',
@@ -87,7 +87,7 @@ export const en: typeof zh = {
   rosterPanelDescription: 'Which groups and private chats are watched. Changes apply immediately.',
   eventsPanelTitle: 'Events',
   eventsPanelDescription: 'History of source=qq in the event store, by conversation.',
-  promptDocTitle: 'QQ · Environment prompt',
+  promptDocTitle: 'QQ: Environment prompt',
   promptDocDescription: 'Standing facts for the QQ channel (message format, draft confirmation, images).',
   conversationsVarDescription: 'Watched groups and private chats, one per line: group name, group number, the bot\'s nickname in that group.',
   identityVarDescription: 'The bot\'s own QQ number. Empty while the OneBot endpoint is not connected (the template\'s fallback text is used).',

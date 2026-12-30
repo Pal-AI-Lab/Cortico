@@ -91,7 +91,7 @@ export const S: Partial<typeof en> = {
   fieldReleases: '發布',
   releaseCount: (n: number, created: string) => `${n} 個版本${created ? `，首發 ${created}` : ''}`,
   fieldSize: '大小',
-  sizeAndFiles: (size: string, files: number) => `${size} · ${files} 個檔案`,
+  sizeAndFiles: (size: string, files: number) => `${size}，${files} 個檔案`,
   fieldMaintainers: '維護者',
   fieldNode: 'Node',
   fieldDeps: '相依套件',
@@ -123,7 +123,7 @@ export const S: Partial<typeof en> = {
   invalidInput: '請輸入有效的 npm 套件名稱，可附帶明確版本或標籤。',
 
   version: (v: string) => `版本：${v}`,
-  downloads: (total: string, month: string, week: string) => `累計 ${total} · 30 天 ${month} · 7 天 ${week}`,
+  downloads: (total: string, month: string, week: string) => `累計 ${total}，30 天 ${month}，7 天 ${week}`,
   metaSeparator: '　',
   listSeparator: '、',
   feedbackTags: '標籤回報',

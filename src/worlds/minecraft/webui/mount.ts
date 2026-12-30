@@ -248,7 +248,7 @@ export const mountPanel: WebUiPanel = {
       }
       renderMount(T, srv, st, (s) =>
         [s.pid ? `pid ${s.pid}` : null, s.address, s.wanted ? null : M.botNotConnected, s.detail]
-          .filter(Boolean).join(' · '));
+          .filter(Boolean).join(M.separator));
       // 端口可连而 bot 不以它为目标时(外部起的服务器),启动只让 bot 连上去
       if (st && !st.wanted && st.phase !== 'starting') srv.start.disabled = false;
     };
@@ -272,7 +272,7 @@ export const mountPanel: WebUiPanel = {
         c.username,
         c.enabled ? null : M.disabledManual,
         c.detail,
-      ].filter(Boolean).join(' · '));
+      ].filter(Boolean).join(M.separator));
     };
 
     /** 玩家那条与摄像机同一套判据(窗口出来了没)。 */
@@ -294,7 +294,7 @@ export const mountPanel: WebUiPanel = {
         c.username,
         c.enabled ? null : M.disabledManual,
         c.detail,
-      ].filter(Boolean).join(' · '));
+      ].filter(Boolean).join(M.separator));
     };
 
     // ---- 取数 ----
@@ -539,7 +539,7 @@ async function mountAll(
 
     const notes = await Promise.all(jobs);
     await refresh();
-    if (!ctx.signal.aborted) msg.say(notes.join(' · '), notes.some((n) => n.startsWith(T.failed)));
+    if (!ctx.signal.aborted) msg.say(notes.join(M.separator), notes.some((n) => n.startsWith(T.failed)));
   } catch (err) {
     if (!ctx.signal.aborted) msg.say(M.mountFailed(errText(err)), true);
   } finally {

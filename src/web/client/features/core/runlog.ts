@@ -6,6 +6,7 @@
  * 表格分页、新的在前；换筛选条件回到第一页。不在第一页时不跟实时日志，当前页内容不动，回到第一页再重查。
  */
 
+import { noted } from '../../core/punctuation.ts';
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
 import { readFeedback } from '../../ui/problem.ts';
@@ -202,7 +203,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     const d = await get<RunsReply>('/api/runs', { signal: deps.signal });
     const runs = [...(d?.runs ?? [])].reverse();
     const options = runs.map((r) => {
-      const op = ui.h('option', null, r.startedAt ? `${r.run} · ${r.startedAt}` : r.run);
+      const op = ui.h('option', null, noted(r.run, r.startedAt));
       op.value = r.run;
       return op;
     });

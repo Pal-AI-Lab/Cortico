@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Шаги выключения выполнены.',
   noReceipt: (msg: string) =>
     `Результат выключения не получен (${msg}); возможно, процесс уже завершился. См. записи shutdown в data/runs/<run>/log.jsonl текущего запуска.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: 'Нажмите, чтобы переименовать',
   renameSaved: 'Отображаемое имя сохранено',
   renameFailed: (msg: string) => `Отображаемое имя не сохранено: ${msg}`,

@@ -90,11 +90,11 @@ export const S: Partial<typeof en> = {
   totalPrefix: 'Summe ',
   callsUnit: ' Aufrufe',
   weekShort: (s: string) => s + ' Wo.',
-  weekFull: (bucket: string) => bucket + ' · Woche',
-  monthFull: (bucket: string) => bucket + ' · Monat',
+  weekFull: (bucket: string) => bucket + ' (Woche)',
+  monthFull: (bucket: string) => bucket + ' (Monat)',
   restOmitted: '… Rest ausgelassen',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `Aufrufe ${calls} · Trefferquote ${hitRate} · Denkprozess ${reasoning}`,
+    `Aufrufe ${calls}, Trefferquote ${hitRate}, Denkprozess ${reasoning}`,
   tipUnpriced: (n: number) => `${n} ${n === 1 ? 'Aufruf' : 'Aufrufe'} nicht vollständig bepreist; der Kostenbalken enthält nur den bekannten Teil`,
   noCalls: 'Keine Aufrufe in diesem Zeitraum',
 

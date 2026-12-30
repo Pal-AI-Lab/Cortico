@@ -72,8 +72,8 @@ describe('灯的画法', () => {
     ]);
     expect(row.children.map((d: FakeEl) => d.className))
       .toEqual(['navdot on', 'navdot bad', 'navdot']);
-    expect(row.children[1].title).toBe('乙 故障 · 连不上');
-    expect(row.children[1].getAttribute('aria-label')).toBe('乙 故障 · 连不上');
+    expect(row.children[1].title).toBe('乙 故障：连不上');
+    expect(row.children[1].getAttribute('aria-label')).toBe('乙 故障：连不上');
   });
 
   it('没报灯 → 空容器藏起来，不画占位灰点（灰是"关着"，不是"没报"）', async () => {
@@ -100,7 +100,7 @@ describe('灯的画法', () => {
     ]);
     expect(row.children).toEqual(before); // 同一批节点
     expect(row.children[0].className).toBe('navdot bad');
-    expect(row.children[0].title).toBe('甲 故障 · 断了');
+    expect(row.children[0].title).toBe('甲 故障：断了');
   });
 
   it('数目变了就重排（World 多接了一条链路）', async () => {

@@ -649,7 +649,7 @@ describe('扩展失败隔离', () => {
       await stage.host.show('world:a', 'one');
       const txt = stage.slotText();
       expect([String(impl), txt.includes('mount')]).toEqual([String(impl), true]);
-      expect([String(impl), txt.includes('没有面板「one」')]).toEqual([String(impl), false]);
+      expect([String(impl), txt.includes('没有面板“one”')]).toEqual([String(impl), false]);
     }
   });
 
@@ -1562,7 +1562,7 @@ describe('provider 归属页的配置', () => {
     await stage.host.show('world:a', 'nope');
     await flush();
 
-    expect(stage.slotText()).toContain('没有面板「nope」');
+    expect(stage.slotText()).toContain('没有面板“nope”');
     expect(stage.slotText()).toContain('~config');
   });
 
@@ -1612,7 +1612,7 @@ describe('配置页与 capabilities', () => {
     await host.load();
     await host.show('world:a', '~config');
     await flush();
-    expect(root.textContent).toContain('没有面板「~config」');
+    expect(root.textContent).toContain('没有面板“~config”');
     expect(root.textContent).not.toContain('~config / ');
   });
 });
@@ -1663,7 +1663,7 @@ describe('数据页签', () => {
     await stage.host.show('world:b', '~storage');
     await flush();
     expect(stage.chrome()!.textContent).not.toContain('数据');
-    expect(stage.slotText()).toContain('没有面板「~storage」');
+    expect(stage.slotText()).toContain('没有面板“~storage”');
   });
 });
 
@@ -1777,7 +1777,7 @@ describe('工具表页签', () => {
     await host.load();
     await host.show('persona:a', '~tools');
     await flush();
-    expect(root.textContent).toContain('没有面板「~tools」');
+    expect(root.textContent).toContain('没有面板“~tools”');
     expect(root.textContent).not.toContain('~tools / ');
   });
 });
@@ -1822,9 +1822,9 @@ describe('工具 schema · 纯函数', () => {
       { name: 'noop' },
     ]);
     expect(groups.map(([k]: Any) => k)).toEqual([
-      '原生动作 · core',
-      '记忆 / 文件工具 · Persona',
-      'World 工具 · 某 World',
+      '原生动作（core）',
+      '记忆 / 文件工具（Persona）',
+      'World 工具：某 World',
     ]);
     expect(groups[0][1].map((t: Any) => t.name)).toEqual(['schedule_wake', 'fork']);
     expect(groups[1][1].map((t: Any) => t.name)).toEqual(['read_file', 'noop']);

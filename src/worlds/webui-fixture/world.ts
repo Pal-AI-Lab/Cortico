@@ -53,7 +53,7 @@ export class WebUiFixtureWorld implements World {
       promptDocs: [
         {
           key: `worlds.${this.id}.envPrompt`,
-          title: `${this.label} · 环境提示词`,
+          title: `${this.label}：环境提示词`,
           description: '验收环境说明。',
           path: ENV_PROMPT_FILE,
           role: 'envPrompt',

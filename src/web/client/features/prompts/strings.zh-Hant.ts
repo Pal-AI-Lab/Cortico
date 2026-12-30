@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   partnerTitle: "使用者檔案",
   partnerDesc: "提供與使用者有關的長期資訊。",
   generatedDesc: "由運行狀態生成，作為系統提示詞的一部分傳送。",
-  prefixStats: (n: number, tok: string) => `${n} 塊 · 算繪後約 ${tok} tokens`,
+  prefixStats: (n: number, tok: string) => `${n} 塊，算繪後約 ${tok} tokens`,
   pendingApply: "已儲存，尚未套用至目前對話。",
   applyHint: "儲存修改並立即更新 Bot 的系統提示詞，保留目前對話內容。",
   expanded: "已展開",

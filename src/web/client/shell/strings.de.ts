@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Schritte zum Herunterfahren ausgeführt.',
   noReceipt: (msg: string) =>
     `Kein Ergebnis des Herunterfahrens erhalten (${msg}); der Prozess ist möglicherweise beendet. Siehe die shutdown-Einträge in data/runs/<run>/log.jsonl des aktuellen Laufs.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   renameTitle: 'Zum Umbenennen klicken',
   renameSaved: 'Anzeigename gespeichert',
   renameFailed: (msg: string) => `Anzeigename nicht gespeichert: ${msg}`,

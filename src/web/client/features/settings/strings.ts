@@ -42,7 +42,7 @@ const zh = {
   pairExpiresIn: (time: string) => `${time} 后失效`,
   pairQr: '配对二维码',
   pairEnded: '配对码已失效。',
-  pairDone: (name: string) => `已添加「${name}」`,
+  pairDone: (name: string) => `已添加“${name}”`,
   pairedDevices: '已配对的设备',
   noDevices: '还没有配对过的设备。',
   deviceOnline: '在线',
@@ -50,7 +50,7 @@ const zh = {
   devicePaired: (date: string) => `${date} 配对`,
   deviceWorlds: (names: string) => `World：${names}`,
   removeDevice: '移除',
-  removeDeviceTitle: (name: string) => `移除「${name}」？`,
+  removeDeviceTitle: (name: string) => `移除“${name}”？`,
   removeDeviceBody: (worlds: string) => worlds
     ? `它的 World（${worlds}）会从这里拿掉。这台设备要重新配对才能再连接。`
     : '这台设备要重新配对才能再连接。',

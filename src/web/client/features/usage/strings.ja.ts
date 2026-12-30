@@ -90,11 +90,11 @@ export const S: Partial<typeof en> = {
   totalPrefix: '合計 ',
   callsUnit: ' 回',
   weekShort: (s: string) => s + ' 週',
-  weekFull: (bucket: string) => bucket + ' から · 週',
-  monthFull: (bucket: string) => bucket + ' · 月',
+  weekFull: (bucket: string) => bucket + ' から（週）',
+  monthFull: (bucket: string) => bucket + '（月）',
   restOmitted: '… 残りは省略',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `呼び出し ${calls} · ヒット率 ${hitRate} · 思考 ${reasoning}`,
+    `呼び出し ${calls}、ヒット率 ${hitRate}、思考 ${reasoning}`,
   tipUnpriced: (n: number) => `${n} 回は料金を完全には計算できていないため、コストの棒には判明している部分だけを含みます`,
   noCalls: 'この範囲に呼び出しの記録はありません',
 

@@ -171,6 +171,7 @@
   .rail-name-edit { display: grid; place-items: center; flex: none; opacity: 0; transition: opacity var(--motion-fast) var(--motion-out); }
   .rail-name-edit .icon { width: 13px; height: 13px; }
   .rail-name:hover .rail-name-edit, .rail-name:focus-visible .rail-name-edit { opacity: .75; }
+  .rail-runstate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .rail-rename { flex: 1; min-width: 0; }
 
   .scroll { flex: 1; min-height: 0; overflow-y: auto; }

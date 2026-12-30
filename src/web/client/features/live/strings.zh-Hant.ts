@@ -25,14 +25,14 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   emptyConnecting: '連線除錯通道中…',
   ctxTitle: (total: string, max: string | null) =>
-    `上下文 ${total}${max !== null ? ` / ${max}` : ''} tok · 點擊查看分類`,
+    `上下文 ${total}${max !== null ? ` / ${max}` : ''} tok，點擊查看分類`,
   ctxWaiting: '等待上下文資料',
   sessionResetNote: 'SESSION 已截斷重建',
   debugUnavailable: '除錯通道無法使用',
   debugNotMounted: '除錯通道無法使用，無法顯示時間軸。',
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI：${name}`,
   chipDisconnected: '未連線',
   chipMsgs: ' 則',
   chipCache: '快取 ',
@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: '主 session',
   forkViewing: '◉ 正在查看背景工作階段 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} 則 · ~${tok} tok · ` + (ended ? '已結束（定格）' : `未結束（每 ${sec} 秒重新整理）`),
+    `，${count} 則，~${tok} tok，` + (ended ? '已結束（定格）' : `未結束（每 ${sec} 秒重新整理）`),
   forkReadOnly: '此檢視唯讀，輸入框發出的訊息仍送到主工作階段。',
   forkBack: '⏎ 返回主 session',
   forkEmpty: '（這個 session 還沒有訊息）',
@@ -68,7 +68,7 @@ export const S: Partial<typeof en> = {
 
   // sessions.ts
   sessionBandTitle: 'Session 本次執行累計用量',
-  sessionStats: (pct: string, tokens: string) => `快取 ${pct} · 累計 ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `快取 ${pct}，累計 ${tokens}`,
   sessionTotalInputTitle: (label: string) => `${label} 本次執行所有呼叫的輸入 token 總和`,
   sessionCacheTitle: (label: string) => `${label} 本次執行所有呼叫的快取命中率`,
   sessionCardTitle: (
@@ -93,13 +93,13 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `可見思考 ${n} 字`,
   encryptedReasoning: (n: number) => `加密思考 ${n} 字元`,
   summary: '摘要',
-  monologTitle: (phase: string) => `assistant 正文${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant 正文${phase ? `：${phase}` : ''}`,
   refusal: '拒絕',
   synthetic: '合成',
   encryptedPayload: (n: number) => `加密酬載 ${n} 字元`,
   rawItems: '原始 Item',
-  headStart: '合成開頭 · 不寫入磁碟',
-  headEnd: '合成開頭 · 結束',
+  headStart: '合成開頭（不寫入磁碟）',
+  headEnd: '合成開頭（結束）',
   sessionEmpty: 'session 為空',
 
   // context.ts
@@ -108,14 +108,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: '對話',
   catOrient: 'ORIENTATION',
   catConstitution: '憲法 CONSTITUTION',
-  catEnv: '環境描述 · World',
+  catEnv: '環境描述（World）',
   catToolsUsage: '工具用法說明',
   catMemory: '記憶 MEMORY',
   catPrefixMisc: '前言 / 分隔 / 結構',
   catToolsSchema: '工具表 schema',
   catHead: '合成開頭',
   catReasoning: '思維鏈',
-  catDialogue: '對話往來 · 事件',
+  catDialogue: '對話往來（事件）',
   catToolIO: '工具呼叫與結果',
   ctxNone: '暫無上下文資料。',
   ctxUsage: '上下文估計構成',

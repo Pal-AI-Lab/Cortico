@@ -16,7 +16,7 @@ export const S: Partial<typeof en> = {
   notInstalled: 'Non disponibile',
   notActivated: 'non attivato',
   hidden: 'nascosto',
-  reloadPrefix: 'Prefisso da ricaricare · clicca per ricaricare',
+  reloadPrefix: 'Prefisso da ricaricare, clicca per ricaricare',
   undeclaredTools: (names: string) => `Strumenti non dichiarati in describe: ${names}`,
   undeclaredEvents: (names: string) => `Eventi non dichiarati in describe: ${names}`,
   open: 'Apri',

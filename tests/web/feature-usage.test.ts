@@ -745,8 +745,8 @@ describe('格式化', () => {
     expect(c.bucketFull('2026-08-12T14:30', 'minute')).toBe('2026-08-12 14:30');
     expect(c.bucketFull('2026-08-12T14', 'hour')).toBe('2026-08-12 14:00');
     expect(c.bucketFull('2026-08-12', 'day')).toBe('2026-08-12');
-    expect(c.bucketFull('2026-08-10', 'week')).toBe('2026-08-10 起 · 周');
-    expect(c.bucketFull('2026-08', 'month')).toBe('2026-08 · 月');
+    expect(c.bucketFull('2026-08-10', 'week')).toBe('2026-08-10 起（周）');
+    expect(c.bucketFull('2026-08', 'month')).toBe('2026-08（月）');
   });
 
   it('uTipHtml：外来文本转义，超过 16 行就"其余从略"', async () => {
@@ -1230,7 +1230,7 @@ describe('用量页挂载', () => {
     model.dispatchEvent({ type: 'click' });
     world.dispatchEvent({ type: 'click' });
     expect(pressed()).toEqual(['false', 'true', 'true']);
-    expect(root.findAll('leglbl').map((el: Any) => el.textContent)).toEqual(['qq · m-big', '未归属 · m-big', '未归属 · m-small']);
+    expect(root.findAll('leglbl').map((el: Any) => el.textContent)).toEqual(['qq，m-big', '未归属，m-big', '未归属，m-small']);
     role.dispatchEvent({ type: 'click' });
     expect(pressed()).toEqual(['true', 'false', 'true']);
   });

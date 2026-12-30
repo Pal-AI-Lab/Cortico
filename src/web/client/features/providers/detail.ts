@@ -1,3 +1,4 @@
+import { joined } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
 import { actionProblem } from '../../ui/problem.ts';
 import type { FeatureContext } from '../feature.ts';
@@ -344,7 +345,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     try {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
       if (lifecycle.disposed) return;
-      if (result.ok) problem(button, `${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
+      if (result.ok) problem(button, joined(S.testOk, `HTTP ${result.status ?? '—'}`, `${(result.elapsedMs / 1000).toFixed(1)}s`, result.model), 'ok');
       else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
     } catch (error) {
       if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${errText(error)}`);

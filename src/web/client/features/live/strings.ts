@@ -30,18 +30,18 @@ const zh = {
   exportConfirmTitle: '导出诊断包',
   exportConfirmBody: '诊断包包含对话、提示词、事件、工具调用、用量和运行日志。配置里的密钥已脱敏，其余内容原样写出。分享前请检查其中的私人信息。',
   composerFork: '正在查看后台会话；这里发出的消息仍送到主会话',
-  composerNoProvider: '当前模型供应商不可用，请前往「模型供应商」页设置',
+  composerNoProvider: '当前模型供应商不可用，请前往“模型供应商”页设置',
   sendDisconnected: '消息未发送。连接恢复后请再次发送。',
   emptyConnecting: '连接调试通道中…',
   ctxTitle: (total: string, max: string | null) =>
-    `上下文 ${total}${max !== null ? ` / ${max}` : ''} tok · 点击查看分类`,
+    `上下文 ${total}${max !== null ? ` / ${max}` : ''} tok，点击查看分类`,
   ctxWaiting: '等待上下文数据',
   sessionResetNote: 'SESSION 已截断重建',
   debugUnavailable: '调试通道不可用',
   debugNotMounted: "调试通道不可用，无法显示时间线。",
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI：${name}`,
   chipDisconnected: '未连接',
   chipMsgs: ' 条',
   chipCache: '缓存 ',
@@ -69,7 +69,7 @@ const zh = {
   mainLabel: "主 session",
   forkViewing: '◉ 正在查看后台会话 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} 条 · ~${tok} tok · ` + (ended ? '已结束（定格）' : `未结束（每 ${sec} 秒刷新）`),
+    `，${count} 条，~${tok} tok，` + (ended ? '已结束（定格）' : `未结束（每 ${sec} 秒刷新）`),
   forkReadOnly: '此视图只读，输入框发出的消息仍送到主会话。',
   forkBack: '⏎ 返回主 session',
   forkEmpty: '（这个 session 还没有消息）',
@@ -77,7 +77,7 @@ const zh = {
 
   // sessions.ts
   sessionBandTitle: "Session 本次运行累计用量",
-  sessionStats: (pct: string, tokens: string) => `缓存 ${pct} · 累计 ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `缓存 ${pct}，累计 ${tokens}`,
   sessionTotalInputTitle: (label: string) => `${label} 本次运行所有调用的输入 token 之和`,
   sessionCacheTitle: (label: string) => `${label} 本次运行所有调用的缓存命中率`,
   sessionCardTitle: (
@@ -102,13 +102,13 @@ const zh = {
   visibleReasoning: (n: number) => `可见思考 ${n} 字`,
   encryptedReasoning: (n: number) => `加密思考 ${n} 字符`,
   summary: '摘要',
-  monologTitle: (phase: string) => `assistant 正文${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant 正文${phase ? `：${phase}` : ''}`,
   refusal: '拒绝',
   synthetic: '合成',
   encryptedPayload: (n: number) => `加密载荷 ${n} 字符`,
   rawItems: '原始 Item',
-  headStart: '合成开头 · 不落盘',
-  headEnd: '合成开头 · 结束',
+  headStart: '合成开头（不落盘）',
+  headEnd: '合成开头（结束）',
   sessionEmpty: 'session 为空',
 
   // context.ts
@@ -117,14 +117,14 @@ const zh = {
   groupDialogue: '对话',
   catOrient: 'ORIENTATION',
   catConstitution: '宪法 CONSTITUTION',
-  catEnv: '环境描述 · World',
+  catEnv: '环境描述（World）',
   catToolsUsage: '工具用法说明',
   catMemory: '记忆 MEMORY',
   catPrefixMisc: '前言 / 分隔 / 结构',
   catToolsSchema: '工具表 schema',
   catHead: '合成开头',
   catReasoning: '思维链',
-  catDialogue: '对话往来 · 事件',
+  catDialogue: '对话往来（事件）',
   catToolIO: '工具调用与结果',
   ctxNone: "暂无上下文数据。",
   ctxUsage: '上下文估计构成',
@@ -180,14 +180,14 @@ export const en: typeof zh = {
   sendDisconnected: 'Message not sent. Send it again once the connection is back.',
   emptyConnecting: 'Connecting to the debug channel…',
   ctxTitle: (total: string, max: string | null) =>
-    `Context ${total}${max !== null ? ` / ${max}` : ''} tok · click for breakdown`,
+    `Context ${total}${max !== null ? ` / ${max}` : ''} tok, click for breakdown`,
   ctxWaiting: 'Waiting for context data',
   sessionResetNote: 'SESSION truncated and rebuilt',
   debugUnavailable: 'Debug channel unavailable',
   debugNotMounted: "Debug channel unavailable; the timeline cannot be displayed.",
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   chipDisconnected: 'Disconnected',
   chipMsgs: ' msgs',
   chipCache: 'cache ',
@@ -215,7 +215,7 @@ export const en: typeof zh = {
   mainLabel: "Main session",
   forkViewing: '◉ Viewing background session ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} msgs · ~${tok} tok · ` + (ended ? 'ended (frozen)' : `not ended (refreshes every ${sec} s)`),
+    `, ${count} msgs, ~${tok} tok, ` + (ended ? 'ended (frozen)' : `not ended (refreshes every ${sec} s)`),
   forkReadOnly: 'This view is read-only; the input box still sends to the main session.',
   forkBack: '⏎ Back to main session',
   forkEmpty: '(This session has no messages yet)',
@@ -223,7 +223,7 @@ export const en: typeof zh = {
 
   // sessions.ts
   sessionBandTitle: "Session usage for this run",
-  sessionStats: (pct: string, tokens: string) => `cache ${pct} · total ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `cache ${pct}, total ${tokens}`,
   sessionTotalInputTitle: (label: string) => `Input tokens of all ${label} calls in this run`,
   sessionCacheTitle: (label: string) => `Cache hit rate over all ${label} calls in this run`,
   sessionCardTitle: (
@@ -248,13 +248,13 @@ export const en: typeof zh = {
   visibleReasoning: (n: number) => `Visible reasoning ${n} chars`,
   encryptedReasoning: (n: number) => `Encrypted reasoning ${n} chars`,
   summary: 'Summary',
-  monologTitle: (phase: string) => `assistant text${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant text${phase ? `: ${phase}` : ''}`,
   refusal: 'Refusal',
   synthetic: 'synthetic',
   encryptedPayload: (n: number) => `Encrypted payload ${n} chars`,
   rawItems: 'Raw items',
-  headStart: 'Session head · not persisted',
-  headEnd: 'Session head · end',
+  headStart: 'Session head (not persisted)',
+  headEnd: 'Session head (end)',
   sessionEmpty: 'session is empty',
 
   // context.ts
@@ -263,14 +263,14 @@ export const en: typeof zh = {
   groupDialogue: 'Conversation',
   catOrient: 'ORIENTATION',
   catConstitution: 'CONSTITUTION',
-  catEnv: 'Environment · World',
+  catEnv: 'Environment (World)',
   catToolsUsage: 'Tool usage notes',
   catMemory: 'MEMORY',
   catPrefixMisc: 'Preamble / separators / structure',
   catToolsSchema: 'Tool schemas',
   catHead: 'Session head (synthetic)',
   catReasoning: 'Reasoning',
-  catDialogue: 'Dialogue · events',
+  catDialogue: 'Dialogue (events)',
   catToolIO: 'Tool calls and results',
   ctxNone: "No context data yet.",
   ctxUsage: 'Estimated context breakdown',

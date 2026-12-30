@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   notInstalled: '無法使用',
   notActivated: '未啟用',
   hidden: '已隱藏',
-  reloadPrefix: '前綴待重新載入 · 點擊重新載入',
+  reloadPrefix: '前綴待重新載入，點擊重新載入',
   undeclaredTools: (names: string) => `未在 describe 中宣告的工具：${names}`,
   undeclaredEvents: (names: string) => `未在 describe 中宣告的事件：${names}`,
   open: '開啟',

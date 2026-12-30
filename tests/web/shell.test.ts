@@ -417,7 +417,7 @@ describe('provider 那一段', () => {
     expect(module.textContent).toBe('样例 World');
     const dots = module.findAll('navdot');
     expect(dots.map((d) => d.className)).toEqual(['navdot on', 'navdot']);
-    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 正常 · 在线 3 人');
+    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 正常：在线 3 人');
     expect(dots[1].getAttribute('aria-label')).toBe('乙链路 未启用');
   });
 
@@ -444,7 +444,7 @@ describe('provider 那一段', () => {
     const dots = before[1].findAll('navdot');
     expect(dots).toEqual(dotsBefore); // 数目没变，连点本身都是原来那几个
     expect(dots.map((d) => d.className)).toEqual(['navdot bad', 'navdot on']);
-    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 故障 · 连不上');
+    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 故障：连不上');
   });
 
   it('灯的条数变了就重排那一排（World 多接了一条链路）', async () => {
@@ -633,8 +633,8 @@ describe('底部运行控制', () => {
 
     expect(seen.find((c) => c.url === '/api/run/shutdown')?.method).toBe('POST');
     const body = doc.body.textContent;
-    expect(body).toContain('World 收尾(托管的外部进程与存档都在这一步) · 4.2s');
-    expect(body).toContain('✗ 托管 LLM server 停机 · 3.0s');
+    expect(body).toContain('World 收尾(托管的外部进程与存档都在这一步)（4.2s）');
+    expect(body).toContain('✗ 托管 LLM server 停机（3.0s）');
     expect(body).toContain('超时(3秒)');
   });
 
@@ -748,7 +748,7 @@ describe('bot 实例名', () => {
     expect(el.find('rail-name')!.textContent).toBe('示例');
     // 悬停说的是这一下能做什么;全名在改名框里。
     expect(el.find('rail-name')!.title).toBe('点击改名');
-    expect(doc.title).toBe('WebUI · 示例');
+    expect(doc.title).toBe('WebUI：示例');
   });
 
   it('左上角是框架字标,不随 bot 改', async () => {
@@ -911,7 +911,7 @@ describe('就地改名', () => {
 
     expect(el.find('rail-rename')).toBe(null);
     expect(el.find('rail-name')!.textContent).toBe('新名字');
-    expect(doc.title).toBe('WebUI · 新名字');
+    expect(doc.title).toBe('WebUI：新名字');
     expect(posts.at(-1)).toMatchObject({
       url: '/api/config',
       body: { group: 'core', values: { displayName: '新名字' } },

@@ -2,6 +2,7 @@
  * WebUI Page Host 根据 manifest 渲染导航与面板，并管理挂载和卸载；不依赖具体页的名称。扩展加载、mount 或面板解析失败仅将对应面板替换为错误卡，不影响其他页与框架。
  */
 
+import { joined } from '../core/punctuation.ts';
 import { WEBUI_PROTOCOL_VERSION } from '../../shared/webui-protocol.ts';
 import type { WebUiManifest, WebUiPageManifest, WebUiStorageRef, WebUiPanelManifest } from '../../shared/webui-protocol.ts';
 import type { WebUiMemo, WebUiPanelContext, Disposable } from '../../shared/client-panel.ts';
@@ -717,7 +718,7 @@ export class WebUiPageHost {
       page.undeclared?.tools.length ? S.undeclaredTools(page.undeclared.tools.join(', ')) : '',
       page.undeclared?.events.length ? S.undeclaredEvents(page.undeclared.events.join(', ')) : '',
     ].filter(Boolean);
-    if (undeclared.length) chrome.appendChild(ui.msgline(undeclared.join(' · ')));
+    if (undeclared.length) chrome.appendChild(ui.msgline(joined(...undeclared)));
   }
 
   /** 标题行里的扩展区域，第一次画页头时挂上声明到 `header` 的面板。 */

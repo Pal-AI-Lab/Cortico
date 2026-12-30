@@ -25,14 +25,14 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Сообщение не отправлено. Отправьте его ещё раз, когда соединение восстановится.',
   emptyConnecting: 'Подключение к отладочному каналу…',
   ctxTitle: (total: string, max: string | null) =>
-    `Контекст ${total}${max !== null ? ` / ${max}` : ''} tok · нажмите для разбивки`,
+    `Контекст ${total}${max !== null ? ` / ${max}` : ''} tok, нажмите для разбивки`,
   ctxWaiting: 'Ожидание данных контекста',
   sessionResetNote: 'SESSION усечена и пересобрана',
   debugUnavailable: 'Отладочный канал недоступен',
   debugNotMounted: 'Отладочный канал недоступен; ленту нельзя показать.',
 
   // status.ts
-  docTitle: (name: string) => `WebUI · ${name}`,
+  docTitle: (name: string) => `WebUI: ${name}`,
   chipDisconnected: 'Отключено',
   chipMsgs: ' сообщ.',
   chipCache: 'кэш ',
@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: 'Основная сессия',
   forkViewing: '◉ Просмотр фоновой сессии ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} сообщ. · ~${tok} tok · ` + (ended ? 'завершена (зафиксирована)' : `не завершена (обновляется каждые ${sec} с)`),
+    `, ${count} сообщ., ~${tok} tok, ` + (ended ? 'завершена (зафиксирована)' : `не завершена (обновляется каждые ${sec} с)`),
   forkReadOnly: 'Это представление только для чтения; поле ввода по-прежнему отправляет в основную сессию.',
   forkBack: '⏎ Вернуться к основной сессии',
   forkEmpty: '(В этой сессии пока нет сообщений)',
@@ -68,7 +68,7 @@ export const S: Partial<typeof en> = {
 
   // sessions.ts
   sessionBandTitle: 'Расход сессий за этот запуск',
-  sessionStats: (pct: string, tokens: string) => `кэш ${pct} · всего ${tokens}`,
+  sessionStats: (pct: string, tokens: string) => `кэш ${pct}, всего ${tokens}`,
   sessionTotalInputTitle: (label: string) => `Входные токены всех вызовов ${label} за этот запуск`,
   sessionCacheTitle: (label: string) => `Доля попаданий в кэш по всем вызовам ${label} за этот запуск`,
   sessionCardTitle: (
@@ -93,13 +93,13 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `Видимое рассуждение: ${n} симв.`,
   encryptedReasoning: (n: number) => `Зашифрованное рассуждение: ${n} симв.`,
   summary: 'Сводка',
-  monologTitle: (phase: string) => `текст ассистента${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `текст ассистента${phase ? `: ${phase}` : ''}`,
   refusal: 'Отказ',
   synthetic: 'синтетический',
   encryptedPayload: (n: number) => `Зашифрованные данные: ${n} симв.`,
   rawItems: 'Исходные элементы',
-  headStart: 'Начало сессии · не сохраняется',
-  headEnd: 'Начало сессии · конец',
+  headStart: 'Начало сессии (не сохраняется)',
+  headEnd: 'Начало сессии (конец)',
   sessionEmpty: 'сессия пуста',
 
   // context.ts
@@ -108,14 +108,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Разговор',
   catOrient: 'ORIENTATION',
   catConstitution: 'Конституция (CONSTITUTION)',
-  catEnv: 'Окружение · World',
+  catEnv: 'Окружение (World)',
   catToolsUsage: 'Пояснения к инструментам',
   catMemory: 'Память (MEMORY)',
   catPrefixMisc: 'Преамбула / разделители / структура',
   catToolsSchema: 'Схемы инструментов',
   catHead: 'Начало сессии (синтетическое)',
   catReasoning: 'Рассуждение',
-  catDialogue: 'Диалог · события',
+  catDialogue: 'Диалог (события)',
   catToolIO: 'Вызовы инструментов и результаты',
   ctxNone: 'Данных о контексте пока нет.',
   ctxUsage: 'Оценочная структура контекста',

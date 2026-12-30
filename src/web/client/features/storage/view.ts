@@ -104,7 +104,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
 
   async function nuke(): Promise<void> {
     if (!nukeBtn) return;
-    const list = everything.map((p) => `· ${p.label} (${p.owner})`).join('\n');
+    const list = everything.map((p) => `- ${p.label} (${p.owner})`).join('\n');
     const ok = await ui.confirm({ title: S.nukeTitle, body: `${S.nukeBody}\n\n${list}`, danger: true });
     if (!ok || signal.aborted) return;
     const lock = ui.disable(nukeBtn);

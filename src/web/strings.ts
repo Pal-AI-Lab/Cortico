@@ -34,7 +34,7 @@ const zh = {
   loginRequired: '需要登录',
   linkUnavailable: '这个 Cortico 没有接上 Cortico Link',
   linkBadRequest: '请求不完整',
-  linkClosed: '先打开「允许其他设备连接」',
+  linkClosed: '先打开“允许其他设备连接”',
   avatarUnavailable: '头像存储不可用',
   avatarNotPng: '头像必须是有效的 PNG 图片',
   themeUnavailable: '主题记录不可用',

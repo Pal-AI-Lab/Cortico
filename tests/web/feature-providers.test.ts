@@ -321,7 +321,7 @@ it('a new connection uses the declared initial section states and marks required
 
 it('marks a card with one sign: a problem with its reason, another running bot among them; a stopped bot is not judged', async () => {
   const unavailable = await fixture(['Alpha'], '', { readiness: { state: 'needs-setup', reason: '缺少 API Key。' } });
-  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置 · 缺少 API Key。' });
+  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置，缺少 API Key。' });
   // the editor states it too
   expect(unavailable.root.querySelector('.connection-actions')!.textContent).toContain('缺少 API Key。');
   unavailable.ctx.lifecycle.dispose(); unavailable.root.remove();

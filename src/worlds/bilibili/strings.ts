@@ -3,7 +3,7 @@ import { pick, type Language } from '../../core/language.ts';
 /** 给操作员看的文案。 */
 const zh = {
   // ── 配置组 ─────────────────────────────────────────────────────────
-  configTitle: 'B 站直播间 · 接入',
+  configTitle: 'B 站直播间：接入',
   configDescription: '只读接入:弹幕、礼物、醒目留言、上舰、进场与人流读数。',
   roomIdTitle: '直播间号',
   roomIdDescription: '短号或真实房间号皆可。改动需重启后生效。',
@@ -60,8 +60,8 @@ const zh = {
   feedOutage: (sec: number, err: string | null) =>
     `弹幕接入中断 ${sec} 秒,重连中` + (err ? `:${err}` : ''),
   room: '直播间',
-  roomLive: (id: number) => `${id} · 直播中`,
-  roomOffline: (id: number) => `${id} · 未开播`,
+  roomLive: (id: number) => `${id}，直播中`,
+  roomOffline: (id: number) => `${id}，未开播`,
   unknown: '未知',
   identity: '身份',
   anonymous: '匿名(认不出人)',
@@ -75,7 +75,7 @@ const zh = {
   unknownMethod: (method: string) => `未知方法: ${method}`,
   linkEditor: '打开 Overlay 编辑器',
   linkObs: '打开 OBS Overlay',
-  promptDocTitle: 'B 站直播间 · 环境提示词',
+  promptDocTitle: 'B 站直播间：环境提示词',
   promptDocDescription: '直播间这个场所的常驻事实。',
   announcementVarDescription: 'Agent 公告栏当前保存的纯文本。',
   announcementLimitVarDescription: 'Agent 公告工具当前允许的最大字数。',
@@ -101,7 +101,7 @@ const zh = {
 };
 
 export const en: typeof zh = {
-  configTitle: 'Bilibili live room · Connection',
+  configTitle: 'Bilibili live room: Connection',
   configDescription: 'Read-only connection: danmaku, gifts, Super Chats, guard purchases, room entries and audience counts.',
   roomIdTitle: 'Room ID',
   roomIdDescription: 'Short or real room ID. Takes effect after a restart.',
@@ -162,8 +162,8 @@ export const en: typeof zh = {
   phaseRetrying: 'Reconnecting',
   feedOutage: (sec, err) => `Danmaku feed down for ${sec} s, reconnecting` + (err ? `: ${err}` : ''),
   room: 'Room',
-  roomLive: (id) => `${id} · live`,
-  roomOffline: (id) => `${id} · offline`,
+  roomLive: (id) => `${id}, live`,
+  roomOffline: (id) => `${id}, offline`,
   unknown: 'Unknown',
   identity: 'Identity',
   anonymous: 'Anonymous (viewers not identifiable)',
@@ -177,7 +177,7 @@ export const en: typeof zh = {
   unknownMethod: (method) => `Unknown method: ${method}`,
   linkEditor: 'Open Overlay editor',
   linkObs: 'Open OBS Overlay',
-  promptDocTitle: 'Bilibili live room · Environment prompt',
+  promptDocTitle: 'Bilibili live room: Environment prompt',
   promptDocDescription: 'Standing facts about the live room.',
   announcementVarDescription: 'Plain text currently saved on the Agent announcement board.',
   announcementLimitVarDescription: 'Character limit the Agent announcement tool currently allows.',

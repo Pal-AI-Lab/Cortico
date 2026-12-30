@@ -90,11 +90,11 @@ export const S: Partial<typeof en> = {
   totalPrefix: 'Итого ',
   callsUnit: ' выз.',
   weekShort: (s: string) => s + ' нед.',
-  weekFull: (bucket: string) => bucket + ' · неделя',
-  monthFull: (bucket: string) => bucket + ' · месяц',
+  weekFull: (bucket: string) => bucket + ' (неделя)',
+  monthFull: (bucket: string) => bucket + ' (месяц)',
   restOmitted: '… остальное опущено',
   tipFoot: (calls: number, hitRate: string, reasoning: string) =>
-    `вызовы ${calls} · попадания ${hitRate} · рассуждение ${reasoning}`,
+    `вызовы ${calls}, попадания ${hitRate}, рассуждение ${reasoning}`,
   tipUnpriced: (n: number) => `Вызовов без полной цены: ${n}; столбец стоимости включает только известную часть`,
   noCalls: 'В этом диапазоне нет вызовов',
 
