@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   updatePendingRestart: (from: string, to: string) => `プロセス再起動後に有効 ${from} → ${to}`,
   hideFromSidebar: "サイドバーに表示しない",
   showInSidebar: "サイドバーに表示",
-  builtinAlwaysOn: "内蔵の World は常にオンです。",
   modeOff: "停止中",
   modeRunning: "実行のみ",
   modeAttached: "接続中",

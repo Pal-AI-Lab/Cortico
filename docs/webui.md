@@ -67,6 +67,10 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 `mem:` 回应 `no-store`,认不出或已不在回 404。回应带 `X-Content-Type-Options: nosniff` 与
 `Content-Security-Policy: sandbox`。
 
+「我的 World」里，内置 World 和扩展提供的 World 都可以对 agent 隐藏或停用。
+隐藏后 World 继续运行，事件只归档，重载前缀后当前对话不再带上它的工具和环境提示词。
+停用会停止运行并保存到部署配置。内置 World 不能单独删除。
+
 「我的 World」的分组、顺序与折叠状态属于部署，存在 `<部署>/world-layout.json`,尚未记录的 World 排在前面;
 在这一页卸载的扩展从记录里删掉，再装上时和新装的一样排在前面;记录里没装上的扩展(比如从另一份部署导入的)保留，
 装上后回到记录里的位置。「新建分组」旁的 ⋯ 菜单把记录导出成 `world-layout.json`,或在确认后导入一份、

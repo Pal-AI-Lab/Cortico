@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   updatePendingRestart: (from: string, to: string) => `Se aplica al reiniciar el proceso ${from} → ${to}`,
   hideFromSidebar: "Ocultar de la barra lateral",
   showInSidebar: "Mostrar en la barra lateral",
-  builtinAlwaysOn: "Los World integrados siempre están activos.",
   modeOff: "Detenido",
   modeRunning: "Solo ejecución",
   modeAttached: "Conectado",

@@ -86,7 +86,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
   const remoteOf = (item: WorldLibraryItem) => item.extension || !item.world ? undefined : remote.get(item.world.id);
   const library = () => worldLibrary(worlds, extensions, recent);
-  /** The extension list arrived, so a World without a package is built in. */
+  /** The extension list arrived; until then an export would leave packages out. */
   let extensionsListed = false;
   /** Installed packages with an update, by name, as the market last reported them. */
   let updatable: ReadonlyMap<string, { installedVersion: string; latestVersion: string }> = new Map();
@@ -764,15 +764,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     const configure = (id: string) => { markReturn(win, worldPageId(id)); router.navigate([PROVIDER_ROUTE, worldPageId(id)]); };
     if (m && !pending && !failed) {
       const runtime: HTMLButtonElement[] = [];
-      // Built-in Worlds stay on and visible; their off switches are greyed with the reason.
-      const builtin = pack ? !!pack.builtin : extensionsListed && !elsewhere;
-      const locked = (button: HTMLButtonElement) => { button.setAttribute('aria-disabled', 'true'); button.title = S.builtinAlwaysOn; button.setAttribute('aria-label', `${button.getAttribute('aria-label')}: ${S.builtinAlwaysOn}`); return button; };
-      if (m.status === 'active' && builtin) {
-        if (canToggleVisibility) runtime.push(m.visible === false
-          ? slot('visibility', iconButton('eye-off', S.showToAgent, '', () => void changeWorld(m, 'visibility', true)))
-          : slot('visibility', locked(iconButton('eye', S.hideFromAgent, 'iobtn-visible', () => {}))));
-        if (canActivate) runtime.push(slot('power', locked(iconButton('power', S.deactivateWorld, 'iobtn-power is-on', () => {}))));
-      } else if (m.status === 'active') {
+      if (m.status === 'active') {
         if (canToggleVisibility) runtime.push(slot('visibility', iconButton(m.visible === false ? 'eye-off' : 'eye', m.visible === false ? S.showToAgent : S.hideFromAgent, m.visible === false ? '' : 'iobtn-visible', () => void changeWorld(m, 'visibility', m.visible === false))));
         if (canActivate) runtime.push(slot('power', iconButton('power', S.deactivateWorld, 'iobtn-power is-on', () => void changeWorld(m, 'activation', false))));
       } else if (canActivate) runtime.push(slot('power', iconButton('power', S.activateWorld, 'iobtn-power', () => void changeWorld(m, 'activation', true))));
