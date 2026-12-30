@@ -2320,7 +2320,9 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-catalog-installation{display:flex;width:100%;margin:0 0 16px}
 .world-catalog-installation>*{flex:1 1 0;min-width:0;padding-inline:4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 类别条：搜索栏上方横着一排，放不下时左右翻(翻页竖条和两头渐隐见 .extension-strip) */
-.world-catalog-chipbar{isolation:isolate;min-width:0;margin:0 0 12px}
+.world-catalog-chipbar{isolation:isolate;min-width:0;margin:0 var(--world-inset) 12px 0}
+/* The margins beside the row count as the row, so its paging bars there stay up on the way to them. */
+.world-catalog-chipbar::before{content:'';position:absolute;z-index:-1;inset:0 calc(var(--bar-room) - var(--world-inset)) 0 calc(-1 * var(--world-inset))}
 .world-catalog-categories{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-6px -4px -10px;padding:6px 4px 10px}
 .world-catalog-categories .btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--sheet);box-shadow:none;color:var(--ink);font:600 13px/1 var(--sans);white-space:nowrap;transition:background-color var(--motion-fast),border-color var(--motion-fast)}
 .world-catalog-categories .btn:hover{background:var(--hover)}
