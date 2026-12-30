@@ -90,6 +90,8 @@
     --content-width: 1120px;
     /* 20px up to an 880px window, growing evenly from there */
     --page-gutter: clamp(20px, 20px + (100vw - 880px) * .054, 44px);
+    /* What a scrollbar takes from its area's width: nothing on a touch screen, which draws it over the content. */
+    --bar-room: 0px;
     --section-gap: 28px;
     --text-detail: 13px;
   }
@@ -108,6 +110,7 @@
   /* One scrollbar everywhere: a 4px thumb shown only while the pointer is over its own scrolling area
      (data-scroll-hover, ui/scrollbars.ts), darker while pointed at or dragged. A touch screen keeps the system's. */
   @media (hover: hover) {
+    :root { --bar-room: 10px; }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background-color: transparent; border-radius: var(--radius-sm); border: 3px solid transparent; background-clip: padding-box; }
     [data-scroll-hover]::-webkit-scrollbar-thumb { background-color: var(--line-2); }
@@ -1223,7 +1226,7 @@
   .prompt-input-host textarea:focus-visible { outline: none; }
   .liveview > .prompt-input-host {
     position: absolute; bottom: 0; left: 0; right: 0; z-index: 12;
-    width: auto; margin: 0; padding: 10px calc(var(--page-gutter) + 10px) 16px;
+    width: auto; margin: 0; padding: 10px calc(var(--page-gutter) + var(--bar-room)) 16px;
     background: linear-gradient(to top, var(--paper) 55%, transparent);
     pointer-events: none;
   }
@@ -1390,11 +1393,11 @@
   .ob-btn:disabled { opacity: .55; cursor: not-allowed; }
   .ob-btn.ob-go { background: var(--accent); color: #fff; }
   .ob-btn.ob-go:hover:not(:disabled) { filter: brightness(1.06); }
-.featureslot-providers,.featureslot-bots{overflow:hidden;scrollbar-gutter:auto;padding-inline:calc(var(--page-gutter) + 10px);padding-bottom:0}
-.featureslot-providers > .provider-settings:not([hidden]){--provider-edge:calc(var(--page-gutter) + 10px + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex-direction:column;flex:1;min-height:0}
+.featureslot-providers,.featureslot-bots{overflow:hidden;scrollbar-gutter:auto;padding-inline:calc(var(--page-gutter) + var(--bar-room));padding-bottom:0}
+.featureslot-providers > .provider-settings:not([hidden]){--provider-edge:calc(var(--page-gutter) + var(--bar-room) + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex-direction:column;flex:1;min-height:0}
 .provider-settings > .msgline{flex:none}
 .provider-settings > .list-problem:first-child{margin-top:24px}
-:is(.featureslot-providers > .provider-market,.featureslot-bots > .bot-market):not([hidden]){position:relative;--world-inset:calc(var(--page-gutter) + 10px + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex:1;min-height:0;max-width:none;width:calc(min(100%,var(--content-width)) + var(--world-inset));margin-left:max(0px,(100% - var(--content-width)) / 2);margin-right:calc(-1 * var(--world-inset))}
+:is(.featureslot-providers > .provider-market,.featureslot-bots > .bot-market):not([hidden]){position:relative;--world-inset:calc(var(--page-gutter) + var(--bar-room) + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex:1;min-height:0;max-width:none;width:calc(min(100%,var(--content-width)) + var(--world-inset));margin-left:max(0px,(100% - var(--content-width)) / 2);margin-right:calc(-1 * var(--world-inset))}
 .extension-catalog-restart{flex:none;margin-bottom:12px}
 .extension-catalog-restart:not(:has(.extension-restart:not([hidden]),.msgline:not(:empty))){display:none}
 .connection-hub{display:grid;margin-top:24px;flex:1;min-height:0;grid-template-columns:minmax(210px,280px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px}
@@ -1580,7 +1583,7 @@
 .configrow .configline { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .configrow .configline > .tfield { flex: 1 1 auto; }
 .configrow .configline > .ttag { flex: none; }
-.coreview > .scroll { margin-inline: -10px; scrollbar-gutter: stable both-edges; }
+.coreview > .scroll { margin-inline: calc(-1 * var(--bar-room)); scrollbar-gutter: stable both-edges; }
 /* 页内第一节贴着面板槽的上内边距（与其他页面页头下 24px 一致），节可以包在一两层容器里 */
 .panelslot > .sheet:first-child, .panelslot > :first-child > .sheet:first-child, .panelslot > :first-child > :first-child > .sheet:first-child { padding-top: 0; }
 
@@ -1919,7 +1922,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 /* A page over the page area (ui/page-sheet.ts): its ground fades where it stands, what is on it rises. */
 :root{--page-sheet-fade:var(--motion-base)}
 :root[data-motion="low"]{--page-sheet-fade:0ms}
-.page-sheet{--page-sheet-room:44px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:24px calc(var(--world-inset) - 10px) 48px var(--world-inset);background:var(--paper);container-type:inline-size}
+.page-sheet{--page-sheet-room:44px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:24px calc(var(--world-inset) - var(--bar-room)) 48px var(--world-inset);background:var(--paper);container-type:inline-size}
 /* 盖严以后，底下被盖住的东西藏起来：Tab、读屏和页内查找不再进到它后面。退场一开始就露回来，淡出时看得见。 */
 .page-sheet-host:has(>.page-sheet:not([hidden],.is-leaving))>:not(.page-sheet){visibility:hidden;transition:visibility 0s var(--page-sheet-fade)}
 .page-sheet-column{max-width:min(880px,calc(100% - 2 * var(--page-sheet-room)));margin:0 auto}
@@ -2108,7 +2111,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .providerintro.is-world .pagetitle-row { flex-wrap: nowrap; }
 .providerintro.is-world .pagetitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .featureintro .page-badge-row { margin-top: 10px; }
-.page-badge-row { display: flex; align-items: center; gap: 6px; height: 22px; min-width: 0; overflow: hidden; }
+.page-badge-row { display: flex; align-items: center; gap: 6px; height: 24px; min-width: 0; overflow: hidden; }
 .page-badge-row > .pill { flex: none; white-space: nowrap; }
 .page-badge-row > .pill, .page-badge-pop > .pill { line-height: 14px; }
 .page-badge-more { cursor: pointer; }
@@ -2141,7 +2144,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 /* Shared library entries retain their geometry beneath the catalog overlay. */
 .featureslot-world{overflow:hidden;scrollbar-gutter:auto;padding:0}
 /* What scrolls under the tab bar's line starts at the line; the 24px to the first item is inside it, so it scrolls away. */
-.featureslot-world>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:0}
+.featureslot-world>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + var(--bar-room)));margin-bottom:0}
 :is(.featureslot-providers,.featureslot-bots)>.featureintro{margin-bottom:0}
 .world-intro{padding-bottom:0}
 .world-intro>.pagetabs{margin-top:16px;border-bottom:0}
@@ -2155,10 +2158,10 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 /* The rail keeps one avatar node per World.
    --world-inset is the distance from the slot edge to the page content box, resolved once on the workspace. */
 @property --world-inset{syntax:'<length>';inherits:true;initial-value:0px}
-.featureslot-world>.world-workspace{--world-rail-width:72px;--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));--world-entry-width:100cqw;interpolate-size:allow-keywords;position:relative;container:webui-content/inline-size;display:block;flex:1;min-height:0;max-width:none;padding:0 var(--world-inset)}
+.featureslot-world>.world-workspace{--world-rail-width:72px;--world-inset:max(calc(var(--page-gutter) + var(--bar-room)),calc((100cqw - var(--content-width)) / 2));--world-entry-width:100cqw;interpolate-size:allow-keywords;position:relative;container:webui-content/inline-size;display:block;flex:1;min-height:0;max-width:none;padding:0 var(--world-inset)}
 .world-library{display:flex;flex-direction:column;min-height:0;height:100%;width:100%}
 /* 4px of room on the left (given back by the margin) so a focused field there shows its whole ring. */
-.world-library-list{overflow-anchor:none;flex:1;min-height:0;width:calc(100% + var(--world-inset) + 4px);margin-left:-4px;padding-left:4px;margin-right:calc(-1 * var(--world-inset));padding-right:calc(var(--world-inset) - 10px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-top:24px;padding-bottom:24px}
+.world-library-list{overflow-anchor:none;flex:1;min-height:0;width:calc(100% + var(--world-inset) + 4px);margin-left:-4px;padding-left:4px;margin-right:calc(-1 * var(--world-inset));padding-right:calc(var(--world-inset) - var(--bar-room));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-top:24px;padding-bottom:24px}
 .world-library-heading{margin:0 0 12px;font:600 16px/1.5 var(--sans);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .world-pending-list,.world-ready-list{display:flow-root}
 .world-pending-group{width:var(--world-entry-width);padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--line)}
@@ -2215,7 +2218,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-restart-footer .extension-restart{width:100%;min-height:28px;padding:4px 10px;border-radius:var(--radius-md);border-color:transparent;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent);font-size:12px;font-weight:600;white-space:nowrap;justify-content:center}
 .world-restart-footer .extension-restart:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .world-restart-footer .extension-restart[hidden]{display:none}
-.world-feedback{flex:none;padding:0;width:calc(100% - 2 * (var(--page-gutter) + 10px));max-width:var(--content-width);margin-inline:auto}
+.world-feedback{flex:none;padding:0;width:calc(100% - 2 * (var(--page-gutter) + var(--bar-room)));max-width:var(--content-width);margin-inline:auto}
 .world-feedback:has(>.msgline:empty):not(:has(.list-problem)){display:none}
 .world-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 .world-pane[hidden]{display:none}
@@ -2390,9 +2393,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .extension-active-item.is-excluded.is-warning{color:var(--extension-alert)}
 .extension-active-item.is-excluded.is-notice{color:var(--extension-caution)}
 .extension-active-note{font-size:12px;line-height:1.5;color:var(--ink-dim)}
-.world-catalog-scroll{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - 10px) 24px 10px}
-/* A finger's scrollbar takes no room, so none is given back for it. */
-@media (pointer:coarse){.world-catalog-scroll,.page-sheet{padding-right:var(--world-inset)}}
+.world-catalog-scroll{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - var(--bar-room)) 24px 10px}
 .world-catalog .extension-card-heading .extension-avatar{position:absolute;left:16px;top:16px;width:44px;height:44px}
 .world-catalog .extension-card-title{font-size:14px;overflow-wrap:anywhere}
 .world-catalog .extension-card-titleline{flex-wrap:wrap;gap:6px 12px}
