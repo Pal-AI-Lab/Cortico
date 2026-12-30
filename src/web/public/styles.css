@@ -23,6 +23,8 @@
   --radius-xs: 3px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 18px; --radius-full: 999px;
   /* elevation: on the page, raised, floating */
   --shadow-1: 0 1px 2px var(--shadow-soft); --shadow-2: 0 8px 20px -14px var(--shadow-strong); --shadow-3: 0 14px 34px -14px var(--shadow-strong);
+  /* a hairline around what floats without a border */
+  --ring-hair: 0 0 0 .5px var(--line-2);
   /* stacking of what leaves the page's own order */
   --z-sticky: 20; --z-drag: 40; --z-nav: 100; --z-dialog: 120; --z-popover: 130; --z-tip: 140;
   /* durations: colours and hovers, things appearing, larger moves, a spring, a whole scene changing */
