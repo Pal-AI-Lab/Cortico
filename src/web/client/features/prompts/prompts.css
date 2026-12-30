@@ -8,8 +8,8 @@
 .prompt-tool .icon { width:16px; height:16px; }
 .prompt-actions > :not(.prompt-tool) { margin-inline-start:4px; }
 .prompt-tool + :not(.prompt-tool) { margin-inline-start:12px; }
-.prompt-toolbar .btn.danger { background:var(--danger); color:#fff; }
-.prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 88%,#000); }
+.prompt-toolbar .btn.danger { background:var(--danger); color:light-dark(#fff,var(--sheet)); }
+.prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 80%,var(--ink)); }
 .prompt-help { color:var(--ink-dim); font-size:11px; line-height:1.65; }
   .prefix-stage { position: relative; display: flex; align-items: flex-start; gap: 0; margin-top: 24px; }
   .prefix-host { flex: 1; min-width: 0; }
@@ -113,7 +113,7 @@
   .varchip[data-size=lines] .varchip-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; }
   .prefix-vars .prompt-variable-list .varchip:hover { background:color-mix(in srgb,var(--section-color) 14%,var(--sheet)); }
   .varchip-unused { opacity: .45; }
-  .prefix-vars .varchip[aria-expanded=true] { outline:none; box-shadow:inset 0 0 0 1px var(--section-color); opacity:1; }
+  .prefix-vars .varchip[aria-expanded=true] { outline:none; box-shadow:var(--ring-on); opacity:1; }
 
 .prefix-full { overflow-wrap:anywhere; }
 details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
@@ -236,7 +236,7 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
 .prompt-find-input > .prompt-find-toggle:nth-child(4) { grid-column:4; }
 .prompt-find-input > .prompt-find-toggle:last-child { margin-right:2px; }
 .prompt-find-button.prompt-find-toggle { width:22px; height:22px; }
-.prompt-find-toggle[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.prompt-find-toggle[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); box-shadow:var(--ring-on); }
 .prompt-find-toggle[aria-pressed="true"]:hover { background:color-mix(in srgb, var(--accent) 28%, transparent); color:var(--accent); }
 .prompt-find-count { box-sizing:border-box; width:64px; padding:0 4px; color:var(--ink-dim); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
 .prompt-find-count.is-none { color:var(--danger); }

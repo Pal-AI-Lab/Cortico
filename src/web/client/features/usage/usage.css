@@ -33,10 +33,10 @@
 .unotice { margin: 0 0 12px; }
 
 /* 总览 */
-.ukpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 16px; }
+.ukpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
 /* A divider stands before every number but the first of its row. */
 .ukpis > .stat { padding-right: 12px; }
-.ukpis > .stat:not(:first-child) { padding-left: 12px; border-left: 1px solid var(--line); }
+.ukpis > .stat:not(:nth-child(3n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
 .ukpis .stat .k { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ukpis .stat .v { font-size: 22px; white-space: nowrap; }
 /* the amount stays whole; 「+未计价」 gives way, and the tile's title has all of it */
@@ -89,7 +89,7 @@
 
 /* 本页的单选切换：滑块用主题色，选中字白色；拆分是多选，选中项用浅底 */
 .uswitch { --seg-thumb: var(--accent); }
-.uswitch .seg.active { color: #fff; font-weight: 600; }
+.uswitch .seg.active { color: var(--on-fill); font-weight: 600; }
 .umulti .seg.active { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--accent); font-weight: 600; }
 .uctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--section-gap); }
 .ugroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
@@ -118,8 +118,6 @@
 .uchart .glabel, .uchart .vlabel { fill: var(--ink-soft); font: var(--text-detail) var(--mono); }
 
 @container webui-content (max-width: 720px) {
-  .ukpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ukpis > .stat:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
   .ucomp .compleg { column-gap: 6px; }
   .uresults table.data .data-extra { display: none; }
 }
