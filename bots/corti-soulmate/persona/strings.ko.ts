@@ -88,7 +88,7 @@ export const ko: Partial<typeof en> = {
   rolledBack: (name) => `작업 공간을 체크포인트 “${name}”(으)로 롤백했습니다`,
   rollbackFailed: (err) => `작업 공간을 롤백하지 못했고 데이터는 지우지 않았습니다: ${err}`,
   dreamBusy: '꿈이나 인계가 이미 진행 중이라 시작하지 않았습니다',
-  dreamStarted: '인계를 시작했습니다. 그 뒤 꿈이 백그라운드에서 작업 공간을 정리합니다',
+  dreamStarted: '인계를 시작했습니다. 그 뒤 꿈이 백그라운드에서 작업 공간을 정리합니다.',
   dreaming: '꿈꾸는 중',
   dreamSession: '꿈(인계 후 정리)',
   deployment: (name) => `${name}(배포)`,

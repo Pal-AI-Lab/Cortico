@@ -352,15 +352,15 @@ function ownedByDeployment(loaded: LoadedConfig<CoreConfig>): (path: string) => 
   return (path) => under(loaded.memoryDir, path) || (under(loaded.rootDir, path) && !under(packageDir, path));
 }
 
+/** `WebUiContribution.promptDocs` 在一种语言里的那份。 */
+const docsIn = (docs: WebUiContribution['promptDocs'], language: Language): PromptDocDecl[] =>
+  (typeof docs === 'function' ? docs(language) : docs ?? []);
+
 /**
  * 环境提示词按 World、bot 包、部署的顺序覆盖，WebUI 只写部署覆盖文件。
  * Persona 声明 deploymentPath 时写该路径，否则读写 path。给了 `writable`(扩展包来源的 bot)时，Persona 的模板
  * 只有它放行的路径能写:包里的与框架里的都只读，避免修改 pnpm store 的硬链接。
  */
-/** `WebUiContribution.promptDocs` 在一种语言里的那份。 */
-const docsIn = (docs: WebUiContribution['promptDocs'], language: Language): PromptDocDecl[] =>
-  (typeof docs === 'function' ? docs(language) : docs ?? []);
-
 function derivePrompts<C extends CoreConfig>(
   parts: BotParts<C>,
   assembly: WorldAssembly,

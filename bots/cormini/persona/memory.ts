@@ -51,10 +51,17 @@ const hiddenPathReason = (p: string, real?: string): string =>
  * 真实路径与给定路径必须一致。
  */
 export function writeBlockReason(root: string, relPath: string): string | null {
+  return writeBlock(root, relPath)?.message ?? null;
+}
+
+/** 同 `writeBlockReason`,连同给操作员看的说法。 */
+function writeBlock(root: string, relPath: string): WorkspaceError | null {
   const p = normalizeWorkspacePath(relPath);
   const segments = p.split('/');
-  if (segments.includes('..')) return `路径不能包含"..":${p}`;
-  if (segments.some((segment) => segment.startsWith('.'))) return hiddenPathReason(p);
+  const refused = (message: string): WorkspaceError => new WorkspaceError(message, (t) => t.pathRefused(p));
+  const hidden = (message: string): WorkspaceError => new WorkspaceError(message, (t) => t.pathHidden(p));
+  if (segments.includes('..')) return refused(`路径不能包含"..":${p}`);
+  if (segments.some((segment) => segment.startsWith('.'))) return hidden(hiddenPathReason(p));
   let existing = resolve(root, p);
   const missing: string[] = [];
   for (;;) {
@@ -72,13 +79,13 @@ export function writeBlockReason(root: string, relPath: string): string | null {
   try {
     rel = relative(realpathSync.native(root), realpathSync.native(existing));
   } catch {
-    return `路径无法解析:${p}`;
+    return refused(`路径无法解析:${p}`);
   }
   const real = [...rel.split(sep).filter(Boolean), ...missing];
-  if (isAbsolute(rel) || real.includes('..')) return `路径解析后越出了工作区:${p}`;
-  if (real.some((segment) => segment.startsWith('.'))) return hiddenPathReason(p, real.join('/'));
+  if (isAbsolute(rel) || real.includes('..')) return refused(`路径解析后越出了工作区:${p}`);
+  if (real.some((segment) => segment.startsWith('.'))) return hidden(hiddenPathReason(p, real.join('/')));
   // 盘上真实名字（8.3 短名、链接、大小写、流后缀）与给定路径不一致时拒绝，各层权限判断看到的就是实际改动的文件。
-  if (real.join('/') !== p) return `路径与盘上的真实名字不一致，请改用：${real.join('/')}`;
+  if (real.join('/') !== p) return new WorkspaceError(`路径与盘上的真实名字不一致，请改用：${real.join('/')}`, (t) => t.pathRealName(real.join('/')));
   return null;
 }
 
@@ -214,8 +221,8 @@ export class WorkspaceBlobStore implements BlobStore {
   resolvePath(nameHint: string): string {
     let rel = normalizeWorkspacePath(nameHint);
     if (!rel.includes('/')) rel = `${this.dir}${rel}`;
-    const blocked = writeBlockReason(this.root, rel);
-    if (blocked) throw new WorkspaceError(blocked, (t) => t.pathRefused(rel));
+    const blocked = writeBlock(this.root, rel);
+    if (blocked) throw blocked;
     return rel;
   }
 
@@ -347,8 +354,8 @@ export class GitWorkspaceMemory {
 
   /** 写、追加、移动和删除用的路径：先过 writeBlockReason，再按 resolveSafe 解析。 */
   private resolveWritable(relPath: string): string {
-    const blocked = writeBlockReason(this.memoryDir, relPath);
-    if (blocked) throw new WorkspaceError(blocked, (t) => t.pathRefused(this.normalize(relPath)));
+    const blocked = writeBlock(this.memoryDir, relPath);
+    if (blocked) throw blocked;
     return this.resolveSafe(relPath);
   }
 

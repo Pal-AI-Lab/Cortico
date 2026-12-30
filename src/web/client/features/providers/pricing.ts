@@ -112,7 +112,7 @@ export interface PricingOptions {
   apply(pricing: unknown[]): void;
   /** What each mode held when the editor was last open; `save` keeps it there. */
   draft: { mode?: string; manual?: string; advanced?: string; save(key: 'pricingMode' | 'pricingManual' | 'pricing', value: string): void };
-  /** Shows an error in the settings window's popover beside `anchor`. */
+  /** Shows an error in the console's popover beside `anchor`. */
   problem(anchor: Element, text: string): void;
   /** Shows the sheet: picking a mode opens a folded block. */
   reveal(): void;

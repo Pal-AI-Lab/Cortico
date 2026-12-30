@@ -90,7 +90,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * `x-options` 下拉。页加载先探一次;pointerdown/focus 再探,打开着的列表随选项更新
- * (base/ui/dropdown.ts)。探测失败只留当前值。
+ * (ui/dropdown.ts)。探测失败只留当前值。
  */
 function optionsField(
   ui: WebUi,

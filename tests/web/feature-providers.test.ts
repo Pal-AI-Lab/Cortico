@@ -398,3 +398,22 @@ it('the protocol section edits maxRetryAfterMs in seconds; a blank field leaves 
   save(''); await flush();
   expect(saves().at(-1)).not.toHaveProperty('maxRetryAfterMs');
 });
+
+it('a reading of the list that answers after a newer one is dropped', async () => {
+  const { root } = await fixture();
+  const answer = globalThis.fetch;
+  let release: (() => void) | undefined;
+  // the periodic reading is held back and carries the list as it was; removing a card reads the list again meanwhile
+  vi.stubGlobal('fetch', async (path: string, init: any) => {
+    const response = await answer(path, init);
+    if (path === '/api/providers' && !release) await new Promise<void>((done) => { release = done; });
+    return response;
+  });
+  await vi.waitFor(() => expect(release).toBeDefined(), { timeout: 8000 });
+  const beta = () => root.querySelector('[data-provider="Beta"]');
+  (beta()!.querySelector('.connection-erase') as HTMLButtonElement).click(); await flush();
+  (document.querySelector('.modal .btn.danger, .modal .btn.primary') as HTMLButtonElement).click(); await flush();
+  expect(beta()).toBeNull();
+  release!(); await flush();
+  expect(beta()).toBeNull();
+}, 15000);

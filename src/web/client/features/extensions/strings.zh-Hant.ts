@@ -11,8 +11,6 @@ export const S: Partial<typeof en> = {
   restartProcess: '重新啟動處理程序',
   stateFailed: '載入失敗',
   statePendingRestart: '待生效',
-  disabled: '已安裝，未載入',
-  template: '已安裝，可建立實例',
 
   restartConfirmTitle: '重新啟動處理程序？',
   restartNoLoopTitle: '需要手動啟動',
@@ -218,4 +216,9 @@ export const S: Partial<typeof en> = {
   botNavLabel: 'Bot 範本',
   navGroup: 'Core',
   noHits: '沒有符合的套件',
+  botWorlds: '預設啟用的 World',
+  memory: 'Memory',
+  personaTools: 'Persona 工具',
+  sectionBot: '組成',
+  botPageNote: '包含自訂的 Bot 行為（Persona）和內部狀態管理（Memory）的 Bot 範本',
 };

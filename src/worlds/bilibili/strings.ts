@@ -58,7 +58,7 @@ const zh = {
   phaseConnected: '已接入',
   phaseRetrying: '重连中',
   feedOutage: (sec: number, err: string | null) =>
-    `弹幕接入中断 ${sec} 秒，重连中` + (err ? `:${err}` : ''),
+    `弹幕接入中断 ${sec} 秒，重连中` + (err ? `：${err}` : ''),
   room: '直播间',
   roomLive: (id: number) => `${id}，直播中`,
   roomOffline: (id: number) => `${id}，未开播`,

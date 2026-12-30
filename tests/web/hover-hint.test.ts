@@ -27,3 +27,25 @@ it('shows on keyboard focus and on a tap, and stays away from a tapped button', 
   expect(hints.classList.contains('hidden')).toBe(true);
   life.abort();
 });
+
+it('a title set again under the pointer changes the hint at once and never brings the system tooltip back', async () => {
+  const own = new AbortController();
+  mountHoverHints(document, own.signal);
+  vi.useFakeTimers();
+  document.body.insertAdjacentHTML('beforeend', '<button id="c" title="one">Start</button>');
+  const el = document.getElementById('c')!;
+  el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+  vi.advanceTimersByTime(500);
+  vi.useRealTimers();
+  expect(box().textContent).toBe('one');
+  expect(el.getAttribute('aria-description')).toBe('one');
+  el.title = 'two';
+  await Promise.resolve();
+  expect(el.hasAttribute('title')).toBe(false);
+  expect(box().textContent).toBe('two');
+  expect(el.getAttribute('aria-description')).toBe('two');
+  el.title = '';
+  await Promise.resolve();
+  expect(el.hasAttribute('aria-description')).toBe(false);
+  own.abort();
+});

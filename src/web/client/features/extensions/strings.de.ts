@@ -11,8 +11,6 @@ export const S: Partial<typeof en> = {
   restartProcess: 'Prozess neu starten',
   stateFailed: 'Laden fehlgeschlagen',
   statePendingRestart: 'Wirkt nach Neustart',
-  disabled: 'Installiert, nicht geladen',
-  template: 'Installiert; bereit zum Erstellen von Instanzen',
 
   restartConfirmTitle: 'Prozess neu starten?',
   restartNoLoopTitle: 'Manueller Start erforderlich',
@@ -138,7 +136,7 @@ export const S: Partial<typeof en> = {
   fileCount: (n: number) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,
   recentDownloads: (days: number) => `Downloads (${days} T.)`,
   totalDownloads: (n: string) => `${n} insgesamt`,
-  moreReplies: (count: number) => `${count} weitere Antworten anzeigen`,
+  moreReplies: (count: number) => count === 1 ? '1 weitere Antwort anzeigen' : `${count} weitere Antworten anzeigen`,
   commentExpand: 'Mehr anzeigen',
   commentCollapse: 'Weniger anzeigen',
   githubRetry: 'GitHub-Konto neu laden',
@@ -220,4 +218,9 @@ export const S: Partial<typeof en> = {
   botNavLabel: 'Bot-Vorlagen',
   navGroup: 'Core',
   noHits: 'Keine passenden Pakete',
+  botWorlds: 'Standardmäßig aktivierte Worlds',
+  memory: 'Memory',
+  personaTools: 'Persona-Tools',
+  sectionBot: 'Inhalt',
+  botPageNote: 'Bot-Vorlagen mit eigenem Bot-Verhalten (Persona) und interner Zustandsverwaltung (Memory)',
 };

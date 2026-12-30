@@ -14,6 +14,8 @@ import { functionCall, functionResult, message } from '../src/protocol/open-resp
  *   CORTICO_PORT=9000 npx tsx scripts/dev-webui.ts
  *   CORTICO_DEV_MINIMAL=1 npx tsx scripts/dev-webui.ts   → 只挂框架级那一套(见下方 MINIMAL)
  *   CORTICO_DEV_PASSWORD=xxx npx tsx scripts/dev-webui.ts → 带访问密码起,用来看登录页
+ *   CORTICO_DEV_DREAMING=1 npx tsx scripts/dev-webui.ts → 带「做梦中」状态起
+ *   CORTICO_DEV_ONBOARDING=1 npx tsx scripts/dev-webui.ts → 带开场引导起
  * 设置的「其他设备」里生成的配对码能用:对同一地址 POST /api/link/pair,新设备就进列表。
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

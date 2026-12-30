@@ -110,7 +110,9 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `WebUiPageContribution` 包含:`lamps`(模块报告的状态灯,最多显示 7 个)、
 `badges`、`panels`、`links`、`config`(按 schema 渲染的配置组)、
 `promptDocs`(可编辑的提示词文档,如环境提示词)、`storage`(存储清单)、`invoke`(面板的
-数据接口)、`stream`(面板的推送通道)。World 通过 `World.webUi()` 声明,Persona 通过
+数据接口)、`stream`(面板的推送通道)。bot 的 `webUi.promptDocs` 也可以是按请求语言返回声明的函数,各语言的 key 与路径须相同。
+一份数据要同时给不同语言的浏览器看(状态筹码、session 的显示名)时,在 `labels` 里放各语言的说法,用 `perLanguage()` 生成;
+用量按角色分组的名称取自 session 的 `labels`。World 通过 `World.webUi()` 声明,Persona 通过
 `Persona.webUi()` 声明。面板方法只接受 POST;`getMethods` 点名的方法才接受 GET(轮询读、
 `<audio src>` 这类只能带 URL 的场合)。存储项由装配层按来源盖上归属 `owner`(`core` / `persona` /
 `memory` / `world:<id>`),`/api/storage` 原样回它;不同归属可以有同名 key,manifest 的 `storageParts` 与清除接口都按归属和 key 一起认。

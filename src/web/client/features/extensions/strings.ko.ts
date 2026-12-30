@@ -11,8 +11,6 @@ export const S: Partial<typeof en> = {
   restartProcess: '프로세스 재시작',
   stateFailed: '로드 실패',
   statePendingRestart: '재시작 후 적용',
-  disabled: '설치됨, 로드 안 됨',
-  template: '설치됨, 인스턴스 생성 가능',
 
   restartConfirmTitle: '프로세스를 재시작하시겠습니까?',
   restartNoLoopTitle: '수동 시작 필요',
@@ -147,7 +145,7 @@ export const S: Partial<typeof en> = {
   thisPlatform: 'Cortico를 실행하는 컴퓨터의 플랫폼',
   installWarningLead: (name: string) => `“${name}”에는 다음 위험 태그가 있습니다:`,
   installWarningNote: '공식 안내',
-  installWarningAdvice: (world: boolean) => `${world ? '추가' : '설치'}하면 Coo와 함께 이 컴퓨터에서 실행됩니다. 작성자를 믿을 수 있고 무엇을 하는지 알 때만 ${world ? '추가' : '설치'}하세요.`,
+  installWarningAdvice: (world: boolean) => `${world ? '추가' : '설치'}하면 Cortico와 함께 이 컴퓨터에서 실행됩니다. 작성자를 믿을 수 있고 무엇을 하는지 알 때만 ${world ? '추가' : '설치'}하세요.`,
   installWarningOk: (world: boolean) => world ? '그래도 추가' : '그래도 설치',
   clearFilters: '필터 지우기',
   like: '좋아요',
@@ -218,4 +216,9 @@ export const S: Partial<typeof en> = {
   botNavLabel: '봇 템플릿',
   navGroup: 'Core',
   noHits: '일치하는 패키지가 없습니다',
+  botWorlds: '기본으로 켜지는 World',
+  memory: 'Memory',
+  personaTools: 'Persona 도구',
+  sectionBot: '구성',
+  botPageNote: '맞춤 Bot 동작(Persona)과 내부 상태 관리(Memory)를 담은 Bot 템플릿',
 };

@@ -176,10 +176,10 @@ export const en: typeof zh = {
   cardOutput: 'Output tokens',
   reasoningShare: (pct: string) => `reasoning ${pct}`,
   cardCoverage: 'Price coverage',
-  unpriced: (n: string) => `${n} calls not fully priced under the current cost basis`,
+  unpriced: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'} not fully priced under the current cost basis`,
   cardPeak: 'Peak',
   cardFailed: 'Failed calls',
-  failedCalls: (n: string) => `${n} calls`,
+  failedCalls: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'}`,
   burned: (tok: string) => `used ≈ ${tok} tokens`,
   partCacheHit: 'Cached input',
   partCacheMiss: 'Uncached input',
@@ -194,7 +194,7 @@ export const en: typeof zh = {
   stale: (err: string, at: string) => `Refresh failed: ${err}. Results below were fetched at ${at}.`,
   billingHint: 'Computed from the price snapshot at request time. ' +
     'Totals include failed, preempted and diagnostic requests. Currencies and cost bases are summed separately.',
-  unknownUsage: (n: string) => ` ${n} requests have an incomplete usage or cache breakdown.`,
+  unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'request has' : 'requests have'} an incomplete usage or cache breakdown.`,
   ledgerError: (pending: number, error: string) => ` Ledger storage error, ${pending} entries pending: ${error}`,
   loadFailed: (msg: string) => 'Failed to load usage: ' + msg,
   loading: 'Loading…',
@@ -206,7 +206,7 @@ export const en: typeof zh = {
   restOmitted: '… rest omitted',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,
-  tipUnpriced: (n: string) => `${n} calls not fully priced; the cost bar holds the known part only`,
+  tipUnpriced: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'} not fully priced; the cost bar holds the known part only`,
   noCalls: 'No calls recorded in this range',
 
   // labels.ts

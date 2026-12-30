@@ -173,15 +173,16 @@ export function confirm(
     // 默认答案就是 false,所以**任何**关闭路径(取消键 / Esc / 点遮罩 / 面板 abort)
     // 都会 resolve false,不必各自记得去 settle。
     let answer = false;
-    const modal = openModal(env, () => resolve(answer));
+    const giveBack = heldFocus(env.doc);
+    const modal = openModal(env, () => { giveBack(); resolve(answer); });
+    modal.el.setAttribute('aria-label', opts.title);
     const settle = (v: boolean): void => {
       answer = v;
       modal.close();
     };
 
     const doc = env.doc;
-    const card = h(doc, 'div', 'modalcard confirm-card');
-    card.setAttribute('style', 'width:min(460px,92vw)');
+    const card = h(doc, 'div', 'modalcard is-narrow confirm-card');
     const head = h(doc, 'div', 'modalhead');
     if (opts.danger) head.appendChild(icon(doc, 'warning', 'icon modal-warning'));
     head.appendChild(h(doc, 'span', 'modaltitle', opts.title));
@@ -204,6 +205,7 @@ export function confirm(
 
     card.append(head, body);
     modal.el.appendChild(card);
+    keepTab(modal, card);
     ok.focus?.();
   });
 }
@@ -221,9 +223,9 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-busy', 'true');
+  el.setAttribute('aria-label', title);
   const layer = openLayer(env, el);
-  const card = h(doc, 'div', 'modalcard');
-  card.setAttribute('style', 'width:min(460px,92vw)');
+  const card = h(doc, 'div', 'modalcard is-narrow');
   const head = h(doc, 'div', 'modalhead');
   head.appendChild(h(doc, 'span', 'modaltitle', title));
   const body = h(doc, 'div', 'modalbody');
@@ -235,15 +237,38 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
+/** `from` 里 Tab 停得到的元素。 */
+const stops = (from: HTMLElement): HTMLElement[] =>
+  [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
+
+/** Tab 只在 `card` 里转。 */
+function keepTab(modal: Overlay, card: HTMLElement): void {
+  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key !== 'Tab') return;
+    const all = stops(card), active = card.ownerDocument.activeElement;
+    const edge = ev.shiftKey ? all[0] : all.at(-1);
+    if (all.length && active !== edge && active !== card) return;
+    ev.preventDefault();
+    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
+  }, { signal: modal.signal });
+}
+
+/** 记下现在的焦点，返回的函数把它还回去；焦点已经在别处(上面又开了一层)时不抢。 */
+function heldFocus(doc: Document): () => void {
+  const opener = doc.activeElement as HTMLElement | null;
+  return () => {
+    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+  };
+}
+
 /** 居中弹窗，见 `WebUi.dialog`。 */
 export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   if (env.signal.aborted) return { ...noopDisposable, setLocked() {} };
   const doc = env.doc;
-  const opener = doc.activeElement as HTMLElement | null;
+  const giveBack = heldFocus(doc);
   let locked = false;
   const modal = openModal(env, () => {
-    // 焦点已经在别处(上面又开了一层)时不抢回来。
-    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+    giveBack();
     opts.onClose?.();
   }, () => locked);
   modal.el.setAttribute('aria-label', opts.title);
@@ -264,17 +289,8 @@ export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   }
   modal.el.appendChild(card);
 
-  const stops = (from: HTMLElement): HTMLElement[] =>
-    [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
   (stops(body)[0] ?? card).focus({ preventScroll: true });
-  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
-    if (ev.key !== 'Tab') return;
-    const all = stops(card);
-    const edge = ev.shiftKey ? all[0] : all.at(-1);
-    if (all.length && doc.activeElement !== edge && doc.activeElement !== card) return;
-    ev.preventDefault();
-    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
-  }, { signal: modal.signal });
+  keepTab(modal, card);
 
   return {
     dispose: () => modal.close(),
@@ -303,6 +319,7 @@ export function drawer(env: OverlayEnv, title: string, body: string | HTMLElemen
   if (env.signal.aborted) return noopDisposable;
   const doc = env.doc;
   const modal = openModal(env, () => {});
+  modal.el.setAttribute('aria-label', title);
   const card = h(doc, 'div', 'modalcard');
   const head = h(doc, 'div', 'modalhead');
   head.append(

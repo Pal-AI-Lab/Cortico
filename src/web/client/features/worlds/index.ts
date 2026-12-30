@@ -12,6 +12,7 @@ import { brandMark, icon, type WebUiIconName } from '../../ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
 import { fitColumn } from '../../ui/fit-column.ts';
 import { atWidth } from '../../ui/fit-row.ts';
+import { placeBox } from '../../ui/place.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { pageSheet } from '../../ui/page-sheet.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
@@ -155,8 +156,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     // lists, what is installed is unknown.
     exportItem.disabled = savedText === undefined || !worldsReady || (canBrowse && !extensionsListed);
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
-    const at = menuButton.getBoundingClientRect();
-    groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
+    placeBox(groupMenu, menuButton, { align: 'end' });
     groupMenu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }
   function closeGroupMenu(refocus = false) {
@@ -836,7 +836,14 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (readyList.querySelector('.is-dragging')) return;
     const items = library();
     readyList.querySelector('.placeholder')?.remove();
+    // The rows are made anew: focus in one goes to the same control of the new one.
+    const focused = doc.activeElement?.closest<HTMLElement>('.world-blade[data-key]') && doc.activeElement as HTMLElement;
+    const at = focused && { row: focused.closest<HTMLElement>('.world-blade')!.dataset.key!, control: focused.dataset.slot ? `[data-slot="${focused.dataset.slot}"]` : ['world-name', 'world-place', 'world-state'].filter(name => focused.classList.contains(name)).map(name => `.${name}`)[0] };
     lampNodes.clear(); renderRail(items); fitStateColumn();
+    if (at && !focused?.isConnected) {
+      const row = railList.querySelector<HTMLElement>(`.world-blade[data-key="${CSS.escape(at.row)}"]`);
+      ((at.control ? row?.querySelector<HTMLElement>(at.control) : null) ?? row)?.focus({ preventScroll: true });
+    }
     cart?.update(items.filter(item => item.extension && needsRestart(item) && !remoteOf(item) && item.extension.state !== 'removed').map(item => ({
       name: item.extension!.name, label: item.label,
       description: item.extension!.metadata?.description ?? item.extension!.description ?? '',

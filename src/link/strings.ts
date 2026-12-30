@@ -1,10 +1,10 @@
 import { pick, type Language } from '../core/language.ts';
 
 const zh = {
-  /** 工具回执,交给模型。 */
-  notConnected: (label: string) => `“${label}”没有连接，这次调用没有执行。`,
-  lostDuringCall: (label: string) => `调用期间“${label}”的连接断了，这次调用有没有执行不确定。`,
-  notRunning: (label: string) => `“${label}”没有启动，这次调用没有执行。`,
+  /** 工具回执,交给模型:措辞和标点不随界面文字的规则改。 */
+  notConnected: (label: string) => `「${label}」没有连接，这次调用没有执行。`,
+  lostDuringCall: (label: string) => `调用期间「${label}」的连接断了，这次调用有没有执行不确定。`,
+  notRunning: (label: string) => `「${label}」没有启动，这次调用没有执行。`,
   lamp: '连接',
   lampOnline: (place: string) => `在${place}上运行，经 Cortico Link 连接`,
   lampOffline: (place: string) => `${place}没有连接`,
@@ -29,7 +29,7 @@ const zh = {
   notPaired: '还没有配对过 Core',
   missingTarget: '没有写要装哪个包',
   badAddress: (input: string) => `“${input}”不是一个地址，写成 192.168.1.5:17790 或 https://… 这样`,
-  unreachable: (address: string, detail: string) => `连不上 ${address}:${detail}`,
+  unreachable: (address: string, detail: string) => `连不上 ${address}：${detail}`,
   notACore: (address: string) => `${address} 回的不是 Cortico 的配对结果；地址里的端口要用“其他设备”页上写的那个`,
   coreCannotRun: (name: string, platform: string, linked: boolean) => (linked
     ? `${name} 已经装在 Core 那台机器上，新版本不能在那台的系统（${platform}）上运行。先卸载，再装到这台机器上。`

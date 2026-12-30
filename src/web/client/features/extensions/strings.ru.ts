@@ -17,8 +17,6 @@ export const S: Partial<typeof en> = {
   restartProcess: 'Перезапустить процесс',
   stateFailed: 'Ошибка загрузки',
   statePendingRestart: 'После перезапуска',
-  disabled: 'Установлено, не загружено',
-  template: 'Установлено; можно создавать экземпляры',
 
   restartConfirmTitle: 'Перезапустить процесс?',
   restartNoLoopTitle: 'Требуется ручной запуск',
@@ -224,4 +222,9 @@ export const S: Partial<typeof en> = {
   botNavLabel: 'Шаблоны ботов',
   navGroup: 'Core',
   noHits: 'Подходящих пакетов нет',
+  botWorlds: 'Worlds, включённые по умолчанию',
+  memory: 'Memory',
+  personaTools: 'Инструменты Persona',
+  sectionBot: 'Состав',
+  botPageNote: 'Шаблоны ботов со своим поведением (Persona) и управлением внутренним состоянием (Memory)',
 };

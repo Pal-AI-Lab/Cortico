@@ -43,7 +43,6 @@ import type { UsageAggregate } from '../usage/types.ts';
 const DEBUG_WS_PATH = '/ws/debug';
 const SESSIONS_WS_PATH = '/ws/sessions';
 
-/** 测试注入点:不传就是真浏览器那一套。 */
 /** How many sent messages are kept in case one is refused. */
 const SENT_KEPT = 8;
 

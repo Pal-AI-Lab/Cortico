@@ -1,6 +1,6 @@
 import { joined } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
-import { actionProblem, listProblem } from '../../ui/problem.ts';
+import { actionProblem, listProblem, readFeedback } from '../../ui/problem.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { pageSheet } from '../../ui/page-sheet.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
@@ -259,7 +259,13 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     await refresh();
     if (selected === identity) await select(fallback(), true);
   }
-  async function refresh() { state = await get<HubState>('/api/providers', opts); if (ctx.signal.aborted) return; refreshError.replaceChildren(); paint(); }
+  /** Counts the readings of the list: one that answers after a newer one began is dropped. */
+  let reading = 0;
+  async function refresh() {
+    const own = ++reading, read = await get<HubState>('/api/providers', opts);
+    if (ctx.signal.aborted || own !== reading) return;
+    state = read; listFeedback.ok(); paint();
+  }
   async function select(identity: string, force = false): Promise<void> {
     if (!force && identity === selected) return;
     const scrollTop = identity === selected ? detailRoot.scrollTop : 0;
@@ -379,13 +385,11 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   }));
   // Other deployments' selections and liveness change without this page; the detail form is left alone.
   let refreshing = false;
-  const refreshError = ui.h('div', 'read-feedback'); index.insertBefore(refreshError, cards);
+  const listFeedback = readFeedback(doc, { signal: ctx.signal, retry: refresh }); index.insertBefore(listFeedback.el, cards);
   ctx.lifecycle.interval(() => {
     if (refreshing) return;
     refreshing = true;
-    void refresh().catch(error => {
-      if (!ctx.signal.aborted) refreshError.replaceChildren(listProblem(doc, errText(error), refresh));
-    }).finally(() => { refreshing = false; });
+    void refresh().catch(error => { listFeedback.failed(error); }).finally(() => { refreshing = false; });
   }, USAGE_REFRESH_MS);
   paint();
   const wanted = ctx.route.segments[1] ?? [...newDrafts.keys()].at(-1);

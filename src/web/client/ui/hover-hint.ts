@@ -2,13 +2,16 @@
  * Hover hints. A plain `title` would bring up the system's own tooltip; instead the hint moves to
  * `data-tip` the first time the pointer reaches it and shows a moment later in the console's box
  * (`.u-tip`): under the element, or above it when there is no room below. A title set again later
- * replaces the hint the next time. Keyboard focus shows the hint too, and so does a tap on something
+ * replaces the hint at once, also while it shows. Keyboard focus shows the hint too, and so does a tap on something
  * that is not itself a control.
  */
 import { placeNear } from './popover.ts';
 import { hideTip, showTip } from './tip.ts';
 
 const DELAY_MS = 450;
+
+/** What each element was given for a screen reader from its hint, to change with it. */
+const told = new WeakMap<Element, 'aria-label' | 'aria-description'>();
 
 /** Moves the element's title into `data-tip`, keeping what it told a screen reader; returns the hint. */
 function takeTitle(el: HTMLElement): string {
@@ -18,9 +21,15 @@ function takeTitle(el: HTMLElement): string {
     if (title) {
       el.dataset.tip = title;
       // A title named an element with nothing else to name it, and described one that had.
-      if (!el.hasAttribute('aria-label') && !el.textContent?.trim()) el.setAttribute('aria-label', title);
-      else if (!el.hasAttribute('aria-description') && el.getAttribute('aria-label') !== title) el.setAttribute('aria-description', title);
-    } else delete el.dataset.tip;
+      const own = told.get(el);
+      const attribute = own ?? (!el.hasAttribute('aria-label') && !el.textContent?.trim() ? 'aria-label' : 'aria-description');
+      if (attribute === 'aria-description' && el.getAttribute('aria-label') === title) { if (own) el.removeAttribute(attribute); }
+      else if (own || !el.hasAttribute(attribute)) { el.setAttribute(attribute, title); told.set(el, attribute); }
+    } else {
+      delete el.dataset.tip;
+      const own = told.get(el);
+      if (own) { el.removeAttribute(own); told.delete(el); }
+    }
   }
   return el.dataset.tip ?? '';
 }
@@ -33,6 +42,17 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   doc.body.append(box);
   let current: HTMLElement | null = null;
   let timer = 0;
+  // An element whose hint was taken once is watched: its title set again would bring the system's tooltip back.
+  const retold = new win.MutationObserver((changes) => {
+    for (const { target } of changes) {
+      const el = target as HTMLElement;
+      if (el.dataset.tip === undefined || !el.hasAttribute('title')) continue;
+      const text = takeTitle(el);
+      if (el !== current || box.classList.contains('hidden') || text === box.textContent) continue;
+      if (text) show(el, text); else hide();
+    }
+  });
+  retold.observe(doc.documentElement, { attributes: true, attributeFilter: ['title'], subtree: true });
 
   const hide = (now = false): void => { win.clearTimeout(timer); current = null; hideTip(box, now); };
   const hideNow = (): void => hide(true);
@@ -52,7 +72,7 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
     const text = takeTitle(el);
     if (!text) return;
     current = el;
-    timer = win.setTimeout(() => show(el, text), DELAY_MS);
+    timer = win.setTimeout(() => show(el, el.dataset.tip ?? text), DELAY_MS);
   }, { signal });
   doc.addEventListener('pointerout', (event) => {
     if (current && !current.contains(event.relatedTarget as Node | null)) hide();
@@ -76,5 +96,5 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   win.addEventListener('blur', hideNow, { signal });
   // A tapped hint has no pointer to leave it: another page takes it away.
   win.addEventListener('hashchange', hideNow, { signal });
-  signal.addEventListener('abort', () => { win.clearTimeout(timer); box.remove(); }, { once: true });
+  signal.addEventListener('abort', () => { win.clearTimeout(timer); retold.disconnect(); box.remove(); }, { once: true });
 }

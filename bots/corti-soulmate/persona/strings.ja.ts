@@ -88,7 +88,7 @@ export const ja: Partial<typeof en> = {
   rolledBack: (name) => `ワークスペースをチェックポイント「${name}」へ戻しました`,
   rollbackFailed: (err) => `ワークスペースを戻せませんでした。データは消去していません：${err}`,
   dreamBusy: '夢または引き継ぎが進行中のため、開始しませんでした',
-  dreamStarted: '引き継ぎを始めました。そのあと夢が裏でワークスペースを整理します',
+  dreamStarted: '引き継ぎを始めました。そのあと夢が裏でワークスペースを整理します。',
   dreaming: '夢の中',
   dreamSession: '夢（引き継ぎ後の整理）',
   deployment: (name) => `${name}（デプロイ）`,

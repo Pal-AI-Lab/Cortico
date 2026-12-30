@@ -103,6 +103,10 @@ describe('工作区:目录树与读取', () => {
   it('路径逃逸被工作区层拦下', async () => {
     await expect(call('workspace', 'read', ['../outside.md'])).rejects.toThrow('不能使用这个路径');
   });
+
+  it('以点开头的路径不让写,并说出原因', async () => {
+    await expect(call('workspace', 'write', ['.git/config', 'x', null])).rejects.toThrow('以点开头');
+  });
 });
 
 describe('工作区:保存的冲突检测', () => {

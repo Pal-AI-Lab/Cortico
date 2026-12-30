@@ -432,7 +432,7 @@ export function osAllowed(os: readonly string[] | undefined, platform: string): 
 const PLATFORM_NAMES: Record<string, string> = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 const platformName = (value: string) => PLATFORM_NAMES[value] ?? value;
 const PLATFORM_ICONS: Record<string, WebUiIconName> = { win32: 'windows', darwin: 'apple', linux: 'linux' };
-/** The platforms an `os` list lets a package run on, out of the three Coo runs on; undefined when it names another. */
+/** The platforms an `os` list lets a package run on, out of the three Cortico runs on; undefined when it names another. */
 function osPlatforms(os: readonly string[]): string[] | undefined {
   if (os.some(value => !PLATFORM_ICONS[value.replace(/^!/, '')])) return undefined;
   const listed = os.filter(value => !value.startsWith('!'));
@@ -657,7 +657,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     grid.classList.remove('is-reloading');
     grid.querySelectorAll<HTMLElement>(':scope > .extension-market-card').forEach((card, index) => card.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { ...motionTiming(card, 'fast'), delay: Math.min(index, 10) * 20, fill: 'backwards' }));
   }
-  /** The list's scroll, kept for this window session (base/places.ts); made with the list. */
+  /** The list's scroll, kept for this window session (ui/places.ts); made with the list. */
   let scrollKeeper: ScrollKeeper | undefined;
   /** 正在安装或删除的包;同一个包的第二次操作等前一次回来。 */
   const busy = new Set<string>();
@@ -860,10 +860,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     span.append(text.slice(last));
     return span;
   }
-  /** A name alone is the settings window's common hint (base/ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
+  /** A name alone is the console's common hint (ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
     if (!text) {
-      el.dataset.tipFocus = '';
       if (typeof title === 'string') el.title = title;
       else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
       return;
@@ -1008,7 +1007,6 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
   }
   /** 「清除筛选」清搜索词、标签、徽标筛选与高级搜索,保留注意事项的排除。 */
   const filtersActive = (state: CategoryState) => !!((state.catalogCategory !== 'all' || state.installation !== 'all') || state.filter.trim() || state.tags.length || state.officialOnly || state.certifiedOnly || state.newOnly || state.platform || state.author.trim() || state.keyword.trim() || state.license.trim() || state.sinceDays || state.minDownloads);
-  /** 「清除其他筛选」只留下搜索词。 */
   /** A package's name as the market shows it everywhere: the index's display name, else an installed copy's, else its package name. */
   const hitTitle = (hit: SearchHitView) => { const local = installed.find(item => item.name === hit.name); return hit.displayName ?? local?.metadata?.displayName ?? local?.label ?? hit.name; };
   function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false, newOnly = false, chosen: { tags?: string[]; officialOnly?: boolean } = {}) {
@@ -1908,7 +1906,6 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     if (registrySetting.registryError) controlProblem('registry', button, registrySetting.registryError);
     void checkUpdates(); void search(owner);
   }
-  /** The risk (warning-style) tags the index gives a package that the market lists. */
   /** The listed package already shows a warning tag: adding it will open the risk warning (`confirmRisk`). */
   function listedRisk(name: string, owner: Category) {
     const hit = states[owner].hits.find(entry => entry.name === name);

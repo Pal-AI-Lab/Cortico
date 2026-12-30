@@ -705,6 +705,26 @@ describe('Router —— 离开拦截', () => {
     expect(confirmLeave).toHaveBeenCalledTimes(1); // 回拨没有再触发一遍拦截
   });
 
+  it('问着的时候地址又变了 → 答应离开后去的仍是当初要去的那一页', async () => {
+    const win = makeWin('#/edit');
+    let answer!: (ok: boolean) => void;
+    const router = new Router({ win, confirmLeave: () => new Promise<boolean>((resolve) => { answer = resolve; }) });
+    const seen: string[] = [];
+    router.onChange((r: Any) => seen.push(r.raw));
+    router.start();
+    router.addLeaveGuard(() => '别走');
+
+    router.navigate(['live']);
+    await flush();
+    router.navigate(['usage']);
+    await flush();
+    answer(true);
+    await flush();
+    expect(win.location.hash).toBe('#/live');
+    expect(router.route.segments).toEqual(['live']);
+    expect(seen).toEqual(['/edit', '/live']);
+  });
+
   it('拒绝一次之后，reverting 被正确消费：下一次导航照常工作', async () => {
     const win = makeWin('#/edit');
     let answer = false;

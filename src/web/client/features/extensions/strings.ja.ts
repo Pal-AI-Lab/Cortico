@@ -11,8 +11,6 @@ export const S: Partial<typeof en> = {
   restartProcess: 'プロセスを再起動',
   stateFailed: '読み込み失敗',
   statePendingRestart: '再起動後に反映',
-  disabled: 'インストール済み、未読み込み',
-  template: 'インストール済み、インスタンスを作成可能',
 
   restartConfirmTitle: 'プロセスを再起動しますか？',
   restartNoLoopTitle: '手動での起動が必要です',
@@ -218,4 +216,9 @@ export const S: Partial<typeof en> = {
   botNavLabel: 'ボットテンプレート',
   navGroup: 'Core',
   noHits: '一致するパッケージがありません',
+  botWorlds: 'デフォルトで有効な World',
+  memory: 'Memory',
+  personaTools: 'Persona のツール',
+  sectionBot: '構成',
+  botPageNote: '独自の Bot の振る舞い（Persona）と内部状態の管理（Memory）を備えた Bot テンプレート',
 };

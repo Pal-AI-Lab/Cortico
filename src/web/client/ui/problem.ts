@@ -246,7 +246,7 @@ function buildPopover(doc: Document, signal: AbortSignal): ProblemPopover {
   }, { passive: false, signal });
   doc.addEventListener('pointerdown', event => { if (anchor && !box.contains(event.target as Node)) hide(); }, { signal });
   doc.addEventListener('click', event => { if (anchor?.contains(event.target as Node)) hide(); }, { capture: true, signal });
-  // closes this alone, not the window under it, which leaves a key already taken (modal.ts)
+  // closes this alone, not the window under it, which leaves a key already taken (ui/overlay.ts)
   doc.addEventListener('keydown', event => { if (event.key !== 'Escape' || !anchor) return; if (!box.classList.contains('is-done')) event.preventDefault(); hide(); }, { capture: true, signal });
   doc.addEventListener('scroll', () => { if (anchor) place(); }, { capture: true, passive: true, signal });
   win.addEventListener('resize', () => { if (anchor) place(); }, { signal });

@@ -14,6 +14,7 @@ import {
   type CortiResetDeps,
 } from './webui-page.ts';
 import { webUiText } from '../cormini/persona/strings.ts';
+import { inPanelLanguage } from '../cormini/persona/refusal.ts';
 import { AUTHOR_OPERATOR } from '../cormini/persona/workspaceGit.ts';
 import { CORMINI_TOOL_DECLS, CORMINI_TOOL_SUMMARIES } from '../cormini/persona/persona.ts';
 import { SURFACE_DECL } from './persona/subconscious/index.ts';
@@ -27,6 +28,9 @@ import type { ConsoleConfigSection } from 'cortico/worlds/console/config.ts';
 import type { ConsoleWorld } from 'cortico/worlds/console/world.ts';
 import { type WebSearchConfigSection } from 'cortico/worlds/websearch/config.ts';
 import type { CoreConfig } from 'cortico/core/types.ts';
+
+/** 错误里给人看的那句,不带 `Error:` 前缀。 */
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 export type { QQConfigSection, WebSearchConfigSection };
 
@@ -131,14 +135,14 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
 
   // 顺序要紧:persona 先回滚,storage 的 session 项(order 10 最后清)清完即用
   // 回滚后的 persona 重建前缀,保证"重开"落在该 checkpoint 的世界上。
-  const resetDeps = (t: SoulmateText): CortiResetDeps => ({
+  const resetDeps = (t: SoulmateText, language: Language): CortiResetDeps => ({
     run: async (checkpoint, parts) => {
       let note = '';
       try {
-        persona.git.checkoutTag(checkpoint);
+        await inPanelLanguage(language, () => persona.git.checkoutTag(checkpoint));
         note = t.rolledBack(checkpoint);
       } catch (e) {
-        throw new Error(t.rollbackFailed(String(e)));
+        throw new Error(t.rollbackFailed(messageOf(e)));
       }
       const ordered = [...parts].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       const results: Array<{ key: string; ok: boolean; result: string }> = [];
@@ -146,7 +150,7 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
         try {
           results.push({ key: part.key, ok: true, result: String(await part.clear()) });
         } catch (err) {
-          results.push({ key: part.key, ok: false, result: String(err) });
+          results.push({ key: part.key, ok: false, result: messageOf(err) });
         }
       }
       return { ok: results.every((r) => r.ok), persona: note, results };
@@ -191,7 +195,7 @@ function webUiContribution(loaded: LoadedConfig<BotConfig>, p: WebUiParts): WebU
       language: ctx.language,
       checkpoints: checkpointDeps(soulmateText(ctx.language)),
       status: () => persona.git.status(),
-      reset: resetDeps(soulmateText(ctx.language)),
+      reset: resetDeps(soulmateText(ctx.language), ctx.language),
       // 框架在问这一页时把**权威**清单交进来(core 派生 + 各 World
       // webUi().storage + 本 bot 追加),与 /api/storage 看到的是同一批对象。
       // 统一重置要清的正是它们;bot 自己再拼一份就是两套实现。
