@@ -180,7 +180,7 @@ describe('a wheel turned over a box on top of a scroller', () => {
   it('stops gliding when the scroller is moved some other way meanwhile', async () => {
     const { el, wheel, settle } = scroller();
     for (let i = 0; i < 5; i++) wheel(100);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.waitFor(() => expect(el.scrollTop).toBeGreaterThan(1), { interval: 1 });
     // the scrollbar dragged back to the top
     el.scrollTop = 0;
     await settle();

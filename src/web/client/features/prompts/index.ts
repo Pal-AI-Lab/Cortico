@@ -16,7 +16,7 @@ import { sharedTemplate } from './titles.ts';
 import { fitVariableChips, variablePopup } from './variables.ts';
 import { savePrompt } from './view.ts';
 import type { PromptDoc } from './view.ts';
-import { prefersStill } from '../../core/motion.ts';
+import { motionLevel, motionTiming } from '../../core/motion.ts';
 
 interface PrefixSegment { title: string; text: string; sourceKey?: string }
 interface Section {
@@ -112,11 +112,11 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     editor.setCollapsed(index, !expanded);
   }
   function animateSection(section: Section, index: number): void {
-    if (section.collapsed || prefersStill(window)) return;
+    if (section.collapsed || motionLevel(window) === 'low') return;
     const targets = host.querySelectorAll(`[data-prompt-section="${index}"]`);
     for (const target of [...targets, section.vars]) {
       target.getAnimations().forEach((animation) => animation.cancel());
-      target.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+      target.animate([{ opacity: 0.35 }, { opacity: 1 }], motionTiming(target));
     }
   }
   const expand = ui.button(S.expandAll, { size: 'sm', onClick: () => {

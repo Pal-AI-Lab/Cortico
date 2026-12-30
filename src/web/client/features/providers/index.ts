@@ -13,7 +13,7 @@ import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
 import { mountDetail, snapshot, type DetailController } from './detail.ts';
 import { dragList, moveGap, settledBox } from '../../core/drag.ts';
-import { measureReflow, prefersStill } from '../../core/motion.ts';
+import { measureReflow, motionTiming, slideFrom } from '../../core/motion.ts';
 
 /** How often the card list re-reads other deployments' usage. */
 const USAGE_REFRESH_MS = 5000;
@@ -352,7 +352,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       writeOrder(movable().map(card => card.dataset.provider!));
       // The card slides into its place from where its copy was.
       const delta = copyTop - el.getBoundingClientRect().top;
-      if (delta && !prefersStill(doc.defaultView)) el.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
+      slideFrom([[el, 0, delta]], { axis: 'y', ...motionTiming(el) });
     },
     cancel() {
       const gap = dragged; dragged = null;

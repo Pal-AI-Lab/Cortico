@@ -16,7 +16,7 @@ import type { WebUi } from '../../shared/client-panel.ts';
 import type { WebUiLamp, WebUiPageManifest } from '../../shared/webui-protocol.ts';
 import { createAvatarControl } from './avatar.ts';
 import { S } from './strings.ts';
-import { prefersStill, steadiest } from '../core/motion.ts';
+import { motionLevel, motionTiming, slideFrom, steadiest } from '../core/motion.ts';
 import { inNavOrder, navHidden, NAV_HIDDEN_EVENT } from '../core/world-nav.ts';
 import { notice } from '../ui/index.ts';
 
@@ -355,7 +355,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
   const renderNav = (): void => {
     const before = new Set(entries.flatMap(entry => entry.pageId ? [entry.pageId] : []));
     const was = new Map<string, number>();
-    if (!prefersStill(doc.defaultView)) for (const { el, pageId } of entries) {
+    if (motionLevel(doc.defaultView) !== 'low') for (const { el, pageId } of entries) {
       if (!pageId || !el.animate) continue;
       const rect = el.getBoundingClientRect();
       if (rect.height) was.set(pageId, rect.top);
@@ -472,8 +472,8 @@ export function createShell(deps: ShellDeps): WebUiShell {
       if (Math.abs(dy) <= .5) continue;
       const mover = !kept.has(rank);
       if (mover) el.classList.add('nav-reorder');
-      const motion = el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.32, .72, 0, 1)' });
-      if (mover) void motion.finished.finally(() => el.classList.remove('nav-reorder')).catch(() => {});
+      const [motion] = slideFrom([[el, 0, dy]], { axis: 'y', ...motionTiming(el) });
+      if (mover) void motion?.finished.finally(() => el.classList.remove('nav-reorder')).catch(() => {});
     }
   };
 

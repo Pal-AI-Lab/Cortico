@@ -17,6 +17,8 @@ import { mountHoverHints } from './ui/hover-hint.ts';
 import { mountDropdowns } from './ui/dropdown.ts';
 import { subscribeLamps } from './ui/lamp.ts';
 import { applyStoredTheme } from './theme/studio.ts';
+import { watchMotion } from './core/motion-level.ts';
+import { mountScrollbarHover } from './ui/scrollbars.ts';
 import { createShell } from './shell/index.ts';
 import { S as SHELL } from './shell/strings.ts';
 import { featureAvailable, type FeatureContext, type FrameworkFeature } from './features/feature.ts';
@@ -48,6 +50,8 @@ export function boot(doc: Document = document): { dispose(): void } {
   try {
     applyStoredTheme(doc);
   } catch { /* 主题读坏了不该拦住整个 WebUI */ }
+
+  watchMotion(doc.defaultView!);
 
   // 首屏提示已经完成使命——内核跑起来了。摘不掉它才说明脚本没起来。
   doc.getElementById('boot-note')?.remove();
@@ -119,6 +123,7 @@ export function boot(doc: Document = document): { dispose(): void } {
   // 整页的 title 改由自己的提示框显示，下拉框与带候选的输入框打开同一种列表。
   mountHoverHints(doc, shellLife.signal);
   mountDropdowns(doc, shellLife.signal);
+  mountScrollbarHover(doc, shellLife.signal);
   const shell = createShell({
     doc,
     ui: createWebUi({ memo, overlayHost: doc.body, signal: shellLife.signal, doc }),

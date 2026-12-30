@@ -17,7 +17,7 @@ import type { WebUi } from '../../../shared/client-panel.ts';
 import type { SessionStat } from './protocol.ts';
 import { S } from './strings.ts';
 import { overflowPopover } from '../../ui/overflow-popover.ts';
-import { prefersStill } from '../../core/motion.ts';
+import { motionLevel, motionTiming, slideFrom } from '../../core/motion.ts';
 
 export interface SessionBandDeps {
   ui: WebUi;
@@ -128,7 +128,7 @@ export function createSessionBand(deps: SessionBandDeps): SessionBand {
     return card;
   };
 
-  const reduced = (): boolean => prefersStill(view);
+  const reduced = (): boolean => motionLevel(view) === 'low';
 
   /** 量出放得下几张,摆好;`animate` 时已在场的卡从旧位置滑到新位置,新来的淡入。 */
   const layout = (animate: boolean): void => {
@@ -191,12 +191,9 @@ export function createSessionBand(deps: SessionBandDeps): SessionBand {
       const from = before.get(x.s.id);
       const to = x.card.getBoundingClientRect().left;
       if (from === undefined) {
-        x.card.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+        x.card.animate?.([{ opacity: 0 }, { opacity: 1 }], motionTiming(x.card));
       } else if (Math.abs(from - to) > 0.5) {
-        x.card.animate?.(
-          [{ transform: `translateX(${from - to}px)` }, { transform: 'none' }],
-          { duration: 260, easing: 'cubic-bezier(.3, .7, .2, 1)' },
-        );
+        slideFrom([[x.card, from - to, 0]], { axis: 'x', ...motionTiming(x.card, 'slow') });
       }
     }
   };

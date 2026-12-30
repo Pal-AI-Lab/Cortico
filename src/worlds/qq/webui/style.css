@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin: 6px 0 14px;
+  margin: 6px 0 12px;
 }
 
 .qq-rcard {
@@ -27,9 +27,9 @@
   align-items: center;
   background: var(--sheet-2);
   border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 7px 10px;
-  transition: opacity .12s, border-color .12s;
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  transition: opacity var(--motion-fast), border-color var(--motion-fast);
 }
 
 /* 停用的条目仍在名单里,只是退到背景去 */
@@ -51,7 +51,7 @@
   grid-template-columns: 76px 128px 1fr;
   gap: 10px;
   align-items: center;
-  padding: 3px 10px 2px;
+  padding: 4px 10px 2px;
 }
 
 .qq-rcadd input.field { width: 100%; }

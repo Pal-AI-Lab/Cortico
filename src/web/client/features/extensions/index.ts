@@ -11,7 +11,7 @@ import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 import { catalogCategoryIds, inCatalogCategory, isFunctionTag, type CatalogCategory, type CatalogCategoryEntry } from './catalog.ts';
 import { problemPopover, scrollerOf, wheelDelta } from '../../ui/problem.ts';
-import { fold, measureReflow, prefersStill } from '../../core/motion.ts';
+import { fold, measureReflow, motionLevel, motionTiming } from '../../core/motion.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
@@ -550,12 +550,12 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   let replays = 0;
   async function replayCards(work: Promise<unknown>) {
     const run = ++replays, grid = marketGrid;
-    if (prefersStill(win)) { await work; return; }
+    if (motionLevel(win) === 'low') { await work; return; }
     grid.classList.add('is-reloading');
-    await Promise.all([work.catch(() => {}), new Promise(resolve => win.setTimeout(resolve, 110))]);
+    await Promise.all([work.catch(() => {}), new Promise(resolve => win.setTimeout(resolve, motionTiming(grid, 'fast').duration))]);
     if (signal.aborted || run !== replays) return;
     grid.classList.remove('is-reloading');
-    grid.querySelectorAll<HTMLElement>(':scope > .extension-market-card').forEach((card, index) => card.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, delay: Math.min(index, 10) * 20, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
+    grid.querySelectorAll<HTMLElement>(':scope > .extension-market-card').forEach((card, index) => card.animate?.([{ opacity: 0, transform: motionLevel(win) === 'high' ? 'translateY(6px)' : 'none' }, { opacity: 1, transform: 'none' }], { ...motionTiming(card), delay: Math.min(index, 10) * 20, fill: 'backwards' }));
   }
   let installedFetched = false;
   let restoringScroll = true;
@@ -574,10 +574,19 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     const own = scrollerOf(target); if (own && root.contains(own) && own !== root) return;
     event.preventDefault(); scrollRoot.scrollBy({ top: wheelDelta(event) });
   }, { passive: false, signal });
-  const narrowFilters = win.matchMedia?.('(max-width: 760px)');
-  let narrowFiltersOpen = false;
+  // The width at which the stylesheet puts the filters above the list (`webui-content` in styles.css).
+  let narrowFilters = false, narrowFiltersOpen = false;
   let syncFilterLayout: (() => void) | undefined;
-  narrowFilters?.addEventListener('change', () => syncFilterLayout?.(), { signal });
+  const pageArea = root.closest('.featureslot');
+  if (pageArea && win.ResizeObserver) {
+    const size = new win.ResizeObserver(([entry]) => {
+      const narrow = entry.contentRect.width <= 720;
+      if (narrow === narrowFilters) return;
+      narrowFilters = narrow; syncFilterLayout?.();
+    });
+    size.observe(pageArea);
+    signal.addEventListener('abort', () => size.disconnect(), { once: true });
+  }
   // 历史版本下拉:在同一个抽屉里点别处就收起;确认框等别的浮层里的点击不算
   doc.addEventListener('click', event => { for (const open of doc.querySelectorAll<HTMLDetailsElement>('.extension-releases[open]')) if (!open.contains(event.target as Node) && open.closest('.modalcard')?.contains(event.target as Node)) open.open = false; }, { signal });
   const panel = ui.h('div', 'extension-category world-catalog');
@@ -1884,11 +1893,11 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       const side = ui.h('aside', 'world-catalog-filters'); side.id = `${kind}-catalog-filters`;
       const toggle = ui.button(S.filterSidebar, { size: 'sm', onClick: () => {
         const open = side.hidden;
-        if (narrowFilters?.matches) narrowFiltersOpen = open; else state.filtersFolded = !open;
-        fold(side, open, { axis: narrowFilters?.matches ? 'y' : 'x' }); toggle.setAttribute('aria-expanded', String(open)); save();
+        if (narrowFilters) narrowFiltersOpen = open; else state.filtersFolded = !open;
+        fold(side, open, { axis: narrowFilters ? 'y' : 'x' }); toggle.setAttribute('aria-expanded', String(open)); save();
       } });
       syncFilterLayout = () => {
-        side.hidden = narrowFilters?.matches ? !narrowFiltersOpen : state.filtersFolded;
+        side.hidden = narrowFilters ? !narrowFiltersOpen : state.filtersFolded;
         toggle.setAttribute('aria-expanded', String(!side.hidden));
       };
       syncFilterLayout(); toggle.setAttribute('aria-controls', side.id);

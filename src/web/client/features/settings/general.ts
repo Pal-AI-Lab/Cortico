@@ -1,5 +1,6 @@
 import { LANGUAGES, LANGUAGE_NAMES, languageTag } from '../../../../core/language.ts';
 import { LANGUAGE, saveLanguage, type Language } from '../../core/language.ts';
+import { MOTION_CHOICES, motionChoice, setMotionChoice } from '../../core/motion-level.ts';
 import { post } from '../../core/api.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
@@ -23,6 +24,11 @@ export function mountGeneral(ctx: FeatureContext): void {
     button.addEventListener('click', () => { void changeLanguage(language).catch(ctx.onError); }, { signal });
     group.append(button);
   }
+
+  const motion = ui.sheet({ title: S.motion, en: 'motion', desc: S.motionDesc });
+  const names = { system: S.motionSystem, high: S.motionHigh, medium: S.motionMedium, low: S.motionLow };
+  motion.body.append(ui.segmented(MOTION_CHOICES.map((value) => ({ value, label: names[value] })), { value: motionChoice(win), onSelect: (value) => setMotionChoice(win, value) }).el);
+  root.append(motion.el);
 
   if (ctx.capabilities.auth) {
     const access = ui.sheet({ title: S.access, en: 'access', desc: S.accessDesc });

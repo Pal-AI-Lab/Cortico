@@ -3,6 +3,7 @@
  * control and stays until dismissed; a success goes by itself after DONE_MS, counted again once the pointer leaves it. The popover follows the control
  * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
+import { motionLevel, motionTiming } from '../core/motion.ts';
 import { contentEdges } from './content-edges.ts';
 import { errText, isAbort } from './errors.ts';
 import { icon } from './icons.ts';
@@ -117,12 +118,6 @@ export function scrollerOf(el: Element | null): HTMLElement | null {
   return null;
 }
 
-/** The chosen motion level stands on the root (core/motion-level.ts); without one the system decides. */
-function lowMotion(win: Window): boolean {
-  const level = win.document.documentElement.dataset.motion;
-  return level ? level === 'low' : !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-}
-
 /** One line of a wheel that counts in lines, in pixels. */
 const WHEEL_LINE_PX = 16;
 
@@ -154,7 +149,7 @@ export function wheelInto(target: HTMLElement, event: WheelEvent): void {
   const win = target.ownerDocument.defaultView;
   const max = target.scrollHeight - target.clientHeight;
   const pixels = wheelDelta(event);
-  if (!win || lowMotion(win)) { target.scrollBy({ top: pixels }); return; }
+  if (!win || motionLevel(win) === 'low') { target.scrollBy({ top: pixels }); return; }
   let glide = glides.get(target);
   if (!glide) { glide = { to: 0, at: 0, frame: 0, wrote: 0 }; glides.set(target, glide); }
   const g = glide;
@@ -276,10 +271,10 @@ function buildPopover(doc: Document, signal: AbortSignal): ProblemPopover {
       box.classList.remove('hidden'); place();
       if (!anchor) return;
       if (done) leave();
-      if (lowMotion(win)) return;
-      box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(.32,.72,0,1)' });
-      if (done) return;
-      anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
+      if (motionLevel(win) === 'low') return;
+      box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], motionTiming(box, 'fast'));
+      if (done || motionLevel(win) !== 'high') return;
+      anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), motionTiming(anchor, 'slow'));
     },
   };
 }

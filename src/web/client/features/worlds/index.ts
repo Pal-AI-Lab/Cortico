@@ -19,13 +19,13 @@ import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, 
 import { downloadJson } from '../../core/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../ui/strings.ts';
-import { measureReflow, prefersStill } from '../../core/motion.ts';
+import { measureReflow, motionLevel, motionTiming, slideFrom } from '../../core/motion.ts';
 import { dragList, moveGap, settledBox } from '../../core/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
 /** The view switch's duration and curve, as `--world-duration` and `--world-easing` in styles.css. */
-const VIEW_MS = 290;
+const VIEW_MS = 280;
 const viewEasing = cubicBezier(.32, .72, 0, 1);
 /** A CSS cubic-bezier timing function, solved for x by Newton's method with a bisection fallback. */
 function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
@@ -189,7 +189,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const catalog = ui.h('div', 'world-pane world-market');
   const msg = ui.msgline(); msg.setAttribute('role', 'status');
   rail.append(railList);
-  const feedback = ui.h('div', 'world-feedback'); 
+  const feedback = ui.h('div', 'world-feedback');
   const readingWorlds = readFeedback(doc, { signal, words: S.listLoadFailed, retry: () => load() });
   const readingLayout = readFeedback(doc, { signal, words: S.layoutLoadFailed, retry: () => loadLayout() });
   feedback.append(msg, readingWorlds.el, readingLayout.el);
@@ -208,7 +208,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     dockTip.style.top = `${Math.max(8, Math.min(target.top + target.height / 2 - tip.height / 2, doc.documentElement.clientHeight - tip.height - 8))}px`;
   }
   doc.addEventListener('scroll', hideTip, { capture: true, passive: true, signal });
-  const reduceMotion = () => prefersStill(win);
+  const reduceMotion = () => motionLevel(win) === 'low';
   let transition: Animation | undefined;
   let viewGeneration = 0;
   lifecycle.add(() => transition?.cancel());
@@ -258,7 +258,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     // through, for longer whenever the page was busy (a filter's reflow still running, say).
     catalog.hidden = next !== 'market';
     if (next === 'market' && previous && !reduceMotion() && catalog.animate)
-      transition = catalog.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], { duration: 290, easing: 'cubic-bezier(.32,.72,0,1)' });
+      transition = catalog.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], motionTiming(catalog, 'slow'));
     if (next === 'market') market?.activate(transition?.playState === 'running' ? transition.finished : undefined);
   };
   lifecycle.own(router.onChange(show)); show();
@@ -385,8 +385,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   function land(node: HTMLElement, from?: DOMRect) {
     const entry = node.parentElement!, face = node.querySelector<HTMLElement>('.world-avatar')!;
     const height = entry.getBoundingClientRect().height;
-    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
-    const pop = () => face.animate?.([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }], { duration: 270, easing: 'cubic-bezier(.32,.72,0,1)' });
+    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], motionTiming(entry));
+    const pop = () => face.animate?.([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }], motionTiming(face, 'slow'));
+    // below full motion the avatar neither flies nor pops
+    if (motionLevel(win) !== 'high') return;
     if (!from || current !== 'market' || !face.animate) { pop(); return; }
     const to = face.getBoundingClientRect();
     const ghost = face.cloneNode(true) as HTMLElement; ghost.classList.add('world-avatar-ghost');
@@ -397,8 +399,8 @@ export function mountWorlds(ctx: FeatureContext): void {
       { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1 },
       { transform: `translate(${dx * .45}px, ${dy * .45 - 48}px) scale(${(scale + 1) / 2 * 1.08})`, offset: .45 },
       { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-    ], { duration: 450, easing: 'cubic-bezier(.45,.05,.25,1)' });
-    const finish = () => { ghost.remove(); face.style.opacity = ''; if (!signal.aborted) face.animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' }); };
+    ], { duration: motionTiming(face, 'scene').duration, easing: 'cubic-bezier(.45,.05,.25,1)' });
+    const finish = () => { ghost.remove(); face.style.opacity = ''; if (!signal.aborted) face.animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], motionTiming(face)); };
     void flight.finished.then(finish, finish);
     lifecycle.add(() => ghost.remove());
   }
@@ -499,12 +501,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     const tracked = [...readyList.querySelectorAll<HTMLElement>('.world-library-entry:not(.motion-ghost), .world-group-head:not(.motion-ghost)')];
     const before = new Map(tracked.map(el => [el, from?.get(el) ?? el.getBoundingClientRect().top]));
     render();
-    if (reduceMotion()) return;
-    for (const [el, top] of before) {
-      if (!el.isConnected) continue;
-      const delta = top - el.getBoundingClientRect().top;
-      if (delta) el.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
-    }
+    slideFrom([...before].filter(([el]) => el.isConnected).map(([el, top]) => [el, 0, top - el.getBoundingClientRect().top] as const), { axis: 'y', ...motionTiming(readyList) });
   }
   function createGroup() {
     if (!layout) return;
@@ -698,8 +695,8 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (landing && arrival) { const { from } = arrival; arrival = undefined; if (!reduceMotion()) land(landing, from); }
     for (const [key, node] of railNodes) {
       const before = positions.get(key), delta = before === undefined ? 0 : before - node.parentElement!.getBoundingClientRect().top;
-      if (delta && node.parentElement!.dataset.state !== 'pending' && node.parentElement!.dataset.state !== 'failed' && !reduceMotion()) {
-        const animation = node.parentElement!.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration: 340, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      if (delta && node.parentElement!.dataset.state !== 'pending' && node.parentElement!.dataset.state !== 'failed') {
+        const [animation] = slideFrom([[node.parentElement!, 0, delta]], { axis: 'y', medium: 'jump', ...motionTiming(node, 'slow') });
         if (animation) { movements.add(animation); void animation.finished.then(() => movements.delete(animation), () => movements.delete(animation)); }
       }
     }

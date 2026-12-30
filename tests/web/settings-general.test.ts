@@ -31,7 +31,7 @@ it('lists every language by its own name, marks the current one, and keeps it on
     onError: (err) => { throw err; },
   };
   mountGeneral(ctx);
-  const buttons = [...root.querySelectorAll('button')];
+  const buttons = [...root.querySelector('[role=group]')!.querySelectorAll('button')];
   expect(buttons.map((button) => button.textContent)).toEqual(LANGUAGES.map((language) => LANGUAGE_NAMES[language]));
   const current = buttons[LANGUAGES.indexOf('zh')];
   expect(current.getAttribute('aria-pressed')).toBe('true');
@@ -45,4 +45,17 @@ it('lists every language by its own name, marks the current one, and keeps it on
   await Promise.resolve();
   expect(localStorage.length).toBe(0);
   expect(document.documentElement.lang).toBe('zh-CN');
+});
+
+it('keeps the motion choice in this browser and applies it at once', async () => {
+  const { mountGeneral } = await import('../../src/web/client/features/settings/general.ts');
+  const { watchMotion } = await import('../../src/web/client/core/motion-level.ts');
+  watchMotion(window);
+  const root = document.createElement('div');
+  document.body.append(root);
+  const ui = createWebUi({ memo: { get: (_key, fallback) => fallback, set: () => {} }, overlayHost: document.body, signal: lifecycle.signal, doc: document });
+  mountGeneral({ root, ui, lifecycle, signal: lifecycle.signal, capabilities: {}, route: { segments: ['settings'], query: {}, raw: '/settings' }, router: new Router({ win: window, confirmLeave: async () => true }), onError: (err) => { throw err; } });
+  [...root.querySelectorAll<HTMLButtonElement>('.seg')].find((button) => button.textContent === '低')!.click();
+  expect(document.documentElement.dataset.motion).toBe('low');
+  expect(localStorage.getItem('cortico.webui.motion')).toBe('low');
 });
