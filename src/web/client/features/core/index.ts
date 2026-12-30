@@ -6,6 +6,7 @@
 
 import type { Disposable } from '../../../shared/client-panel.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
+import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { get } from '../../core/api.ts';
@@ -91,11 +92,12 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
   const tabBar = tabs.el;
   const net = ui.msgline('');
+  const problem = actionProblem(ui, ctx.root.ownerDocument, ctx.signal);
   const exportButton = ui.button('', {
     size: 'sm',
     onClick: () => {
       void exportDiagnostics({ ui, doc: ctx.root.ownerDocument, signal: ctx.signal }).catch((err: unknown) => {
-        ui.toast(LIVE_S.exportFailed, 'bad');
+        problem(exportButton, LIVE_S.exportFailed);
         ctx.onError(err);
       });
     },
@@ -125,13 +127,11 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     ui,
     lifecycle: ctx.lifecycle,
     signal: ctx.signal,
-    onNet: setNet,
     onError: (err) => ctx.onError(err),
   });
   const runlog = createRunlogView({
     ui,
     signal: ctx.signal,
-    onNet: setNet,
     onError: (err) => ctx.onError(err),
   });
   // Core 自己的存储项与配置组:按 owner 取,World / Persona / Memory 的各在自己页上。
@@ -146,7 +146,9 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
 
   const runPane = ui.h('div', 'core-run');
-  runPane.append(run.el, ...(hasSessions ? [sessions.el] : []), events.el);
+  const readingStatus = readFeedback(view.ownerDocument, { signal: ctx.signal, retry: () => refreshStatus() });
+  const readingSessions = readFeedback(view.ownerDocument, { signal: ctx.signal, retry: () => refreshSessions() });
+  runPane.append(readingStatus.el, run.el, ...(hasSessions ? [readingSessions.el, sessions.el] : []), events.el);
 
   const panes: Record<string, HTMLElement> = {
     run: runPane,
@@ -208,26 +210,24 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     try {
       const st = await get<StatusSnapshot>('/api/status', { signal: ctx.signal });
       state.status = st;
-      setNet(true);
+      readingStatus.ok();
       if (current === 'run') run.render(st, state.sessions);
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
-      setNet(false);
-      ctx.onError(err);
+      if (readingStatus.failed(err)) ctx.onError(err);
     }
   }
 
   async function refreshSessions(): Promise<void> {
     try {
       const d = await get<{ sessions?: SessionStat[] }>('/api/sessions', { signal: ctx.signal });
+      readingSessions.ok();
       state.sessions = d?.sessions ?? [];
       if (current === 'run') {
         sessions.render(state.sessions);
         run.render(state.status, state.sessions);
       }
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
-      ctx.onError(err);
+      if (readingSessions.failed(err)) ctx.onError(err);
     }
   }
 

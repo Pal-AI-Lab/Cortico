@@ -5,6 +5,7 @@
 
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
+import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
 import { S } from './strings.ts';
 
@@ -40,19 +41,20 @@ export interface StorageView {
 export function createStorageView(deps: StorageViewDeps): StorageView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'storageview');
+  const problem = actionProblem(ui, el.ownerDocument, signal);
   const body = ui.h('div');
+  const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
-  const msg = ui.msgline();
-  bar.append(msg, ui.h('span', 'grow'));
+  bar.append(ui.h('span', 'grow'));
   const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', onClick: () => void nuke() }) : null;
   if (nukeBtn) bar.appendChild(nukeBtn);
-  el.append(body, bar);
+  el.append(reading.el, body, bar);
+  // Shown once there is something to clear.
+  bar.classList.add('hidden');
 
-  function setMsg(text: string, bad?: boolean): void {
-    msg.textContent = text;
-    msg.className = 'msgline' + (bad ? ' bad' : '');
-  }
-
+  const partKey = (p: StoragePartView): string => `${p.owner}\u0000${p.key}`;
+  /** Each part's button as the list was last drawn. */
+  const rows = new Map<string, HTMLButtonElement>();
   function row(p: StoragePartView): HTMLDivElement {
     const item = ui.h('div', 'strow');
     const info = ui.h('div', 'stinfo');
@@ -65,6 +67,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       variant: p.danger ? 'danger' : 'plain',
       onClick: () => void clearOne(p, btn),
     });
+    rows.set(partKey(p), btn);
     item.append(info, stat, btn);
     return item;
   }
@@ -84,11 +87,13 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         { signal },
       );
       if (signal.aborted) return;
-      setMsg('✓ ' + (out.result || S.cleared));
       await load();
+      // The list is drawn anew, so the button that was pressed is another one now.
+      const again = rows.get(partKey(p));
+      problem(again ?? btn, out.result || S.cleared, 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      setMsg(S.clearFailed(errText(err)), true);
+      problem(btn, S.clearFailed(errText(err)));
     } finally {
       lock.dispose();
     }
@@ -112,11 +117,12 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       if (signal.aborted) return;
       const results = out.results || [];
       const bad = results.filter((x) => !x.ok);
-      setMsg(bad.length ? S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')) : S.nukedAll(results.length), bad.length > 0);
       await load();
+      if (bad.length) problem(nukeBtn, S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')));
+      else problem(nukeBtn, S.nukedAll(results.length), 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      setMsg(S.nukeFailed(errText(err)), true);
+      problem(nukeBtn, S.nukeFailed(errText(err)));
     } finally {
       lock.dispose();
     }
@@ -126,9 +132,12 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     try {
       const data = await get<{ parts?: StoragePartView[] }>('/api/storage', { signal });
       if (signal.aborted) return;
+      reading.ok();
       const all = data.parts || [];
       everything = all;
       const parts = deps.filter ? all.filter((p) => deps.filter!(p)) : all;
+      bar.classList.toggle('hidden', !nukeBtn || !all.length);
+      rows.clear();
       body.replaceChildren();
       if (!parts.length) {
         body.appendChild(ui.placeholder(all.length ? S.empty : S.noList));
@@ -142,8 +151,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         body.appendChild(card.el);
       }
     } catch (err) {
-      if (isAbort(err) || signal.aborted) return;
-      body.replaceChildren(ui.placeholder(S.loadFailed(errText(err))));
+      reading.failed(err);
     }
   }
 

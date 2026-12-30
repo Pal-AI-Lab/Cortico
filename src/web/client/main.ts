@@ -11,6 +11,8 @@ import { wsUrlOf } from './core/websocket.ts';
 import { WebUiPageHost, PROVIDER_ROUTE } from './webui-pages/host.ts';
 import { WebUiPageLoader } from './webui-pages/loader.ts';
 import { createWebUi } from './ui/index.ts';
+import { confirm } from './ui/overlay.ts';
+import { S as UI } from './ui/strings.ts';
 import { mountHoverHints } from './ui/hover-hint.ts';
 import { mountDropdowns } from './ui/dropdown.ts';
 import { subscribeLamps } from './ui/lamp.ts';
@@ -87,7 +89,7 @@ export function boot(doc: Document = document): { dispose(): void } {
 
   const router = new Router({
     win: window,
-    confirmLeave: async (message) => window.confirm(message),
+    confirmLeave: (message) => confirm({ doc, host: doc.body, signal: new AbortController().signal }, { title: UI.unsavedTitle, body: message, danger: true, ok: UI.leave }),
     onError,
   });
 

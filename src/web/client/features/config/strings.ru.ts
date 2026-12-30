@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   worldRestartPending: 'Часть изменений вступит в силу после перезапуска World.',
   leaveBlank: 'Оставьте пустым',
   saving: 'Сохранение…',
+  unsaved: '● Не сохранено',
   saveFailed: (err: string) => 'Ошибка: ' + err,
   emptyDefault: 'На этой странице нет параметров.',
   noSchema: 'Параметры не заданы.',

@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   worldRestartPending: '일부 변경 사항은 World를 재시작한 뒤 적용됩니다.',
   leaveBlank: '비워 두기',
   saving: '저장 중…',
+  unsaved: '● 저장 안 됨',
   saveFailed: (err: string) => '실패: ' + err,
   emptyDefault: '이 페이지에는 설정 항목이 없습니다.',
   noSchema: '제공된 설정 항목이 없습니다.',

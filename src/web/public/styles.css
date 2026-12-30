@@ -2009,9 +2009,12 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .page-badge-pop > .pill { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 
 /* A list or page that failed to load, with its retry. */
-.list-problem{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--sheet);color:var(--danger);font-size:13px;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+.list-problem{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;box-sizing:border-box;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--sheet);color:var(--danger);font-size:13px;overflow-wrap:anywhere}
 .list-problem>span{min-width:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain}
 .list-problem>.btn{flex:none}
+.read-feedback:empty{display:none}
+.read-feedback:not(:empty){margin-block:12px}
+.read-feedback:not(:empty):first-child:not(.sheet *){margin-top:0}
 .provider-intro { padding-bottom: 0; }
 .provider-intro > .pagetabs { margin-top: 16px; border-bottom: 0; }
 
@@ -2102,7 +2105,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-restart-footer .extension-restart:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .world-restart-footer .extension-restart[hidden]{display:none}
 .world-workspace-status,.world-feedback{flex:none;padding:0;width:calc(100% - 2 * (var(--page-gutter) + 10px));max-width:var(--content-width);margin-inline:auto}
-.world-feedback:has(>.msgline:empty){display:none}
+.world-feedback:has(>.msgline:empty):not(:has(.list-problem)){display:none}
 .world-workspace-status>.msgline:empty{display:none}
 .world-workspace-status>.msgline{margin:4px 0 8px}
 .world-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
@@ -2266,15 +2269,16 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 @keyframes extension-ring-spin{to{transform:rotate(360deg)}}
 @keyframes extension-ring-arc{50%{stroke-dashoffset:28}}
 /* Popover beside a control with how its operation went. */
-.extension-problem{--problem-tone:var(--danger);--problem-edge:color-mix(in srgb,var(--problem-tone) 35%,var(--line-strong));display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:10px 8px 10px 11px;pointer-events:auto;line-height:1.55;border-color:var(--problem-edge)}
+.extension-problem{--problem-tone:var(--danger);--problem-edge:color-mix(in srgb,var(--problem-tone) 35%,var(--line-strong));position:fixed;z-index:130;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;width:max-content;max-width:min(560px,var(--problem-available-width,calc(100vw - 16px)));padding:10px 8px 10px 12px;background:var(--sheet);border:1px solid var(--problem-edge);border-radius:14px;box-shadow:0 14px 34px -14px rgba(0,0,0,.4);font:12px/1.5 var(--sans);color:var(--ink);overflow-wrap:anywhere;pointer-events:auto}
+.extension-problem.hidden{display:none}
 .extension-problem.is-done{--problem-tone:var(--ok)}
 .extension-problem::before{content:"";position:absolute;left:var(--problem-arrow,50%);top:-5px;width:8px;height:8px;margin-left:-4px;background:inherit;border-left:1px solid var(--problem-edge);border-top:1px solid var(--problem-edge);transform:rotate(45deg)}
 .extension-problem.is-above::before{top:auto;bottom:-5px;transform:rotate(225deg)}
 .extension-problem-mark{width:16px;height:16px;margin-top:1px;color:var(--problem-tone)}
 .extension-problem-text{max-height:min(300px,calc(100vh - 80px));overflow-y:auto;overscroll-behavior:contain;font-size:12px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
-.extension-problem-close{display:grid;place-items:center;width:22px;height:22px;margin:-2px 0 0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink-dim);cursor:pointer}
+.extension-problem-close{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:-2px 0 0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink-dim);cursor:pointer}
 .extension-problem-close:hover{background:var(--hover);color:var(--ink)}
-.extension-problem-close .icon{width:13px;height:13px}
+.extension-problem-close .icon{width:14px;height:14px}
 /* Toolbar toggles for advanced search and the npm registry; their panels open under the toolbar. */
 .world-catalog-toggle{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:1px solid var(--border);border-radius:8px;background:var(--sheet);color:var(--ink-soft);cursor:pointer}
 .world-catalog-toggle:hover{color:var(--ink);background:var(--hover)}

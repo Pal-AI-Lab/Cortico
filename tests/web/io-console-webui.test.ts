@@ -286,7 +286,7 @@ describe('控制台消息附图', () => {
   it('不支持的格式、超过张数上限:整条拒收,不落库不投递,给发送者一句理由', async () => {
     const host = new FakeHost();
     const { mod, sock } = await connect(host);
-    sock.feed(JSON.stringify({ type: 'msg', text: 'x', images: [{ mime: 'image/svg+xml', base64: 'PHN2Zz4=' }] }));
+    sock.feed(JSON.stringify({ type: 'msg', id: 7, text: 'x', images: [{ mime: 'image/svg+xml', base64: 'PHN2Zz4=' }] }));
     sock.feed(JSON.stringify({
       type: 'msg', text: 'y',
       images: Array.from({ length: 9 }, () => ({ mime: 'image/png', base64: PNG.toString('base64') })),
@@ -298,6 +298,8 @@ describe('控制台消息附图', () => {
       '图片未发送：一条消息最多 8 张图',
     ]);
     expect(refusals.every((f) => f.kind === 'rejected')).toBe(true);
+    // 哪一条被拒,靠客户端自己的编号认
+    expect(refusals.map((f) => (f as { id?: unknown }).id)).toEqual([7, undefined]);
     await mod.stop();
   });
 

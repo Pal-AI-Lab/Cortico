@@ -11,6 +11,7 @@ import { get, pickPath, post } from '../../core/api.ts';
 import { LANGUAGE } from '../../core/language.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { icon } from '../../ui/icons.ts';
+import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
 import { S } from './strings.ts';
 
@@ -147,6 +148,8 @@ function pathField(
   onChange: () => void,
   signal?: AbortSignal,
   page?: string,
+  /** Says beside a control what went wrong with it; a toast without it. */
+  problem?: (anchor: Element, text: string) => void,
 ): ConfigField {
   const spec = prop['x-path']!;
   const input = ui.input({ type: 'text', value: current, onChange });
@@ -168,7 +171,7 @@ function pathField(
         onChange();
       }).catch((err: unknown) => {
         if (isAbort(err) || signal?.aborted) return;
-        ui.toast(errText(err), 'bad');
+        if (problem) problem(choose, errText(err)); else ui.toast(errText(err), 'bad');
       }).finally(() => {
         choose.disabled = false;
       });
@@ -236,6 +239,8 @@ export function configField(
   onChange?: () => void,
   signal?: AbortSignal,
   page?: string,
+  /** Says beside a control what went wrong with it; a toast without it. */
+  problem?: (anchor: Element, text: string) => void,
 ): ConfigField {
   const changed = (): void => onChange?.();
   const text = (v: unknown): string => (v == null ? '' : String(v));
@@ -258,7 +263,7 @@ export function configField(
       return { node: sel, read: () => sel.value, write: (v) => { sel.value = v == null ? first : String(v); } };
     }
     if (prop['x-path']) {
-      return pathField(ui, prop, text(val), changed, signal, page);
+      return pathField(ui, prop, text(val), changed, signal, page, problem);
     }
     const inp = ui.input({ type: 'text', value: text(val), onChange: changed });
     return { node: inp, read: () => inp.value, write: (v) => { inp.value = text(v); } };
@@ -410,13 +415,17 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   const showOwner = deps.showOwner !== false;
 
   const el = ui.h('div', 'configview');
+  const problem = actionProblem(ui, el.ownerDocument, signal);
   const body = ui.h('div');
+  const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
   // 保存之前这一行说明修改会自动保存,保存后换成结果。
   const msg = ui.msgline(S.autoSaves);
   msg.classList.add('is-hint');
   bar.append(msg, ui.h('span', 'grow'));
-  el.append(body, bar);
+  el.append(reading.el, body, bar);
+  // Nothing is saved from here until there is something to edit.
+  bar.classList.add('hidden');
   const restart = deps.restart;
   const restartNote = ui.h('span', 'config-restart-note', S.worldRestartPending); restartNote.hidden = true;
   const key = (r: { groupId: string; path: string }) => `${r.groupId}\u0000${r.path}`;
@@ -428,7 +437,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
     const button = ui.button(restart.label, { size: 'sm', onClick: async () => {
       const lock = ui.disable(button);
       try { if (await restart.run() && !signal.aborted) { for (const r of readers) if (r.cold) restart.applied.set(key(r), r.saved); paintPending(); if (!unsaved.size) { setMsg(S.autoSaves); msg.classList.add('is-hint'); } } }
-      catch (err) { if (!isAbort(err) && !signal.aborted) setMsg(errText(err), true); }
+      catch (err) { if (!isAbort(err) && !signal.aborted) problem(button, errText(err)); }
       finally { lock.dispose(); }
     } });
     bar.append(restartNote, button);
@@ -452,8 +461,8 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   /** 已发出、尚未回复的保存请求数。 */
   let saving = 0;
   let refreshSeq = 0;
-  /** Groups whose last save failed, with the reason: the page shows values config.json does not hold until each of them is saved or the page is loaded again. */
-  const unsaved = new Map<string, string>();
+  /** Groups whose last save failed: the page shows values config.json does not hold until each of them is saved or the page is loaded again. */
+  const unsaved = new Set<string>();
 
   function setMsg(text: string, bad?: boolean): void {
     msg.textContent = text;
@@ -461,7 +470,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   }
 
   /** 提交一组：`/api/config` 一次收一组（校验按那一组的 schema 走）。 */
-  async function persist(groupId: string): Promise<void> {
+  async function persist(groupId: string, anchor: HTMLElement): Promise<void> {
     if(signal.aborted)return;
     saving++;
     try {
@@ -478,16 +487,16 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       for (const r of sent) r.saved = values[r.path];
       unsaved.delete(groupId);
       paintPending();
-      const [failure] = unsaved.values();
-      if (failure !== undefined) setMsg(failure, true);
+      if (unsaved.size) setMsg(S.unsaved, true);
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) { setMsg(S.autoSaves); msg.classList.add('is-hint'); }
       else setMsg('✓ ' + S.saved);
-      void refresh();
+      void refresh(anchor);
       deps.onSaved?.();
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      unsaved.set(groupId, S.saveFailed(errText(err)));
-      setMsg(unsaved.get(groupId)!, true);
+      unsaved.add(groupId);
+      setMsg(S.unsaved, true);
+      problem(anchor, S.saveFailed(errText(err)));
     } finally {
       saving--;
     }
@@ -497,7 +506,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
    * 保存成功后重取一次 `/api/config`，就地更新取值：服务端随这次保存改了的其他项显示新值，
    * 改过未存的项保持原样。不重建节点，焦点与滚动位置不变。
    */
-  async function refresh(): Promise<void> {
+  async function refresh(anchor: HTMLElement): Promise<void> {
     const n = ++refreshSeq;
     try {
       const d = await get<{ groups?: ConfigGroupEntry[] }>('/api/config', { signal });
@@ -514,24 +523,24 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       }
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      setMsg(S.loadFailed(errText(err)), true);
+      problem(anchor, S.loadFailed(errText(err)));
     }
   }
 
   const writes=new Map<string,Promise<void>>();
-  function save(groupId:string):Promise<void>{
-    const next=(writes.get(groupId) ?? Promise.resolve()).then(()=>persist(groupId));
+  function save(groupId:string, anchor: HTMLElement):Promise<void>{
+    const next=(writes.get(groupId) ?? Promise.resolve()).then(()=>persist(groupId, anchor));
     writes.set(groupId,next);
     void next.finally(()=>{if(writes.get(groupId)===next)writes.delete(groupId);});
     return next;
   }
 
   const pending = new Map<string, Disposable>();
-  function queueSave(groupId: string): void {
+  function queueSave(groupId: string, anchor: HTMLElement): void {
     pending.get(groupId)?.dispose();
     pending.set(groupId, lifecycle.timeout(() => {
       pending.delete(groupId);
-      void save(groupId);
+      void save(groupId, anchor);
     }, SAVE_DEBOUNCE_MS));
   }
 
@@ -554,9 +563,11 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       const d = await get<{ groups?: ConfigGroupEntry[] }>('/api/config', { signal });
       if (signal.aborted) return;
       if (unsaved.size) { unsaved.clear(); setMsg(S.autoSaves); msg.classList.add('is-hint'); }
+      reading.ok();
       const all = Array.isArray(d.groups) ? d.groups : [];
       const groups = deps.filter ? all.filter((entry) => deps.filter!(entry.group)) : all;
       readers = [];
+      bar.classList.toggle('hidden', !groups.length);
       body.replaceChildren();
       if (!groups.length) {
         body.appendChild(ui.placeholder(
@@ -580,7 +591,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
               const cell = ui.h('label', 'configcell');
               const name = ui.h('span', 'configcell-name', keyName(key));
               if (name.textContent !== key) name.appendChild(ui.h('span', 'en', key));
-              const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id), signal, deps.page);
+              const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, field.node), signal, deps.page, problem);
               cell.append(name, field.node);
               if (prop['x-suffix']) cell.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
               if (prop['x-hot'] === false) cell.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
@@ -599,7 +610,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           let read: (() => ConfigValue) | null;
           let write: ((value: unknown) => void) | null;
           if (prop.type === 'boolean') {
-            const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id) });
+            const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, box.el) });
             box.input.setAttribute('aria-label', prop.title || path);
             // switchbox 把勾选框画成开关
             line.classList.add('switchbox');
@@ -607,7 +618,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
           } else {
-            const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id), signal, deps.page);
+            const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, field.node), signal, deps.page, problem);
             const fieldWrap = ui.h('div', 'tfield');
             fieldWrap.appendChild(field.node);
             if (prop['x-suffix']) fieldWrap.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
@@ -629,8 +640,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       // A restart-only value first seen here is what the running World started with.
       if (restart) { for (const r of readers) if (r.cold && !restart.applied.has(key(r))) restart.applied.set(key(r), r.saved); paintPending(); }
     } catch (err) {
-      if (isAbort(err) || signal.aborted) return;
-      body.replaceChildren(ui.placeholder(S.loadFailed(errText(err))));
+      reading.failed(err);
     }
   }
 

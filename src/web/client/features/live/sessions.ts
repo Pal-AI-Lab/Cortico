@@ -78,7 +78,7 @@ export function createSessionBand(deps: SessionBandDeps): SessionBand {
   pop.hidden = true;
   more.append(moreBtn, pop);
   // ── 「+N」的浮窗:悬停或聚焦时出现,离开一会儿后收起 ──
-  const popover = overflowPopover({ trigger: moreBtn, pop, parts: [more], content: () => el.closest('.live-sessions') ?? el, signal });
+  const popover = overflowPopover({ trigger: moreBtn, pop, parts: [more], signal });
   const setMore = (n: number): void => {
     moreBtn.textContent = `+${n}`;
     moreBtn.setAttribute('aria-label', S.moreSessions(n));

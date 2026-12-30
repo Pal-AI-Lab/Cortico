@@ -20,6 +20,7 @@ import { LANGUAGE } from '../core/language.ts';
 import { Lifecycle } from '../core/lifecycle.ts';
 import { openStream, type SocketLike } from '../core/stream.ts';
 import { colorModeOf, watchColorMode } from '../theme/palette.ts';
+import { actionProblem } from '../ui/problem.ts';
 import { createWebUi } from '../ui/index.ts';
 
 export interface PanelContextDeps {
@@ -79,6 +80,7 @@ export function createPanelContext(deps: PanelContextDeps): WebUiPanelContext {
     ...(deps.doc ? { doc: deps.doc } : {}),
   });
   const doc = deps.doc ?? deps.root.ownerDocument;
+  let problem: ReturnType<typeof actionProblem> | undefined;
 
   return {
     pageId,
@@ -139,6 +141,8 @@ export function createPanelContext(deps: PanelContextDeps): WebUiPanelContext {
     own: (d) => lifecycle.own(d),
 
     memo: deps.memo,
+
+    notice: (anchor, text, tone) => (problem ??= actionProblem(ui, doc, signal))(anchor, text, tone),
 
     guardLeave: (fn) => lifecycle.own(deps.addLeaveGuard(fn)),
 

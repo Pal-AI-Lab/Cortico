@@ -5,7 +5,7 @@ import { get, post } from '../../core/api.ts';
 import { deviceName, linkIconUrl, remoteWorlds, watchLink, type RemoteWorldView } from '../../core/link.ts';
 import { PROVIDER_ROUTE } from '../../webui-pages/host.ts';
 import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../core/world-nav.ts';
-import { actionProblem, problemPopover } from '../../ui/problem.ts';
+import { actionProblem, problemPopover, readFeedback } from '../../ui/problem.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
 import { brandMark, icon, type WebUiIconName } from '../../ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
@@ -189,7 +189,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   const catalog = ui.h('div', 'world-pane world-market');
   const msg = ui.msgline(); msg.setAttribute('role', 'status');
   rail.append(railList);
-  const feedback = ui.h('div', 'world-feedback'); feedback.append(msg);
+  const feedback = ui.h('div', 'world-feedback'); 
+  const readingWorlds = readFeedback(doc, { signal, words: S.listLoadFailed, retry: () => load() });
+  const readingLayout = readFeedback(doc, { signal, words: S.layoutLoadFailed, retry: () => loadLayout() });
+  feedback.append(msg, readingWorlds.el, readingLayout.el);
   workspace.append(rail, catalog); root.append(intro, status, feedback, workspace);
   /** Name tag beside a rail avatar in the market view, where the rail shows avatars alone. */
   const dockTip = ui.h('div', 'u-tip world-dock-tip hidden'); dockTip.setAttribute('role', 'tooltip');
@@ -809,10 +812,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   async function loadLayout(): Promise<void> {
     try {
       const read = await get<{ layout: WorldLayout | null }>('/api/worlds/layout', { signal });
+      readingLayout.ok();
       layout = read.layout ?? readLegacyLayout(win.localStorage); savedText = read.layout ? JSON.stringify(read.layout) : '';
     } catch (error) {
-      if (signal.aborted) return;
-      setMsg(S.layoutLoadFailed(errText(error)), true);
+      if (!readingLayout.failed(error)) return;
     }
     layoutReady = true; render();
   }
@@ -893,9 +896,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     try {
       const data = await get<{ worlds: WorldView[] }>('/api/worlds', { signal });
       if (signal.aborted || own !== generation) return;
+      readingWorlds.ok();
       worlds = data.worlds; worldsReady = true; render();
     } catch (error) {
-      if (!signal.aborted && own === generation) { worldsReady = true; setMsg(S.listLoadFailed(errText(error)), true); render(); }
+      if (own === generation && readingWorlds.failed(error)) { worldsReady = true; render(); }
     }
   }
   readyList.append(ui.placeholder(S.loading));

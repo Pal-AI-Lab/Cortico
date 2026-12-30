@@ -8,6 +8,7 @@ import { get, post } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
+import { actionProblem, listProblem } from '../../ui/problem.ts';
 import { createPrefixEditor, references, VARIABLE_DRAG_TYPE } from './editor.ts';
 import { S } from './strings.ts';
 import { fitVariableChips, variablePopup } from './variables.ts';
@@ -29,6 +30,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'template-library');
   const doc = el.ownerDocument;
+  const problem = actionProblem(ui, doc, signal);
   const wanted = new Set(deps.keys);
   /** Titles of the templates with unsaved edits. */
   const dirty = new Set<string>();
@@ -228,8 +230,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        say(S.saveFailed(errText(err)), true);
-        ui.toast(S.saveFailedToast, 'bad');
+        say(S.unsaved);
+        problem(save, S.saveFailed(errText(err)));
       } finally {
         saving = false;
         if (!signal.aborted) {
@@ -258,8 +260,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        say(S.resetFailed(errText(err)), true);
-        ui.toast(S.resetFailedToast, 'bad');
+        say(changed() ? S.unsaved : loadedText());
+        problem(reset, S.resetFailed(errText(err)));
       }
     }
 
@@ -305,7 +307,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
     } catch (err) {
       if (isAbort(err)) return;
       deps.onError(err);
-      el.appendChild(ui.placeholder(S.templatesLoadFailed(errText(err))));
+      el.replaceChildren(listProblem(doc, S.templatesLoadFailed(errText(err)), load));
     }
   }
 

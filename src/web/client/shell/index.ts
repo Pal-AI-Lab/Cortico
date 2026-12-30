@@ -6,6 +6,7 @@
 
 import { get, post, setConfig } from '../core/api.ts';
 import { errText } from '../ui/errors.ts';
+import { actionProblem } from '../ui/problem.ts';
 import { buildHash, type Route, type Router } from '../core/router.ts';
 import { featureAvailable, type FrameworkFeature } from '../features/feature.ts';
 import { PROVIDER_ROUTE } from '../webui-pages/host.ts';
@@ -91,6 +92,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
   /** 外壳自己的账本。`dispose()` 与传进来的 signal 都收敛到这里。 */
   const life = new AbortController();
   const signal = life.signal;
+  const problem = actionProblem(ui, doc, signal);
   if (deps.signal) {
     if (deps.signal.aborted) life.abort();
     else deps.signal.addEventListener('abort', () => life.abort(), { once: true, signal });
@@ -233,7 +235,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
       // 连接在收尾途中断了是**预期之一**:进程退出得比回执快时就会这样。
       // 所以不说"失败",只说不知道 —— 逐步明细在 runlog 的 shutdown 条目里。
       onError(err);
-      ui.toast(S.noReceipt(String((err as Error)?.message ?? err)), 'bad');
+      problem(shutdownButton, S.noReceipt(errText(err)));
     } finally {
       hold.dispose();
       shuttingDown = false;
@@ -256,7 +258,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
     }).catch((err: unknown) => {
       if ((err as { name?: string } | null)?.name === 'AbortError') return;
       onError(err);
-      ui.toast(errText(err), 'bad');
+      problem(runButton, errText(err));
     }).finally(() => {
       runPending = false;
       renderRun();
@@ -526,7 +528,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
         () => ui.toast(S.renameSaved),
         (err) => {
           if (shownName === next) setBrand(previous);
-          ui.toast(S.renameFailed(errText(err)), 'bad');
+          problem(botName, S.renameFailed(errText(err)));
           onError(err);
         },
       );

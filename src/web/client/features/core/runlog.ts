@@ -8,6 +8,7 @@
 
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
+import { readFeedback } from '../../ui/problem.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
 
@@ -46,7 +47,6 @@ function truncate(s: string, n: number): string {
 export interface RunlogViewDeps {
   ui: WebUi;
   signal: AbortSignal;
-  onNet(online: boolean): void;
   onError(err: unknown): void;
 }
 
@@ -170,7 +170,8 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     },
   });
   const el = ui.h('div');
-  el.append(bar, table.el, pager.el);
+  const reading = readFeedback(el.ownerDocument, { signal: deps.signal, retry: () => view.refresh() });
+  el.append(bar, reading.el, table.el, pager.el);
 
   /** 画当前页:新的在前。 */
   function paint(): void {
@@ -225,7 +226,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     if (en.data !== undefined) {
       line.appendChild(ui.h('span', 'data-extra', ` ${truncate(JSON.stringify(en.data), DATA_MAX)}`));
     }
-    if (en.err) line.appendChild(ui.h('span', 'lv-error', ` ${en.err.message}`));
+    if (en.err && en.err.message.trim() !== en.msg.trim()) line.appendChild(ui.h('span', 'lv-error', ` ${en.err.message}`));
     if (en.data === undefined && !en.err) return line;
     const box = ui.h('details', 'logdetail');
     const key = rowKey(en);
@@ -258,11 +259,9 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
           rows = Array.isArray(entries) ? entries : [];
           paint();
         }
-        deps.onNet(true);
+        reading.ok();
       } catch (err) {
-        if (mine !== generation || (err as { name?: string } | null)?.name === 'AbortError') return;
-        deps.onNet(false);
-        deps.onError(err);
+        if (mine === generation && reading.failed(err)) deps.onError(err);
       } finally {
         if (mine === generation) {
           busy = false;

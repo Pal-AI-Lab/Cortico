@@ -124,3 +124,8 @@ const bundle: WebUiClientBundle = {
 };
 
 export default bundle;
+
+/** Says beside `anchor` what went wrong; a host from before `notice` shows a toast. */
+export function failed(ctx: WebUiPanelContext, anchor: Element, text: string): void {
+  if (ctx.notice) ctx.notice(anchor, text); else ctx.ui.toast(text, 'bad');
+}

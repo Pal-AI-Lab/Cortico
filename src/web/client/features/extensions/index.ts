@@ -1014,16 +1014,16 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       } finally { signingIn = null; }
     })();
   }
-  async function signOut() {
+  async function signOut(button: HTMLButtonElement) {
     try { await post('/api/extensions/github/logout', undefined, { signal }); github = Promise.resolve({}); refreshAccounts(); }
-    catch (error) { if (!signal.aborted) ui.toast(errText(error), 'bad'); }
+    catch (error) { if (!signal.aborted) problems.show(button, errText(error)); }
   }
   function accountSlot() {
     const slot = ui.h('span', 'extension-github-account'); slot.dataset.githubAccount = '';
     void githubAccount().then(account => {
       if (signal.aborted) return;
       if (account.login) {
-        const out = ui.button(S.githubLogout, { size: 'sm', onClick: () => void signOut() });
+        const out = ui.button(S.githubLogout, { size: 'sm', onClick: () => void signOut(out) });
         slot.replaceChildren(githubAvatar(account.login, account.avatar), ui.h('span', 'extension-github-login', '@' + account.login), out);
       } else {
         const login = ui.button(S.githubLogin, { size: 'sm', onClick: () => void signIn() });

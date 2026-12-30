@@ -330,7 +330,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A field drawn as the settings page draws its declaration; a nullable number left blank leaves the key out. */
   function configOption(body: HTMLElement, path: string, at: ReturnType<typeof entryPath>, property: Property) {
     const label = property.title ?? path, unit = property['x-suffix'];
-    const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal);
+    const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal, undefined, problem);
     control.node.setAttribute('aria-label', label);
     body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));

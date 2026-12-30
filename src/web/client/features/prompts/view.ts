@@ -3,6 +3,8 @@
 import { WebUiInvokeError, type WebUi, type Disposable } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
+import { actionProblem, listProblem } from '../../ui/problem.ts';
 import { S } from './strings.ts';
 import { sharedTemplate } from './titles.ts';
 import type { EnvPromptOrigin } from '../../../../core/prefix.ts';
@@ -123,6 +125,7 @@ function renderVarPanel(ui: WebUi, vars: readonly PromptVar[], onInsert?: (name:
 export function createPromptsView(deps: PromptsViewDeps): PromptsView {
   const { ui } = deps;
   const el = ui.h('div', 'prompt-library');
+  const problem = actionProblem(ui, el.ownerDocument, deps.signal);
   const dirty = new Map<string, boolean>();
   const wanted = deps.keys ? new Set(deps.keys) : null;
 
@@ -196,10 +199,10 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
         dirty.set(doc.title, false);
         state.textContent = S.savedResult(out?.result ?? S.saved);
       } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = S.saveFailed(String((err as Error)?.message ?? err));
-        ui.toast(S.saveFailedToast, 'bad');
+        state.textContent = S.unsaved;
+        problem(saveBtn, S.saveFailed(errText(err)));
       } finally {
         off.dispose();
       }
@@ -226,10 +229,10 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
         ui.toast(out?.result ?? S.resetDone, 'ok');
         await load();
       } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = S.resetFailed(String((err as Error)?.message ?? err));
-        ui.toast(S.resetFailedToast, 'bad');
+        state.textContent = area.value !== doc.content ? S.unsaved : loadedText();
+        problem(resetBtn, S.resetFailed(errText(err)));
       } finally {
         off.dispose();
       }
@@ -262,9 +265,9 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       }
       for (const doc of docs) el.appendChild(card(doc));
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
+      if (isAbort(err) || deps.signal.aborted) return;
       deps.onError(err);
-      el.appendChild(ui.placeholder(S.templatesLoadFailed(String((err as Error)?.message ?? err))));
+      el.replaceChildren(listProblem(el.ownerDocument, S.templatesLoadFailed(errText(err)), load));
     }
   }
 

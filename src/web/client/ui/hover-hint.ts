@@ -4,8 +4,9 @@
  * (`.u-tip`): under the element, or above it when there is no room below. A title set again later
  * replaces the hint the next time.
  */
+import { placeNear } from './popover.ts';
+
 const DELAY_MS = 450;
-const EDGE = 8;
 
 /** Moves the element's title into `data-tip`, keeping what it told a screen reader; returns the hint. */
 function takeTitle(el: HTMLElement): string {
@@ -36,11 +37,7 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
     if (!el.isConnected) return;
     box.textContent = text;
     box.classList.remove('hidden');
-    const rect = el.getBoundingClientRect();
-    const { offsetWidth: width, offsetHeight: height } = box;
-    const below = rect.bottom + 6;
-    box.style.top = `${below + height > win.innerHeight - EDGE ? Math.max(EDGE, rect.top - 6 - height) : below}px`;
-    box.style.left = `${Math.max(EDGE, Math.min(win.innerWidth - width - EDGE, rect.left + rect.width / 2 - width / 2))}px`;
+    placeNear(box, el, { align: 'center' });
   };
 
   doc.addEventListener('pointerover', (event) => {

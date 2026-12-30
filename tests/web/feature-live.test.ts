@@ -315,6 +315,8 @@ function fakeEnv() {
 const fetched: string[] = [];
 /** 每次挂载把输入器的提交回调记在这里,用例直接按它模拟操作员发话。 */
 const submitted: Array<(text: string, images: unknown[]) => boolean> = [];
+/** 放回输入框的消息:正文与图片数。 */
+const restored: Array<[string, number]> = [];
 
 function stubFetch(reply: (url: string) => unknown): void {
   vi.stubGlobal('fetch', (url: unknown) => {
@@ -372,6 +374,7 @@ function mkCtx(capabilities: Record<string, boolean>, hash = '#/live'): Ctx {
       focus: (): void => {},
       setDisabled: (): void => {},
       setPlaceholder: (): void => {},
+      restore: (text: string, images: Any[]): void => { restored.push([text, images.length]); },
     };
   };
   const router = new Router({ win: fakeWin(hash), confirmLeave: async () => true });
@@ -967,6 +970,7 @@ describe('live feature 挂载', () => {
     chat.emitRaw(JSON.stringify({ type: 'sys', text: '你好,WebUI。' }));
     expect(doc.body.findAll('toast')).toHaveLength(0);
     chat.emitRaw(JSON.stringify({ type: 'sys', kind: 'rejected', text: 'bot尚未连接,消息未送达' }));
+    // 假 DOM 里发送键不在画面内，说明改用短提示
     const toasts = doc.body.findAll('toast');
     expect(toasts).toHaveLength(1);
     expect(toasts[0].textContent).toBe('bot尚未连接,消息未送达');
@@ -1324,6 +1328,20 @@ describe('开场引导', () => {
     expect(sent.filter((raw) => raw.includes('在吗'))).toEqual([]);
     expect(submitted[0]('在吗', [])).toBe(true);
     expect(sent.filter((raw) => raw.includes('在吗'))).toHaveLength(1);
+  });
+
+  it('被拒收的消息放回输入框,原因说出来', () => {
+    const { root, sockets } = mountWith(fresh);
+    const sent: Any[] = [];
+    sockets[1].send = (raw: string): void => { sent.push(JSON.parse(raw)); };
+    sockets[1].up();
+    restored.length = 0;
+    submitted[0]('第一条', []);
+    submitted[0]('第二条', [{ mime: 'image/png', base64: '', name: 'a' }]);
+    const second = sent.find((f) => f.text === '第二条');
+    sockets[1].emitRaw(JSON.stringify({ type: 'sys', kind: 'rejected', id: second.id, text: '图片不支持' }));
+    expect(restored).toEqual([['第二条', 1]]);
+    expect(root.ownerDocument.body.find('toast')!.textContent).toBe('图片不支持');
   });
 
   it('操作员自己发话就收起,并销掉标记', async () => {

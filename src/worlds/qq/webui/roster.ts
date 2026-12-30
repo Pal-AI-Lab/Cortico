@@ -5,6 +5,7 @@ import type {
 import {
   autoload,
   errText,
+  failed,
   type QQConvNames,
   type QQRoster,
   type QQRosterEntry,
@@ -14,6 +15,9 @@ import { qqPanelText } from './strings.ts';
 type Text = ReturnType<typeof qqPanelText>;
 
 type Kind = 'group' | 'private';
+
+/** Stores the roster after `action` on the entry `id`. */
+type Save = (action: string, kind: Kind, id: number) => void;
 
 interface RosterView {
   roster: QQRoster;
@@ -45,16 +49,19 @@ function sheet(ctx: WebUiPanelContext, view: RosterView, reload: () => void, T: 
     desc: T.rosterDesc,
   });
 
-  const save = (action: string): void => {
+  const before = structuredClone(view.roster);
+  const save: Save = (action, kind, id) => {
     void ctx
       .invoke('set', [view.roster.groups, view.roster.privates])
-      .then(
-        () => { ui.toast(T.saved(action)); },
-        (err: unknown) => { ui.toast(T.failed(action, errText(err)), 'bad'); },
-      )
       .then(() => {
+        ui.toast(T.saved(action));
         reload();
         void ctx.refresh();
+      }, (err: unknown) => {
+        // The list goes back to what is stored, and the reason stands beside the entry it is about.
+        const again = sheet(ctx, { ...view, roster: before }, reload, T);
+        card.el.replaceWith(again);
+        failed(ctx, again.querySelector(`[data-entry="${kind}:${id}"]`) ?? again.querySelector(`[data-add="${kind}"]`) ?? again, T.failed(action, errText(err)));
       });
   };
 
@@ -68,7 +75,7 @@ function list(
   ctx: WebUiPanelContext,
   view: RosterView,
   kind: Kind,
-  save: (action: string) => void,
+  save: Save,
   T: Text,
 ): HTMLElement {
   const { ui } = ctx;
@@ -99,18 +106,19 @@ function card(
   view: RosterView,
   kind: Kind,
   entry: QQRosterEntry,
-  save: (action: string) => void,
+  save: Save,
   T: Text,
 ): HTMLElement {
   const { ui } = ctx;
   const row = ui.h('div', entry.enabled ? 'qq-rcard' : 'qq-rcard off');
+  row.dataset.entry = `${kind}:${entry.id}`;
 
   const toggle = ui.button(entry.enabled ? T.watching : T.paused, {
     size: 'sm',
     variant: entry.enabled ? 'primary' : 'plain',
     onClick: () => {
       entry.enabled = !entry.enabled;
-      save(entry.enabled ? T.actionWatch : T.actionPause);
+      save(entry.enabled ? T.actionWatch : T.actionPause, kind, entry.id);
     },
   });
   toggle.title = entry.enabled ? T.pauseHint : T.watchHint;
@@ -123,12 +131,13 @@ function card(
     if (!Number.isInteger(n) || n <= 0) { idInput.value = String(entry.id); return; }
     if (n === entry.id) return;
     if (list.some((e) => e !== entry && e.id === n)) {
-      ui.toast(T.duplicate, 'bad');
+      failed(ctx, idInput, T.duplicate);
       idInput.value = String(entry.id);
       return;
     }
+    const was = entry.id;
     entry.id = n;
-    save(T.actionEditId);
+    save(T.actionEditId, kind, was);
   }, { signal: ctx.signal });
   idInput.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter') idInput.blur();
@@ -158,7 +167,7 @@ async function remove(
   view: RosterView,
   kind: Kind,
   entry: QQRosterEntry,
-  save: (action: string) => void,
+  save: Save,
   T: Text,
 ): Promise<void> {
   const ok = await ctx.ui.confirm({
@@ -170,33 +179,34 @@ async function remove(
   const list = entriesOf(view.roster, kind);
   const i = list.indexOf(entry);
   if (i >= 0) list.splice(i, 1);
-  save(T.actionDelete);
+  save(T.actionDelete, kind, entry.id);
 }
 
 function addRow(
   ctx: WebUiPanelContext,
   view: RosterView,
   kind: Kind,
-  save: (action: string) => void,
+  save: Save,
   T: Text,
 ): HTMLElement {
   const { ui } = ctx;
   const row = ui.h('div', 'qq-rcadd');
+  row.dataset.add = kind;
   const field = ui.input({ cls: 'mono', placeholder: T.words[kind].add });
   const doAdd = (): void => {
     const n = Number(field.value.trim());
     if (!Number.isInteger(n) || n <= 0) {
-      ui.toast(T.invalidNumber(T.words[kind].num), 'bad');
+      failed(ctx, field, T.invalidNumber(T.words[kind].num));
       return;
     }
     const list = entriesOf(view.roster, kind);
     if (list.some((e) => e.id === n)) {
-      ui.toast(T.duplicate, 'bad');
+      failed(ctx, field, T.duplicate);
       return;
     }
     list.push({ id: n, enabled: true });
     field.value = '';
-    save(T.actionAdd);
+    save(T.actionAdd, kind, n);
   };
   field.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter') doAdd();

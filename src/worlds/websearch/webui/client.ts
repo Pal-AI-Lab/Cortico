@@ -65,7 +65,7 @@ const setupPanel: WebUiPanel = {
       seg.setValue(p);
       urlInput.value = next.baseUrls[p];
       const masked = next.keys[p];
-      const clear = ui.button(t.clear, { size: 'sm', variant: 'danger', onClick: () => void clearKey() });
+      const clear = ui.button(t.clear, { size: 'sm', variant: 'danger', onClick: () => void clearKey(clear) });
       const test = ui.button(t.test, { size: 'sm', onClick: () => void runTest(test) });
       status.replaceChildren(
         ui.pill(masked ? t.keySet : t.keyUnset, masked ? 'on' : 'off'),
@@ -75,13 +75,17 @@ const setupPanel: WebUiPanel = {
       link.href = KEY_URLS[p];
     }
 
-    async function call(method: string, args: unknown[] = []): Promise<boolean> {
+    const failed = (anchor: Element, text: string): void => {
+      if (ctx.notice) ctx.notice(anchor, text); else ui.toast(text, 'bad');
+    };
+
+    async function call(anchor: Element, method: string, args: unknown[] = []): Promise<boolean> {
       try {
         render(await ctx.invoke<WebSearchPanelState>(method, args));
         void ctx.refresh();
         return true;
       } catch (err) {
-        ui.toast(errText(err), 'bad');
+        failed(anchor, errText(err));
         return false;
       }
     }
@@ -90,9 +94,9 @@ const setupPanel: WebUiPanel = {
       try {
         await ctx.setConfig(CONFIG_GROUP, { [PROVIDER_KEY]: p });
         testOut.hidden = true;
-        if (await call('state')) ui.toast(t.providerSaved(t.providerName[p]));
+        if (await call(seg.el, 'state')) ui.toast(t.providerSaved(t.providerName[p]));
       } catch (err) {
-        ui.toast(errText(err), 'bad');
+        failed(seg.el, errText(err));
         if (state) seg.setValue(state.provider);
       }
     }
@@ -101,16 +105,16 @@ const setupPanel: WebUiPanel = {
       if (!state) return;
       const value = urlInput.value.trim();
       if (value && !/^https?:\/\/[^/\s]/i.test(value)) {
-        ui.toast(t.baseUrlInvalid, 'bad');
+        failed(urlInput, t.baseUrlInvalid);
         return;
       }
       const off = ui.disable(urlSave, urlInput);
       try {
         await ctx.setConfig(CONFIG_GROUP, { [BASE_URL_KEYS[state.provider]]: value });
         testOut.hidden = true;
-        if (await call('state')) ui.toast(t.baseUrlSaved);
+        if (await call(urlSave, 'state')) ui.toast(t.baseUrlSaved);
       } catch (err) {
-        ui.toast(errText(err), 'bad');
+        failed(urlSave, errText(err));
       }
       off.dispose();
     }
@@ -119,11 +123,11 @@ const setupPanel: WebUiPanel = {
       if (!state) return;
       const value = input.value.trim();
       if (!value) {
-        ui.toast(t.keyEmpty, 'bad');
+        failed(input, t.keyEmpty);
         return;
       }
       const off = ui.disable(save, input);
-      if (await call('setKey', [state.provider, value])) {
+      if (await call(save, 'setKey', [state.provider, value])) {
         input.value = '';
         testOut.hidden = true;
         ui.toast(t.keySaved);
@@ -131,11 +135,11 @@ const setupPanel: WebUiPanel = {
       off.dispose();
     }
 
-    async function clearKey(): Promise<void> {
+    async function clearKey(button: Element): Promise<void> {
       if (!state) return;
       const name = t.providerName[state.provider];
       if (!(await ui.confirm({ title: t.clearConfirm(name), danger: true }))) return;
-      if (await call('clearKey', [state.provider])) {
+      if (await call(button, 'clearKey', [state.provider])) {
         testOut.hidden = true;
         ui.toast(t.keyCleared);
       }
@@ -155,7 +159,7 @@ const setupPanel: WebUiPanel = {
       off.dispose();
     }
 
-    void call('state');
+    void call(seg.el, 'state');
   },
 };
 

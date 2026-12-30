@@ -250,7 +250,7 @@ it('keeps a failed source dirty after a partial save and retries only that sourc
   const from = view.state.doc.toString().indexOf('Environment');
   view.dispatch({ changes: { from, insert: 'New ' } });
   failures.add(worldKey); button(S.reloadSession).click();
-  await vi.waitFor(() => expect($('[role=status]', root).textContent).toContain('Revision conflict'));
+  await vi.waitFor(() => expect($('.toast')?.textContent).toContain('Revision conflict'));
   expect(sessionWrites).toHaveLength(0);
   expect($('[data-source="constitution"] .is-dirty', root)).toBeNull();
   expect($(`[data-source="${worldKey}"] .is-dirty`, root)).not.toBeNull();

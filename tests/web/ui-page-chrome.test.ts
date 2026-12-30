@@ -111,11 +111,13 @@ it.each([
   const content = document.createElement('div');
   const anchor = document.createElement('button');
   const pop = document.createElement('div');
-  (content as Any).getBoundingClientRect = () => ({ left: bounds[0], right: bounds[1] });
+  // 10px each side stay free for the page's scrollbar
+  content.className = 'featureslot'; content.append(anchor);
+  (content as Any).getBoundingClientRect = () => ({ left: bounds[0] - 10, width: bounds[1] - bounds[0] + 20 });
   (anchor as Any).getBoundingClientRect = () => ({ left: trigger[0], right: trigger[1], top: 80, bottom: 100 });
   Object.defineProperty(pop, 'offsetWidth', { get: () => parseFloat(pop.style.maxWidth) });
-  (pop as Any).getBoundingClientRect = () => ({ width: parseFloat(pop.style.maxWidth) });
-  placeOverflowPopover(pop, anchor, content);
+  (pop as Any).getBoundingClientRect = () => ({ width: parseFloat(pop.style.maxWidth), height: 40 });
+  placeOverflowPopover(pop, anchor);
   expect([parseFloat(pop.style.left), parseFloat(pop.style.maxWidth)]).toEqual(expected);
   expect(parseFloat(pop.style.left) + pop.offsetWidth).toBeLessThanOrEqual(bounds[1]);
   expect(parseFloat(pop.style.left)).toBeGreaterThanOrEqual(bounds[0]);
@@ -128,7 +130,7 @@ it.each([{ top: 100, bottom: 122, above: false }, { top: 680, bottom: 702, above
   (anchor as Any).getBoundingClientRect = () => ({left: 850, right: 880, top, bottom});
   Object.defineProperty(pop, 'scrollHeight', {get: () => 1200});
   (pop as Any).getBoundingClientRect = () => ({width: 360, height: parseFloat(pop.style.maxHeight)});
-  placeOverflowPopover(pop, anchor, content);
+  placeOverflowPopover(pop, anchor);
   const y = parseFloat(pop.style.top), height = parseFloat(pop.style.maxHeight);
   expect(y).toBeGreaterThanOrEqual(8);
   expect(y + height).toBeLessThanOrEqual(innerHeight - 8);
@@ -143,7 +145,7 @@ it('accounts for popup width after the height limit adds a scrollbar', () => {
   (anchor as Any).getBoundingClientRect = () => ({left: 860, right: 900, top: 80, bottom: 100});
   Object.defineProperty(pop, 'scrollHeight', {get: () => 1200});
   (pop as Any).getBoundingClientRect = () => ({width: pop.style.maxHeight ? 220 : 200, height: 200});
-  placeOverflowPopover(pop, anchor, content);
+  placeOverflowPopover(pop, anchor);
   expect(parseFloat(pop.style.left) + pop.getBoundingClientRect().width).toBe(900);
 });
 
@@ -320,4 +322,25 @@ it('saving a value in the configuration tab and restarting the World each refetc
   await vi.waitFor(() => $('.modal .primary').click());
   await vi.waitFor(() => expect(root.textContent).toContain('启动 2 次'));
   host.unmount();
+});
+
+it('sends one reload of the prefix however often its button is pressed, and frees the button when that fails', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let sent = 0;
+  let answer: (r: Response) => void = () => {};
+  vi.stubGlobal('fetch', () => { sent++; return new Promise<Response>((resolve) => { answer = resolve; }); });
+  const host = pageHost(root, () => ({ id: 'world:demo', kind: 'world', label: 'Demo', availability: 'active', prefixDrifted: true, panels: [{ id: 'one', title: 'One' }], client: { js: '/assets/demo.js' } }));
+  await host.refresh();
+  await host.show('world:demo');
+  const button: Any = root.querySelector('.pagetitle-link');
+  const agree = async () => { button.click(); await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull()); (document.querySelector('.confirm-card .primary') as Any).click(); await new Promise((resolve) => setTimeout(resolve)); };
+  await agree();
+  expect([sent, button.disabled]).toEqual([1, true]);
+  button.click();
+  expect(document.querySelector('.confirm-card')).toBeNull();
+  answer(new Response(JSON.stringify({ error: '没有会话' }), { status: 500 }));
+  await vi.waitFor(() => expect(button.disabled).toBe(false));
+  expect(document.querySelector('.toast')!.textContent).toContain('没有会话');
+  vi.unstubAllGlobals();
 });

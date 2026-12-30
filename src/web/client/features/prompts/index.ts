@@ -7,6 +7,7 @@ import { fetchManifest, get, post } from '../../core/api.ts';
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { errText } from '../../ui/errors.ts';
+import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { estTok } from '../live/context.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { createPrefixEditor, references, VARIABLE_DRAG_TYPE, type PrefixBlock } from './editor.ts';
@@ -75,13 +76,15 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
   const grip = ui.h('div', 'prefix-grip');
   const dividers = ui.h('div', 'prefix-dividers');
   stage.append(flags, grip, host, dividers);
+  const reading = readFeedback(root.ownerDocument, { signal, words: S.loadFailed, retry: () => refreshPreview() });
   const full = ui.h('pre', 'mono prefix-full');
   // Folded like the palette on 开始: a rule above, the prompt in a white box once opened.
   const preview = ui.foldSheet('full-prompt', { title: S.fullPreview });
   preview.el.classList.add('fold-plain', 'prefix-preview');
   preview.body.append(full);
-  root.append(pageIntro(ui, S.title, S.introDesc), toolbar, stage, preview.el);
+  root.append(pageIntro(ui, S.title, S.introDesc), toolbar, reading.el, stage, preview.el);
 
+  const problem = actionProblem(ui, root.ownerDocument, signal);
   function say(text: string, bad = false): void {
     status.className = bad ? 'msgline bad prompt-status' : 'msgline prompt-status';
     status.textContent = text;
@@ -154,12 +157,13 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
         if (!doc) docs.set(fresh.key, fresh);
         else Object.assign(doc, fresh, dirty.has(doc.key) ? { content: doc.content, revision: doc.revision } : {});
       }
+      reading.ok();
       segments = data.segments;
       layout();
       state();
       return true;
     } catch (error) {
-      if (!signal.aborted) say(S.loadFailed(errText(error)), true);
+      if (reading.failed(error)) state();
       return false;
     }
   }
@@ -178,7 +182,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       } catch (error) {
         if (!signal.aborted) {
           state();
-          say(S.saveFailedFor(doc.title, errText(error)), true);
+          problem(save, S.saveFailedFor(doc.title, errText(error)));
         }
         return false;
       }
@@ -211,6 +215,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
   }
   async function runSession(button: HTMLButtonElement, restart: boolean): Promise<void> {
     changingSession = true;
+    let failure = '';
     controls();
     try {
       if (restart && !await ui.confirm({ title: S.restartTitle, body: S.restartBody, danger: true })) return;
@@ -221,15 +226,16 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       pendingApply = false;
       if (await refreshPreview() && !dirty.size) say(restart ? S.restartCleared : S.prefixReloaded);
     } catch (error) {
-      if (!signal.aborted) say(errText(error), true);
+      if (!signal.aborted) { state(); failure = errText(error); }
     } finally {
       changingSession = false;
       if (!signal.aborted) controls();
       button.focus({ preventScroll: true });
+      if (failure) problem(button, failure);
     }
   }
   /** Set once the person has already accepted losing unsaved edits for the navigation under way. */
-  ctx.lifecycle.own(ctx.router.addLeaveGuard(() => (dirty.size || savePromise) ? S.leaveUnsaved : null));
+  ctx.lifecycle.own(ctx.router.addLeaveGuard(() => dirty.size ? S.leaveUnsavedNamed([...dirty.keys()].map((key) => docs.get(key)?.title ?? key).join(S.listSep)) : null));
   root.addEventListener('keydown', (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
     const key = event.key.toLowerCase();
@@ -518,7 +524,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       section.doc!.vars = current.vars;
       editor.updateVariables(key, current.vars ?? []);
       section.updateVariables();
-    } catch (error) { if (!signal.aborted) say(S.loadFailed(errText(error)), true); }
+    } catch (error) { reading.failed(error); }
   }
   if (await refreshPreview() && !segments.length) say(S.prefixEmpty);
 }

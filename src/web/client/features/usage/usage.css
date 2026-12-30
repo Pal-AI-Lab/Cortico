@@ -79,13 +79,14 @@
 /* 本页的单选切换：滑块用主题色，选中字白色；拆分是多选，选中项用浅底 */
 .uswitch { --seg-thumb: var(--accent); }
 /* 窄屏时整组换行，按钮里的字不拆开 */
-.urangebar .seg { white-space: nowrap; }
+:is(.urangebar, .uctrls) .seg { white-space: nowrap; }
 .urangebar > .segwrap { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .urangebar .udates { flex-wrap: wrap; min-width: 0; }
 .uswitch .seg.active { color: #fff; font-weight: 600; }
 .umulti .seg.active { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-weight: 600; }
 .uctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
-.ugroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.uctrls .segwrap { max-width: 100%; flex-wrap: wrap; }
+.ugroup { display: inline-flex; flex-wrap: wrap; min-width: 0; max-width: 100%; align-items: center; gap: 8px 10px; }
 .ugroup > .ulabel { color: var(--ink); font-weight: 600; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .chart-legend:empty { display: none; }

@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   worldRestartPending: '有變更需重新啟動 World 後生效。',
   leaveBlank: '留空',
   saving: '儲存中…',
+  unsaved: '● 未儲存',
   saveFailed: (err: string) => '失敗: ' + err,
   emptyDefault: '此頁沒有設定項目。',
   noSchema: '未提供設定項目。',

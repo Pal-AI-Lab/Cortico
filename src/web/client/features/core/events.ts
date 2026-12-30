@@ -11,6 +11,7 @@
 import type { WebUi, WebUiTable, Disposable } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
+import { readFeedback } from '../../ui/problem.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
 
@@ -39,8 +40,6 @@ export interface EventsViewDeps {
   ui: WebUi;
   lifecycle: Lifecycle;
   signal: AbortSignal;
-  /** 网络状态回报(与调试通道共用同一处显示) */
-  onNet(online: boolean): void;
   onError(err: unknown): void;
 }
 
@@ -76,6 +75,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let poller: Disposable | null = null;
 
   const sheet = ui.sheet({ title: S.sectionEvents, desc: S.eventsDesc });
+  const reading = readFeedback(sheet.el.ownerDocument, { signal: deps.signal, retry: () => (inited ? view.poll() : view.init()) });
   const bar = ui.rowbar();
   bar.classList.add('core-filters');
   // 下拉的候选取自已载入的事件。不用原生 `<datalist>`:它的弹层在部分浏览器外壳里画得离输入框很远。
@@ -109,7 +109,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
     defaultSize: 20,
     onChange: (beyond) => { if (beyond) void loadEarlier(); else paint(); },
   });
-  sheet.body.append(bar, table.el, pager.el);
+  sheet.body.append(bar, reading.el, table.el, pager.el);
 
   const rowCells = (e: EventRow): Parameters<WebUiTable['addRow']>[0] => [
     { text: `#${e.cursor}`, cls: 'mono' },
@@ -149,9 +149,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
 
   /** `mine`: the query the request belonged to. One answered after the filters changed says nothing about the current one. */
   const failed = (err: unknown, mine: number): void => {
-    if (mine !== generation || (err as { name?: string } | null)?.name === 'AbortError') return;
-    deps.onNet(false);
-    deps.onError(err);
+    if (mine === generation && reading.failed(err)) deps.onError(err);
   };
 
   async function loadEarlier(): Promise<void> {
@@ -162,6 +160,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
         signal: deps.signal,
       });
       if (mine !== generation) return;
+      reading.ok();
       const events = d?.events ?? [];
       if (events.length) {
         rows = [...events, ...rows];
@@ -200,7 +199,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
         latest = Math.max(d?.latest ?? 0, events.length ? events[events.length - 1].cursor : 0);
         inited = true;
         noteSources(events);
-        deps.onNet(true);
+        reading.ok();
         paint();
       } catch (err) {
         // The rows on screen are of the query before.
@@ -223,6 +222,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
           pollAgain = false;
           const d = await get<EventPage>(query(`from=${latest + 1}&limit=${BATCH}`), { signal: deps.signal });
           if (mine !== generation) return;
+          reading.ok();
           const events = d?.events ?? [];
           if (events.length) {
             rows = [...rows, ...events];

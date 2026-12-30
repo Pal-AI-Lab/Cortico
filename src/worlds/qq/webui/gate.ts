@@ -9,7 +9,7 @@ import type {
   WebUiPanelContext,
   WebUiPanel,
 } from '../../../web/shared/client-panel.ts';
-import { autoload, errText, type QQGateState } from './client.ts';
+import { autoload, errText, failed, type QQGateState } from './client.ts';
 import { qqPanelText } from './strings.ts';
 
 type Text = ReturnType<typeof qqPanelText>;
@@ -80,8 +80,8 @@ async function toggleEnabled(
     await ctx.invoke('setEnabled', [next]);
     restartWatch(ctx, next ? T.restartingOn : T.restartingOff, T);
   } catch (err) {
-    ctx.ui.toast(T.actionFailed(errText(err)), 'bad');
     btn.disabled = false;
+    failed(ctx, btn, T.actionFailed(errText(err)));
   }
 }
 

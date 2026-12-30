@@ -29,6 +29,7 @@ import { S as EXTENSIONS } from '../features/extensions/strings.ts';
 import { takeReturn } from '../core/world-nav.ts';
 import { icon } from '../ui/icons.ts';
 import { errText } from '../ui/errors.ts';
+import { actionProblem } from '../ui/problem.ts';
 
 /** WebUI 页路由的首段，与框架页路由分开。 */
 export const PROVIDER_ROUTE = 'provider';
@@ -674,13 +675,13 @@ export class WebUiPageHost {
     if (pills.length && page.kind !== 'world') { beside.append(...pills); row.appendChild(beside); }
 
     const actions = ui.h('div', 'pagetitle-actions');
-    const textButton = (label: string, onClick: () => void): HTMLButtonElement => {
+    const textButton = (label: string, onClick: (button: HTMLButtonElement) => void): HTMLButtonElement => {
       const button = ui.h('button', 'pagetitle-link', label);
       button.type = 'button';
-      button.addEventListener('click', onClick);
+      button.addEventListener('click', () => onClick(button));
       return button;
     };
-    if (page.prefixDrifted) actions.appendChild(textButton(S.reloadPrefix, () => { void this.reloadPrefix(ui); }));
+    if (page.prefixDrifted) actions.appendChild(textButton(S.reloadPrefix, (button) => { void this.reloadPrefix(ui, button, chromeStop.signal); }));
     for (const link of asArray(page.links)) {
       actions.appendChild(textButton(link.label || S.open, () => {
         this.deps.doc.defaultView?.open(resolveWebUiLinkHref(this.deps.doc, link), '_blank', 'noopener');
@@ -733,19 +734,20 @@ export class WebUiPageHost {
   }
 
   /** 重载前缀后重新读取 manifest 中的漂移状态。 */
-  private async reloadPrefix(ui: ReturnType<typeof createWebUi>): Promise<void> {
+  private async reloadPrefix(ui: ReturnType<typeof createWebUi>, button: HTMLButtonElement, signal: AbortSignal): Promise<void> {
     const ok = await ui.confirm({
       title: S.reloadTitle,
       body: S.reloadBody,
     });
-    if (!ok) return;
+    if (!ok || button.disabled) return;
+    button.disabled = true;
     try {
       const out = await post<{ result?: string }>('/api/session/reload-prefix');
       ui.toast(out?.result || S.prefixReloaded, 'ok');
       await this.refresh();
     } catch (err) {
-      ui.toast(errText(err), 'bad');
-    }
+      actionProblem(ui, this.deps.doc, signal)(button, errText(err));
+    } finally { button.disabled = false; }
   }
 
   private appendNote(text: string): void {

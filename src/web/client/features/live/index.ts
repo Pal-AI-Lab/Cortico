@@ -7,6 +7,7 @@ import type { ContextRecord } from '../../../../protocol/open-responses/context.
 import type {
   WebUiStreamHandle,
   Disposable,
+  WebUiImageAttachment,
 } from '../../../shared/client-panel.ts';
 import { panelStreamRoute } from '../../../shared/webui-protocol.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
@@ -40,6 +41,9 @@ const DEBUG_WS_PATH = '/ws/debug';
 const SESSIONS_WS_PATH = '/ws/sessions';
 
 /** 测试注入点:不传就是真浏览器那一套。 */
+/** How many sent messages are kept in case one is refused. */
+const SENT_KEPT = 8;
+
 export interface LiveFeatureOptions {
   env?: SocketEnv;
 }
@@ -210,10 +214,11 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   sessions.append(ui.h('span', 'live-sessions-label', S.sessionsLabel), sessionBand.el);
   band.append(summary, sessions);
 
-  const exportButton = ui.button('', {
+  const problem = actionProblem(ui, doc, ctx.signal);
+  const exportButton: HTMLButtonElement = ui.button('', {
     onClick: () => {
       void exportDiagnostics({ ui, doc, signal: ctx.signal }).catch((err: unknown) => {
-        ui.toast(S.exportFailed, 'bad');
+        problem(exportButton, S.exportFailed);
         ctx.onError(err);
       });
     },
@@ -222,7 +227,10 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   exportButton.append(icon(doc, 'download'), ui.h('span', null, S.exportDiagnostics));
   sessions.appendChild(exportButton);
 
-  const problem = actionProblem(ui, doc, ctx.signal);
+  /** The last messages sent, for giving one back when the World refuses it. */
+  const sent = new Map<number, { text: string; images: readonly WebUiImageAttachment[] }>();
+  let sentId = 0;
+  const sendButton = (): Element | null => composer.el.querySelector('button[type="submit"]');
   const composer = promptInput(doc, ctx.signal, {
     label: S.composerLabel,
     draftKey: 'cortico.console.draft.live',
@@ -232,7 +240,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     onSubmit: (text, images) => {
       // A frame queued while the stream is down is lost when the page is reloaded.
       if (!chatStream?.open) {
-        problem(composer.el.querySelector('button[type="submit"]'), S.sendDisconnected);
+        problem(sendButton(), S.sendDisconnected);
         return false;
       }
       // 首启时运行是停着的（见 launcher）；发话与按下那颗按钮同样是让它开始跑。
@@ -241,7 +249,10 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         dismissOnboarding();
       }
       const attached = images.map((i) => ({ mime: i.mime, base64: i.base64, name: i.name }));
-      chatStream.send(JSON.stringify({ type: 'msg', text, ...(attached.length ? { images: attached } : {}) }));
+      const id = ++sentId;
+      sent.set(id, { text, images });
+      if (sent.size > SENT_KEPT) sent.delete(sent.keys().next().value!);
+      chatStream.send(JSON.stringify({ type: 'msg', id, text, ...(attached.length ? { images: attached } : {}) }));
       return true;
     },
   });
@@ -497,9 +508,14 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         } catch {
           return;
         }
-        const { type, kind, text } = (frame ?? {}) as { type?: unknown; kind?: unknown; text?: unknown };
+        const { type, kind, text, id } = (frame ?? {}) as { type?: unknown; kind?: unknown; text?: unknown; id?: unknown };
         if (type !== 'sys' || typeof text !== 'string') return;
-        if (kind === 'rejected') ui.toast(text, 'bad');
+        if (kind === 'rejected') {
+          const mine = sent.get(id as number);
+          sent.delete(id as number);
+          if (mine) composer.restore(mine.text, mine.images);
+          problem(sendButton(), text);
+        }
         else if (kind === 'warning') ui.toast(text);
       },
       close: (willRetry) => {

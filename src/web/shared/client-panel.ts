@@ -92,8 +92,9 @@ export interface WebUiPanelContext {
   saveConnection?(): Promise<boolean>;
 
   /**
-   * 端点编辑页挂的面板才有：把一次操作的结果弹在发起它的控件旁，和编辑页自己的「测试连接」一样。
-   * `tone` 缺省 `bad`，留到操作员关掉；`ok` 过几秒自己消失。新的一条顶掉前一条。没有它时用 `ui.toast`。
+   * 把一次操作的结果弹在发起它的控件旁，和端点编辑页自己的“测试连接”一样。
+   * `tone` 缺省 `bad`，留到操作员关掉；`ok` 过几秒自己消失。新的一条顶掉前一条；
+   * 控件不在画面里时改用短提示。0.3.0 以前的宿主没有，没有时用 `ui.toast`。
    */
   notice?(anchor: Element, text: string, tone?: 'ok' | 'bad'): void;
 

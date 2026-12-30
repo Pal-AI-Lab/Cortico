@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   worldRestartPending: 'Einige Änderungen wirken erst nach dem Neustart der World.',
   leaveBlank: 'Leer lassen',
   saving: 'Speichert…',
+  unsaved: '● Ungespeichert',
   saveFailed: (err: string) => 'Fehlgeschlagen: ' + err,
   emptyDefault: 'Keine Konfigurationsfelder auf dieser Seite.',
   noSchema: 'Keine Konfigurationsfelder angegeben.',

@@ -787,17 +787,18 @@ describe('配置页', () => {
     expect(b.root.textContent).toContain('服务端说不行');
   });
 
-  it('保存失败 → 一行红字（改一下会再试一次）', async () => {
+  it('保存失败 → 说明原因，状态行写着未保存（改一下会再试一次）', async () => {
     vi.useFakeTimers();
     stubFetch({ '/api/config': configPayload });
-    const { ctx, root } = await mkCtx({ config: true });
+    const { ctx, root, doc } = await mkCtx({ config: true });
     mountConfig(ctx);
     await flush();
     stubFailing(400, '这一组不认识那个键');
     root.findAll('setrow')[0].findTag('input')!.dispatchEvent({ type: 'change' });
     await vi.advanceTimersByTimeAsync(500);
     await flush();
-    expect(root.find('msgline')!.textContent).toContain('这一组不认识那个键');
+    expect(doc.body.find('toast')!.textContent).toContain('这一组不认识那个键');
+    expect(root.find('msgline')!.textContent).toContain('未保存');
     expect(root.find('msgline')!.classList.contains('bad')).toBe(true);
   });
 
@@ -876,7 +877,7 @@ describe('存储页', () => {
     expect(calls.length).toBe(0);
   });
 
-  it('清除：答"是"→ key 走 URL 编码，回执落在消息行，并重取清单', async () => {
+  it('清除：答"是"→ key 走 URL 编码，说明清掉了多少，并重取清单', async () => {
     stubFetch({ '/api/storage': { parts } });
     const { ctx, root, doc } = await mkCtx({ storage: true });
     mountStorage(ctx);
@@ -889,7 +890,7 @@ describe('存储页', () => {
     await flush();
 
     expect(calls[0].url).toBe('/api/storage/clear?owner=core&key=events');
-    expect(root.find('msgline')!.textContent).toContain('已删 128 条');
+    expect(doc.body.find('toast')!.textContent).toContain('已删 128 条');
     expect(calls.some((c) => c.url === '/api/storage')).toBe(true); // 清完重取
   });
 
@@ -911,7 +912,7 @@ describe('存储页', () => {
     expect(modal.textContent).toContain('一键清空全部存储');
     answerConfirm(doc, true);
     await flush();
-    const msg = root.find('msgline')!;
+    const msg = doc.body.find('toast')!;
     expect(msg.textContent).toContain('部分失败: world:a cache');
     expect(msg.classList.contains('bad')).toBe(true);
   });

@@ -1358,7 +1358,7 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     button($('.world-library-tools', root), '新建分组').click(); await flush();
     expect(lastLayout()).toBeUndefined();
-    expect($('.world-feedback .msgline.bad', root).textContent).toContain('Unexpected token');
+    expect($('.world-feedback .list-problem', root).textContent).toContain('Unexpected token');
   });
   it('reports a save the deployment refused', async () => {
     const { root } = await openWorlds({ layoutSaveStatus: 500, layoutStored: { top: [], groups: {} } });

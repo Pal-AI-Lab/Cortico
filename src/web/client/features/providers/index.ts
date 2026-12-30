@@ -62,7 +62,7 @@ export function mountProviders(ctx: FeatureContext): void {
       settings.replaceChildren();
       try { await mountConnections(child, restartRow); }
       catch (error) {
-        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, errText(error), S.reload, load));
+        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, errText(error), load));
       }
     };
     void load();
@@ -271,7 +271,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     try { await openDetail(identity, gen, scrollTop); } catch (error) {
       if (gen === renderId && !ctx.signal.aborted) {
         detailRoot.toggleAttribute('inert', false);
-        detailRoot.replaceChildren(listProblem(doc, errText(error), S.reload, () => select(identity, true)));
+        detailRoot.replaceChildren(listProblem(doc, errText(error), () => select(identity, true)));
       }
     }
   }
@@ -379,7 +379,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     if (refreshing) return;
     refreshing = true;
     void refresh().catch(error => {
-      if (!ctx.signal.aborted) refreshError.replaceChildren(listProblem(doc, errText(error), S.reload, refresh));
+      if (!ctx.signal.aborted) refreshError.replaceChildren(listProblem(doc, errText(error), refresh));
     }).finally(() => { refreshing = false; });
   }, USAGE_REFRESH_MS);
   paint();
