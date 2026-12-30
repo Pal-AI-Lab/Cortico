@@ -227,6 +227,7 @@ export type WebUiIconName =
   | 'home'
   | 'alert'
   | 'monitor'
+  | 'monitor-check'
   | 'cortico'
   | 'square-code'
   | 'copy'

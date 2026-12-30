@@ -189,7 +189,7 @@ export const S: Partial<typeof en> = {
   osExcept: (names: string) => `Кроме ${names}`,
   osUnsupported: (current: string) => `Не поддерживается в этой системе (${current})`,
   onDevice: (device: string) => `Установлено на ${device}`,
-  onDeviceNote: (device: string) => `Обновляйте и удаляйте на ${device}.`,
+  onDeviceNote: 'Обновлять и удалять нужно на том устройстве',
   supersededBy: 'Заменено на {}',
   tagIssuePrefix: '[tags]',
   changelogLink: 'Журнал изменений',

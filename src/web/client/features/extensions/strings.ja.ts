@@ -183,7 +183,7 @@ export const S: Partial<typeof en> = {
   osExcept: (names: string) => `${names} 以外`,
   osUnsupported: (current: string) => `このシステム（${current}）には対応していません`,
   onDevice: (device: string) => `${device} にインストール済み`,
-  onDeviceNote: (device: string) => `更新とアンインストールは ${device} で行ってください。`,
+  onDeviceNote: '更新とアンインストールはそのデバイスで行います',
   supersededBy: '{} に置き換えられました',
   tagIssuePrefix: '[tags]',
   changelogLink: '変更履歴',

@@ -1724,9 +1724,6 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .extension-os svg { width: 14px; height: 14px; }
 .extension-os.is-unsupported { color: var(--extension-alert); }
 .extension-history > div .extension-history-problem { grid-area: 2 / 1 / auto / -1; margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--danger); }
-.extension-device { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; color: var(--accent); }
-.extension-device svg { width: 14px; height: 14px; }
-.extension-device-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
 
 /* The round arrow that goes back (ui/back.ts). */
 .back-button{position:relative;top:1px;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:32px;height:32px;padding:0;border:0;border-radius:var(--radius-md);background:transparent;color:var(--ink-soft);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}

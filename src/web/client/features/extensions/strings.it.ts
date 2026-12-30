@@ -185,7 +185,7 @@ export const S: Partial<typeof en> = {
   osExcept: (names: string) => `Tranne ${names}`,
   osUnsupported: (current: string) => `Non supportata su questo sistema (${current})`,
   onDevice: (device: string) => `Installata su ${device}`,
-  onDeviceNote: (device: string) => `Aggiornala o disinstallala su ${device}.`,
+  onDeviceNote: 'Si aggiorna e si disinstalla su quel dispositivo',
   supersededBy: 'Sostituita da {}',
   tagIssuePrefix: '[tags]',
   changelogLink: 'Registro delle modifiche',

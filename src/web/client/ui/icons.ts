@@ -152,6 +152,11 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'M8 20h8' }],
     ['path', { d: 'M12 16v4' }],
   ],
+  // installed on another device
+  'monitor-check': [
+    ['rect', { x: '3', y: '4', width: '18', height: '12', rx: '2' }],
+    ['path', { d: 'M8 20h8M12 16v4M8.8 10.1l2.2 2.2 4.2-4.3' }],
+  ],
   sliders: [
     ['path', { d: 'M4 7h10' }],
     ['path', { d: 'M18 7h2' }],

@@ -185,7 +185,7 @@ export const S: Partial<typeof en> = {
   osExcept: (names: string) => `Exceto ${names}`,
   osUnsupported: (current: string) => `Não compatível com este sistema (${current})`,
   onDevice: (device: string) => `Instalada em ${device}`,
-  onDeviceNote: (device: string) => `Atualize ou desinstale em ${device}.`,
+  onDeviceNote: 'A atualização e a desinstalação são feitas nesse dispositivo',
   supersededBy: 'Substituída por {}',
   tagIssuePrefix: '[tags]',
   changelogLink: 'Histórico de alterações',

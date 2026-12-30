@@ -992,10 +992,11 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     el.append(icon(doc, 'monitor'), ui.h('span', '', osText(os)));
     return el;
   }
-  /** 装在别的设备上的标记。 */
-  function deviceBadge(world: RemoteWorldView) {
-    const el = ui.h('span', 'extension-device');
-    el.append(icon(doc, 'monitor'), ui.h('span', '', S.onDevice(deviceName(world.hub))));
+  /** 装在别的设备上的包,在安装按钮的位置只放一个标记:悬停或聚焦说明装在哪台、去哪里更新和卸载。 */
+  function deviceMark(world: RemoteWorldView): HTMLButtonElement {
+    const el = ui.h('button', 'extension-get is-installed is-mark') as HTMLButtonElement; el.type = 'button';
+    const label = S.onDevice(deviceName(world.hub));
+    el.setAttribute('aria-label', label); attachHint(el, label, S.onDeviceNote); el.append(icon(doc, 'monitor-check'));
     return el;
   }
   /** 高级搜索里填了的条件;发布时间换算成最早日期。 */
@@ -1692,7 +1693,6 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       const placeOs = (os?: readonly string[]) => { metaRow.querySelector('.extension-os')?.remove(); if (os?.length) metaRow.append(osBadge(os)); };
       placeOs(hit.os);
       const elsewhere = remoteOf(hit.name);
-      if (elsewhere) metaRow.append(deviceBadge(elsewhere));
       titleLine.append(metaRow); titleBlock.append(titleLine);
       heading.append(packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)), titleBlock);
       if (listed) void fetchDetail(hit.name, hit.version).then(data => {
@@ -1714,7 +1714,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       if (listed) foot.append(downloadsStat(hit));
       if (hit.date) foot.append(dateStat(hit.date));
       card.append(foot);
-      card.dataset.name = hit.name; if (!elsewhere) card.append(getButton(hit, owner));
+      card.dataset.name = hit.name; card.append(elsewhere ? deviceMark(elsewhere) : getButton(hit, owner));
       const known = knownHeights.get(hit.name); if (known) card.style.containIntrinsicHeight = `auto ${known}px`;
       return card;
     }));
@@ -1999,7 +1999,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       heading.append(ui.h('div', 'extension-detail-name', data.displayName ?? listed?.displayName ?? local?.metadata?.displayName ?? local?.label ?? data.name));
       heading.append(ui.h('div', 'extension-detail-sub', item?.builtin ? S.builtin : `${data.name}@${elsewhere?.package.version ?? local?.installedVersion ?? data.version}`));
       // On the page the badges go to the row of facts.
-      const badgeList = [...listed ? badgesOf(listed) : [], ...elsewhere ? [deviceBadge(elsewhere)] : []];
+      const badgeList = listed ? badgesOf(listed) : [];
       header.append(heading);
       // The control centres on the header; what goes under it (problems, removal, the version history)
       // hangs below it, outside the centring.
@@ -2007,7 +2007,10 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       // The market card's control, repainted with the cards: install, its progress, an update, installed;
       // an installed bot or provider's delete sits to its right, the two centred together. A built-in
       // one comes with the framework: it is only installed.
-      if (elsewhere) cta.append(ui.h('p', 'extension-device-note', S.onDeviceNote(deviceName(elsewhere.hub))));
+      if (elsewhere) {
+        const control = ui.h('div', 'extension-detail-control');
+        control.append(deviceMark(elsewhere)); cta.append(control);
+      }
       else if (!item?.builtin) {
         const isInstalled = () => installed.some(entry => entry.name === data.name && entry.state !== 'removed');
         const os = listed?.os ?? data.os, base = listed ?? { description: data.description ?? '', downloads: { month: 0 }, dependents: 0, links: {} };
