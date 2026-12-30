@@ -44,9 +44,14 @@ export function formatMoney(n: number | null | undefined, currency?: string, dec
 }
 
 export const webUiFormat: WebUiFormat = {
-  /** **满 10000 才转 k**（9999 仍是 9999，不是 10.0k） */
   count(n) {
-    return n == null ? '—' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+    if (n == null) return '—';
+    if (n < 10000) return String(n);
+    const k = (n / 1000).toFixed(1);
+    if (Number(k) < 1000) return k + 'k';
+    const m = Math.round(n / 10000) / 100;
+    if (m < 1000) return m + 'M';
+    return Math.round(n / 10000000) / 100 + 'B';
   },
 
   /** null 给空串（不是 `—`），单位是 1024 进制的 `B/K/M` */

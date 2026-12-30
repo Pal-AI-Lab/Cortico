@@ -272,10 +272,9 @@ export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string 
   return webUiFormat.count(Math.round(v)) + ' tok';
 }
 
-/** 纵轴刻度：比读数短一截，不带单位。 */
-export function fmtAxis(v: number, metric: UsageMetric): string {
-  if (metric === 'cost') return v.toFixed(2);
-  if (metric === 'calls') return String(Math.round(v));
+/** 纵轴刻度：比读数短一截，不带单位。最大刻度 `top` 不到 100 的成本写两位小数，其余和 token 一样缩写。 */
+export function fmtAxis(v: number, metric: UsageMetric, top = v): string {
+  if (metric === 'cost' && top < 100) return v.toFixed(2);
   return webUiFormat.count(Math.round(v));
 }
 
@@ -416,7 +415,10 @@ export interface ChartOptions {
   sort?: boolean;
 }
 
-const PAD_L = 52;
+/** 纵轴刻度的留白：至少这么宽，刻度更长时按最长的一个加宽。 */
+const PAD_L_MIN = 52;
+/** 刻度文字每个字符按这么宽估算。 */
+const VLABEL_CH = 8;
 const PAD_R = 8;
 const PAD_B = 26;
 const PAD_T = 12;
@@ -475,8 +477,6 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   const W = Math.max(240, box.clientWidth || 700);
   const H = CHART_H;
   const chartH = H - PAD_T - PAD_B;
-  const step = (W - PAD_L - PAD_R) / series.length;
-  const bw = Math.max(1, Math.min(40, step * 0.6));
   let max = 0;
   for (const p of series) {
     const t = uMetricVal(p, metric);
@@ -485,6 +485,10 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   if (!(max > 0)) max = 1;
   // Four intervals need at least one cent each to keep two-decimal labels distinct.
   if (metric === 'cost') max = Math.max(max, 0.04);
+  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric, max));
+  const padL = Math.max(PAD_L_MIN, Math.max(...scale.map((label) => label.length)) * VLABEL_CH + 6);
+  const step = (W - padL - PAD_R) / series.length;
+  const bw = Math.max(1, Math.min(40, step * 0.6));
 
   const svg = mkSvgEl(doc, 'svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
   const defs = mkSvgEl(doc, 'defs', {});
@@ -493,17 +497,17 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   for (let i = 0; i <= 4; i++) {
     const y = PAD_T + chartH * (1 - i / 4);
     svg.appendChild(mkSvgEl(doc, 'line', {
-      x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, class: 'axis', opacity: i === 0 ? 0.9 : 0.35,
+      x1: padL, y1: y, x2: W - PAD_R, y2: y, class: 'axis', opacity: i === 0 ? 0.9 : 0.35,
     }));
     svg.appendChild(mkSvgEl(doc, 'text', {
-      x: PAD_L - 6, y: y + 3, 'text-anchor': 'end', class: 'vlabel',
-    }, fmtAxis((max * i) / 4, metric)));
+      x: padL - 6, y: y + 3, 'text-anchor': 'end', class: 'vlabel',
+    }, scale[i]!));
   }
 
   const sep = stacked && order.length > 1;
-  const stride = Math.max(1, Math.ceil(series.length / Math.max(1, Math.floor((W - PAD_L - PAD_R) / XLABEL_W))));
+  const stride = Math.max(1, Math.ceil(series.length / Math.max(1, Math.floor((W - padL - PAD_R) / XLABEL_W))));
   series.forEach((p, i) => {
-    const cx = PAD_L + i * step;                       // 列起点
+    const cx = padL + i * step;                        // 列起点
     const bx = cx + (step - bw) / 2;                   // 柱体居中
     const g = mkSvgEl(doc, 'g', { class: 'barg' });
     // 全宽透明感应块：整列都归这个桶，相邻列平铺无缝隙，移动不断档

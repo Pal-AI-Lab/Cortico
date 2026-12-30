@@ -716,7 +716,7 @@ describe('标签与配色', () => {
 // ---------------------------------------------------------------------------
 
 describe('格式化', () => {
-  it('fmtMetric：成本两位小数带币种符号、调用带次、token 走 k 口径', async () => {
+  it('fmtMetric：成本两位小数带币种符号、调用带次、token 走 k/M/B 口径', async () => {
     const c = (await import(CHART)) as Any;
     expect(c.fmtMetric(0.5, 'cost')).toBe('$0.50');
     expect(c.fmtMetric(12.345, 'cost')).toBe('$12.35');
@@ -724,14 +724,23 @@ describe('格式化', () => {
     expect(c.fmtMetric(3.7, 'calls')).toBe('4 次');
     expect(c.fmtMetric(9999, 'tokens')).toBe('9999 tok');
     expect(c.fmtMetric(12345, 'tokens')).toBe('12.3k tok');
+    expect(c.fmtMetric(12300000, 'tokens')).toBe('12.3M tok');
+    expect(c.fmtMetric(1230000000, 'tokens')).toBe('1.23B tok');
   });
 
-  it('fmtAxis：不带单位；成本两位小数', async () => {
+  it('fmtAxis：不带单位；最大刻度不到 100 的成本两位小数，其余走 k/M/B 口径', async () => {
     const c = (await import(CHART)) as Any;
     expect(c.fmtAxis(0.125, 'cost')).toBe('0.13');
     expect(c.fmtAxis(2.5, 'cost')).toBe('2.50');
+    expect(c.fmtAxis(24.75, 'cost', 99)).toBe('24.75');
+    expect(c.fmtAxis(0, 'cost', 100)).toBe('0');
+    expect(c.fmtAxis(25, 'cost', 100)).toBe('25');
+    expect(c.fmtAxis(123456.78, 'cost')).toBe('123.5k');
     expect(c.fmtAxis(3.6, 'calls')).toBe('4');
+    expect(c.fmtAxis(12300000, 'calls')).toBe('12.3M');
     expect(c.fmtAxis(12345, 'tokens')).toBe('12.3k');
+    expect(c.fmtAxis(12300000, 'tokens')).toBe('12.3M');
+    expect(c.fmtAxis(1230000000, 'tokens')).toBe('1.23B');
   });
 
   it('bucketLabel / bucketFull：五种粒度各切各的位置', async () => {
@@ -1380,6 +1389,32 @@ describe('用量页挂载', () => {
     const after = root.findAllTag('svg')[0];
     studio.setMode('light');
     expect(root.findAllTag('svg')[0]).toBe(after);
+  });
+
+  it('纵轴刻度变长时左侧留白跟着加宽，短刻度不加', async () => {
+    const { createUsageTip } = (await import(TOOLTIP)) as Any;
+    const { renderChart } = (await import(CHART)) as Any;
+    const draw = async (cost: number): Promise<{ left: number; longest: number }> => {
+      const { ctx, doc, root } = await mkCtx();
+      const box = doc.createElement('div'), legend = doc.createElement('div');
+      root.append(box, legend);
+      const d = sample();
+      d.series[0].cost = cost;
+      renderChart(
+        { doc, ui: ctx.ui, box, legend, tip: createUsageTip(doc, root), color: (value: string) => value },
+        d, { metric: 'cost', dims: {} },
+      );
+      const svg = root.findAllTag('svg')[0]!;
+      return {
+        left: Number(svg.findAll('axis')[0]!.getAttribute('x1')),
+        longest: Math.max(...svg.findAll('vlabel').map((label: Any) => label.textContent.length)),
+      };
+    };
+    const short = await draw(4);
+    const long = await draw(1234567);
+    const longer = await draw(621150000);
+    expect(long.left).toBeGreaterThan(short.left);
+    expect(longer.left - long.left).toBeGreaterThanOrEqual((longer.longest - long.longest) * 7);
   });
 
   it('鼠标压在色块上 → tooltip 出正文并高亮该块；移出图即收起', async () => {
