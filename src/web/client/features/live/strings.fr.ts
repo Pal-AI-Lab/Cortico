@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   exportConfirmBody: "Le paquet contient les conversations, prompts, événements, appels d'outils, l'utilisation et les journaux d'exécution. Les secrets de la configuration sont masqués ; tout le reste est écrit tel quel. Vérifiez qu'il ne contient pas d'informations privées avant de le partager.",
   composerFork: "Affichage d'une session d'arrière-plan ; les messages envoyés ici vont toujours à la session principale",
   composerNoProvider: 'Aucun fournisseur utilisable. Configurez-en un sur la page « Connexions de modèles ».',
-  composerQueued: 'Le canal de la console se reconnecte ; message mis en file',
+  sendDisconnected: 'Message non envoyé. Renvoyez-le une fois la connexion rétablie.',
   emptyConnecting: 'Connexion au canal de débogage…',
   ctxTitle: (total: string, max: string | null) =>
     `Contexte ${total}${max !== null ? ` / ${max}` : ''} tok · cliquez pour la répartition`,

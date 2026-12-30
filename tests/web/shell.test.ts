@@ -536,6 +536,22 @@ describe('底部运行控制', () => {
     expect(run.getAttribute('aria-label')).toBe('继续运行');
   });
 
+  it('改名没有存下来时,名字换回原来的', async () => {
+    vi.stubGlobal('fetch', (url: unknown) => String(url) === '/api/config'
+      ? Promise.resolve({ ok: false, status: 500, text: () => Promise.resolve('{"error":"disk full"}') })
+      : Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"displayName":"Before"}') }));
+    const { el } = await mkShell();
+    await flush();
+    const name = el.find('rail-name')!;
+    click(name);
+    const field = el.find('rail-rename') as Any;
+    field.value = 'After';
+    field.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    expect(name.textContent).toBe('After');
+    await flush(20);
+    expect(name.textContent).toBe('Before');
+  });
+
   it('名字下面用字写出运行状态，随暂停键切换;没有运行控制时不写', async () => {
     vi.stubGlobal('fetch', (url: unknown) => {
       const payload = String(url) === '/api/status' ? { loop: { paused: false } } : { paused: true };

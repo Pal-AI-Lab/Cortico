@@ -7,10 +7,11 @@ import type { WebUi, Disposable } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { createPrefixEditor, references, VARIABLE_DRAG_TYPE } from './editor.ts';
 import { S } from './strings.ts';
 import { fitVariableChips, variablePopup } from './variables.ts';
-import type { PromptDoc, PromptVar, PromptsView } from './view.ts';
+import { savePrompt, type PromptDoc, type PromptVar, type PromptsView } from './view.ts';
 
 export interface TemplateViewDeps {
   ui: WebUi;
@@ -24,10 +25,6 @@ export interface TemplateViewDeps {
   openConfig?: () => void;
 }
 
-function isAbort(err: unknown): boolean {
-  return (err as { name?: string } | null)?.name === 'AbortError';
-}
-
 export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'template-library');
@@ -35,10 +32,10 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const wanted = new Set(deps.keys);
   /** Titles of the templates with unsaved edits. */
   const dirty = new Set<string>();
-  let editors: Disposable[] = [];
+  const editors = new Map<string, Disposable>();
 
   deps.lifecycle.own(deps.addLeaveGuard(() => (dirty.size ? S.leaveUnsavedNamed([...dirty].join(S.listSep)) : null)));
-  deps.lifecycle.own({ dispose: () => { for (const e of editors) e.dispose(); editors = []; } });
+  deps.lifecycle.own({ dispose: () => { for (const e of editors.values()) e.dispose(); editors.clear(); } });
 
   let popup: HTMLElement | null = null;
   let popupChip: HTMLElement | null = null;
@@ -65,6 +62,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   };
 
   function editorFor(source: PromptDoc, titled: boolean): { el: HTMLElement; dispose(): void } {
+    // The editor hands text back with \n whatever the file's line ends are.
+    source.content = source.content.replace(/\r\n?/g, '\n');
     const wrap = ui.h('div', 'template-edit');
     if (titled) wrap.append(ui.section(source.title));
     const toolbar = ui.h('div', 'prompt-toolbar');
@@ -220,20 +219,16 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       editor.setSaveState('saving');
       const content = text;
       try {
-        const out = await post<{ error?: string; result?: string; revision?: string }>(
-          '/api/prompts',
-          { key: source.key, content, baseRevision: revision },
-          { signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        const out = await savePrompt(ui, source, content, revision, signal);
+        if (!out) { say(S.unsaved); return; }
         source.content = content;
-        revision = out?.revision;
+        revision = out.revision;
         source.origin = 'deployment';
-        say(S.savedResult(out?.result ?? S.saved));
+        say(S.savedResult(out.result ?? S.saved));
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        say(S.saveFailed(String((err as Error)?.message ?? err)), true);
+        say(S.saveFailed(errText(err)), true);
         ui.toast(S.saveFailedToast, 'bad');
       } finally {
         saving = false;
@@ -244,20 +239,26 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       }
     }
 
-    /** Deletes the deployment's copy and loads the template again: the World's own version comes back. */
+    /** Deletes the deployment's copy and loads this template again: the World's own version comes back, and the page's other templates stay as they are. */
     async function restoreDefault(): Promise<void> {
       if (!await ui.confirm({ title: S.resetTitle(source.title), body: S.resetBody, danger: true })) return;
       say(S.resetting);
       try {
         const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: source.key }, { signal });
         if (out?.error) throw new Error(out.error);
+        const fresh = (await get<{ prompts?: PromptDoc[] }>('/api/prompts', { signal })).prompts?.find((p) => p.key === source.key);
+        if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.delete(source.title);
+        closePopup();
         ui.toast(out?.result ?? S.resetDone, 'ok');
-        await load();
+        const next = editorFor(fresh, titled);
+        wrap.replaceWith(next.el);
+        editors.get(source.key)?.dispose();
+        editors.set(source.key, next);
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        say(S.resetFailed(String((err as Error)?.message ?? err)), true);
+        say(S.resetFailed(errText(err)), true);
         ui.toast(S.resetFailedToast, 'bad');
       }
     }
@@ -272,7 +273,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         editor.updateVariables(source.key, current.vars ?? []);
         updateVariables();
       } catch (err) {
-        if (!isAbort(err)) say(S.templatesLoadFailed(String((err as Error)?.message ?? err)), true);
+        if (!isAbort(err)) say(S.templatesLoadFailed(errText(err)), true);
       }
     }
 
@@ -286,8 +287,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   }
 
   async function load(): Promise<void> {
-    for (const e of editors) e.dispose();
-    editors = [];
+    for (const e of editors.values()) e.dispose();
+    editors.clear();
     el.replaceChildren();
     dirty.clear();
     closePopup();
@@ -298,13 +299,13 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       if (!docs.length) { el.appendChild(ui.placeholder(S.noTemplatesScoped)); return; }
       for (const source of docs) {
         const editor = editorFor(source, docs.length > 1);
-        editors.push(editor);
+        editors.set(source.key, editor);
         el.appendChild(editor.el);
       }
     } catch (err) {
       if (isAbort(err)) return;
       deps.onError(err);
-      el.appendChild(ui.placeholder(S.templatesLoadFailed(String((err as Error)?.message ?? err))));
+      el.appendChild(ui.placeholder(S.templatesLoadFailed(errText(err))));
     }
   }
 

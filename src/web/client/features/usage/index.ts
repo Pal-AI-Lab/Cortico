@@ -9,6 +9,7 @@ import type { WebUi, WebUiSheet, Disposable } from '../../../shared/client-panel
 import { get } from '../../core/api.ts';
 import { createMemo } from '../../core/memo.ts';
 import { esc } from '../../ui/dom.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { webUiFormat, currencyName, currencySymbol, formatMoney } from '../../ui/format.ts';
 import { getThemeStudio } from '../../theme/studio.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
@@ -16,7 +17,7 @@ import { pageIntro } from '../../ui/page.ts';
 import { ACTIVITY_CONTEXT_DAYS, renderActivity } from './activity.ts';
 import { bucketLabel, renderChart } from './chart.ts';
 import { U_TYPES, themeColorResolver } from './labels.ts';
-import { usageQuery } from './range.ts';
+import { bucketFits, MAX_BUCKETS, rangeDays, usageQuery } from './range.ts';
 import { createUsageState } from './state.ts';
 import { S } from './strings.ts';
 import { createUsageTip } from './tooltip.ts';
@@ -81,15 +82,7 @@ function costValue(ui: WebUi, amount: number, a: Partial<UsageAccum>, cur: strin
   return el;
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 /** 离开页面引起的 abort,不当作失败显示。 */
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
-
 /** 节标题右侧放这一节的切换控件。 */
 function headActions(ui: WebUi, sheet: WebUiSheet, ...actions: HTMLElement[]): void {
   const title = sheet.el.querySelector('h3')!;
@@ -206,6 +199,22 @@ export function mountUsage(ctx: FeatureContext): void {
     onSelect: (v) => { state.bucket = v as UsageBucketOption; void load(); },
   });
   bucketSeg.el.classList.add('uswitch');
+  /**
+   * Greys the granularities that would draw more than MAX_BUCKETS bars over the range. A pick that no longer
+   * fits moves to the finest one that does.
+   */
+  function fitBuckets(): void {
+    const span = rangeDays(state.days, { from: state.from, to: state.to });
+    BUCKETS.forEach(({ value }, i) => {
+      const button = bucketSeg.el.children[i] as HTMLButtonElement;
+      const fits = bucketFits(value, span);
+      button.disabled = !fits;
+      button.title = fits ? '' : S.bucketTooFine(MAX_BUCKETS);
+    });
+    if (bucketFits(state.bucket, span)) return;
+    state.bucket = BUCKETS.find(({ value }) => value !== 'auto' && bucketFits(value, span))?.value ?? 'auto';
+    bucketSeg.setValue(state.bucket);
+  }
   // 拆分维度可多选：同一组按钮，按下的高亮。
   const splitWrap = ui.h('div', 'segwrap sm umulti');
   const splitBtns = SPLITS.map(({ dim, label }) => {
@@ -498,6 +507,7 @@ export function mountUsage(ctx: FeatureContext): void {
   /** 主数据按所选粒度分桶;活跃度格子图的逐日 token 由同一次请求的 dailyTokenDays 带回。 */
   async function load(): Promise<void> {
     const mine = ++generation;
+    fitBuckets();
     const extra = `&basis=${basis}&currency=${encodeURIComponent(currency)}&dailyTokenDays=${ACTIVITY_CONTEXT_DAYS}`;
     try {
       const d = await get<UsageAggregate>(

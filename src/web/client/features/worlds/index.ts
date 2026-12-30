@@ -6,6 +6,7 @@ import { deviceName, linkIconUrl, remoteWorlds, watchLink, type RemoteWorldView 
 import { PROVIDER_ROUTE } from '../../webui-pages/host.ts';
 import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../core/world-nav.ts';
 import { problemPopover } from '../../ui/problem.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { brandMark, icon, type WebUiIconName } from '../../ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
 import { pageIntro } from '../../ui/page.ts';
@@ -14,7 +15,7 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { mountExtensionContent, iconUrl, type ExtensionView, type ExtensionController } from '../extensions/index.ts';
 import { S as E } from '../extensions/strings.ts';
 import { worldLibrary, needsRestart, updatePending, type WorldLibraryItem } from './library.ts';
-import { addGroup, arrangeLayout, forgetItem, groupToken, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
+import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
 import { downloadJson } from '../../core/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../ui/strings.ts';
@@ -62,14 +63,9 @@ export interface WorldView {
   links?: WebUiLink[];
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
 
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
-
+/** Sent on the window when an uninstall ends after its page was left; an open World page takes it by cancelling it. */
+const REMOVED_EVENT = 'cortico:world-extension-removed';
 
 export function mountWorlds(ctx: FeatureContext): void {
   const { ui, root, signal, lifecycle, router } = ctx;
@@ -162,8 +158,9 @@ export function mountWorlds(ctx: FeatureContext): void {
   groupMenu.append(exportItem, menuItem('folder-open', S.importGroups, () => picker.click()));
   doc.body.append(groupMenu); lifecycle.add(() => groupMenu.remove());
   function openGroupMenu() {
-    // A layout that could not be read has nothing to export; importing one replaces it.
-    exportItem.disabled = savedText === undefined;
+    // A layout that could not be read has nothing to export; importing one replaces it. Without both
+    // lists, what is installed is unknown.
+    exportItem.disabled = savedText === undefined || !worldsReady || (canBrowse && !extensionsListed);
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
     const at = menuButton.getBoundingClientRect();
     groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
@@ -271,7 +268,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     onLoadError: () => { extensionsReady = true; render(); },
     onUpdates: next => { updatable = next; render(); },
     reveal: name => { const item = library().find(entry => entry.key === name); if (item) reveal(item); },
-    onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
+    onRemoved: name => {
+      if (!signal.aborted) forget(name);
+      else if (win.dispatchEvent(new CustomEvent(REMOVED_EVENT, { detail: name, cancelable: true }))) void forgetStored(name);
+    },
     onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
   });
   else status.hidden = true;
@@ -558,7 +558,12 @@ export function mountWorlds(ctx: FeatureContext): void {
   let dropAt: { group: string | null; before: string | null; head?: HTMLElement } | undefined;
   let gap: HTMLElement | undefined;
   const tokenOf = (el: Element | null): string | null => !el ? null : el.classList.contains('world-group') ? groupToken((el as HTMLElement).dataset.group!) : (el as HTMLElement).dataset.key ?? null;
-  const nextToken = (el: Element) => tokenOf(el.nextElementSibling);
+  /** The row or group after `el`, past the dragged element's own empty place and any ghost or placeholder. */
+  const nextToken = (el: Element) => {
+    let next = el.nextElementSibling;
+    while (next && (next.classList.contains('is-dragging') || next.classList.contains('motion-ghost') || next.classList.contains('placeholder'))) next = next.nextElementSibling;
+    return tokenOf(next);
+  };
   const elementOf = (token: string): HTMLElement | undefined => token.startsWith('group:') ? groupNodes.get(token.slice('group:'.length))?.el : railNodes.get(token)?.parentElement ?? undefined;
   function clearDrop() {
     dropAt = undefined;
@@ -567,6 +572,9 @@ export function mountWorlds(ctx: FeatureContext): void {
   /** Where a drop at `y` would land; the empty place moves there. */
   function locateDrop(y: number) {
     if (!dragging) return;
+    // Over its own empty place the target stays where the last one put it: read again from the rows beside
+    // the place, it would flip between a row and a group while the pointer stays still.
+    if (gap?.offsetParent && dropAt) { const r = settledBox(gap); if (y >= r.top && y <= r.bottom) return; }
     clearDrop();
     const shown = (el: Element): el is HTMLElement => (el as HTMLElement).offsetParent !== null && !el.classList.contains('is-dragging');
     if (dragging.kind === 'item') {
@@ -576,8 +584,24 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (!head && first && y < settledBox(first).top) { dropAt = { group: null, before: tokenOf(first) }; placeGap(); return; }
       if (head) { const group = layout?.groups[head.dataset.group!]; dropAt = { group: head.dataset.group!, before: group?.items.find(key => key !== (dragging as { key: string }).key) ?? null, head }; head.classList.add('is-drop-target'); placeGap(); return; }
       const rows = [...readyList.querySelectorAll<HTMLElement>('.world-library-entry:not(.motion-ghost)')].filter(el => shown(el) && !el.closest('.world-group.is-collapsed'));
-      const over = rows.find(el => { const r = settledBox(el); return y >= r.top && y <= r.bottom; }) ?? rows.find(el => settledBox(el).top > y);
-      if (!over) { dropAt = { group: null, before: null }; placeGap(); return; }
+      let over = rows.find(el => { const r = settledBox(el); return y >= r.top && y <= r.bottom; });
+      if (!over) {
+        // In an open group's own padding (under its header, under its last row) the row joins that group,
+        // before the next row of it or at its end.
+        const inside = [...groupNodes.values()].find(node => !node.el.classList.contains('is-collapsed') && shown(node.el) && (r => y >= r.top && y <= r.bottom)(settledBox(node.el)));
+        if (inside) {
+          const next = rows.find(el => inside.list.contains(el) && settledBox(el).top > y);
+          dropAt = { group: inside.el.dataset.group!, before: next?.dataset.key ?? null, head: inside.head };
+          inside.head.classList.add('is-drop-target'); placeGap(); return;
+        }
+        // Between boxes the row lands before whatever comes next, a group's header included, so the margin
+        // above a group puts it before that group.
+        const heads = [...groupNodes.values()].map(node => node.head).filter(shown);
+        const next = [...rows, ...heads].map(el => ({ el, top: settledBox(el).top })).filter(c => c.top > y).sort((a, b) => a.top - b.top)[0]?.el;
+        if (!next) { dropAt = { group: null, before: null }; placeGap(); return; }
+        if (next.classList.contains('world-group-head')) { dropAt = { group: null, before: groupToken(next.dataset.group!) }; placeGap(); return; }
+        over = next;
+      }
       const r = settledBox(over), after = y > r.top + r.height / 2 && y <= r.bottom;
       const groupEl = over.parentElement!.classList.contains('world-group-list') ? over.parentElement!.parentElement as HTMLElement : null;
       dropAt = { group: groupEl?.dataset.group ?? null, before: after ? nextToken(over) : over.dataset.key! };
@@ -610,6 +634,9 @@ export function mountWorlds(ctx: FeatureContext): void {
     lifted(el) {
       gap = el; hideTip();
       dragging = el.classList.contains('world-group') ? { kind: 'group', id: el.dataset.group! } : { kind: 'item', key: el.dataset.key! };
+      // Until the pointer leaves its place, the element would land where it was.
+      const list = el.parentElement!;
+      dropAt = { group: list.classList.contains('world-group-list') ? (list.parentElement as HTMLElement).dataset.group! : null, before: nextToken(el) };
     },
     locate: locateDrop,
     drop(el, copyTop) {
@@ -807,9 +834,27 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     void saveLayout();
   }
-  /** Downloads the layout as the deployment stores it. */
+  function forget(name: string): void {
+    const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1);
+    if (layout) { forgetItem(layout, name); void saveLayout(); }
+  }
+  win.addEventListener(REMOVED_EVENT, event => { event.preventDefault(); forget((event as CustomEvent<string>).detail); void market?.refresh(); }, { signal });
+  /**
+   * Takes an item out of the deployment's layout once this page is gone. The layout is read again:
+   * another page may have changed it since. A failure leaves the item in, with no page to report it on.
+   */
+  async function forgetStored(name: string): Promise<void> {
+    try {
+      const { layout: stored } = await get<{ layout: WorldLayout | null }>('/api/worlds/layout');
+      if (!stored || !layoutKeys(stored).includes(name)) return;
+      forgetItem(stored, name);
+      await post('/api/worlds/layout', stored);
+    } catch { /* No page is left to show it. */ }
+  }
+  const installedKeys = () => new Set(library().filter(item => item.extension?.state !== 'removed').map(item => item.key));
+  /** Downloads the layout, with the installed extensions only. */
   function exportGroups() {
-    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layout });
+    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layoutOf(layout, installedKeys()) });
   }
   /**
    * Replaces the deployment's layout with the file's, once confirmed. Keys of extensions not installed
@@ -823,8 +868,8 @@ export function mountWorlds(ctx: FeatureContext): void {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
       if (signal.aborted) return;
       layout = out.layout; savedText = JSON.stringify(out.layout);
-      const installed = new Set(library().map(item => item.key));
-      const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
+      const installed = installedKeys();
+      const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();
       ui.toast(missing ? S.importedMissing(missing) : S.imported, 'ok');
     } catch (error) {

@@ -5,6 +5,7 @@
  */
 
 import { get, post, setConfig } from '../core/api.ts';
+import { errText } from '../ui/errors.ts';
 import { buildHash, type Route, type Router } from '../core/router.ts';
 import { featureAvailable, type FrameworkFeature } from '../features/feature.ts';
 import { PROVIDER_ROUTE } from '../webui-pages/host.ts';
@@ -519,11 +520,13 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const next = field.value.trim();
       field.replaceWith(botName);
       if (!save || !next || next === shownName) return;
+      const previous = shownName;
       setBrand(next);
       void setConfig('core', { displayName: next }).then(
         () => ui.toast(S.renameSaved),
         (err) => {
-          ui.toast(S.renameFailed(String((err as Error)?.message ?? err)), 'bad');
+          if (shownName === next) setBrand(previous);
+          ui.toast(S.renameFailed(errText(err)), 'bad');
           onError(err);
         },
       );

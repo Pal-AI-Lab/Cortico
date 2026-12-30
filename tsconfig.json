@@ -42,6 +42,8 @@
     "tests/web/extensions-markdown.test.ts",
     "tests/web/prompts-editor.test.ts",
     "tests/web/prompts-page.test.ts",
+    "tests/web/prompts-template-view.test.ts",
+    "tests/web/feature-appearance.test.ts",
     "tests/web/prompt-input-draft.test.ts",
     "tests/web/ui-page-chrome.test.ts",
     "tests/web/panel-contract.test.ts",

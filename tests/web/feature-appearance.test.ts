@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+/** The appearance page keeps colours that are not saved yet (`features/appearance/index.ts`). */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { mountAppearance } from '../../src/web/client/features/appearance/index.ts';
+import { S } from '../../src/web/client/features/appearance/strings.ts';
+import { BUILTIN_SCHEMES, THEME_MODE_LABELS } from '../../src/web/client/theme/registry.ts';
+import { applyStoredTheme, disposeThemeStudio } from '../../src/web/client/theme/studio.ts';
+import { createWebUi } from '../../src/web/client/ui/index.ts';
+import { Lifecycle } from '../../src/web/client/core/lifecycle.ts';
+
+type Any = any;
+let life: Lifecycle, root: HTMLElement, saved: Any[], fails: string | null;
+beforeEach(() => {
+  saved = []; fails = null;
+  applyStoredTheme(document, {
+    media: { matches: false, addEventListener() {}, removeEventListener() {} } as Any, legacy: null,
+    injected: { defaultScheme: BUILTIN_SCHEMES[0].id, theme: { selectedId: BUILTIN_SCHEMES[0].id, mode: 'light', custom: [] } },
+    save: async (state) => { if (fails) throw new Error(fails); saved.push(JSON.parse(JSON.stringify(state))); },
+  });
+  life = new Lifecycle((error: Any) => { throw error; });
+  root = document.createElement('div'); document.body.append(root);
+  const ui = createWebUi({ doc: document, overlayHost: document.body, signal: life.signal, memo: { get: (_: Any, fallback: Any) => fallback, set() {} } });
+  mountAppearance({ root, ui, signal: life.signal, lifecycle: life } as Any);
+});
+afterEach(() => { life.dispose(); disposeThemeStudio(); document.body.replaceChildren(); vi.unstubAllGlobals(); });
+
+const press = (label: string) => [...root.querySelectorAll('button')].find((el) => el.textContent!.includes(label))!.click();
+const paper = () => document.documentElement.style.getPropertyValue('--paper');
+const setPaper = (value: string) => { const field = root.querySelector<HTMLInputElement>('input[type="color"]')!; field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+
+it('brings unsaved colours back after looking at the dark half, and saves both halves together', async () => {
+  const light = paper();
+  setPaper('#123456');
+  expect(paper()).toBe('#123456');
+  press(THEME_MODE_LABELS.dark);
+  setPaper('#654321');
+  press(THEME_MODE_LABELS.light);
+  expect(paper()).toBe('#123456');
+  press(S.saveAsCustom);
+  await vi.waitFor(() => expect(saved.at(-1).custom).toHaveLength(1));
+  expect(saved.at(-1).custom[0].palettes.light.paper).toBe('#123456');
+  expect(saved.at(-1).custom[0].palettes.dark.paper).toBe('#654321');
+  expect(light).not.toBe('#123456');
+});
+
+it('puts the colours back on the page when they could not be saved', async () => {
+  setPaper('#123456');
+  fails = 'disk full';
+  press(S.saveAsCustom);
+  await vi.waitFor(() => expect(root.textContent).toContain('disk full'));
+  expect(paper()).toBe('#123456');
+  fails = null;
+  press(S.saveAsCustom);
+  await vi.waitFor(() => expect(saved.at(-1).custom[0].palettes.light.paper).toBe('#123456'));
+});

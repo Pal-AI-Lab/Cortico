@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   exportConfirmBody: '診斷包包含對話、提示詞、事件、工具呼叫、用量和執行日誌。設定裡的金鑰已遮蔽，其餘內容原樣寫出。分享前請檢查其中的私人資訊。',
   composerFork: '正在查看背景工作階段；這裡發出的訊息仍送到主工作階段',
   composerNoProvider: '目前模型供應商無法使用，請前往「模型供應商」頁設定',
-  composerQueued: '控制台通道正在重新連線，訊息已排入佇列',
+  sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   emptyConnecting: '連線除錯通道中…',
   ctxTitle: (total: string, max: string | null) =>
     `上下文 ${total}${max !== null ? ` / ${max}` : ''} tok · 點擊查看分類`,

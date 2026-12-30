@@ -5,6 +5,7 @@
 
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { S } from './strings.ts';
 
 /** 一条可清除的存储部分。与 `src/core/types.ts` 的 `OwnedStoragePart` 同形(去掉两个函数)。 */
@@ -34,14 +35,6 @@ export interface StorageView {
   el: HTMLElement;
   /** 取一次 `/api/storage` 并重建。可反复调。 */
   load(): Promise<void>;
-}
-
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
 }
 
 export function createStorageView(deps: StorageViewDeps): StorageView {

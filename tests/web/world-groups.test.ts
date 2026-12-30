@@ -1,6 +1,6 @@
 /** The World library's saved arrangement (`console/advanced/features/worlds/groups.ts`). */
 import { describe, expect, it } from 'vitest';
-import { addGroup, arrangeLayout, moveGroup, moveItem, readLegacyLayout, removeGroup, LEGACY_LAYOUT_STORAGE_KEY } from '../../src/web/client/features/worlds/groups.ts';
+import { addGroup, arrangeLayout, layoutKeys, layoutOf, moveGroup, moveItem, readLegacyLayout, removeGroup, LEGACY_LAYOUT_STORAGE_KEY } from '../../src/web/client/features/worlds/groups.ts';
 
 const names: Record<string, string> = { a: 'Alpha', b: 'Beta', c: 'Gamma', d: 'Delta', e: 'Epsilon' };
 const name = (key: string) => names[key] ?? key;
@@ -32,6 +32,13 @@ describe('World library layout', () => {
     removeGroup(layout, 'e1');
     expect(shape(arrangeLayout(layout, ['a', 'b'], name).entries)).toEqual(['b', 'a']);
   });
+  it('copies the layout with only some of its items, keeping every group', () => {
+    const layout = { top: ['a', 'group:g', 'b'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['c', 'd'] } } };
+    expect(layoutKeys(layout)).toEqual(['a', 'b', 'c', 'd']);
+    expect(layoutOf(layout, new Set(['b', 'd']))).toEqual({ top: ['group:g', 'b'], groups: { g: { ...layout.groups.g, items: ['d'] } } });
+    expect(layout.top).toHaveLength(3);
+  });
+
   it('skips rows that are gone without forgetting their place', () => {
     const { layout } = arrangeLayout(undefined, ['a', 'b', 'c'], name);
     expect(shape(arrangeLayout(layout, ['a', 'c'], name).entries)).toEqual(['a', 'c']);

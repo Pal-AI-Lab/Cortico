@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: 'Enregistrement…',
   saved: 'Enregistré',
   saveFailedFor: (title: string, msg: string) => `Échec de l'enregistrement de ${title} : ${msg}`,
+  conflictTitle: (title: string) => `${title} a été modifié ailleurs`,
+  conflictBody: 'Sa version enregistrée a changé depuis son ouverture. Cliquez sur Confirmer pour la remplacer par vos modifications, ou sur Annuler pour ne pas les enregistrer pour l’instant.',
   dirtyCount: (n: number) => `${n} modification${n > 1 ? 's' : ''} non enregistrée${n > 1 ? 's' : ''} (Ctrl+S)`,
   fillNowMultiline: 'Valeur actuelle (bloc multiligne)',
   fillNow: 'Valeur actuelle',

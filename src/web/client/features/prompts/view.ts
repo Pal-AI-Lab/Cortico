@@ -1,6 +1,6 @@
 /** 可编辑提示词模板的共享视图。统一管理页、core 与 provider 归属页复用同一实现。 */
 
-import type { WebUi, Disposable } from '../../../shared/client-panel.ts';
+import { WebUiInvokeError, type WebUi, type Disposable } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { S } from './strings.ts';
@@ -44,6 +44,27 @@ export interface PromptsViewDeps {
 export interface PromptsView {
   el: HTMLElement;
   load(): Promise<void>;
+}
+
+/**
+ * Saves a template over the version it was loaded at. When it was changed elsewhere since, asks whether to
+ * replace that version; null means the answer was no.
+ */
+export async function savePrompt(ui: WebUi, doc: Pick<PromptDoc, 'key' | 'title'>, content: string, revision: string | undefined, signal: AbortSignal): Promise<{ result?: string; revision?: string } | null> {
+  const send = async (baseRevision: string | undefined): Promise<{ result?: string; revision?: string }> => {
+    const out = await post<{ error?: string; result?: string; revision?: string } | null>('/api/prompts', { key: doc.key, content, baseRevision }, { signal });
+    if (out?.error) throw new Error(out.error);
+    return out ?? {};
+  };
+  try { return await send(revision); }
+  catch (error) {
+    if (!(error instanceof WebUiInvokeError) || error.status !== 409) throw error;
+    const { prompts } = await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal });
+    const current = prompts.find((other) => other.key === doc.key);
+    if (!current || current.revision === revision) throw error;
+    if (!await ui.confirm({ title: S.conflictTitle(doc.title), body: S.conflictBody })) return null;
+    return send(current.revision);
+  }
 }
 
 /** 模板里用到的占位符名(与后端 templateVarNames 同一套语法)。 */

@@ -260,7 +260,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
         }
         deps.onNet(true);
       } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (mine !== generation || (err as { name?: string } | null)?.name === 'AbortError') return;
         deps.onNet(false);
         deps.onError(err);
       } finally {

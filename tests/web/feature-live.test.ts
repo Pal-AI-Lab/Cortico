@@ -1301,9 +1301,10 @@ describe('开场引导', () => {
 
   it('引导在场时不画系统前缀那张卡,收起后回来', () => {
     stubFetch(() => ({}));
-    const { root } = mountWith(fresh);
+    const { root, sockets } = mountWith(fresh);
     expect(root.find('syscard')).toBe(null);
 
+    sockets[1].up();
     submitted[0]?.('在吗', []);
     expect(root.find('syscard')).not.toBe(null);
   });
@@ -1314,11 +1315,23 @@ describe('开场引导', () => {
     expect(root.find('onboarding')).toBe(null);
   });
 
+  it('控制台通道断开时不收下消息,内容留在输入框里', () => {
+    const { sockets } = mountWith(fresh);
+    const sent: string[] = [];
+    sockets[1].send = (raw: string): void => { sent.push(raw); };
+    expect(submitted[0]('在吗', [])).toBe(false);
+    sockets[1].up();
+    expect(sent.filter((raw) => raw.includes('在吗'))).toEqual([]);
+    expect(submitted[0]('在吗', [])).toBe(true);
+    expect(sent.filter((raw) => raw.includes('在吗'))).toHaveLength(1);
+  });
+
   it('操作员自己发话就收起,并销掉标记', async () => {
     stubFetch(() => ({}));
-    const { root } = mountWith(fresh);
+    const { root, sockets } = mountWith(fresh);
     expect(root.find('onboarding')).not.toBe(null);
 
+    sockets[1].up();
     submitted[0]?.('在吗', []);
     await flush();
 
@@ -1347,6 +1360,7 @@ describe('开场引导', () => {
   it('状态帧还报着 pending 也不会再冒出来', () => {
     stubFetch(() => ({}));
     const { root, sockets } = mountWith(fresh);
+    sockets[1].up();
     submitted[0]?.('在吗', []);
     expect(root.find('onboarding')).toBe(null);
 

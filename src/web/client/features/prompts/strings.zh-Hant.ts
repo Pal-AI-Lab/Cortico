@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: '儲存中…',
   saved: '已儲存',
   saveFailedFor: (title: string, msg: string) => `${title} 儲存失敗：${msg}`,
+  conflictTitle: (title: string) => `「${title}」已在別處修改過`,
+  conflictBody: '開啟之後，它的已儲存版本發生了變化。點擊「確認」用目前的修改覆蓋它，點擊「取消」暫不儲存。',
   dirtyCount: (n: number) => `${n} 處變更還沒儲存（Ctrl+S）`,
   fillNowMultiline: '此刻填入（多行區塊）',
   fillNow: '此刻填入',

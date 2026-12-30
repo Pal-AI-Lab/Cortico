@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: 'Salvataggio…',
   saved: 'Salvato',
   saveFailedFor: (title: string, msg: string) => `Salvataggio di ${title} non riuscito: ${msg}`,
+  conflictTitle: (title: string) => `${title} è stato modificato altrove`,
+  conflictBody: 'La versione salvata è cambiata dopo l’apertura. Fai clic su Conferma per sostituirla con le tue modifiche o su Annulla per non salvarle per ora.',
   dirtyCount: (n: number) => `${n} ${n === 1 ? 'modifica non salvata' : 'modifiche non salvate'} (Ctrl+S)`,
   fillNowMultiline: 'Valore attuale (blocco multiriga)',
   fillNow: 'Valore attuale',

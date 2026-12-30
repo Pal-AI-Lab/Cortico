@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: 'Speichert…',
   saved: 'Gespeichert',
   saveFailedFor: (title: string, msg: string) => `${title} konnte nicht gespeichert werden: ${msg}`,
+  conflictTitle: (title: string) => `${title} wurde anderswo geändert`,
+  conflictBody: 'Die gespeicherte Fassung hat sich seit dem Öffnen geändert. Klicke auf Bestätigen, um sie durch deine Änderungen zu ersetzen, oder auf Abbrechen, um sie vorerst nicht zu speichern.',
   dirtyCount: (n: number) => `${n} ungespeicherte ${n === 1 ? 'Änderung' : 'Änderungen'} (Strg+S)`,
   fillNowMultiline: 'Aktueller Wert (mehrzeiliger Block)',
   fillNow: 'Aktueller Wert',

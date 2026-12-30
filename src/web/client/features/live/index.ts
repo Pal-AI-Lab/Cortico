@@ -27,6 +27,7 @@ import {
 } from './protocol.ts';
 import { icon } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { actionProblem } from '../../ui/problem.ts';
 import { promptInput } from '../../ui/prompt-input.tsx';
 import { createOnboarding, type OnboardingView } from './onboarding.ts';
 import { createSessionBand } from './sessions.ts';
@@ -221,6 +222,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   exportButton.append(icon(doc, 'download'), ui.h('span', null, S.exportDiagnostics));
   sessions.appendChild(exportButton);
 
+  const problem = actionProblem(ui, doc, ctx.signal);
   const composer = promptInput(doc, ctx.signal, {
     label: S.composerLabel,
     draftKey: 'cortico.console.draft.live',
@@ -228,14 +230,18 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     tools: ctxAnchor,
     images: { max: 8 },
     onSubmit: (text, images) => {
-      if (!chatStream?.open) ui.toast(S.composerQueued);
+      // A frame queued while the stream is down is lost when the page is reloaded.
+      if (!chatStream?.open) {
+        problem(composer.el.querySelector('button[type="submit"]'), S.sendDisconnected);
+        return false;
+      }
       // 首启时运行是停着的（见 launcher）；发话与按下那颗按钮同样是让它开始跑。
       if (onboarding) {
         void resumeRun();
         dismissOnboarding();
       }
       const attached = images.map((i) => ({ mime: i.mime, base64: i.base64, name: i.name }));
-      chatStream?.send(JSON.stringify({ type: 'msg', text, ...(attached.length ? { images: attached } : {}) }));
+      chatStream.send(JSON.stringify({ type: 'msg', text, ...(attached.length ? { images: attached } : {}) }));
       return true;
     },
   });

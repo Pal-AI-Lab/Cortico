@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: '保存中…',
   saved: '保存しました',
   saveFailedFor: (title: string, msg: string) => `${title} を保存できませんでした：${msg}`,
+  conflictTitle: (title: string) => `${title} は別の場所で変更されました`,
+  conflictBody: '開いた後に、保存されている内容が変わりました。「確認」をクリックすると現在の編集内容で上書きし、「キャンセル」をクリックすると保存せずに残します。',
   dirtyCount: (n: number) => `未保存の変更が ${n} 箇所あります（Ctrl+S）`,
   fillNowMultiline: '現在の値（複数行ブロック）',
   fillNow: '現在の値',

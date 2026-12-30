@@ -6,12 +6,14 @@
 import { fetchManifest, get, post } from '../../core/api.ts';
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { errText } from '../../ui/errors.ts';
 import { estTok } from '../live/context.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { createPrefixEditor, references, VARIABLE_DRAG_TYPE, type PrefixBlock } from './editor.ts';
 import { S } from './strings.ts';
 import { sharedTemplate } from './titles.ts';
 import { fitVariableChips, variablePopup } from './variables.ts';
+import { savePrompt } from './view.ts';
 import type { PromptDoc } from './view.ts';
 import { prefersStill } from '../../core/motion.ts';
 
@@ -157,7 +159,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       state();
       return true;
     } catch (error) {
-      if (!signal.aborted) say(S.loadFailed(String(error)), true);
+      if (!signal.aborted) say(S.loadFailed(errText(error)), true);
       return false;
     }
   }
@@ -165,8 +167,9 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     for (const [key, content] of [...dirty]) {
       const doc = docs.get(key)!;
       try {
-        const out = await post<{ revision: string }>('/api/prompts', { key, content, baseRevision: doc.revision }, { signal });
+        const out = await savePrompt(ui, doc, content, doc.revision, signal);
         if (signal.aborted) return false;
+        if (!out) { state(); return false; }
         doc.content = content;
         doc.revision = out.revision;
         const current = editor.text(key);
@@ -175,7 +178,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       } catch (error) {
         if (!signal.aborted) {
           state();
-          say(S.saveFailedFor(doc.title, String(error)), true);
+          say(S.saveFailedFor(doc.title, errText(error)), true);
         }
         return false;
       }
@@ -218,7 +221,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       pendingApply = false;
       if (await refreshPreview() && !dirty.size) say(restart ? S.restartCleared : S.prefixReloaded);
     } catch (error) {
-      if (!signal.aborted) say(String(error), true);
+      if (!signal.aborted) say(errText(error), true);
     } finally {
       changingSession = false;
       if (!signal.aborted) controls();
@@ -515,7 +518,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       section.doc!.vars = current.vars;
       editor.updateVariables(key, current.vars ?? []);
       section.updateVariables();
-    } catch (error) { if (!signal.aborted) say(S.loadFailed(String(error)), true); }
+    } catch (error) { if (!signal.aborted) say(S.loadFailed(errText(error)), true); }
   }
   if (await refreshPreview() && !segments.length) say(S.prefixEmpty);
 }

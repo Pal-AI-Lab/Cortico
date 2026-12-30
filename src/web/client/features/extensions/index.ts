@@ -459,6 +459,8 @@ export interface ExtensionController {
   remove(name: string, anchor: Anchor): Promise<void>;
   /** Restarts the process, as the restart control does: asks first, then reloads the page once it is back. */
   restart(): Promise<void>;
+  /** Reads the installed packages again. */
+  refresh(): Promise<boolean>;
   /** The Worlds other devices bring in; their packages are updated and uninstalled there, not here. */
   setRemote(worlds: readonly RemoteWorldView[]): void;
 }
@@ -616,6 +618,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   }
   /** 包文档按 name@version 缓存,失败的也留着:registry 连不上时翻页、筛选不会反复重发。 */
   const detailsCache = new Map<string, Promise<PackageDetailView>>();
+  /** The cached details that failed: drawing cards again does not ask for them again, opening one does. */
+  const failedDetails = new Set<string>();
   /** 包文档里的显示名:索引没给显示名的包,卡片标题等文档回来才有,搜索也要认它。 */
   const documentNames = new Map<string, string>();
   /** 卡片标题可能用到的其他名字(包文档的、本地安装的显示名与名称),搜索都认。 */
@@ -624,13 +628,14 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     const aliases = [documentNames.get(hit.name), local?.metadata?.displayName, local?.label].filter((name): name is string => !!name && name !== hit.displayName);
     return aliases.length ? { ...hit, aliases } : hit;
   };
-  function fetchDetail(name: string, version?: string) {
+  function fetchDetail(name: string, version?: string, retry = false) {
     const key = name + '@' + (version ?? 'latest');
+    if (retry && failedDetails.delete(key)) detailsCache.delete(key);
     let request = detailsCache.get(key);
     if (!request) {
       request = get<PackageDetailView>('/api/extensions/package?name=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''), { signal });
       detailsCache.set(key, request);
-      void request.then(data => { if (data.displayName) documentNames.set(name, data.displayName); }, () => { /* The rejection is kept for this page's lifetime. */ });
+      void request.then(data => { if (data.displayName) documentNames.set(name, data.displayName); }, () => { failedDetails.add(key); });
     }
     return request;
   }
@@ -642,7 +647,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     const local: PackageDetailView = { name: item.name, version: item.installedVersion ?? item.version ?? '—', versionCount: 0, history: [], warnings: [], frameworkApi: item.api ?? 0, dependencies: [], maintainers: [], links: {}, installed: true, ...item.metadata, description: item.description ?? item.metadata?.description, author: item.author };
     renderDetail(box, local, kind, hit, item);
     if (!item.builtin && !/^(link:|file:)/.test(item.spec) && item.state !== 'removed') {
-      void fetchDetail(item.name).then(data => {
+      void fetchDetail(item.name, undefined, true).then(data => {
         if (!signal.aborted && box.isConnected) renderDetail(box, data, kind, hit, item);
       }).catch(error => {
         if (!signal.aborted && box.isConnected) {
@@ -789,7 +794,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   function emptyMarket(state: CategoryState): HTMLElement {
     if (!state.fetched) return ui.placeholder(S.searching);
     const all = catalogHits(state).map(named);
-    if (!all.length) return ui.placeholder(registry ? S.noPackagesAt(registry) : S.noPackages);
+    // A search that failed says so above; whether npm has any package is unknown.
+    if (state.messages.market?.bad) return ui.h('div');
+    if (!catalogHits(state, true).length) return ui.placeholder(registry ? S.noPackagesAt(registry) : S.noPackages);
     const elsewhere = state.filter.trim() ? arrangeHits(all, { filter: state.filter, tagLabel, sort: state.sort, hideInstalled: false, page: 0, pageSize: 1 }).matched : 0;
     if (!elsewhere) return noResult();
     const box = noResult(ui.h('p', 'extension-empty-note', S.hitsElsewhere(elsewhere)), ui.button(S.clearOtherFilters, { onClick: () => clearFilters(true) }));
@@ -1545,13 +1552,14 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         ({ name, version, kind: resultKind } = checked);
         ({ restartRequired: restart } = await post<{ restartRequired: boolean }>('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal }));
       } else {
-        await post('/api/extensions/uninstall', { name: identity }, { signal });
+        // Not aborted with the page: the server finishes the uninstall anyway, and the World layout then drops the package.
+        await post('/api/extensions/uninstall', { name: identity });
+        workspace?.onRemoved(name);
       }
       if (signal.aborted) return;
       const activateHint = actionLabel === S.installedAction && resultKind === 'world' ? ' ' + S.worldActivateHint : '';
       if (!quiet) report(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''}${restart ? ' ' + S.restartNeeded : ''}${activateHint}`);
       updateGeneration++; if (updates.delete(name)) announceUpdates();
-      if (action === 'delete') workspace?.onRemoved(name);
       if (action === 'install' && actionLabel === S.installedAction) workspace?.onAdded(name, anchor?.()?.closest('.extension-market-card')?.querySelector('.extension-avatar')?.getBoundingClientRect());
       if (!await load()) report(S.completed(actionLabel, name) + ' ' + S.syncedFailed, true);
       else if (action === 'install') {
@@ -1748,7 +1756,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     if (kind !== 'world' && item && !toComments) { showLocal(item); return; }
     const box = ui.h('div', 'extension-detail'); box.append(ui.placeholder(S.loadingDetail));
     detailDrawer?.dispose(); detailDrawer = ui.drawer(item?.metadata?.displayName ?? item?.label ?? hit.name, box);
-    void fetchDetail(hit.name, hit.version || undefined).then(data => {
+    void fetchDetail(hit.name, hit.version || undefined, true).then(data => {
       if (!signal.aborted && box.isConnected) { renderDetail(box, data, owner, hit); if (toComments) box.querySelector('.extension-comments')?.scrollIntoView({ block: 'start' }); }
     }).catch(error => { if (!signal.aborted && box.isConnected) box.replaceChildren(ui.msgline(errorText(error), true)); });
   }
@@ -1969,5 +1977,5 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     remote = next;
     if (changed) renderMarket();
   };
-  return { details, remove, activate, restart, setRemote };
+  return { details, remove, activate, restart, refresh: load, setRemote };
 }

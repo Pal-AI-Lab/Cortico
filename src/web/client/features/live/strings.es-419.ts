@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   exportConfirmBody: 'El paquete contiene conversaciones, prompts, eventos, llamadas a herramientas, uso y registros de ejecución. Los secretos de la configuración se ocultan; todo lo demás se escribe tal cual. Revisa que no tenga información privada antes de compartirlo.',
   composerFork: 'Estás viendo una sesión en segundo plano; los mensajes que envíes aquí siguen yendo a la sesión principal',
   composerNoProvider: 'No hay un proveedor utilizable. Configura uno en la página Conexiones de modelo.',
-  composerQueued: 'El canal de la consola se está reconectando; mensaje en cola',
+  sendDisconnected: 'Mensaje no enviado. Envíalo de nuevo cuando vuelva la conexión.',
   emptyConnecting: 'Conectando al canal de depuración…',
   ctxTitle: (total: string, max: string | null) =>
     `Contexto ${total}${max !== null ? ` / ${max}` : ''} tok · haz clic para ver el desglose`,

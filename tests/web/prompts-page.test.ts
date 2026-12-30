@@ -302,3 +302,20 @@ it('labels each section with its key and whether it is editable, and lists its t
   expect($$('.varchip', label).map((chip: Any) => chip.textContent)).toEqual(['fixture.name']);
   expect($('.prompt-vars-heading .prompt-preview-toggle', label).getAttribute('aria-label')).toBe(S.previewVariables);
 });
+
+it('asks before replacing a template changed elsewhere since the page opened, and keeps the edit when declined', async () => {
+  const { button, edit } = await mount();
+  sources[0].content = 'Changed elsewhere'; sources[0].revision = '2';
+  edit('Mine ');
+  const answer = async (label: string) => {
+    button(S.saveToFile).click();
+    await vi.waitFor(() => expect($('.confirm-card')).not.toBe(null));
+    expect($('.confirm-card').textContent).toContain(S.conflictBody);
+    $$('.confirm-card button').find((el: Any) => el.textContent === label).click();
+  };
+  await answer('取消');
+  await vi.waitFor(() => expect(button(S.saveToFile).disabled).toBe(false));
+  expect(sources[0].content).toBe('Changed elsewhere');
+  await answer('确认');
+  await vi.waitFor(() => expect(sources[0].content).toBe('Mine Hello {{fixture.name}}'));
+});

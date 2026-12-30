@@ -28,6 +28,7 @@ import { S as WORLD } from '../features/worlds/strings.ts';
 import { S as EXTENSIONS } from '../features/extensions/strings.ts';
 import { takeReturn } from '../core/world-nav.ts';
 import { icon } from '../ui/icons.ts';
+import { errText } from '../ui/errors.ts';
 
 /** WebUI 页路由的首段，与框架页路由分开。 */
 export const PROVIDER_ROUTE = 'provider';
@@ -165,7 +166,7 @@ export class WebUiPageHost {
       }
     } catch (error) {
       root.removeAttribute(EXTENSION_PAGE_ATTR);
-      root.textContent = String(error);
+      root.textContent = errText(error);
     }
     return lifecycle;
   }
@@ -252,7 +253,7 @@ export class WebUiPageHost {
     } catch (err) {
       this.deps.onError(err);
       try {
-        this.renderError(S.pageFailed(pageId), err instanceof Error ? err.message : String(err));
+        this.renderError(S.pageFailed(pageId), errText(err));
       } catch { /* 连错误卡都画不出来:那是 ui 层的事,不再往上抛 */ }
     }
   }
@@ -344,7 +345,7 @@ export class WebUiPageHost {
       this.renderErrorInto(
         slot,
         S.panelFailed(panel.title),
-        err instanceof Error ? err.message : String(err),
+        errText(err),
       );
     }
   }
@@ -416,7 +417,7 @@ export class WebUiPageHost {
         this.renderErrorInto(
           box,
           S.panelFailed(decl.title),
-          err instanceof Error ? err.message : String(err),
+          errText(err),
         );
       }
     }
@@ -476,7 +477,7 @@ export class WebUiPageHost {
       if ((err as { name?: string } | null)?.name !== 'AbortError') {
         this.deps.onError(err);
         view.render([]);
-        view.note(TOOLS.loadFailed(err instanceof Error ? err.message : String(err)));
+        view.note(TOOLS.loadFailed(errText(err)));
       }
     }
     if (gen !== this.generation) lifecycle.dispose();
@@ -743,7 +744,7 @@ export class WebUiPageHost {
       ui.toast(out?.result || S.prefixReloaded, 'ok');
       await this.refresh();
     } catch (err) {
-      ui.toast(err instanceof Error ? err.message : String(err), 'bad');
+      ui.toast(errText(err), 'bad');
     }
   }
 

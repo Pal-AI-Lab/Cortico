@@ -92,6 +92,7 @@ function stub(over: Any = {}) {
       status = over.detailStatus ?? 200;
       body = status === 200 ? { ...DETAIL, ...(over.detail ?? {}) } : { error: 'npm 没有这个包' };
     }
+    else if (u.startsWith('/api/extensions/search') && over.searchStatus) { status = over.searchStatus; body = { error: 'search down' }; }
     else if (u.startsWith('/api/extensions/search'))
       body = over.hits ?? (u.includes('kind=provider') ? { hits: [] } : HITS);
     else if (u === '/api/extensions/check') {
@@ -349,6 +350,19 @@ describe('installation feedback', () => {
     await flush();
     expect(calls.filter((c: Any) => c.url.startsWith('/api/extensions/package')).length).toBe(first);
   });
+  it('opening a package whose document failed asks for it again', async () => {
+    const over: Any = { detailStatus: 502 };
+    stub(over);
+    const { root } = mount();
+    await flush();
+    $('.extension-card', marketCards(root)).click();
+    await flush();
+    expect($('.extension-detail').textContent).toContain('npm 没有这个包');
+    over.detailStatus = 200;
+    $('.extension-card', marketCards(root)).click();
+    await flush();
+    expect($$('.extension-detail').at(-1).textContent).not.toContain('npm 没有这个包');
+  });
   it('ignores an old manual check after the source or input changes', async () => {
     stub(); const fetch = globalThis.fetch; let finish: Any;
     vi.stubGlobal('fetch', (url: Any, init: Any) => String(url) === '/api/extensions/check' ? new Promise((resolve: Any) => { finish = resolve; }) : fetch(url, init));
@@ -374,6 +388,13 @@ describe('installation feedback', () => {
     finish();
     await vi.waitFor(() => expect($('.extension-get', root).getAttribute('aria-label')).toBe('已安装'));
     expect((document.activeElement as Any).dataset.name).toBe('found-mod');
+  });
+  it('a failed search does not claim npm has no packages', async () => {
+    stub({ searchStatus: 502 });
+    const { root } = mount();
+    await flush();
+    expect(root.textContent).toContain('search down');
+    expect(root.textContent).not.toContain(extensionStrings.noPackages);
   });
   it('an empty category says there are no packages yet', async () => {
     stub({ hits: { hits: [] } });
@@ -1363,7 +1384,7 @@ describe('World library and catalog', () => {
     try { pickGroupAction(root, '导入分组'); } finally { pick.mockRestore(); }
     return async (text: string) => { Object.defineProperty(picker, 'files', { configurable: true, value: [new File([text], 'world-layout.json')] }); picker.dispatchEvent(new Event('change')); await flush(); };
   };
-  it('exports the layout as the deployment stores it', async () => {
+  it('exports the layout with the installed extensions only', async () => {
     const stored = { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod', 'gone-mod'] } } };
     const { root } = await openWorlds({ layoutStored: stored });
     let blob: Any, name: Any;
@@ -1373,7 +1394,7 @@ describe('World library and catalog', () => {
       pickGroupAction(root, '导出分组');
       expect(name).toBe('world-layout.json');
       const file = JSON.parse(await blob.text());
-      expect(file).toMatchObject({ version: 1, groups: stored.groups });
+      expect(file).toMatchObject({ version: 1, groups: { g: { ...stored.groups.g, items: ['alpha-mod'] } } });
       expect(file.top.slice(-2)).toEqual(stored.top);
       expect($('.world-group-menu').hidden).toBe(true);
       // The helper revokes the URL on the next turn, while the stub is still in place.
@@ -1410,6 +1431,15 @@ describe('World library and catalog', () => {
     answer(true); await flush(100);
     expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
     expect(lastLayout().top).not.toContain('beta-mod');
+  });
+  it('drops an uninstalled package from the groups also when the page was left before the uninstall ended', async () => {
+    const over: Any = { layoutStored: { top: ['group:g'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['beta-mod', 'gone-mod'] } } } };
+    const { root, ctx } = await openWorlds(over);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    $('.iobtn-remove', $$('.world-blade', root).find((item: Any) => item.dataset.key === 'beta-mod')).click(); await flush();
+    answer(true); await flush(2);
+    ctx.lifecycle.dispose(); await flush(100);
+    expect(over.layoutStored.groups.g.items).toEqual(['gone-mod']);
   });
   it('sends nothing when the page opens with no record anywhere, or on the layout the deployment already holds', async () => {
     await openWorlds();

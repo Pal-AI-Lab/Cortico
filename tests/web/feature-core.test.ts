@@ -631,6 +631,31 @@ describe('事件流', () => {
     expect(eventsBody(root).children.map((r) => r.children[0].textContent)).toEqual(['#1003', '#1002', '#1001', '#1000']);
   });
 
+  it('换了过滤条件后:旧条件的失败不算数;新条件读不到时不留旧的行,下一次追新重读', async () => {
+    const row = { cursor: 1, ts: '2026-08-12T10:00:00.000Z', source: 'a', type: 'msg', text: '一' };
+    let refuse = false;
+    stubFetch((url) => {
+      if (!url.startsWith('/api/events')) return defaultReply(url);
+      if (refuse) throw new Error('offline');
+      return { latest: 1, events: [row] };
+    });
+    const { env, sockets } = fakeEnv();
+    const { ctx, root } = mkCtx(ALL_CAPS, '#/core/events');
+    core.createCoreFeature({ env }).mount(ctx);
+    await flush();
+    sockets[0].up();
+    refuse = true;
+    const sources = root.find('core-filter-source') as FakeEl;
+    sources.value = 'a';
+    sources.dispatchEvent({ type: 'change' });
+    await flush();
+    expect(eventsBody(root).textContent).not.toContain('一');
+    refuse = false;
+    sockets[0].emit({ t: 'event' });
+    await flush();
+    expect(eventsBody(root).textContent).toContain('一');
+  });
+
   it('没有调试通道才退回轮询,离开「运行」即停', async () => {
     stubFetch(defaultReply);
     const { env } = fakeEnv();

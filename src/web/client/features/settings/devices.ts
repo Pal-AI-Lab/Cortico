@@ -1,5 +1,6 @@
 /** 其他设备:允许别的设备经 Cortico Link 连接的开关、配对码与已配对的设备。 */
 import { get, post } from '../../core/api.ts';
+import { errText } from '../../ui/errors.ts';
 import { deviceName, watchLink, type LinkHubView, type LinkStateView } from '../../core/link.ts';
 import { qrCode } from '../../ui/qr.ts';
 import type { FeatureContext } from '../feature.ts';
@@ -8,7 +9,6 @@ import { S } from './strings.ts';
 /** `POST /api/link/code` 的回应;没有可填的地址时 `uri` 为 null。 */
 interface PairingCodeView { code: string; expiresAt: string; addresses: string[]; uri: string | null }
 
-const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const nameOf = (hub: LinkHubView): string => deviceName({ id: hub.id, device: hub.device, app: hub.app.name });
 
 /** `shown`:这一分区现在显示着;不显示时不轮询。 */

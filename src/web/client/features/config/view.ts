@@ -11,6 +11,7 @@ import { get, pickPath, post } from '../../core/api.ts';
 import { LANGUAGE } from '../../core/language.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { icon } from '../../ui/icons.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { S } from './strings.ts';
 
 /** 连续输入的请求去抖间隔。 */
@@ -81,16 +82,8 @@ const OWNER_LABEL: Record<string, string> = {
   'persona': S.ownerPersona,
 };
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
 }
 
 /**
@@ -434,7 +427,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
     el.classList.add('has-restart');
     const button = ui.button(restart.label, { size: 'sm', onClick: async () => {
       const lock = ui.disable(button);
-      try { if (await restart.run() && !signal.aborted) { for (const r of readers) if (r.cold) restart.applied.set(key(r), r.saved); paintPending(); setMsg(S.autoSaves); msg.classList.add('is-hint'); } }
+      try { if (await restart.run() && !signal.aborted) { for (const r of readers) if (r.cold) restart.applied.set(key(r), r.saved); paintPending(); if (!unsaved.size) { setMsg(S.autoSaves); msg.classList.add('is-hint'); } } }
       catch (err) { if (!isAbort(err) && !signal.aborted) setMsg(errText(err), true); }
       finally { lock.dispose(); }
     } });
@@ -459,6 +452,8 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   /** 已发出、尚未回复的保存请求数。 */
   let saving = 0;
   let refreshSeq = 0;
+  /** Groups whose last save failed, with the reason: the page shows values config.json does not hold until each of them is saved or the page is loaded again. */
+  const unsaved = new Map<string, string>();
 
   function setMsg(text: string, bad?: boolean): void {
     msg.textContent = text;
@@ -481,14 +476,18 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       );
       if (signal.aborted) return;
       for (const r of sent) r.saved = values[r.path];
+      unsaved.delete(groupId);
       paintPending();
-      if (readers.every((r) => sameValue(r.saved, r.loaded))) { setMsg(S.autoSaves); msg.classList.add('is-hint'); }
+      const [failure] = unsaved.values();
+      if (failure !== undefined) setMsg(failure, true);
+      else if (readers.every((r) => sameValue(r.saved, r.loaded))) { setMsg(S.autoSaves); msg.classList.add('is-hint'); }
       else setMsg('✓ ' + S.saved);
       void refresh();
       deps.onSaved?.();
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      setMsg(S.saveFailed(errText(err)), true);
+      unsaved.set(groupId, S.saveFailed(errText(err)));
+      setMsg(unsaved.get(groupId)!, true);
     } finally {
       saving--;
     }
@@ -536,10 +535,25 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
     }, SAVE_DEBOUNCE_MS));
   }
 
+  /** Sends what was edited and is not saved yet as the page is left; nothing waits for the answer. `closing`: the browser page goes too. */
+  function flush(closing: boolean): void {
+    for (const timer of pending.values()) timer.dispose();
+    pending.clear();
+    for (const group of new Set(readers.map((r) => r.groupId))) {
+      const own = readers.filter((r) => r.groupId === group);
+      const values = Object.fromEntries(own.map((r) => [r.path, r.read()]));
+      if (own.every((r) => sameValue(r.saved, values[r.path]))) continue;
+      post('/api/config', { group, values }, { keepalive: closing }).then(() => { for (const r of own) r.saved = values[r.path]!; }, () => {});
+    }
+  }
+  signal.addEventListener('abort', () => flush(false), { once: true });
+  el.ownerDocument.defaultView?.addEventListener('pagehide', () => flush(true), { signal });
+
   async function load(): Promise<void> {
     try {
       const d = await get<{ groups?: ConfigGroupEntry[] }>('/api/config', { signal });
       if (signal.aborted) return;
+      if (unsaved.size) { unsaved.clear(); setMsg(S.autoSaves); msg.classList.add('is-hint'); }
       const all = Array.isArray(d.groups) ? d.groups : [];
       const groups = deps.filter ? all.filter((entry) => deps.filter!(entry.group)) : all;
       readers = [];

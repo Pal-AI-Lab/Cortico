@@ -802,6 +802,17 @@ describe('时间范围', () => {
 // ---------------------------------------------------------------------------
 
 describe('视图状态', () => {
+  it('bucketFits：柱子数超过上限的粒度不可选；范围没填全时只给天及以上', async () => {
+    const { bucketFits, rangeDays, MAX_BUCKETS } = (await import('../../src/web/client/features/usage/range.ts')) as Any;
+    const span = MAX_BUCKETS / 1440;
+    expect(bucketFits('minute', span)).toBe(true);
+    expect(bucketFits('minute', span + 1)).toBe(false);
+    expect(bucketFits('auto', 10_000)).toBe(true);
+    const open = rangeDays(0, { from: '2026-01-01', to: '' });
+    expect([bucketFits('hour', open), bucketFits('day', open)]).toEqual([false, true]);
+    expect(rangeDays(0, { from: '2026-01-01', to: '2026-01-03' })).toBe(3);
+  });
+
   it('createUsageState 每次给一份新的，改一份不影响另一份（没有模块级单例）', async () => {
     const { createUsageState } = (await import(STATE)) as Any;
     const a = createUsageState();

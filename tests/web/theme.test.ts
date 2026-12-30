@@ -504,18 +504,33 @@ describe('主题工作室', () => {
     expect(saved).toEqual([]);
   });
 
-  it('回写失败：当前选择照样生效，失败原因进快照；下一次成功后清掉', async () => {
+  it('回写失败：换回部署里的选择并告诉发起的一方；期间又改过就不动', async () => {
     apply();
     const s = studio();
+    const told: Any[] = [];
     saveFails = '磁盘满了';
+    s.setMode('dark', (error: Any) => told.push(error));
+    expect(s.snapshot().mode).toBe('dark');
+    await settle();
+    expect(s.snapshot().mode).toBe('system');
+    expect(told).toEqual(['磁盘满了']);
+
     s.select(THIRD);
-    await settle();
-    expect(s.snapshot().selectedId).toBe(THIRD);
-    expect(s.snapshot().saveError).toBe('磁盘满了');
     saveFails = null;
-    s.select(SECOND);
+    s.select(SECOND, (error: Any) => told.push(error));
     await settle();
-    expect(s.snapshot().saveError).toBe(null);
+    expect(s.snapshot().selectedId).toBe(SECOND);
+    expect(lastSaved().selectedId).toBe(SECOND);
+    expect(told).toEqual(['磁盘满了', null]);
+  });
+
+  it('saveAs：另一半也调过时一并存进新方案', () => {
+    apply();
+    const s = studio();
+    const palette = s.snapshot().palette;
+    s.saveAs('两半', { ...palette, paper: '#030303' }, undefined, { ...palette, paper: '#040404' });
+    expect(lastSaved().custom[0].palettes.light.paper).toBe('#030303');
+    expect(lastSaved().custom[0].palettes.dark.paper).toBe('#040404');
   });
 
   it('applyStoredTheme：系统偏好为深色时，system 挡位解析成 dark', () => {
@@ -563,7 +578,7 @@ describe('主题工作室', () => {
     expect(lastSaved().selectedId).toBe(DEFAULT_ID);
   });
 
-  it('select / setMode：认不出的值原样拒绝，认得的回写部署并刷 CSS 变量', () => {
+  it('select / setMode：认不出的值原样拒绝，认得的回写部署并刷 CSS 变量', async () => {
     apply();
     const s = studio();
     expect(s.select('不存在')).toBe(false);
@@ -574,6 +589,7 @@ describe('主题工作室', () => {
     expect(s.setMode('dark')).toBe(true);
     expect(doc.documentElement.style.getPropertyValue('--paper'))
       .toBe(registry.BUILTIN_SCHEMES[2].palettes.dark.paper);
+    await settle();
     expect(lastSaved()).toEqual({ selectedId: THIRD, mode: 'dark', custom: [] });
   });
 
@@ -681,13 +697,14 @@ describe('主题工作室', () => {
     expect(s.snapshot().scheme.name).toBe('改过名');
   });
 
-  it('removeCurrent：内置方案上返回 false；删掉自定义后切回默认方案', () => {
+  it('removeCurrent：内置方案上返回 false；删掉自定义后切回默认方案', async () => {
     apply();
     const s = studio();
     expect(s.removeCurrent()).toBe(false);
     s.saveAs('待删', s.snapshot().palette);
     expect(s.removeCurrent()).toBe(true);
     expect(s.snapshot().selectedId).toBe(DEFAULT_ID);
+    await settle();
     expect(lastSaved().custom).toEqual([]);
   });
 

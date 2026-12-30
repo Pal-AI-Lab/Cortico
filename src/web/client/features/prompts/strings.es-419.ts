@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: 'Guardando…',
   saved: 'Guardado',
   saveFailedFor: (title: string, msg: string) => `No se pudo guardar ${title}: ${msg}`,
+  conflictTitle: (title: string) => `${title} se cambió en otro lugar`,
+  conflictBody: 'La versión guardada cambió después de que la abriste. Haz clic en Confirmar para reemplazarla con tus cambios, o en Cancelar para dejarlos sin guardar por ahora.',
   dirtyCount: (n: number) => `${n} ${n === 1 ? 'cambio sin guardar' : 'cambios sin guardar'} (Ctrl+S)`,
   fillNowMultiline: 'Valor en este momento (bloque multilínea)',
   fillNow: 'Valor en este momento',

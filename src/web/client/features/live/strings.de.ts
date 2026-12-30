@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   exportConfirmBody: 'Das Paket enthält Gespräche, Prompts, Ereignisse, Tool-Aufrufe, Verbrauch und Laufprotokolle. Secrets in der Konfiguration werden geschwärzt; alles andere wird unverändert geschrieben. Prüfe es vor dem Teilen auf private Informationen.',
   composerFork: 'Du siehst eine Hintergrund-Session; hier gesendete Nachrichten gehen weiterhin an die Haupt-Session',
   composerNoProvider: 'Kein nutzbarer Anbieter. Richte einen auf der Seite „Modellverbindungen“ ein.',
-  composerQueued: 'Konsolen-Kanal verbindet sich neu; Nachricht eingereiht',
+  sendDisconnected: 'Nachricht nicht gesendet. Sende sie erneut, sobald die Verbindung wieder steht.',
   emptyConnecting: 'Verbinde mit dem Debug-Kanal…',
   ctxTitle: (total: string, max: string | null) =>
     `Kontext ${total}${max !== null ? ` / ${max}` : ''} tok · für Aufschlüsselung klicken`,

@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   exportConfirmBody: '診断パッケージには会話、プロンプト、イベント、ツール呼び出し、使用量、実行ログが含まれます。設定内の秘密情報はマスクされ、それ以外はそのまま書き出されます。共有する前に個人情報が含まれていないか確認してください。',
   composerFork: 'バックグラウンドセッションを表示中です。ここで送信したメッセージはメインセッションに届きます',
   composerNoProvider: '現在のモデルプロバイダーを利用できません。「モデル接続」ページで設定してください',
-  composerQueued: 'コンソールのチャネルが再接続中のため、メッセージをキューに入れました',
+  sendDisconnected: 'メッセージは送信されませんでした。接続が戻ったらもう一度送信してください。',
   emptyConnecting: 'デバッグチャネルに接続中…',
   ctxTitle: (total: string, max: string | null) =>
     `コンテキスト ${total}${max !== null ? ` / ${max}` : ''} tok · クリックで内訳を表示`,

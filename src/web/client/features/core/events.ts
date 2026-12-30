@@ -69,6 +69,8 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let inited = false;
   /** 查询代号。init 自增;回应到达时代号已变就丢弃。 */
   let generation = 0;
+  /** The first page of the current query could not be read; the next poll reads it again. */
+  let unread = false;
   let polling = false;
   let pollAgain = false;
   let poller: Disposable | null = null;
@@ -145,8 +147,9 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
     return `/api/events?${extra}${src}${archive ? '&archive=1' : ''}`;
   };
 
-  const failed = (err: unknown): void => {
-    if ((err as { name?: string } | null)?.name === 'AbortError') return;
+  /** `mine`: the query the request belonged to. One answered after the filters changed says nothing about the current one. */
+  const failed = (err: unknown, mine: number): void => {
+    if (mine !== generation || (err as { name?: string } | null)?.name === 'AbortError') return;
     deps.onNet(false);
     deps.onError(err);
   };
@@ -171,8 +174,8 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
       }
       paint();
     } catch (err) {
-      failed(err);
-      paint();
+      failed(err, mine);
+      if (mine === generation) paint();
     }
   }
 
@@ -186,6 +189,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
       earliest = null;
       latest = 0;
       rows = [];
+      unread = false;
       pager.reset();
       try {
         const d = await get<EventPage>(query(`limit=${BATCH}`), { signal: deps.signal });
@@ -199,10 +203,13 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
         deps.onNet(true);
         paint();
       } catch (err) {
-        failed(err);
+        // The rows on screen are of the query before.
+        if (mine === generation) { unread = true; shown = 0; table.clear(); }
+        failed(err, mine);
       }
     },
     async poll() {
+      if (unread) { await view.init(); return; }
       if (!inited) return;
       if (polling) {
         pollAgain = true;
@@ -228,7 +235,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
           more = (d?.hasMore === true && events.length > 0) || pollAgain;
         }
       } catch (err) {
-        failed(err);
+        failed(err, mine);
       } finally {
         if (mine === generation) polling = false;
       }

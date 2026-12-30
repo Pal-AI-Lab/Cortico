@@ -44,6 +44,8 @@ export const S: Partial<typeof en> = {
   saving: '저장 중…',
   saved: '저장했습니다',
   saveFailedFor: (title: string, msg: string) => `${title}을(를) 저장하지 못했습니다: ${msg}`,
+  conflictTitle: (title: string) => `${title}이(가) 다른 곳에서 변경되었습니다`,
+  conflictBody: '연 뒤에 저장된 내용이 바뀌었습니다. “확인”을 클릭하면 지금 수정한 내용으로 덮어쓰고, “취소”를 클릭하면 저장하지 않은 채로 둡니다.',
   dirtyCount: (n: number) => `저장하지 않은 변경 ${n}곳(Ctrl+S)`,
   fillNowMultiline: '현재 채워질 값(여러 줄 블록)',
   fillNow: '현재 채워질 값',

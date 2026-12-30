@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   exportConfirmBody: '진단 패키지에는 대화, 프롬프트, 이벤트, 도구 호출, 사용량, 실행 로그가 들어 있습니다. 설정의 비밀 값은 가려지며 나머지는 그대로 기록됩니다. 공유하기 전에 개인 정보가 있는지 확인하세요.',
   composerFork: '백그라운드 세션을 보는 중입니다. 여기서 보낸 메시지는 기본 세션으로 갑니다',
   composerNoProvider: '현재 모델 공급자를 사용할 수 없습니다. "모델 연결" 페이지에서 설정하세요',
-  composerQueued: '콘솔 채널이 다시 연결하는 중이라 메시지를 대기열에 넣었습니다',
+  sendDisconnected: '메시지를 보내지 못했습니다. 연결이 복구되면 다시 보내세요.',
   emptyConnecting: '디버그 채널에 연결하는 중…',
   ctxTitle: (total: string, max: string | null) =>
     `컨텍스트 ${total}${max !== null ? ` / ${max}` : ''} tok · 클릭하여 구성 보기`,

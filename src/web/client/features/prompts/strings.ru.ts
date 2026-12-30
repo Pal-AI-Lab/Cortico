@@ -50,6 +50,8 @@ export const S: Partial<typeof en> = {
   saving: 'Сохранение…',
   saved: 'Сохранено',
   saveFailedFor: (title: string, msg: string) => `Не удалось сохранить ${title}: ${msg}`,
+  conflictTitle: (title: string) => `${title}: изменено в другом месте`,
+  conflictBody: 'Сохранённая версия изменилась после открытия. Нажмите «Подтвердить», чтобы заменить её своими правками, или «Отмена», чтобы пока не сохранять.',
   dirtyCount: (n: number) => `Несохранённых изменений: ${n} (Ctrl+S)`,
   fillNowMultiline: 'Текущее значение (многострочный блок)',
   fillNow: 'Текущее значение',
