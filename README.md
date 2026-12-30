@@ -121,6 +121,7 @@ Cortico strictly separates concerns across four distinct layers:
 | [providers.md](docs/providers.md) | Provider modules, model catalogs, endpoint configurations, and pricing |
 | [runtimes.md](docs/runtimes.md) | Local runtimes and model files for `llamacpp` |
 | [webui.md](docs/webui.md) | WebUI architecture, live monitoring, and custom module pages |
+| [webui-style.md](docs/webui-style.md) | Design rules, scales, and shared parts of the WebUI |
 | [sessions.md](docs/sessions.md) | Session lifecycle, token capacity management, and context handoff |
 | [runs.md](docs/runs.md) | Runtime directories, structured logs, and `pnpm logq` CLI |
 | [personas.md](docs/personas.md) | Persona lifecycle hooks, Memory architecture, and bot assembly |

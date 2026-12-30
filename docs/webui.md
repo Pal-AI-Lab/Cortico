@@ -241,4 +241,4 @@ Persona 的文本使用作者选择的语言。
 `pnpm dev:webui` 用假数据起一个 webUi(端口 8848,`CORTICO_DEV_MINIMAL=1` 只挂控制台 World),
 不连任何真实平台。改了 `src/web/client/`、`src/web/shared/` 或任何 `webui/client.ts` 都要
 `pnpm build:web`;bot 运行期间禁止覆盖其正在使用的 WebUI 产物。内部结构见
-[src/web/README.md](../src/web/README.md)。
+[src/web/README.md](../src/web/README.md)。改样式和界面文字前先读 [webui-style.md](webui-style.md)。
