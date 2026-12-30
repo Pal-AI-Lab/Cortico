@@ -15,7 +15,7 @@
   --color-danger: var(--danger);
 }
 
-/* The scales every stylesheet takes its numbers from; docs/webui.md lists the ones a panel may use.
+/* The scales every stylesheet takes its numbers from.
    Spacing, type and control sizes are written as plain numbers: spacing 2 4 6 8 10 12 16 20 24 32 40 48,
    type 11 12 13 14 16 22 28, line height 1 1.3 1.5 1.65, control height 24 32 36 40, icon 12 14 16 20 24. */
 :root {
