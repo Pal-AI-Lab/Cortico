@@ -1386,6 +1386,32 @@ describe('用量页挂载', () => {
     expect(root.findAllTag('svg')[0]).toBe(after);
   });
 
+  it('纵轴刻度变长时左侧留白跟着加宽，短刻度不加', async () => {
+    const { createUsageTip } = (await import(TOOLTIP)) as Any;
+    const { renderChart } = (await import(CHART)) as Any;
+    const draw = async (cost: number): Promise<{ left: number; longest: number }> => {
+      const { ctx, doc, root } = await mkCtx();
+      const box = doc.createElement('div'), legend = doc.createElement('div');
+      root.append(box, legend);
+      const d = sample();
+      d.series[0].cost = cost;
+      renderChart(
+        { doc, ui: ctx.ui, box, legend, tip: createUsageTip(doc, root), color: (value: string) => value },
+        d, { metric: 'cost', dims: {} },
+      );
+      const svg = root.findAllTag('svg')[0]!;
+      return {
+        left: Number(svg.findAll('axis')[0]!.getAttribute('x1')),
+        longest: Math.max(...svg.findAll('vlabel').map((label: Any) => label.textContent.length)),
+      };
+    };
+    const short = await draw(4);
+    const long = await draw(1234567);
+    const longer = await draw(12345678901);
+    expect(long.left).toBeGreaterThan(short.left);
+    expect(longer.left - long.left).toBeGreaterThanOrEqual((longer.longest - long.longest) * 7);
+  });
+
   it('鼠标压在色块上 → tooltip 出正文并高亮该块；移出图即收起', async () => {
     stubFetch({ '/api/usage': sample() });
     const { ctx, root } = await mkCtx({ usage: true });
