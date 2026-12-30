@@ -10,7 +10,7 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'm4 17 6-6-6-6' }],
     ['path', { d: 'M12 19h8' }],
   ],
-  message: [['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z' }]],
+  message: [['path', { d: 'M6 4.5h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-4.5 3.5v-3.5H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z' }]],
   activity: [
     ['path', { d: 'M3 12h4l2-7 4 14 2-7h6' }],
   ],
@@ -21,9 +21,9 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'M22 19H2' }],
   ],
   boxes: [
-    ['path', { d: 'm12 2 7 4-7 4-7-4 7-4Z' }],
-    ['path', { d: 'm5 10 7 4 7-4' }],
-    ['path', { d: 'm5 14 7 4 7-4' }],
+    ['path', { d: 'm12 3 8.5 4.8-8.5 4.8-8.5-4.8Z' }],
+    ['path', { d: 'm3.5 12 8.5 4.8 8.5-4.8' }],
+    ['path', { d: 'm3.5 16.2 8.5 4.8 8.5-4.8' }],
   ],
   bot: [
     ['rect', { x: '5', y: '7', width: '14', height: '12', rx: '3' }],
@@ -33,7 +33,7 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
   ],
   settings: [
     ['circle', { cx: '12', cy: '12', r: '3' }],
-    ['path', { d: 'M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z' }],
+    ['path', { d: 'M21.55 11.06L21.55 12.94L18.89 14.09L18.35 15.39L19.42 18.09L18.09 19.42L15.39 18.35L14.09 18.89L12.94 21.55L11.06 21.55L9.91 18.89L8.61 18.35L5.91 19.42L4.58 18.09L5.65 15.39L5.11 14.09L2.45 12.94L2.45 11.06L5.11 9.91L5.65 8.61L4.58 5.91L5.91 4.58L8.61 5.65L9.91 5.11L11.06 2.45L12.94 2.45L14.09 5.11L15.39 5.65L18.09 4.58L19.42 5.91L18.35 8.61L18.89 9.91Z' }],
   ],
   play: [['path', { d: 'm8 5 11 7-11 7V5Z' }]],
   // Drawn half a unit low so the glyph, open at the top, is centred in its box.
@@ -41,10 +41,7 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'M12 3.5v8' }],
     ['path', { d: 'M17.7 6.8a8 8 0 1 1-11.4 0' }],
   ],
-  pause: [
-    ['rect', { x: '7', y: '5', width: '3', height: '14', rx: '1' }],
-    ['rect', { x: '14', y: '5', width: '3', height: '14', rx: '1' }],
-  ],
+  pause: [['path', { d: 'M9 5.5v13M15 5.5v13' }]],
   image: [
     ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '3' }],
     ['circle', { cx: '9', cy: '10', r: '2' }],
@@ -76,8 +73,8 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
   ],
   'eye-off': [
     ['path', { d: 'M3 3l18 18' }],
-    ['path', { d: 'M10.6 5.2A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.3 17.3 0 0 1-3.2 4' }],
-    ['path', { d: 'M6.6 6.6C3.8 8.5 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1' }],
+    ['path', { d: 'M10.4 6.1A11 11 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6' }],
+    ['path', { d: 'M6.7 7.3C3.7 9.1 2 12 2 12s3.5 6 10 6c1.6 0 3-.4 4.2-.9' }],
     ['path', { d: 'M9.9 9.9a3 3 0 0 0 4.2 4.2' }],
   ],
   pencil: [

@@ -1342,7 +1342,11 @@ describe('World library and catalog', () => {
     it('can be switched like an extension, and is uninstalled on its device while that one is connected', async () => {
       const { root } = await openMine({ worlds: [world('pocket')], linked: [linked(true)] });
       const row = rowOf(root, 'pocket');
-      expect(row.textContent).toContain('在“小米 17”上');
+      const place = $('h3 .world-place', row);
+      expect(place.title).toBe('在“小米 17”上');
+      expect(place.previousElementSibling.className).toBe('world-name');
+      expect(place.getAttribute('aria-label')).toBe('在“小米 17”上');
+      expect(row.textContent).not.toContain('在“小米 17”上');
       expect($('.world-state', row).textContent).not.toBe('离线');
       expect($('[data-slot="power"]', row).getAttribute('aria-disabled')).toBeNull();
       expect($('.iobtn-remove', row).getAttribute('aria-disabled')).toBe('true');
@@ -1374,7 +1378,7 @@ describe('World library and catalog', () => {
         expect(rowOf(root, 'pocket')).toBeNull();
         over.worlds = [world('other'), world('pocket')]; over.linked = [linked(true)];
         await vi.advanceTimersByTimeAsync(3000); await flush(100);
-        expect(rowOf(root, 'pocket').textContent).toContain('小米 17');
+        expect($('.world-place', rowOf(root, 'pocket')).title).toContain('小米 17');
       } finally { vi.useRealTimers(); }
     });
     it('is marked in the market, with nothing to install, update or switch versions with', async () => {

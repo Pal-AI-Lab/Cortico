@@ -343,7 +343,7 @@
 .ct-findfield > .ct-findtoggle:nth-child(4) { grid-column: 4; margin-right: 2px; }
 .ct-find .ct-findtoggle { width: 22px; height: 22px; border-radius: 4px; }
 
-.ct-iconbtn .icon { width: 16px; height: 16px; stroke-width: 1.9; }
+.ct-iconbtn .icon { width: 16px; height: 16px; }
 .ct-findtoggle .icon { width: 14px; height: 14px; }
 .ct-findtoggle[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 18%, transparent);

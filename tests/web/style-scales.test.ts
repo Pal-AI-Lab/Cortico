@@ -119,3 +119,8 @@ it('the built-in panels use only classes and variables that exist', () => {
 it('never turns the pointer into a question mark', () => {
   expect(sheets.filter((file) => /cursor:\s*help/.test(readFileSync(file, 'utf8')))).toEqual([]);
 });
+
+it('draws every icon in one line weight', () => {
+  const heavier = /(?:\.icon|\bsvg)\b[^{}]*\{[^}]*stroke-width/;
+  expect(sheets.flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((line) => heavier.test(line) && !line.includes('stroke-width: 1.6px')))).toEqual([]);
+});

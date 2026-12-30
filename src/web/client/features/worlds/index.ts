@@ -664,6 +664,11 @@ export function mountWorlds(ctx: FeatureContext): void {
       const owner = market, details = ui.h('button', 'world-name', item.label) as HTMLButtonElement; details.type = 'button';
       details.addEventListener('click', () => owner.details(pack.name), { signal }); heading.append(details);
     } else heading.append(ui.h('span', 'world-name', item.label));
+    if (elsewhere) {
+      const place = ui.h('span', 'world-place'); place.title = S.onDevice(device!); place.tabIndex = 0;
+      place.setAttribute('role', 'img'); place.setAttribute('aria-label', place.title);
+      place.append(icon(doc, 'monitor')); heading.append(place);
+    }
     if (pack && market && updatePending(item)) {
       const owner = market;
       heading.append(iconButton('refresh', S.updatePendingRestart(pack.version ?? '?', pack.installedVersion ?? '?'), 'world-name-update world-name-pending', () => void owner.restart()));
@@ -672,10 +677,6 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (update) heading.append(iconButton('update', S.updateAvailable(update.installedVersion, update.latestVersion), 'world-name-update', () => owner.details(pack.name)));
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.name ?? item.key));
-    if (elsewhere) {
-      const place = ui.h('span', 'world-place', S.onDevice(device!));
-      place.prepend(icon(doc, 'monitor')); identity.append(place);
-    }
     const signals = ui.h('div', 'world-blade-signals');
     const state = pending ? E.statePendingRestart : failed ? E.stateFailed : offline ? S.stateOffline : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : m ? S.modeOff : '';
     // While its device is away, the state says so and no reading is current.
@@ -718,8 +719,8 @@ export function mountWorlds(ctx: FeatureContext): void {
       row.classList.add('is-configurable');
       row.dataset.world = m.id;
       row.addEventListener('click', event => { const target = event.target as Element;
-        // A state that has a hint is only read.
-        if (target.closest('button, a, .world-state[tabindex]')) return;
+        // A state or device mark that has a hint is only read.
+        if (target.closest('button, a, .world-state[tabindex], .world-place')) return;
         configure(m.id); }, { signal });
     }
     // The reason for a failed load, or for a World whose device is away, is the hint on its state.
