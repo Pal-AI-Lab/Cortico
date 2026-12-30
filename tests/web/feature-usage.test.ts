@@ -728,11 +728,16 @@ describe('格式化', () => {
     expect(c.fmtMetric(1230000000, 'tokens')).toBe('1.23B tok');
   });
 
-  it('fmtAxis：不带单位；成本两位小数', async () => {
+  it('fmtAxis：不带单位；最大刻度不到 100 的成本两位小数，其余走 k/M/B 口径', async () => {
     const c = (await import(CHART)) as Any;
     expect(c.fmtAxis(0.125, 'cost')).toBe('0.13');
     expect(c.fmtAxis(2.5, 'cost')).toBe('2.50');
+    expect(c.fmtAxis(24.75, 'cost', 99)).toBe('24.75');
+    expect(c.fmtAxis(0, 'cost', 100)).toBe('0');
+    expect(c.fmtAxis(25, 'cost', 100)).toBe('25');
+    expect(c.fmtAxis(123456.78, 'cost')).toBe('123.5k');
     expect(c.fmtAxis(3.6, 'calls')).toBe('4');
+    expect(c.fmtAxis(12300000, 'calls')).toBe('12.3M');
     expect(c.fmtAxis(12345, 'tokens')).toBe('12.3k');
     expect(c.fmtAxis(12300000, 'tokens')).toBe('12.3M');
     expect(c.fmtAxis(1230000000, 'tokens')).toBe('1.23B');
@@ -1407,7 +1412,7 @@ describe('用量页挂载', () => {
     };
     const short = await draw(4);
     const long = await draw(1234567);
-    const longer = await draw(12345678901);
+    const longer = await draw(621150000);
     expect(long.left).toBeGreaterThan(short.left);
     expect(longer.left - long.left).toBeGreaterThanOrEqual((longer.longest - long.longest) * 7);
   });

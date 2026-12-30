@@ -272,10 +272,9 @@ export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string 
   return webUiFormat.count(Math.round(v)) + ' tok';
 }
 
-/** 纵轴刻度：比读数短一截，不带单位。 */
-export function fmtAxis(v: number, metric: UsageMetric): string {
-  if (metric === 'cost') return v.toFixed(2);
-  if (metric === 'calls') return String(Math.round(v));
+/** 纵轴刻度：比读数短一截，不带单位。最大刻度 `top` 不到 100 的成本写两位小数，其余和 token 一样缩写。 */
+export function fmtAxis(v: number, metric: UsageMetric, top = v): string {
+  if (metric === 'cost' && top < 100) return v.toFixed(2);
   return webUiFormat.count(Math.round(v));
 }
 
@@ -486,7 +485,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   if (!(max > 0)) max = 1;
   // Four intervals need at least one cent each to keep two-decimal labels distinct.
   if (metric === 'cost') max = Math.max(max, 0.04);
-  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric));
+  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric, max));
   const padL = Math.max(PAD_L_MIN, Math.max(...scale.map((label) => label.length)) * VLABEL_CH + 6);
   const step = (W - padL - PAD_R) / series.length;
   const bw = Math.max(1, Math.min(40, step * 0.6));
