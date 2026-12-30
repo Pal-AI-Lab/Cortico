@@ -1484,7 +1484,10 @@
 .sesspop[hidden] { display: none; }
 .sesspop > .sesscard { justify-content: flex-start; white-space: normal; overflow-wrap: anywhere; }
 .sesspop > .sesscard > span:last-child { min-width: 0; }
-@container (max-width: 560px) { .live-connection-label { display: none; } }
+.liveband .live-summary, .liveband .live-summary > .chips { flex-wrap: nowrap; }
+.liveband .live-summary > :is(.chips, .live-summary-right) { flex: none; }
+.live-summary.is-brief .live-connection-label { display: none; }
+.liveband .live-summary.is-tight > .live-summary-right { flex: 0 1 auto; }
 .live-connection { display:inline-flex; align-items:center; gap:8px; min-width:0; background:none; border:0; color:var(--ink-soft); cursor:pointer; padding:0; font:12px/1 var(--sans); }
 .live-connection-label { flex-shrink:0; }
 .live-connection-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 8px; border-radius:var(--radius-sm); background:var(--hover); border:1px solid var(--line); color:var(--ink-blue); font-weight:600; }
@@ -1543,18 +1546,21 @@
 .providerchrome > .featureintro:has(~ .pagetabs) { border-bottom: 0; }
 .prompt-card h3 > .chip { margin-left: 10px; vertical-align: 1px; }
 .prompt-card .actionbar { margin-top: 10px; padding-top: 0; border-top: 0; }
-/* 页内栏目条(base/ui/page-tabs.ts)。每项按当前项的字号与字重预留宽度,切换时其余项不移位。 */
-.pagetabs { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; border-block: 1px solid var(--line); }
-.pagetab { display: inline-flex; flex-direction: column; align-items: center; padding: 12px 4px 20px; border: 0; background: none; color: var(--ink-soft); font: 400 14px/22px var(--sans); cursor: pointer; transition: color var(--motion-base) var(--motion-out); }
+/* 页内栏目条(ui/page-tabs.ts)。每项按当前项的字号与字重预留宽度,切换时其余项不移位。左右各 4px 给焦点框,由负外边距抵回。 */
+.pagetabs { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--tab-gap, 24px); border-block: 1px solid var(--line); }
+/* A bar that gives way (pageTabs.giveWay) stays on one row until its last step. */
+.pagetabs[data-fit]:not([data-fit="wrap"]) { flex-wrap: nowrap; }
+.pagetabs[data-fit] > :not(.grow) { flex-shrink: 0; }
+/* The label keeps the left of the room its larger current form needs, so every row starts at the edge. */
+.pagetab { display: inline-flex; flex-direction: column; align-items: flex-start; margin-inline: -4px; padding: 12px 4px 20px; border: 0; background: none; color: var(--ink-soft); font: 400 14px/1.5 var(--sans); cursor: pointer; transition: color var(--motion-base) var(--motion-out); }
 .pagetab::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-size: 16px; font-weight: 600; }
 .pagetab:hover { color: var(--ink); }
-.pagetab.active { color: var(--ink); font-size: 16px; font-weight: 600; }
 .pagetab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-.pagetabs[data-line]::after { content: ''; position: absolute; left: 4px; top: var(--tab-y); width: calc(var(--tab-w) - 8px); height: 3px; border-radius: var(--radius-full); transform: translateX(var(--tab-x)); background: color-mix(in srgb, var(--accent) 78%, var(--ink)); }
-.pagetabs[data-line="ready"]::after { transition: transform var(--motion-slow) var(--motion-out), width var(--motion-slow) var(--motion-out); }
+.pagetab.active { color: var(--ink); font-size: 16px; font-weight: 600; }
+.pagetabs[data-line]::after { content: ''; position: absolute; left: 0; top: var(--tab-y); width: var(--tab-w); height: 3px; border-radius: var(--radius-full); transform: translateX(var(--tab-x)); transform-origin: 0 50%; background: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
 .pagetabs[data-line="appear"]::after { animation: tab-line-appear var(--motion-fast) var(--motion-out); }
 @keyframes tab-line-appear { from { opacity: 0; clip-path: inset(0 50%); } to { opacity: 1; clip-path: inset(0); } }
-:where(:root[data-motion="low"]) { .pagetabs[data-line]::after { transition: none; animation: none; } }
+:where(:root[data-motion="low"]) { .pagetabs[data-line]::after { animation: none; } }
 
 .schema-toolbar > input.field { width: 70%; min-width: 0; }
 .toolgroup-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
@@ -1956,6 +1962,15 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .coreview .core-filters > .btn { flex: none; }
 .coreview .core-run > .core-summary { padding-bottom: 16px; }
 .coreview .core-run > .sheet { margin-top: 0; }
+/* 事件表：窄的时候正文移到第二行，用满整个宽度 */
+@container webui-content (max-width:760px){
+  .core-events table.data:has(td.txt),.core-events table.data:has(td.txt) :is(thead,tbody){display:block}
+  .core-events table.data:has(td.txt) tr{display:grid;grid-template-columns:64px 88px 130px minmax(0,1fr);border-bottom:1px solid var(--line)}
+  .core-events table.data:has(td.txt) :is(td,th){border:0}
+  .core-events table.data:has(td.txt) td:not(.txt){padding-bottom:2px}
+  .core-events table.data:has(td.txt) th:last-child{display:none}
+  .core-events table.data:has(td.txt) td.txt{grid-column:1/-1;padding-top:2px}
+}
 .coreview :is(.configview, .storageview) > :first-child > .sheet:first-child { padding-top: 0; }
 .coreview .core-pager { flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; min-height: 32px; font-size: 12px; color: var(--ink-dim); }
 .coreview .core-pager-size { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -1964,6 +1979,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .coreview .core-pager > [hidden] { display: none; }
 .pagetitle-link, .pagetabs-action { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; font: 13px/1 var(--sans); color: var(--ink-soft); white-space: nowrap; }
 .pagetabs-action .icon { width: 14px; height: 14px; }
+.pagetabs[data-fit]:not([data-fit="0"]) > .pagetabs-action > span { display: none; }
+.pagetabs[data-fit]:not([data-fit="0"]) > .pagetabs-action > .icon { width: 16px; height: 16px; }
 .pagetitle-link:hover, .pagetabs-action:hover { color: var(--accent); }
 .pagetitle-link:focus-visible, .pagetabs-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
 

@@ -98,7 +98,7 @@ it('moves the tab indicator between wrapped rows only after navigation is accept
   secondRow = 10; resize();
   expect(parseFloat(tabs.el.style.getPropertyValue('--tab-y'))).toBe(firstY);
   tabs.setValue('a');
-  expect(tabs.el.dataset.line).toBe('ready');
+  expect(tabs.el.dataset.line).toBe('');
 });
 
 
@@ -136,6 +136,24 @@ it.each([{ top: 100, bottom: 122, above: false }, { top: 680, bottom: 702, above
   expect(y + height).toBeLessThanOrEqual(innerHeight - 8);
   if (above) expect(y + height).toBeLessThan(top);
   else expect(y).toBeGreaterThan(bottom);
+});
+
+
+it('narrows the gap between tabs that do not fit before they wrap, down to a limit', () => {
+  const tabs = pageTabs(document, life.signal, ['a', 'b', 'c'].map((value) => ({ value, label: value })), { value: 'a' });
+  document.body.append(tabs.el);
+  let room = 400;
+  Object.defineProperty(tabs.el, 'clientWidth', { get: () => room });
+  for (const tab of tabs.el.children) {
+    Object.defineProperty(tab, 'offsetWidth', { get: () => 100 });
+    (tab as Any).getBoundingClientRect = () => ({ width: 100 });
+  }
+  const gap = (width: number) => { room = width; resize(); return parseFloat(tabs.el.style.getPropertyValue('--tab-gap')); };
+  const [full, tight, least, wrapped] = [gap(400), gap(340), gap(320), gap(200)];
+  expect(tight).toBe(20);
+  expect(full).toBeGreaterThan(tight);
+  expect(least).toBeLessThan(tight);
+  expect(wrapped).toBe(least);
 });
 
 

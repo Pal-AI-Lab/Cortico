@@ -26,6 +26,7 @@ import {
   type StatusSnapshot,
   type ToolSchemaDoc,
 } from './protocol.ts';
+import { fitRow } from '../../ui/fit-row.ts';
 import { icon } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { actionProblem } from '../../ui/problem.ts';
@@ -206,13 +207,24 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   ctx.signal.addEventListener('abort', () => clearTimeout(costSoon), { once: true });
   if (usageOn) void loadCost();
 
-  // 右边三项是一组:放不下时整组换行
   const right = ui.h('div', 'live-summary-right');
   right.append(connection.el, cost, netEl);
   summary.append(status.el, right);
   const sessions = ui.h('div', 'live-sessions');
   sessions.append(ui.h('span', 'live-sessions-label', S.sessionsLabel), sessionBand.el);
   band.append(summary, sessions);
+  // 放不下时先藏「当前模型供应商」几个字，再从最后一项起藏统计；到最后供应商的名字自己截短
+  const shownChips = () => [...status.el.querySelectorAll<HTMLElement>(':scope > :not(.motion-ghost)')];
+  const fitSummary = fitRow(summary, ctx.signal, {
+    steps: () => Math.max(shownChips().length, 1) + 1,
+    parts: '.chip, .live-connection-label, .live-connection-value, .live-cost, .pill',
+    apply: (step) => {
+      const chips = shownChips();
+      summary.classList.toggle('is-brief', step > 0);
+      summary.classList.toggle('is-tight', step > Math.max(chips.length, 1));
+      chips.forEach((chip, i) => { chip.hidden = i > 0 && i > chips.length - step; });
+    },
+  });
 
   const problem = actionProblem(ui, doc, ctx.signal);
   const exportButton: HTMLButtonElement = ui.button('', {
@@ -356,12 +368,13 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   const viewed = (): ViewedSession | null => fork.isMain()
     ? null
     : { label: fork.label, stat: state.sessions.find((s) => s.id === fork.id) ?? null, estTokens: fork.estTokens };
-  const renderStatus = (): void => status.render(state.status, mainStat(), viewed());
+  const renderStatus = (): void => { status.render(state.status, mainStat(), viewed()); fitSummary(); };
 
   const setStatus = (st: StatusSnapshot | null): void => {
     state.status = st;
     renderStatus();
     connection.render(st);
+    fitSummary();
     providerReady = st?.modelConnection?.ready === true;
     syncPlaceholder();
     onboarding?.setProvider(providerReady);

@@ -11,6 +11,8 @@
 import type { WebUi, WebUiTable, Disposable } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
+import { fadeIn } from '../../core/motion.ts';
+import { atWidth } from '../../ui/fit-row.ts';
 import { readFeedback } from '../../ui/problem.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
@@ -103,6 +105,9 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   const table: WebUiTable = ui.table({
     head: ['#', S.evHeadTime, S.evHeadSource, S.evHeadType, S.evHeadText],
   });
+  table.el.classList.add('core-events');
+  // 窄的时候正文移到第二行(styles.css)
+  atWidth(sheet.el, deps.signal, 760, () => fadeIn(table.el.querySelectorAll<HTMLElement>('td.txt')));
   const pager = createPager(ui, {
     key: 'events',
     sizes: [10, 20, 50, 100],

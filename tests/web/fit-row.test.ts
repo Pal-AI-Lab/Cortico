@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { pageTabs } from '../../src/web/client/ui/page-tabs.ts';
 const { atWidth, fitRow } = (await import('../../src/web/client/ui/fit-row.ts')) as Any;
 
 type Any = any;
@@ -84,4 +85,18 @@ it('tells an element built while hidden that it is narrow, as its first width', 
   expect(change).not.toHaveBeenCalled();
   width = 600; resized();
   expect(change.mock.calls).toEqual([[true, true]]);
+});
+
+it('wraps a tab bar only at its last step', () => {
+  const tabs = pageTabs(document, life.signal, [{ value: 'a', label: 'A' }], { value: 'a' });
+  const action = document.createElement('button');
+  tabs.el.append(action);
+  document.body.append(tabs.el);
+  Object.defineProperty(tabs.el, 'clientWidth', { get: () => width });
+  Object.defineProperty(action, 'offsetWidth', { get: () => (tabs.el.dataset.fit === '0' ? 200 : 100) });
+  tabs.giveWay(2, 'button');
+  for (const [room, step] of [[240, '0'], [150, '1'], [50, 'wrap']] as Array<[number, string]>) {
+    width = room; resized();
+    expect(tabs.el.dataset.fit, `${room}px`).toBe(step);
+  }
 });

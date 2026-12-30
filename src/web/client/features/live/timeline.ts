@@ -9,6 +9,7 @@
 
 import type { WebUi, Disposable } from '../../../shared/client-panel.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
+import { motionLevel } from '../../core/motion.ts';
 import { shouldStick } from '../../ui/index.ts';
 import { estTok } from './context.ts';
 import { S } from './strings.ts';
@@ -18,8 +19,8 @@ import type { ContextRecord, Item } from '../../../../protocol/open-responses/co
 const STICK_PX = 60;
 /** 超过这个长度的正文折起来,折叠行只印字数。 */
 const FOLD_CHARS = 500;
-/** 打字机每帧推进的字数。 */
-const TYPE_CHARS_PER_FRAME = 8;
+/** 打字机每秒推进的字数;按经过的时间推进，不随刷新率变快。 */
+const TYPE_CHARS_PER_SECOND = 480;
 /** 事件投递帧的工具名(与 core/loop.ts 的 EXTERNAL_EVENT_FRAME 同名;那边不对浏览器包导出)。 */
 const EXTERNAL_EVENT_FRAME = 'external_event_frame';
 /** bot 头像。不带缓存破坏参数:一条时间线上几十个组共用同一份缓存。 */
@@ -165,7 +166,8 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   /** 打字机点击后立即完成；帧句柄由 lifecycle 管理。 */
   const typewriter = (target: HTMLElement, text: string): void => {
     toggleClass(target, 'typing', true);
-    let i = 0;
+    const started = performance.now();
+    const still = motionLevel(target.ownerDocument.defaultView) === 'low';
     let handle: Disposable | null = null;
     const finish = (): void => {
       target.textContent = text;
@@ -178,7 +180,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       stick();
     };
     handle = lifecycle.frame(() => {
-      i += TYPE_CHARS_PER_FRAME;
+      const i = still ? text.length : Math.floor(((performance.now() - started) / 1000) * TYPE_CHARS_PER_SECOND);
       if (i >= text.length) {
         finish();
         return false;

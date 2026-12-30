@@ -51,6 +51,7 @@
     "tests/web/usage-page.test.ts",
     "tests/web/date-range.test.ts",
     "tests/web/fit-row.test.ts",
+    "tests/web/live-typing.test.ts",
     "tests/web/ui-shared-widgets.test.ts"
   ]
 }
