@@ -1380,6 +1380,18 @@ describe('World library and catalog', () => {
     expect(lastLayout()).toBeDefined();
     await vi.waitFor(() => expect($('.world-feedback .msgline.bad', root)?.textContent).toContain('磁盘已满'));
   });
+  it('takes back a group name the deployment refused, and says so at the name', async () => {
+    const stored = { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'Kept', collapsed: false, items: ['alpha-mod'] } } };
+    const { root, ctx } = await openWorlds({ layoutSaveStatus: 500, layoutStored: stored });
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const name = () => $('.world-group .world-group-name', root);
+    $('.world-group [aria-label="重命名分组"]', root).click();
+    const input = $('.world-group-rename', root);
+    input.value = 'Refused'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(name().textContent).toBe('Refused');
+    await vi.waitFor(() => expect(name().textContent).toBe('Kept'));
+    expect(document.body.textContent).toContain('磁盘已满');
+  });
   it('still sends a change made just before the page is left', async () => {
     const { root, ctx, lifecycle } = await openWorlds();
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();

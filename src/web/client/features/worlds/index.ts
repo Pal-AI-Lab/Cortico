@@ -10,6 +10,8 @@ import { actionProblem, problemPopover, readFeedback } from '../../ui/problem.ts
 import { errText, isAbort } from '../../ui/errors.ts';
 import { brandMark, icon, type WebUiIconName } from '../../ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
+import { fitColumn } from '../../ui/fit-column.ts';
+import { atWidth } from '../../ui/fit-row.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
@@ -20,7 +22,7 @@ import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, 
 import { downloadJson } from '../../core/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../ui/strings.ts';
-import { measureReflow, motionLevel, motionTiming, slideFrom } from '../../core/motion.ts';
+import { fadeIn, measureReflow, motionLevel, motionTiming, slideFrom } from '../../core/motion.ts';
 import { dragList, moveGap, settledBox } from '../../core/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 
@@ -125,6 +127,8 @@ export function mountWorlds(ctx: FeatureContext): void {
   const readyHeading = ui.h('h2', 'world-library-heading', S.extensionList);
   readyGroup.append(readyHeading, readyList);
   railList.append(pendingGroup, readyGroup);
+  // narrow, what a World says about itself goes under its name (styles.css)
+  atWidth(workspace, signal, 760, () => fadeIn(railList.querySelectorAll<HTMLElement>('.world-blade-signals')));
   // My World's filter row and groups. Filtering, collapsing and dragging apply to the rows view;
   // the market view's rail shows every avatar in the user's order.
   let layout: WorldLayout | undefined;
@@ -302,19 +306,22 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (!signal.aborted) await load();
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      const control = controlOf(id, 'visibility');
-      if (control) problems.show(control, S.prefixReloadFailed(errText(err))); else setMsg(S.prefixReloadFailed(errText(err)), true);
+      worldProblem(id, 'visibility', S.prefixReloadFailed(errText(err)));
     }
   }
 
   const problems = problemPopover(doc, signal);
+  /** At the control the action on World `id` started from, found again after each redraw; at the row's name when it is gone. */
+  function worldProblem(id: string, action: ActionSlot, text: string): void {
+    problems.show(() => controlOf(id, action) ?? railList.querySelector(`.world-blade[data-world="${CSS.escape(id)}"] .world-name`), text);
+  }
   const importResult = actionProblem(ui, doc, signal);
   /** The row control an action on World `id` started from, as it is after the row re-renders. */
   const controlOf = (id: string, slotName: ActionSlot) => railList.querySelector(`.world-blade[data-world="${CSS.escape(id)}"] [data-slot="${slotName}"]`);
   const changingWorlds = new Set<string>();
   async function changeWorld(m: WorldView, action: 'activation' | 'visibility', value: boolean): Promise<void> {
     if (changingWorlds.has(m.id)) return;
-    changingWorlds.add(m.id); setMsg(''); render();
+    changingWorlds.add(m.id); setMsg(''); problems.hide(); render();
     let drifted = false, problem: string | undefined;
     try {
       if (action === 'activation' && !value && (!await ui.confirm({ title: S.deactivateTitle(m.label || m.id), body: S.deactivateBody, danger: true }) || signal.aborted)) return;
@@ -329,8 +336,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       changingWorlds.delete(m.id);
       if (!signal.aborted) await load();
     }
-    const control = problem === undefined ? null : controlOf(m.id, action === 'activation' ? 'power' : 'visibility');
-    if (problem !== undefined) { if (control) problems.show(control, problem); else setMsg(problem, true); return; }
+    if (problem !== undefined) { worldProblem(m.id, action === 'activation' ? 'power' : 'visibility', problem); return; }
     // The confirmation said the current conversation takes the change at once.
     if (drifted && !signal.aborted) await reloadPrefix(m.id);
   }
@@ -345,9 +351,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     finally { changingWorlds.delete(world.id); }
     void ctx.refreshNav?.().catch(ctx.onError);
     await load();
-    if (problem === undefined) return;
-    const control = controlOf(world.id, 'remove');
-    if (control) problems.show(control, problem); else setMsg(problem, true);
+    if (problem !== undefined) worldProblem(world.id, 'remove', problem);
   }
 
   const slot = (name: ActionSlot, button: HTMLButtonElement) => { button.dataset.slot = name; return button; };
@@ -510,6 +514,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     addGroup(layout, S.groupDefaultName, id); void saveLayout();
     reorder(); renameGroup(id);
   }
+  /** Takes a change out of a layout, and says why it was not saved. */
+  interface LayoutUndo { takeBack(layout: WorldLayout): void; say(why: string): void }
+  /** Changes to take back if the next save fails. */
+  let undos: LayoutUndo[] = [];
   function renameGroup(id: string) {
     const group = layout?.groups[id], node = groupNodes.get(id);
     if (!group || !node) return;
@@ -520,8 +528,17 @@ export function mountWorlds(ctx: FeatureContext): void {
       const name = input.value.trim();
       // A render while the name was being typed replaces the layout with a copy.
       const live = layout?.groups[id] ?? group;
-      if (commit && name) { live.name = name; void saveLayout(); }
+      const was = live.name;
+      if (commit && name) live.name = name;
       input.replaceWith(node.name); paintGroup(live);
+      if (commit && name && name !== was) void saveLayout({
+        // back to the name the deployment has: the one shown before may not have been saved either
+        takeBack: (from) => {
+          const own = from.groups[id];
+          if (own?.name === name) own.name = (savedText ? JSON.parse(savedText) as WorldLayout : null)?.groups[id]?.name ?? was;
+        },
+        say: (why) => { const own = layout?.groups[id]; if (own) paintGroup(own); problems.show(() => groupNodes.get(id)?.name, why); },
+      });
     };
     input.addEventListener('keydown', event => { if (event.key === 'Enter') finish(true); else if (event.key === 'Escape') finish(false); event.stopPropagation(); }, { signal });
     input.addEventListener('blur', () => finish(true), { signal });
@@ -786,7 +803,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       const reason = m?.reason || pack?.reason || S.missingReasonDefault;
       const button = ui.h('button', 'world-state world-state-problem') as HTMLButtonElement; button.type = 'button';
       button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', `${state}: ${reason}`);
-      button.addEventListener('click', event => { event.stopPropagation(); problems.show(button, reason); }, { signal });
+      button.addEventListener('click', event => { event.stopPropagation(); problems.show(() => railList.querySelector(`.world-blade[data-key="${CSS.escape(item.key)}"] .world-state-problem`), reason); }, { signal });
       stateNode = button;
     }
     row.append(identity, stateNode, signals, actions);
@@ -794,6 +811,17 @@ export function mountWorlds(ctx: FeatureContext): void {
     else if (!failed && !m && !pending) row.append(ui.h('p', 'world-blade-note', E.worldNotLoaded));
     if (elsewhere && !elsewhere.connected) row.append(ui.h('p', 'world-blade-note', S.offlineNote(device!)));
     return row;
+  }
+  /** The state column fits the widest state shown, so every row keeps the same columns. */
+  let fitStates: (() => void) | undefined;
+  function fitStateColumn(): void {
+    if (fitStates) { fitStates(); return; }
+    if (!workspace.isConnected) return;
+    fitStates = fitColumn(workspace, '--world-state-width', () => {
+      const shown = new Map<string, HTMLElement>();
+      for (const node of railList.querySelectorAll<HTMLElement>('.world-blade .world-state')) if (!shown.has(node.textContent ?? '')) shown.set(node.textContent ?? '', node.cloneNode(true) as HTMLElement);
+      return [...shown.values()];
+    });
   }
   /**
    * Reads the deployment's layout, or this window's older record when the deployment has none.
@@ -811,20 +839,33 @@ export function mountWorlds(ctx: FeatureContext): void {
   }
   /**
    * Sends the layout when it differs from what the deployment holds, one request at a time. A save
-   * outlives the page, so a drop just before leaving still lands.
+   * outlives the page, so a drop just before leaving still lands. `undo` takes back the change this save is for and
+   * says why, when it fails; without one a line above the list says it.
    */
-  async function saveLayout(): Promise<void> {
+  async function saveLayout(undo?: LayoutUndo): Promise<void> {
+    if (undo) undos.push(undo);
     if (saving || !layout || savedText === undefined) return;
     const text = JSON.stringify(layout);
+    const mine = undos;
+    undos = [];
     if (text === savedText) return;
     saving = true;
+    let kept = text;
     try {
       await post('/api/worlds/layout', layout);
     } catch (error) {
-      if (!signal.aborted) setMsg(S.layoutSaveFailed(errText(error)), true);
+      if (!signal.aborted) {
+        const why = S.layoutSaveFailed(errText(error));
+        if (mine.length) {
+          // what changed since this was sent is still to be saved
+          const sent = JSON.parse(text) as WorldLayout;
+          for (const { takeBack, say } of mine) { takeBack(sent); if (layout) takeBack(layout); say(why); }
+          kept = JSON.stringify(sent);
+        } else setMsg(why, true);
+      }
     } finally {
       // A failed save is not retried until the layout changes again.
-      savedText = text; saving = false;
+      savedText = kept; saving = false;
     }
     void saveLayout();
   }
@@ -876,7 +917,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (readyList.querySelector('.is-dragging')) return;
     const items = library();
     readyList.querySelector('.placeholder')?.remove();
-    lampNodes.clear(); renderRail(items);
+    lampNodes.clear(); renderRail(items); fitStateColumn();
     if (!items.length) readyList.replaceChildren(ui.placeholder(S.noWorlds));
     readyGroup.hidden = !!items.length && !items.some(item => !needsRestart(item));
   }
