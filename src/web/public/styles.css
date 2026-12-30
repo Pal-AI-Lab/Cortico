@@ -627,20 +627,14 @@
   .theme-color-group h4 { margin: 0 0 8px; color: var(--ink-soft); font: 600 11px var(--sans); letter-spacing: .08em; }
   .theme-color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 8px; }
   .theme-color {
-    display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: auto auto;
-    column-gap: 8px; align-items: center; padding: 6px 8px; background: var(--sheet-2);
-    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 1fr auto;
+    column-gap: 8px; align-items: center; margin: 0; padding: 6px 8px; font: inherit; text-align: left; background: var(--sheet-2);
+    border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; transition: border-color var(--motion-fast) var(--motion-out);
   }
-  .theme-color input[type="color"] {
-    grid-row: 1 / 3; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-2);
-    background: transparent; border-radius: var(--radius-sm); cursor: pointer;
-  }
-  .theme-color-label { min-width: 0; color: var(--ink-soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .theme-color input[type="text"] {
-    width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink);
-    outline: none; font: 11px var(--mono); text-transform: uppercase;
-  }
-  .theme-color.invalid { border-color: var(--danger); }
+  .theme-color:is(:hover, [aria-expanded="true"]) { border-color: var(--line-strong); }
+  .theme-color-swatch { grid-row: 1 / 3; width: 32px; height: 32px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); }
+  .theme-color-label { min-width: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .theme-color-hex { color: var(--ink); font: 11px var(--mono); }
   .theme-actions { justify-content: flex-end; }
   .theme-specimen { display: flex; flex-direction: column; gap: 12px; }
   .theme-specimen .tcard { margin: 0; }
@@ -2660,6 +2654,24 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 .calendar-day[aria-disabled=true]{color:var(--ink-dim);opacity:.45;cursor:default}
 .calendar-day[aria-disabled=true]:not(.is-first,.is-last)>span{background:none}
 @media (forced-colors:active){.calendar-day.is-in{border-block:1px solid Highlight}.calendar-day:is(.is-first,.is-last){border:2px solid Highlight}}
+/* Any colour (ui/colour-picker.ts): the field, the hues and the numbers. */
+.theme-picker{position:fixed;z-index:var(--z-popover);box-sizing:border-box;width:min(340px,calc(100vw - 16px));padding:12px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-3);color:var(--ink);font:13px/1.5 var(--sans)}
+.picker{display:flex;flex-direction:column;gap:12px;width:100%;max-width:404px;padding:2px 0 4px;scroll-margin-block:14px}
+.picker-shade,.picker-hue{position:relative;cursor:pointer;touch-action:none;outline:none}
+.picker-shade{height:132px;border-radius:var(--radius-md);background:linear-gradient(transparent,#000),linear-gradient(90deg,#fff,transparent),var(--hue)}
+.picker-hue{height:12px;margin:2px 0;border-radius:var(--radius-full);background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.picker-knob{position:absolute;width:16px;height:16px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:var(--picked);box-shadow:0 0 0 1px rgba(0,0,0,.28),0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+.picker-hue > .picker-knob{top:50%;background:var(--hue)}
+:is(.picker-shade,.picker-hue):focus-visible > .picker-knob{outline:2px solid var(--accent);outline-offset:2px}
+.picker-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.picker-numbers{display:flex;gap:10px}
+.picker-number{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft)}
+.picker-input{width:42px;min-height:30px;font:inherit;font-size:13px;line-height:1.5;padding:4px 6px;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--sheet);color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
+.picker-input.is-hex{width:92px}
+.picker-formats{display:flex;gap:2px;padding:2px;border-radius:var(--radius-md);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.picker-format{flex:none;white-space:nowrap;font:inherit;font-size:13px;line-height:1.5;padding:6px 12px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--ink-soft);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.picker-format:hover{color:var(--ink)}
+.picker-format[aria-pressed="true"]{background:var(--sheet);color:var(--ink)}
 /* In a phone's window it stands along the bottom edge, every day a finger wide (ui/popover.ts popupPlace). Six weeks of room, so turning months does not move the buttons above. */
 .sheet-shade{position:fixed;z-index:var(--z-popover);inset:0;background:rgb(0 0 0/.4);touch-action:none;transition:opacity var(--motion-base) var(--motion-out)}
 .is-sheet{inset:auto 0 0;width:auto;max-width:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:var(--radius-lg) var(--radius-lg) 0 0;touch-action:none;transition:transform var(--motion-slow) var(--motion-out)}
@@ -2673,6 +2685,14 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 .calendar.is-sheet .calendar-day>span{width:44px;height:44px}
 .calendar.is-sheet .calendar-day:is(.is-first,.is-last)>span{width:auto}
 .calendar.is-sheet .calendar-month{height:56px;font-size:16px}
+/* A finger's sizes; a field's text at 16px keeps an iPhone from zooming the page into it. */
+.picker:is(.is-sheet *){max-width:none}
+.is-sheet .picker-shade{height:200px}
+.is-sheet .picker-hue{height:44px;margin:0;border-radius:0;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00) center/100% 12px no-repeat}
+.is-sheet .picker-knob{width:28px;height:28px}
+.is-sheet .picker-input{width:56px;min-height:44px;font-size:16px}
+.is-sheet .picker-input.is-hex{width:112px}
+.is-sheet .picker-format{min-height:40px}
 
 /* The extension info page's pictures (extensions/gallery.ts): a row that pages sideways, and a lightbox. */
 .extension-gallery-section{display:contents}

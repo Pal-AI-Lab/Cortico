@@ -2,13 +2,14 @@
 
 import type { Disposable } from '../../../shared/client-panel.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
+import { colourPicker } from '../../ui/colour-picker.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { dismissable, popupPlace } from '../../ui/popover.ts';
 import {
   THEME_APPEARANCE_LABELS,
   THEME_MODES,
   THEME_MODE_LABELS,
   groupedThemeTokens,
-  normalizeHex,
   type ThemeMode,
   type ThemePalette,
 } from '../../theme/registry.ts';
@@ -18,13 +19,6 @@ import { S } from './strings.ts';
 /** "再点一次确认删除"的解除武装时限。 */
 const DELETE_ARM_MS = 4000;
 const DELETE_LABEL = S.deleteScheme;
-
-/** 一格颜色的三个节点。改值时按 token key 找回来。 */
-interface ColorRow {
-  row: HTMLElement;
-  picker: HTMLInputElement;
-  hex: HTMLInputElement;
-}
 
 function schemeIdAt(target: EventTarget | null, stop: HTMLElement): string | null {
   let node = target as HTMLElement | null;
@@ -124,40 +118,50 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     if (nameInput.value === scheme.name) names.delete(scheme.id); else names.set(scheme.id, nameInput.value);
   }, { signal });
   const paletteBox = ui.h('div', 'theme-palette');
-  const colorRows = new Map<string, ColorRow>();
+  /** Paints the cell of each colour. */
+  const cells = new Map<string, (hex: string) => void>();
+  /** The picker of the cell pressed last. */
+  let pop: { el: HTMLElement; cell: HTMLElement; stand: ReturnType<typeof popupPlace> } | null = null;
+  const closePicker = (): void => { pop?.stand.remove(); pop?.cell.setAttribute('aria-expanded', 'false'); pop = null; };
+  dismissable(doc, signal, { box: () => pop?.el ?? null, trigger: () => pop?.cell ?? null, close: closePicker, follow: () => pop?.stand.place() });
+  signal.addEventListener('abort', closePicker, { once: true });
 
   for (const bucket of groupedThemeTokens()) {
     const section = ui.h('section', 'theme-color-group');
     section.appendChild(ui.h('h4', null, bucket.group));
     const grid = ui.h('div', 'theme-color-grid');
     for (const token of bucket.tokens) {
-      const row = ui.h('label', 'theme-color');
-      const picker = ui.h('input');
-      picker.type = 'color';
-      picker.setAttribute('aria-label', S.colorAria(token.label));
-      const hex = ui.h('input');
-      hex.type = 'text';
-      hex.maxLength = 7;
-      hex.spellcheck = false;
-      hex.setAttribute('aria-label', S.hexAria(token.label));
-      const edit = (value: string, from: HTMLInputElement): void => {
-        const normalized = normalizeHex(value);
-        row.classList.toggle('invalid', normalized === null);
-        if (!normalized) return;
-        draft[token.key] = normalized;
-        // 只回填**另一个**控件:回填正在打字的那个会把光标弹到末尾。
-        if (from !== picker) picker.value = normalized;
-        if (from !== hex) hex.value = normalized.toUpperCase();
-        drafts.set(draftKey(), draft);
-        studio.preview(draft);
-        setMsg(S.previewing);
-      };
-      picker.addEventListener('input', () => edit(picker.value, picker), { signal });
-      picker.addEventListener('change', () => { hex.value = picker.value.toUpperCase(); }, { signal });
-      hex.addEventListener('input', () => edit(hex.value, hex), { signal });
-      row.append(picker, ui.h('span', 'theme-color-label', token.label), hex);
-      grid.appendChild(row);
-      colorRows.set(token.key, { row, picker, hex });
+      const cell = ui.h('button', 'theme-color'), swatch = ui.h('span', 'theme-color-swatch'), hex = ui.h('span', 'theme-color-hex');
+      cell.type = 'button';
+      cell.setAttribute('aria-haspopup', 'dialog');
+      cell.setAttribute('aria-expanded', 'false');
+      const paint = (value: string): void => { swatch.style.background = value; hex.textContent = value.toUpperCase(); };
+      cell.append(swatch, ui.h('span', 'theme-color-label', token.label), hex);
+      cell.addEventListener('click', () => {
+        const again = pop?.cell === cell;
+        closePicker();
+        if (again) return;
+        const el = ui.h('div', 'theme-picker'), label = S.colorAria(token.label);
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-label', label);
+        el.append(colourPicker(doc, {
+          hex: draft[token.key] ?? '#000000', label, shadeLabel: S.shade, hueLabel: S.hue,
+          onInput: (value) => {
+            draft[token.key] = value;
+            paint(value);
+            drafts.set(draftKey(), draft);
+            studio.preview(draft);
+            setMsg(S.previewing);
+          },
+        }));
+        doc.body.append(el);
+        pop = { el, cell, stand: popupPlace(el, cell, closePicker) };
+        cell.setAttribute('aria-expanded', 'true');
+        pop.stand.place();
+        el.querySelector<HTMLElement>('[role="slider"]')?.focus({ preventScroll: true });
+      }, { signal });
+      grid.appendChild(cell);
+      cells.set(token.key, paint);
     }
     section.appendChild(grid);
     paletteBox.appendChild(section);
@@ -273,16 +277,12 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   }
 
   function syncPalette(palette: ThemePalette): void {
-    for (const [key, row] of colorRows) {
-      const value = palette[key] ?? '#000000';
-      row.picker.value = value;
-      row.hex.value = value.toUpperCase();
-      row.row.classList.remove('invalid');
-    }
+    for (const [key, paint] of cells) paint(palette[key] ?? '#000000');
   }
 
   function refresh(): void {
     disarmDelete();
+    closePicker();
     const snap = studio.snapshot();
     draft = snap.palette;
     nameInput.value = names.get(snap.scheme.id) ?? snap.scheme.name;
@@ -297,7 +297,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     else setMsg(snap.scheme.builtin ? S.builtinHint : S.customHint);
   }
 
-  // 预览那一串变化不重画自己:值就是这一页刚写进去的,回填只会打断正在打字的输入框。
+  // 预览那一串变化不重画自己:值就是这一页刚写进去的,重画会关掉正开着的取色器。
   ctx.lifecycle.own(studio.onChange((change) => {
     if (!change.preview) refresh();
   }));

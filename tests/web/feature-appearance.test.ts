@@ -26,7 +26,10 @@ afterEach(() => { life.dispose(); disposeThemeStudio(); document.body.replaceChi
 
 const press = (label: string) => [...root.querySelectorAll('button')].find((el) => el.textContent!.includes(label))!.click();
 const paper = () => document.documentElement.style.getPropertyValue('--paper');
-const setPaper = (value: string) => { const field = root.querySelector<HTMLInputElement>('input[type="color"]')!; field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+const cell = () => root.querySelector<HTMLButtonElement>('.theme-color')!;
+const picker = () => document.querySelector<HTMLElement>('.theme-picker');
+const type = (field: HTMLInputElement, value: string) => { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+const setPaper = (value: string) => { cell().click(); type(picker()!.querySelector('.picker-input')!, value); cell().click(); };
 
 it('brings unsaved colours back after looking at the dark half, and saves both halves together', async () => {
   const light = paper();
@@ -52,4 +55,28 @@ it('puts the colours back on the page when they could not be saved', async () =>
   fails = null;
   press(S.saveAsCustom);
   await vi.waitFor(() => expect(saved.at(-1).custom[0].palettes.light.paper).toBe('#123456'));
+});
+
+it('opens a picker beside a colour, which goes with Escape, a press outside or another scheme', () => {
+  const open = () => { cell().click(); expect(picker()).not.toBeNull(); expect(cell().getAttribute('aria-expanded')).toBe('true'); };
+  open();
+  expect(document.activeElement!.getAttribute('role')).toBe('slider');
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  expect(picker()).toBeNull();
+  expect(document.activeElement).toBe(cell());
+  open();
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(picker()).toBeNull();
+  open();
+  press(THEME_MODE_LABELS.dark);
+  expect(picker()).toBeNull();
+  expect(cell().getAttribute('aria-expanded')).toBe('false');
+});
+
+it('stands along the bottom of a phone over a shade that closes it', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  cell().click();
+  expect(picker()!.classList.contains('is-sheet')).toBe(true);
+  document.querySelector<HTMLElement>('.sheet-shade')!.click();
+  expect([picker(), document.querySelector('.sheet-shade')]).toEqual([null, null]);
 });
