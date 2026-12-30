@@ -162,6 +162,16 @@ describe('统一入口:框架派生的 WebUI', () => {
     expect(keys.filter((k) => !slotKeys.has(k)).sort()).toEqual(['events', 'media', 'pending', 'runlog', 'session', 'state', 'toolcalls', 'tracker', 'usage', 'wakes', 'workspace']);
   });
 
+  it('工具调用流水的规模按请求语言写', async () => {
+    const stat = async (language: string) => {
+      const r = await fetch(`http://127.0.0.1:${port}/api/storage`, { headers: { 'x-cortico-language': language } });
+      const { parts } = (await r.json()) as { parts: Array<{ key: string; stat?: string }> };
+      return parts.find((p) => p.key === 'toolcalls')?.stat;
+    };
+    expect(await stat('zh')).toBe('0 条（无文件）');
+    expect(await stat('en')).toBe('0 records (no file)');
+  });
+
   it('工作区可清:她写的文件删掉,宪法留下', async () => {
     const core = bot.parts.persona as unknown as { memoryDir: string };
     writeFileSync(join(core.memoryDir, 'session_log.md'), '旧场次日志\n', 'utf8');

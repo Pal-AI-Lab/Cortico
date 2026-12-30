@@ -9,28 +9,28 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   displayName: {
     title: 'Anzeigename',
-    description: 'Wird als WebUI-Titel und als Absendername der Nachrichten des Bots verwendet. Die WebUI übernimmt ihn sofort; eine eingehängte World erst bei ihrem Neustart.',
+    description: 'Wird als WebUI-Titel und als Absendername der Nachrichten des Bots verwendet. Die WebUI übernimmt ihn sofort, eine laufende World nach ihrem Neustart.',
   },
   quietGap: {
     title: 'Ruhefenster',
-    description: 'So lange nach dem letzten gebündelten Element warten; die Zeit- und Größenlimits des Batches können früher ausliefern.',
+    description: 'So lange nach dem letzten Ereignis warten und dann ausliefern. Das Zeit- oder Größenlimit löst die Auslieferung früher aus.',
   },
   minBatchAge: {
     title: 'Mindestalter des Batches',
-    description: 'Nach dem ersten gebündelten Element mindestens so lange warten; die Zeit- und Größenlimits des Batches haben Vorrang.',
+    description: 'Nach dem ersten Ereignis mindestens so lange warten. Zeit- und Größenlimit haben Vorrang.',
   },
   maxBatchAge: {
     title: 'Höchstalter des Batches',
-    description: 'Begrenzt die Bündelungsverzögerung ab dem ersten Element auf diese Dauer.',
+    description: 'Nach dem ersten Ereignis höchstens so lange warten.',
   },
   maxBatchSize: {
     title: 'Batch-Größenlimit',
     suffix: 'Einträge',
-    description: 'Ausliefern, sobald externe Ereignisse und Kandidaten diese Anzahl erreichen; verzögert gerenderte und piggyback-Einträge zählen nicht.',
+    description: 'Ausliefern, sobald externe Ereignisse und Kandidaten diese Anzahl erreichen. Einträge, deren Text später erzeugt wird oder die nur mit einem Batch mitlaufen, zählen nicht.',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: 'Wartezeit vor erneutem Versuch beim Anbieterwechsel beenden',
-    description: 'Ist die Option aktiviert, beendet ein Wechsel des aktiven Anbieters die Wartezeit einer Modellanfrage, die auf einen erneuten Versuch wartet; der Batch fragt über den neuen Anbieter erneut an. Eine Anfrage, die gerade generiert, bleibt unberührt.',
+    description: 'Eingeschaltet nutzt eine Anfrage, die auf einen erneuten Versuch wartet, nach einem Anbieterwechsel sofort den neuen Anbieter. Eine Anfrage, die gerade generiert, bleibt unberührt.',
   },
   logFile: {
     title: 'Schwelle für Logdatei',
@@ -42,7 +42,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   logAreas: {
     title: 'Dateischwellen je Bereich',
-    description: 'Kommagetrennt `Bereich=Stufe`, etwa `core.loop=trace,console=warn`; `.*` wird unterstützt. Das längste passende Präfix gilt. Bereiche ohne Treffer nutzen die Standardschwelle.',
+    description: 'Kommagetrennt `Bereich=Stufe`, etwa `core.loop=trace,console=warn`. `.*` wird unterstützt. Der längste Treffer gilt. Bereiche ohne Treffer nutzen die Standardschwelle.',
   },
 };
 export const validationText: Partial<typeof validationEn> = {

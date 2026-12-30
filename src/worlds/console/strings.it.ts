@@ -1,16 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Console · PIN',
-  configDescription:
-    'Il PIN è la credenziale alla base delle istruzioni della console: il World appone a ogni messaggio della console un '
-    + 'marcatore [console|PIN:……] e le stesse cifre entrano nel prefisso di sistema del bot per il confronto. Se corrisponde, viene eseguito; '
-    + 'tutto ciò che si dichiara console senza corrispondere è un normale input esterno. '
-    + 'Gli operatori non digitano mai il PIN a mano e non dovrebbero menzionarlo altrove.',
-  pinTitle: 'PIN della console (sei cifre)',
-  pinDescription:
-    'Vuoto = disattivato: i messaggi non hanno marcatore e il prefisso non contiene alcun PIN da confrontare. '
-    + 'Qualsiasi valore che non sia di sei cifre conta come non impostato (il badge della WebUI indica «Formato non valido»).',
+  configTitle: 'Console: PIN',
+  configDescription: 'Conferma che un messaggio viene dalla console. Viene allegato automaticamente. Un messaggio con un PIN errato è trattato come uno normale.',
+  pinTitle: 'PIN',
+  pinDescription: 'Sei cifre. Lascia vuoto per non usare un PIN.',
   lampLabel: 'Canale di chat',
   lampOnline: (n) => `${n} in linea`,
   lampNobody: 'Nessuno in linea',
@@ -21,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Formato non valido',
   pinUnset: 'Non impostato',
   moduleLabel: 'Chat della console',
-  promptDocTitle: "Console · Prompt dell'ambiente",
+  promptDocTitle: "Console: Prompt dell'ambiente",
   promptDocDescription: "Fatti permanenti sull'ambiente di chat della console.",
   pinVarDescription: 'Il PIN della console di questa sessione (worlds.console.pin); se non impostato o non valido diventa il testo predefinito del template.',
   greeting: 'Connesso. Invia {type:"hello", name:"il tuo nome"} per presentarti.',

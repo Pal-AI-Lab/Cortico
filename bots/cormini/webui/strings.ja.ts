@@ -4,12 +4,11 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git を利用できません',
   noRepo: 'まだリポジトリがありません',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? '未コミットの変更あり' : 'クリーン'} · チェックポイント ${checkpoints} 個`,
+    `git ${head}、${dirty ? '未コミットの変更あり' : 'クリーン'}、チェックポイント ${checkpoints} 個`,
   historyLoading: 'コミット履歴を読み込み中…',
   historyFailed: 'バージョン履歴を利用できません',
   rowLastCommit: '最新のコミット',
   logTitle: 'コミット履歴',
-  logDesc: 'コミットをクリックすると、変更内容を表示します。パスを入力して Enter を押すと、そのファイルのコミットだけを表示します。',
   pathFilter: 'このパスのみ（例：CONSTITUTION.md）',
   perPage: '1 ページの表示数',
   shown: (from: number, to: number, total: number) => `直近 ${total} 件中 ${from}–${to} 件を表示`,
@@ -95,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '現在の下書きとして復元',
   copyFull: '全文をコピー',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `${line} 行 ${col} 列 · ${lines} 行 ${chars} 文字 · ${dirty ? '● 未保存' : '✓ 保存済み'}`,
+    `${line} 行 ${col} 列、${lines} 行 ${chars} 文字、${dirty ? '● 未保存' : '✓ 保存済み'}`,
 };

@@ -9,28 +9,28 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   displayName: {
     title: 'Nome de exibição',
-    description: 'Usado no título da WebUI e como nome do remetente nas mensagens que o bot envia. A WebUI aplica na hora; um World montado aplica quando esse World reinicia.',
+    description: 'Usado no título da WebUI e como nome do remetente nas mensagens do bot. A WebUI atualiza na hora e um World em execução, depois de reiniciar.',
   },
   quietGap: {
     title: 'Janela de silêncio',
-    description: 'Aguarda este tempo após a chegada do último item do lote; os limites de tempo e de tamanho do lote podem antecipar a entrega.',
+    description: 'Entrega quando passa este tempo desde o último evento. Ao atingir o limite de tempo ou de tamanho, a entrega é antecipada.',
   },
   minBatchAge: {
     title: 'Tempo mínimo de lote',
-    description: 'Aguarda pelo menos este tempo após a chegada do primeiro item do lote; os limites de tempo e de tamanho do lote têm prioridade.',
+    description: 'Aguarda pelo menos este tempo desde o primeiro evento. Os limites de tempo e de tamanho têm prioridade.',
   },
   maxBatchAge: {
     title: 'Tempo máximo de lote',
-    description: 'Limita a espera do agrupamento a esta duração a partir do primeiro item.',
+    description: 'Aguarda no máximo este tempo desde o primeiro evento.',
   },
   maxBatchSize: {
     title: 'Tamanho máximo do lote',
     suffix: 'itens',
-    description: 'Entrega quando os eventos externos e os candidatos atingem esta quantidade; itens de renderização adiada e piggyback não contam.',
+    description: 'Entrega assim que os eventos externos e os candidatos atingem esta quantidade. Não contam os que geram o texto depois nem os que só acompanham um lote.',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: 'Encerrar a espera de nova tentativa ao trocar de provedor',
-    description: 'Quando ativado, trocar o provedor ativo encerra a espera de uma requisição ao modelo que aguarda nova tentativa, e o lote refaz a requisição pelo novo provedor. Uma requisição que está gerando não é afetada.',
+    description: 'Ativado, ao trocar de provedor, uma requisição que aguarda nova tentativa passa na hora para o novo. Uma requisição que está gerando não é afetada.',
   },
   logFile: {
     title: 'Limite do arquivo de log',
@@ -42,7 +42,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   logAreas: {
     title: 'Limites de arquivo por área',
-    description: '`área=nível` separados por vírgula, por exemplo `core.loop=trace,console=warn`; `.*` é aceito. Vale o prefixo correspondente mais longo. Áreas sem correspondência usam o limite padrão.',
+    description: '`área=nível` separados por vírgula, por exemplo `core.loop=trace,console=warn`. `.*` é aceito. Vale a correspondência mais longa. Áreas sem correspondência usam o limite padrão.',
   },
 };
 

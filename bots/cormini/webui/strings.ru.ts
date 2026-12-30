@@ -10,12 +10,11 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git недоступен',
   noRepo: 'репозитория ещё нет',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? 'есть незакоммиченные изменения' : 'чисто'} · ${checkpoints} ${plural(checkpoints, 'контрольная точка', 'контрольные точки', 'контрольных точек')}`,
+    `git ${head}, ${dirty ? 'есть незакоммиченные изменения' : 'чисто'}, ${checkpoints} ${plural(checkpoints, 'контрольная точка', 'контрольные точки', 'контрольных точек')}`,
   historyLoading: 'Чтение истории коммитов…',
   historyFailed: 'История версий недоступна',
   rowLastCommit: 'Последний коммит',
   logTitle: 'Журнал коммитов',
-  logDesc: 'Нажмите на коммит, чтобы увидеть, что он изменил. Введите путь и нажмите Enter, чтобы видеть только коммиты этого файла.',
   pathFilter: 'Только этот путь, например CONSTITUTION.md',
   perPage: 'На странице',
   shown: (from: number, to: number, total: number) => `Показано ${from}–${to} из последних ${total}`,
@@ -101,5 +100,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Восстановить как текущий черновик',
   copyFull: 'Копировать полностью',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Стр. ${line}, стлб. ${col} · ${lines} ${plural(lines, 'строка', 'строки', 'строк')}, ${chars} ${plural(chars, 'символ', 'символа', 'символов')} · ${dirty ? '● Не сохранено' : '✓ Сохранено'}`,
+    `Стр. ${line}, стлб. ${col}\u2003${lines} ${plural(lines, 'строка', 'строки', 'строк')}, ${chars} ${plural(chars, 'символ', 'символа', 'символов')}\u2003${dirty ? '● Не сохранено' : '✓ Сохранено'}`,
 };

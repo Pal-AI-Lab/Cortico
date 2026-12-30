@@ -578,7 +578,7 @@ class WorkspaceView {
       this.resetUndo();
       this.showPath(`${this.root}/${file.path}`);
       this.pathLabel.title = `${this.root}/${file.path}`;
-      this.metaLabel.textContent = `${this.ctx.ui.fmt.bytes(file.size)} · ${stamp(file.mtime)}`;
+      this.metaLabel.textContent = `${this.ctx.ui.fmt.bytes(file.size)}\u2003${stamp(file.mtime)}`;
       setMsg(this.msg, '');
       this.setPane('edit');
       this.markSelected(file.path);

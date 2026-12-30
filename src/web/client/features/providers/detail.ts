@@ -112,7 +112,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
   const prefix = `providers.${identity}.`;
-  /** The probe and the model list run on what the form holds, key included, before anything is saved. */
+  /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
   const keyBody = () => ({ ...(editing.secretValue ? { secretValue: editing.secretValue } : {}), ...(editing.moveSecret ? { moveSecret: true } : {}) });
   const draftBody = () => ({ entry: editing.entry, ...keyBody() });
   const disposePanels = () => { for (const handle of panelHandles.splice(0)) handle.dispose(); };
@@ -341,7 +341,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     try {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
       if (lifecycle.disposed) return;
-      if (result.ok) ui.toast(`${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
+      if (result.ok) problem(button, `${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
       else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
     } catch (error) {
       if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${String(error)}`);
@@ -440,6 +440,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           change(); return S.unsaved;
         },
         saveConnection: () => save(saveButton ?? host),
+        notice: problem,
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
           const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, ...draftBody(), panel: context.panelId, method, args }, opts);

@@ -1,13 +1,16 @@
 /**
- * An operation's error, shown in a popover beside the control that started it until dismissed:
- * the control shakes and the popover follows it while the page scrolls. Long messages scroll
- * inside it. One popover per page; a new error replaces the last.
+ * An operation's outcome, shown in a popover beside the control that started it. An error shakes the
+ * control and stays until dismissed; a success goes by itself after DONE_MS. The popover follows the control
+ * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
 import { icon } from './icons.ts';
 import { S as UI } from './strings.ts';
 import type { WebUi } from '../../shared/client-panel.ts';
 
-export interface ProblemPopover { show(anchor: Element, text: string): void; hide(): void }
+export type Tone = 'ok' | 'bad';
+/** How long a success stays. */
+export const DONE_MS = 4000;
+export interface ProblemPopover { show(anchor: Element, text: string, tone?: Tone): void; hide(): void }
 
 /** The nearest ancestor that scrolls vertically. */
 export function scrollerOf(el: Element | null): HTMLElement | null {
@@ -26,11 +29,13 @@ export function wheelDelta(event: WheelEvent): number {
 
 export function problemPopover(doc: Document, signal: AbortSignal): ProblemPopover {
   const win = doc.defaultView!;
-  const box = doc.createElement('div'); box.className = 'u-tip extension-problem hidden'; box.setAttribute('role', 'alert');
+  const box = doc.createElement('div'); box.className = 'u-tip extension-problem hidden';
   doc.body.append(box);
   signal.addEventListener('abort', () => box.remove(), { once: true });
   let anchor: Element | null = null;
-  const hide = () => { box.classList.add('hidden'); anchor = null; };
+  let leaving: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener('abort', () => clearTimeout(leaving), { once: true });
+  const hide = () => { clearTimeout(leaving); box.classList.add('hidden'); anchor = null; };
   const place = () => {
     if (!anchor?.isConnected) { hide(); return; }
     const target = anchor.getBoundingClientRect(), tip = box.getBoundingClientRect(), view = doc.documentElement;
@@ -53,35 +58,39 @@ export function problemPopover(doc: Document, signal: AbortSignal): ProblemPopov
   win.addEventListener('resize', () => { if (anchor) place(); }, { signal });
   return {
     hide,
-    show(target, text) {
+    show(target, text, tone = 'bad') {
+      clearTimeout(leaving);
+      const done = tone === 'ok';
+      box.setAttribute('role', done ? 'status' : 'alert'); box.classList.toggle('is-done', done);
       const close = doc.createElement('button'); close.type = 'button'; close.className = 'extension-problem-close';
       close.setAttribute('aria-label', UI.close); close.append(icon(doc, 'close'));
       close.addEventListener('click', hide, { signal });
       const message = doc.createElement('span'); message.className = 'extension-problem-text'; message.textContent = text;
-      box.replaceChildren(icon(doc, 'alert', 'icon extension-problem-mark'), message, close);
+      box.replaceChildren(icon(doc, done ? 'check' : 'alert', 'icon extension-problem-mark'), message, close);
       anchor = target; box.classList.remove('hidden'); place();
       box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
+      if (done) { leaving = setTimeout(hide, DONE_MS); return; }
       target.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 290, easing: 'ease-out' });
     },
   };
 }
 
 /**
- * The error of an operation a control started: in the popover beside the control while it shows on
- * screen, otherwise as a toast. A new error replaces the last.
+ * The outcome of an operation a control started, an error unless `tone` says otherwise: in the popover beside
+ * the control while it shows on screen, otherwise as a toast. A new one replaces the last.
  */
-export function actionProblem(ui: Pick<WebUi, 'toast'>, doc: Document, signal: AbortSignal): (anchor: Element | null | undefined, text: string) => void {
+export function actionProblem(ui: Pick<WebUi, 'toast'>, doc: Document, signal: AbortSignal): (anchor: Element | null | undefined, text: string, tone?: Tone) => void {
   const popup = problemPopover(doc, signal);
   let notification: { dispose(): void } | undefined;
   signal.addEventListener('abort', () => notification?.dispose(), { once: true });
-  return (anchor, text) => {
+  return (anchor, text, tone = 'bad') => {
     if (signal.aborted) return;
     notification?.dispose(); notification = undefined;
     const rect = anchor?.getBoundingClientRect();
     const scroller = anchor ? scrollerOf(anchor)?.getBoundingClientRect() : null;
     if (problemAnchorVisible(anchor) && rect && rect.bottom > Math.max(0, scroller?.top ?? 0)
-      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text);
-    else { popup.hide(); notification = ui.toast(text, 'bad'); }
+      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text, tone);
+    else { popup.hide(); notification = ui.toast(text, tone); }
   };
 }
 

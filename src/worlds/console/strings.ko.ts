@@ -1,15 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: '콘솔 · PIN',
-  configDescription:
-    'PIN은 콘솔 지시를 뒷받침하는 자격 증명입니다. World는 모든 콘솔 메시지에 [console|PIN:……] 표시를 자동으로 붙이고, '
-    + '같은 숫자를 봇의 시스템 프리픽스에도 넣어 대조하게 합니다. 일치하면 지시를 따르고, 콘솔이라고 주장하지만 일치하지 않으면 일반 외부 입력으로 취급합니다. '
-    + '운영자는 PIN을 직접 입력할 필요가 없으며 다른 곳에서 PIN을 언급해서도 안 됩니다.',
-  pinTitle: '콘솔 PIN(숫자 여섯 자리)',
-  pinDescription:
-    '비워 두면 사용 안 함: 메시지에 표시가 붙지 않고 프리픽스에도 대조할 PIN이 없습니다. 숫자 여섯 자리가 아닌 값은 모두 설정되지 않은 것으로 봅니다'
-    + '(WebUI 배지에 "형식 오류"로 표시됨).',
+  configTitle: '콘솔: PIN',
+  configDescription: '메시지가 콘솔에서 온 것임을 확인하며, 보낼 때 자동으로 붙습니다. PIN이 다른 메시지는 일반 메시지로 처리합니다.',
+  pinTitle: 'PIN',
+  pinDescription: '숫자 여섯 자리. 비워 두면 쓰지 않습니다.',
   lampLabel: '대화 채널',
   lampOnline: (n: number) => `${n}명 접속 중`,
   lampNobody: '접속한 사람 없음',
@@ -20,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: '형식 오류',
   pinUnset: '설정 안 됨',
   moduleLabel: '콘솔 대화',
-  promptDocTitle: '콘솔 · 환경 프롬프트',
+  promptDocTitle: '콘솔: 환경 프롬프트',
   promptDocDescription: '콘솔 대화 환경에 대한 상시 사실.',
   pinVarDescription: '이번 세션의 콘솔 PIN(worlds.console.pin)입니다. 설정되지 않았거나 형식이 맞지 않으면 템플릿의 기본 문구로 펼쳐집니다.',
   greeting: '연결되었습니다. {type:"hello", name:"이름"}을 보내 이름을 알려 주세요.',

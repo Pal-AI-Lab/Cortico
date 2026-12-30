@@ -27,7 +27,7 @@ const pickerRequests: PathPickerOptions[] = [];
 const store = new FakeStore();
 const promptDocs = new Map([
   ['orientation', { key: 'orientation', title: 'ORIENTATION', scope: 'persona' as const, description: '核心说明', content: '旧定向', revision: 'r1' }],
-  ['worlds.console.envPrompt', { key: 'worlds.console.envPrompt', title: '控制台 · 环境提示词', scope: 'world' as const, description: '控制台环境', content: '旧环境', revision: 'r2' }],
+  ['worlds.console.envPrompt', { key: 'worlds.console.envPrompt', title: '控制台：环境提示词', scope: 'world' as const, description: '控制台环境', content: '旧环境', revision: 'r2' }],
 ]);
 let prefixReloads = 0;
 const baseToolSchemas: Array<ToolSchema & { owner: ToolOwner }> = [{

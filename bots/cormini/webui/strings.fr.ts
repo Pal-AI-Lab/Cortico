@@ -4,12 +4,11 @@ export const S: Partial<typeof en> = {
   gitUnavailable: 'git indisponible',
   noRepo: 'pas encore de dépôt',
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
-    `git ${head} · ${dirty ? 'modifications non commitées' : 'propre'} · ${checkpoints} point${checkpoints > 1 ? 's' : ''} de contrôle`,
+    `git ${head}, ${dirty ? 'modifications non commitées' : 'propre'}, ${checkpoints} point${checkpoints > 1 ? 's' : ''} de contrôle`,
   historyLoading: "Lecture de l'historique des commits…",
   historyFailed: 'Historique des versions indisponible',
   rowLastCommit: 'Dernier commit',
   logTitle: 'Journal des commits',
-  logDesc: 'Cliquez sur un commit pour voir ce qu’il a modifié. Saisissez un chemin puis appuyez sur Entrée pour ne voir que les commits de ce fichier.',
   pathFilter: 'Seulement ce chemin, p. ex. CONSTITUTION.md',
   perPage: 'Par page',
   shown: (from: number, to: number, total: number) => `${from}–${to} sur les ${total} derniers`,
@@ -95,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Restaurer comme brouillon actuel',
   copyFull: 'Copier le texte complet',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Ligne ${line}, col. ${col} · ${lines} ligne${lines > 1 ? 's' : ''}, ${chars} caractère${chars > 1 ? 's' : ''} · ${dirty ? '● Non enregistré' : '✓ Enregistré'}`,
+    `Ligne ${line}, col. ${col}\u2003${lines} ligne${lines > 1 ? 's' : ''}, ${chars} caractère${chars > 1 ? 's' : ''}\u2003${dirty ? '● Non enregistré' : '✓ Enregistré'}`,
 };

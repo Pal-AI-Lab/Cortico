@@ -9,28 +9,28 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   displayName: {
     title: 'Nome visualizzato',
-    description: "Usato per il titolo della WebUI e come nome del mittente nei messaggi inviati dal bot. La WebUI lo applica subito; un World montato lo fa al riavvio di quel World.",
+    description: 'Usato per il titolo della WebUI e come nome del mittente nei messaggi del bot. La WebUI si aggiorna subito, un World in esecuzione dopo il riavvio.',
   },
   quietGap: {
     title: 'Finestra di quiete',
-    description: "Attendi questo tempo dopo l'arrivo dell'ultimo elemento raggruppato; i limiti di durata e dimensione del batch possono anticipare la consegna.",
+    description: "Consegna quando passa questo tempo dall'ultimo evento. Raggiunto il limite di durata o di dimensione, la consegna è anticipata.",
   },
   minBatchAge: {
     title: 'Età minima del batch',
-    description: "Attendi almeno questo tempo dopo l'arrivo del primo elemento raggruppato; i limiti di durata e dimensione del batch hanno la precedenza.",
+    description: 'Attendi almeno questo tempo dal primo evento. I limiti di durata e di dimensione hanno la precedenza.',
   },
   maxBatchAge: {
     title: 'Età massima del batch',
-    description: 'Limita il ritardo di raggruppamento a questa durata dal primo elemento.',
+    description: 'Attendi al massimo questo tempo dal primo evento.',
   },
   maxBatchSize: {
     title: 'Dimensione massima del batch',
     suffix: 'elementi',
-    description: 'Consegna quando eventi esterni e candidati raggiungono questo numero; gli elementi a rendering differito e piggyback non contano.',
+    description: 'Consegna quando eventi esterni e candidati raggiungono questo numero. Non contano quelli con testo generato in seguito né quelli che accompagnano soltanto un batch.',
   },
   cancelRetryWaitOnProviderSwitch: {
     title: "Termina l'attesa del nuovo tentativo al cambio di provider",
-    description: "Se attivato, cambiare il provider attivo termina l'attesa di una richiesta al modello in attesa di un nuovo tentativo, e il batch ripete la richiesta tramite il nuovo provider. Una richiesta in fase di generazione non viene toccata.",
+    description: 'Se attivo, cambiando provider, una richiesta in attesa di un nuovo tentativo passa subito al nuovo. Una richiesta in fase di generazione non viene toccata.',
   },
   logFile: {
     title: 'Soglia file di log',
@@ -42,7 +42,7 @@ export const coreGroupText: Partial<typeof coreGroupEn> = {
   },
   logAreas: {
     title: 'Soglie file per area',
-    description: "`area=livello` separati da virgole, ad esempio `core.loop=trace,console=warn`; `.*` è supportato. Si applica il prefisso corrispondente più lungo. Le aree senza corrispondenza usano la soglia predefinita.",
+    description: '`area=livello` separati da virgole, ad esempio `core.loop=trace,console=warn`. `.*` è supportato. Si applica la corrispondenza più lunga. Le aree senza corrispondenza usano la soglia predefinita.',
   },
 };
 export const validationText: Partial<typeof validationEn> = {
