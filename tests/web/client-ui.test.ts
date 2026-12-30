@@ -258,6 +258,32 @@ describe('WebUiFormat', () => {
     expect(fmt.count(12345)).toBe('12.3k');
   });
 
+  it('count：百万和十亿使用 M、B，进位后不显示 1000k 或 1000M', async () => {
+    const fmt = await load();
+    expect(fmt.count(999949)).toBe('999.9k');
+    expect(fmt.count(999950)).toBe('1M');
+    expect(fmt.count(1000000)).toBe('1M');
+    expect(fmt.count(12300000)).toBe('12.3M');
+    expect(fmt.count(1234567)).toBe('1.23M');
+    expect(fmt.count(999990000)).toBe('999.99M');
+    expect(fmt.count(999999999)).toBe('1B');
+    expect(fmt.count(1000000000)).toBe('1B');
+    expect(fmt.count(1230000000)).toBe('1.23B');
+  });
+
+  it('count：M 和 B 的中点按半入舍入', async () => {
+    const fmt = await load();
+    expect(fmt.count(1004999)).toBe('1M');
+    expect(fmt.count(1005000)).toBe('1.01M');
+    expect(fmt.count(1005001)).toBe('1.01M');
+    expect(fmt.count(999994999)).toBe('999.99M');
+    expect(fmt.count(999995000)).toBe('1B');
+    expect(fmt.count(1004999999)).toBe('1B');
+    expect(fmt.count(1005000000)).toBe('1.01B');
+    expect(fmt.count(1005000001)).toBe('1.01B');
+  });
+
+
   it('bytes：空值给空串，1024 进制', async () => {
     const fmt = await load();
     expect(fmt.bytes(null)).toBe('');
