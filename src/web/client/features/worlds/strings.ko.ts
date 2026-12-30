@@ -3,6 +3,10 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   myWorlds: "내 World",
   marketTab: "확장 마켓",
+  cartTitle: "다운로드됨, 재시작 후 적용",
+  cartLabel: (n: number) => n ? `재시작을 기다리는 World: ${n}개` : "재시작을 기다리는 World가 없습니다",
+  cartRemove: "삭제",
+  cartEmpty: "마켓에서 다운로드한 World는 프로세스를 재시작할 때까지 여기에서 기다립니다.",
   extensionList: "확장 목록",
   filterByName: "이름으로 필터",
   allStates: "모든 상태",

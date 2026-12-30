@@ -3,6 +3,10 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   myWorlds: "自分の World",
   marketTab: "拡張マーケット",
+  cartTitle: "ダウンロード済み・再起動後に有効",
+  cartLabel: (n: number) => n ? `再起動待ちの World：${n} 件` : "再起動待ちの World はありません",
+  cartRemove: "削除",
+  cartEmpty: "マーケットからダウンロードした World は、プロセスを再起動するまでここで待機します。",
   extensionList: "拡張機能一覧",
   filterByName: "名前で絞り込む",
   allStates: "すべての状態",

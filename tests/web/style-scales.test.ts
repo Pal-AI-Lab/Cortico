@@ -35,6 +35,7 @@ const EXCEPTIONS: Record<string, string[]> = {
     'border-radius:4px 14px 14px 14px',
     'border-radius:calc(var(--radius-md) - 2px)',
     'gap:.35em',
+    'margin-left:max(0px,calc((100cqw - 880px) / 2 - var(--page-sheet-room)))',
     'margin-top:-18px',
     'margin-top:-7px',
     'padding-bottom:154px',

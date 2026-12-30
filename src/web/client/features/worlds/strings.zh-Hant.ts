@@ -3,6 +3,10 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   myWorlds: "我的 World",
   marketTab: "擴充市集",
+  cartTitle: "已下載，重新啟動後生效",
+  cartLabel: (n: number) => n ? `等待重新啟動的 World：${n} 個` : "沒有等待重新啟動的 World",
+  cartRemove: "移除",
+  cartEmpty: "從擴充市集下載的 World 會先放在這裡，重新啟動處理程序後才開始執行。",
   extensionList: "擴展清單",
   filterByName: "依名稱篩選",
   allStates: "全部狀態",

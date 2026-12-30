@@ -13,10 +13,12 @@ import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
 import { fitColumn } from '../../ui/fit-column.ts';
 import { atWidth } from '../../ui/fit-row.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { pageSheet } from '../../ui/page-sheet.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { mountExtensionContent, iconUrl, type ExtensionView, type ExtensionController } from '../extensions/index.ts';
 import { S as E } from '../extensions/strings.ts';
+import { pendingCart, type PendingCart } from './cart.ts';
 import { worldLibrary, needsRestart, updatePending, type WorldLibraryItem } from './library.ts';
 import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
 import { downloadJson } from '../../core/download.ts';
@@ -27,21 +29,6 @@ import { dragList, moveGap, settledBox } from '../../core/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
-/** The view switch's duration and curve, as `--world-duration` and `--world-easing` in styles.css. */
-const VIEW_MS = 280;
-const viewEasing = cubicBezier(.32, .72, 0, 1);
-/** A CSS cubic-bezier timing function, solved for x by Newton's method with a bisection fallback. */
-function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
-  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-  const slope = (a: number, b: number, s: number) => 3 * a * (1 - s) ** 2 + 6 * (b - a) * s * (1 - s) + 3 * (1 - b) * s * s;
-  return (x: number) => {
-    if (x <= 0 || x >= 1) return x <= 0 ? 0 : 1;
-    let s = x;
-    for (let i = 0; i < 8; i++) { const d = slope(x1, x2, s); if (Math.abs(d) < 1e-6) break; s -= (at(x1, x2, s) - x) / d; }
-    if (s < 0 || s > 1 || Math.abs(at(x1, x2, s) - x) > 1e-4) { let lo = 0, hi = 1; s = x; for (let i = 0; i < 30; i++) { if (at(x1, x2, s) < x) lo = s; else hi = s; s = (lo + hi) / 2; } }
-    return at(y1, y2, s);
-  };
-}
 /** Row controls, left to right. */
 const ACTION_SLOTS = ['sidebar', 'remove', 'visibility', 'power'] as const;
 type ActionSlot = typeof ACTION_SLOTS[number];
@@ -81,8 +68,8 @@ export function mountWorlds(ctx: FeatureContext): void {
   let selected = '', current = '', generation = 0, focusRequested = false;
   let market: ExtensionController | undefined;
   const recent: string[] = [];
-  /** The package just installed from the market, landing in the rail on its next render. */
-  let arrival: { key: string; from?: DOMRect } | undefined;
+  /** The package just installed from the market, which pops into the list on its next render. */
+  let arrival: { key: string } | undefined;
   let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse, layoutReady = false, linkReady = !canLink;
   /** Worlds that other devices bring in over Cortico Link, by World id. */
   let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
@@ -122,15 +109,15 @@ export function mountWorlds(ctx: FeatureContext): void {
   const restartRoot = ui.h('div', 'world-restart-footer');
   const readyList = ui.h('div', 'world-ready-list');
   const readyGroup = ui.h('div', 'world-ready-group');
-  const restartRow = ui.h('div', 'world-restart-row'); restartRow.append(restartRoot, ui.h('span', 'world-restart-note', S.pendingNote));
+  const restartStatus = ui.h('span', 'world-restart-status');
+  const restartRow = ui.h('div', 'world-restart-row'); restartRow.append(restartRoot, ui.h('span', 'world-restart-note', S.pendingNote), restartStatus);
   pendingGroup.append(ui.h('h2', 'world-library-heading', E.statePendingRestart), pendingList, restartRow); pendingGroup.hidden = true;
   const readyHeading = ui.h('h2', 'world-library-heading', S.extensionList);
   readyGroup.append(readyHeading, readyList);
   railList.append(pendingGroup, readyGroup);
   // narrow, what a World says about itself goes under its name (styles.css)
   atWidth(workspace, signal, 760, () => fadeIn(railList.querySelectorAll<HTMLElement>('.world-blade-signals')));
-  // My World's filter row and groups. Filtering, collapsing and dragging apply to the rows view;
-  // the market view's rail shows every avatar in the user's order.
+  // My World's filter row and groups: filtering, collapsing and dragging.
   let layout: WorldLayout | undefined;
   /** The serialized layout that needs no save: the one the deployment last stored, or the default order while it has none. `undefined` while saving is off. */
   let savedText: string | undefined;
@@ -190,99 +177,64 @@ export function mountWorlds(ctx: FeatureContext): void {
   }, { signal });
   const noMatches = ui.h('p', 'world-no-matches', S.noMatches); noMatches.hidden = true; readyGroup.append(noMatches);
   const groupNodes = new Map<string, { el: HTMLElement; head: HTMLElement; name: HTMLElement; count: HTMLElement; list: HTMLElement }>();
-  const status = ui.h('div', 'world-workspace-status');
   const catalog = ui.h('div', 'world-pane world-market');
   const msg = ui.msgline(); msg.setAttribute('role', 'status');
   rail.append(railList);
   const feedback = ui.h('div', 'world-feedback');
   const readingWorlds = readFeedback(doc, { signal, words: S.listLoadFailed, retry: () => load() });
   const readingLayout = readFeedback(doc, { signal, words: S.layoutLoadFailed, retry: () => loadLayout() });
-  feedback.append(msg, readingWorlds.el, readingLayout.el);
-  workspace.append(rail, catalog); root.append(intro, status, feedback, workspace);
-  /** Name tag beside a rail avatar in the market view, where the rail shows avatars alone. */
-  const dockTip = ui.h('div', 'u-tip world-dock-tip hidden'); dockTip.setAttribute('role', 'tooltip');
-  doc.body.append(dockTip); lifecycle.add(() => dockTip.remove());
-  const hideTip = () => dockTip.classList.add('hidden');
-  function showTip(node: HTMLElement, item: WorldLibraryItem) {
-    if (current !== 'market') return;
-    dockTip.dataset.state = node.parentElement?.dataset.state ?? '';
-    dockTip.replaceChildren(ui.h('b', '', item.label), ui.h('span', '', node.parentElement?.querySelector('.world-state')?.textContent ?? ''));
-    dockTip.classList.remove('hidden');
-    const target = node.querySelector('.world-avatar')!.getBoundingClientRect(), tip = dockTip.getBoundingClientRect();
-    dockTip.style.left = `${target.right + 16}px`;
-    dockTip.style.top = `${Math.max(8, Math.min(target.top + target.height / 2 - tip.height / 2, doc.documentElement.clientHeight - tip.height - 8))}px`;
-  }
-  doc.addEventListener('scroll', hideTip, { capture: true, passive: true, signal });
+  // The market says itself when the extension list could not be read; this is for My World's rows.
+  const readingExtensions = readFeedback(doc, { signal, retry: async () => { await market?.refresh(); } });
+  feedback.append(msg, readingWorlds.el, readingLayout.el, readingExtensions.el);
+  workspace.append(rail, catalog); root.append(intro, feedback, workspace);
   const reduceMotion = () => motionLevel(win) === 'low';
-  let transition: Animation | undefined;
-  let viewGeneration = 0;
-  lifecycle.add(() => transition?.cancel());
+  /** The market's cart at the tabs' right end (made below, once the market is). */
+  let cart: PendingCart | undefined;
   const show = () => {
     if (signal.aborted || router.route.segments[0] !== 'world') return;
     const next = canBrowse && router.route.query.view === 'market' ? 'market' : 'mine';
     if (next === current) return;
-    const generation = ++viewGeneration;
-    const previous = current; current = next;
-    transition?.cancel();
-    // Going to the market the rows shrink into the dock. Its scroll moves, on the rows' own curve, to
-    // where the first row in view will sit, so a scrolled rail glides instead of snapping when it
-    // gets shorter than its scroll position. Going back the rail only grows and needs no help.
-    const listTop = railList.getBoundingClientRect().top;
-    const anchor = previous && next === 'market' && !reduceMotion() ? [...railList.querySelectorAll<HTMLElement>('.world-library-entry:not(.motion-ghost)')].find(entry => entry.offsetParent && entry.getBoundingClientRect().bottom > listTop + 4) : undefined;
-    const glideFrom = railList.scrollTop, anchorAt = anchor ? anchor.getBoundingClientRect().top - listTop : 0;
-    workspace.dataset.view = next; hideTip();
-    if (anchor) {
-      const dock = dockLayout();
-      const to = Math.max(0, Math.min((dock.tops.get(anchor) ?? 0) - anchorAt, dock.height - railList.clientHeight));
-      // The scroll follows the anchor row's own height transition, which starts a frame or two after
-      // the switch; the clock is the fallback when the row's height does not change.
-      let start: number | undefined, seen = false;
-      const glide = (now: number) => {
-        if (signal.aborted || generation !== viewGeneration) return;
-        start ??= now;
-        const own = anchor.getAnimations?.().find(animation => (animation as CSSTransition).transitionProperty === 'height');
-        if (own) seen = true;
-        // Waiting for the transition to start holds still; once it has run and gone, the glide ends.
-        const waited = now - start, clock = Math.min(1, Math.max(0, waited - 80) / VIEW_MS);
-        const progress = own ? own.effect?.getComputedTiming().progress ?? 0 : seen ? 1 : viewEasing(clock);
-        const done = !own && (seen || clock >= 1);
-        railList.scrollTop = glideFrom + (to - glideFrom) * (done ? 1 : progress);
-        if (!done) win.requestAnimationFrame(glide);
-      };
-      if (to !== glideFrom) win.requestAnimationFrame(glide);
-    }
+    current = next;
+    // The market covers the rail and puts it out of reach; the rows keep My World's layout behind it, so going back
+    // shows them as they were.
+    workspace.dataset.view = next;
     tabs.setValue(next);
-    catalog.inert = next !== 'market';
-    for (const row of railList.querySelectorAll<HTMLElement>('.world-blade')) row.inert = next === 'market';
-    tools.inert = next === 'market'; syncDraggable();
-    for (const id of groupNodes.keys()) { const group = layout?.groups[id]; if (group) paintGroup(group); }
+    rail.inert = next === 'market'; syncDraggable();
     if (next === 'mine' && catalog.contains(doc.activeElement)) tabs.el.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
     if (next === 'mine' && focusRequested) focusSelected();
-    // Entering, the market slides in over the rows shrinking into the dock. Leaving, it goes at once: the
-    // rows take My World's layout straight away, and a market still sliding out behind them showed
-    // through, for longer whenever the page was busy (a filter's reflow still running, say).
     catalog.hidden = next !== 'market';
-    if (next === 'market' && previous && !reduceMotion() && catalog.animate)
-      transition = catalog.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], motionTiming(catalog, 'slow'));
-    if (next === 'market') market?.activate(transition?.playState === 'running' ? transition.finished : undefined);
+    readingExtensions.el.hidden = next === 'market';
+    // The cart belongs to the market: My World lists the downloads waiting for a restart itself.
+    cart?.showIn(next === 'market');
+    if (next === 'market') market?.activate();
   };
   lifecycle.own(router.onChange(show)); show();
-  if (canBrowse) market = mountExtensionContent({ ...ctx, root: catalog }, 'world', {
-    statusRoot: status, restartRoot,
+  // A package's information opens as a page over the workspace (both views); any change of route closes it.
+  const detailSheet = canBrowse ? pageSheet(doc, signal, workspace, 'world-detail-page') : undefined;
+  if (detailSheet) lifecycle.own(router.onChange(() => detailSheet.close()));
+  if (detailSheet) market = mountExtensionContent({ ...ctx, root: catalog }, 'world', detailSheet.page, {
+    restartRoot, restartStatus,
     beforeReload: () => {
       try { win.sessionStorage.setItem(layoutKey, JSON.stringify({ positions: [...railNodes].filter(([, node]) => node.parentElement!.dataset.state === 'pending').map(([key, node]) => [key, node.parentElement!.getBoundingClientRect().top]), scroll: railList.scrollTop, at: Date.now() })); } catch { /* Storage may be unavailable. */ }
     },
-    onChange: items => { extensions = items; extensionsReady = true; extensionsListed = true; void load(); },
-    onLoadError: () => { extensionsReady = true; render(); },
+    onChange: items => { extensions = items; extensionsReady = true; extensionsListed = true; readingExtensions.ok(); void load(); },
+    onLoadError: text => { extensionsReady = true; readingExtensions.say(text); render(); },
     onUpdates: next => { updatable = next; render(); },
     reveal: name => { const item = library().find(entry => entry.key === name); if (item) reveal(item); },
     onRemoved: name => {
       if (!signal.aborted) forget(name);
       else if (win.dispatchEvent(new CustomEvent(REMOVED_EVENT, { detail: name, cancelable: true }))) void forgetStored(name);
     },
-    onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
+    onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
   });
-  else status.hidden = true;
+  // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
+  if (market) {
+    const owner = market;
+    cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
+    cart.showIn(current === 'market');
+    tabs.el.append(cart.el);
+    tabs.giveWay(2, '.world-cart');
+  }
   if (canLink) void watchLink(doc, lifecycle, {
     onState: state => {
       const next = new Map(remoteWorlds(state).map(world => [world.id, world]));
@@ -379,35 +331,23 @@ export function mountWorlds(ctx: FeatureContext): void {
   /** Packages without an icon, or whose icon fails to load, show the Cortico mark. */
   function avatar(src: string): HTMLElement {
     const box = ui.h('span', 'world-avatar'); box.dataset.src = src;
-    const fallback = () => { box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
+    const fallback = () => { delete box.dataset.state; box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
     if (src) {
       const img = ui.h('img'); img.alt = ''; img.draggable = false; img.src = src;
+      if (!(img.complete && img.naturalWidth)) box.dataset.state = 'loading';
+      img.addEventListener('load', () => { delete box.dataset.state; }, { once: true, signal });
       img.addEventListener('error', fallback, { once: true, signal }); box.append(img);
     } else fallback();
     return box;
   }
-  /** The new avatar flies from the market card into its rail slot, or pops in when it has no origin. */
-  function land(node: HTMLElement, from?: DOMRect) {
+  /** The new avatar pops in where it lands. */
+  function land(node: HTMLElement) {
     const entry = node.parentElement!, face = node.querySelector<HTMLElement>('.world-avatar')!;
     const height = entry.getBoundingClientRect().height;
-    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], motionTiming(entry));
-    const pop = () => face.animate?.([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }], motionTiming(face, 'slow'));
-    // below full motion the avatar neither flies nor pops
-    if (motionLevel(win) !== 'high') return;
-    if (!from || current !== 'market' || !face.animate) { pop(); return; }
-    const to = face.getBoundingClientRect();
-    const ghost = face.cloneNode(true) as HTMLElement; ghost.classList.add('world-avatar-ghost');
-    Object.assign(ghost.style, { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px` });
-    doc.body.append(ghost); face.style.opacity = '0';
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2), scale = from.width / to.width;
-    const flight = ghost.animate([
-      { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1 },
-      { transform: `translate(${dx * .45}px, ${dy * .45 - 48}px) scale(${(scale + 1) / 2 * 1.08})`, offset: .45 },
-      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-    ], { duration: motionTiming(face, 'scene').duration, easing: 'cubic-bezier(.45,.05,.25,1)' });
-    const finish = () => { ghost.remove(); face.style.opacity = ''; if (!signal.aborted) face.animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], motionTiming(face)); };
-    void flight.finished.then(finish, finish);
-    lifecycle.add(() => ghost.remove());
+    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], motionTiming(entry, 'fast'));
+    // past its full size at full motion only
+    const past = motionLevel(win) === 'high' ? [{ transform: 'scale(1.12)', opacity: 1, offset: .6 }] : [];
+    face.animate?.([{ transform: 'scale(.6)', opacity: 0 }, ...past, { transform: 'scale(1)', opacity: 1 }], motionTiming(face, 'slow'));
   }
   /** An avatar opens its package's extension info, as the name beside it does; a World with no package shows its row. */
   function select(item: WorldLibraryItem) {
@@ -423,24 +363,6 @@ export function mountWorlds(ctx: FeatureContext): void {
     focusRequested = false;
     const row = Array.from(railList.querySelectorAll<HTMLElement>('.world-blade')).find(row => row.dataset.key === selected);
     if (row) { row.scrollIntoView?.({ block: 'nearest', behavior: reduceMotion() ? 'instant' : 'smooth' }); row.focus({ preventScroll: true }); }
-  }
-  /**
-   * Where each row's tile sits in the market view's dock, and the dock's height, from the dock's fixed
-   * sizes in styles.css: 74px tiles, the pending group's 10px padding, 1px rule and 12px margin, a
-   * group's 1px bottom border and the list's 24px bottom padding. Headings, filters and group headers
-   * fold to nothing there.
-   */
-  function dockLayout(): { tops: Map<HTMLElement, number>; height: number } {
-    const TILE = 74, PENDING_TAIL = 23, GROUP_TAIL = 1, LIST_TAIL = 24;
-    const tops = new Map<HTMLElement, number>(); let y = 0;
-    const place = (entry: HTMLElement) => { tops.set(entry, y); y += TILE; };
-    if (!pendingGroup.hidden) { for (const entry of pendingList.querySelectorAll<HTMLElement>(':scope > .world-library-entry:not(.motion-ghost)')) place(entry); y += PENDING_TAIL; }
-    if (!readyGroup.hidden) for (const child of readyList.children) {
-      if (child.classList.contains('motion-ghost')) continue;
-      if (child.classList.contains('world-library-entry')) place(child as HTMLElement);
-      else if (child.classList.contains('world-group')) { for (const entry of child.querySelectorAll<HTMLElement>('.world-group-list > .world-library-entry:not(.motion-ghost)')) place(entry); y += GROUP_TAIL; }
-    }
-    return { tops, height: y + LIST_TAIL };
   }
   /** Orders `container`'s children as `nodes`, moving only what is out of place. */
   function placeChildren(container: HTMLElement, nodes: readonly HTMLElement[]) {
@@ -473,7 +395,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   function paintGroup(group: WorldGroup) {
     const node = groupNode(group);
     node.name.textContent = group.name; node.count.textContent = String(node.list.childElementCount);
-    node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed && current === 'mine';
+    node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed;
     node.head.querySelector('.world-group-toggle')!.setAttribute('aria-expanded', String(!group.collapsed));
   }
   /** Places the ready rows and the groups by the saved layout, recording every row it places. */
@@ -651,7 +573,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       return head ? head.parentElement : target.closest<HTMLElement>('.world-library-entry');
     },
     lifted(el) {
-      gap = el; hideTip();
+      gap = el;
       dragging = el.classList.contains('world-group') ? { kind: 'group', id: el.dataset.group! } : { kind: 'item', key: el.dataset.key! };
       // Until the pointer leaves its place, the element would land where it was.
       const list = el.parentElement!;
@@ -685,18 +607,15 @@ export function mountWorlds(ctx: FeatureContext): void {
       let node = railNodes.get(item.key);
       if (!node) {
         node = ui.h('button', 'world-library-item'); node.type = 'button';
-        node.append(avatar(avatarSrc(item)), ui.h('span', 'world-library-label'));
+        node.append(avatar(avatarSrc(item)));
         const own = node;
-        node.addEventListener('click', () => { hideTip(); const current = library().find(entry => entry.key === own.dataset.key); if (current) select(current); }, { signal });
-        for (const event of ['pointerenter', 'focus']) node.addEventListener(event, () => showTip(own, library().find(entry => entry.key === own.dataset.key) ?? item), { signal });
-        for (const event of ['pointerleave', 'blur']) node.addEventListener(event, hideTip, { signal });
+        node.addEventListener('click', () => { const current = library().find(entry => entry.key === own.dataset.key); if (current) select(current); }, { signal });
         node.dataset.key = item.key; railNodes.set(item.key, node);
       }
       const face = node.querySelector<HTMLElement>('.world-avatar')!, src = avatarSrc(item);
       if (face.dataset.src !== src) face.replaceWith(avatar(src));
-      node.querySelector('.world-library-label')!.textContent = item.label.replace(/^cortico-world-/, '');
       node.setAttribute('aria-label', item.label); node.setAttribute('aria-current', item.key === selected ? 'true' : 'false');
-      const row = worldRow(item); row.inert = current === 'market';
+      const row = worldRow(item);
       let entry = node.parentElement;
       if (!entry) { entry = ui.h('div', 'world-library-entry'); entry.append(node, row); }
       else entry.querySelector('.world-blade')!.replaceWith(row);
@@ -710,7 +629,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     placeReady(items.filter(item => !needsRestart(item)));
     if (restored) railList.scrollTop = restored.scroll;
     const landing = arrival && railNodes.get(arrival.key);
-    if (landing && arrival) { const { from } = arrival; arrival = undefined; if (!reduceMotion()) land(landing, from); }
+    if (landing) { arrival = undefined; if (!reduceMotion()) land(landing); }
     for (const [key, node] of railNodes) {
       const before = positions.get(key), delta = before === undefined ? 0 : before - node.parentElement!.getBoundingClientRect().top;
       if (delta && node.parentElement!.dataset.state !== 'pending' && node.parentElement!.dataset.state !== 'failed') {
@@ -918,6 +837,11 @@ export function mountWorlds(ctx: FeatureContext): void {
     const items = library();
     readyList.querySelector('.placeholder')?.remove();
     lampNodes.clear(); renderRail(items); fitStateColumn();
+    cart?.update(items.filter(item => item.extension && needsRestart(item) && !remoteOf(item) && item.extension.state !== 'removed').map(item => ({
+      name: item.extension!.name, label: item.label,
+      description: item.extension!.metadata?.description ?? item.extension!.description ?? '',
+      avatar: () => avatar(avatarSrc(item)),
+    })));
     if (!items.length) readyList.replaceChildren(ui.placeholder(S.noWorlds));
     readyGroup.hidden = !!items.length && !items.some(item => !needsRestart(item));
   }

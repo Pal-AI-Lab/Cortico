@@ -161,22 +161,34 @@ export function foldTo(el: HTMLElement, open: boolean, opts?: FoldOptions): void
   fold(el, open, opts);
 }
 
+export interface ResizeOptions {
+  duration?: number;
+  easing?: string;
+  /** What `change` brought in: it fades in as the box grows or shrinks to it. */
+  arriving?: Iterable<HTMLElement>;
+}
+
 /**
  * Makes `change` (new content, a panel swapped, a clamp lifted or put back) ease `el`'s height from what it was to
- * what it becomes, so what follows moves once and in one direction. A clamp (`max-height`) is lifted while it runs, so
- * a box folding back to its clamp shrinks to it too. Interrupted, it carries on from the height it had reached. With low
- * motion only `change` runs.
+ * what it becomes, so what follows moves once and in one direction: nothing jumps, and a swap of two panels does not
+ * dip and come back (which, at the bottom of a scrolled page, shakes the whole page). A clamp (`max-height`) is lifted
+ * while it runs, so a box folding back to its clamp shrinks to it too. Interrupted, it carries on from the height it had
+ * reached. With low motion only `change` runs.
  */
-export function resize(el: HTMLElement, change: () => void): void {
+export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions = {}): void {
+  const timing = motionTiming(el, 'base', 'out');
+  const { duration = timing.duration, easing = timing.easing, arriving = [] } = opts;
   const win = el.ownerDocument.defaultView;
-  if (!win || motionLevel(win) === 'low' || !el.animate) { change(); return; }
   const from = el.getBoundingClientRect().height;
-  for (const running of el.getAnimations()) if (running.id === 'resize') running.cancel();
+  for (const running of el.getAnimations?.() ?? []) if (running.id === 'resize') running.cancel();
   change();
+  if (motionLevel(win) === 'low' || !el.animate) return;
   const to = el.getBoundingClientRect().height;
-  if (Math.abs(to - from) < .5) return;
-  const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
-  clipFor(el, el.animate([box(from), box(to)], { id: 'resize', ...motionTiming(el, 'base', 'out') }), 'clip');
+  if (Math.abs(to - from) >= .5) {
+    const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
+    clipFor(el, el.animate([box(from), box(to)], { id: 'resize', duration, easing }), 'clip');
+  }
+  for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
 }
 
 /** Fades in parts a change of layout moved, where they now stand. */

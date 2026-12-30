@@ -12,6 +12,10 @@ import { S as ru } from './strings.ru.ts';
 const zh = {
   myWorlds: "我的 World",
   marketTab: "扩展市场",
+  cartTitle: "已下载，重启后生效",
+  cartLabel: (n: number) => n ? `等待重启的 World：${n} 个` : "没有等待重启的 World",
+  cartRemove: "移除",
+  cartEmpty: "从扩展市场下载的 World 会先放在这里，重启进程后才开始运行。",
   extensionList: "扩展列表",
   filterByName: "按名字筛选",
   allStates: "全部状态",
@@ -77,6 +81,10 @@ const zh = {
 export const en: typeof zh = {
   myWorlds: "My Worlds",
   marketTab: "Extension market",
+  cartTitle: "Downloaded, starts after a restart",
+  cartLabel: (n: number) => n ? `Worlds waiting for a restart: ${n}` : "No Worlds waiting for a restart",
+  cartRemove: "Remove",
+  cartEmpty: "Worlds you download from the market wait here until the process restarts.",
   extensionList: "Extensions",
   filterByName: "Filter by name",
   allStates: "All states",

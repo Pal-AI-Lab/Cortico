@@ -21,3 +21,15 @@ export function inCatalogCategory(list: readonly CatalogCategoryEntry[] = [], ta
   const members = list.find(entry => entry.id === category)?.tags ?? [];
   return (tags ?? []).some(id => members.includes(id));
 }
+
+type CategoryTone = 'green' | 'lilac' | 'peach' | 'yellow';
+
+const TONES: Partial<Record<CatalogCategory, CategoryTone>> = {
+  chat: 'green', game: 'lilac', streaming: 'peach', companion: 'yellow', media: 'green',
+  creative: 'lilac', web: 'yellow', computer: 'peach', diagnostics: 'green', other: 'lilac',
+};
+const CYCLE: readonly CategoryTone[] = ['green', 'lilac', 'peach', 'yellow'];
+/**
+ * 类别按钮上图标的色调。类别由市场索引定义，这里只给已知的类别配好色;索引里新加的类别按它在列表里的位置 `at` 轮着取。
+ */
+export const categoryTone = (id: CatalogCategory, at: number): CategoryTone => TONES[id] ?? CYCLE[((at % CYCLE.length) + CYCLE.length) % CYCLE.length]!;

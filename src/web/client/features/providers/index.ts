@@ -2,6 +2,7 @@ import { joined } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
 import { actionProblem, listProblem } from '../../ui/problem.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { pageSheet } from '../../ui/page-sheet.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
 import { mountExtensionContent, type ExtensionController } from '../extensions/index.ts';
 import { icon } from '../../ui/icons.ts';
@@ -33,16 +34,19 @@ export function mountProviders(ctx: FeatureContext): void {
   intro.classList.add('provider-intro');
   intro.append(tabs.el);
   root.append(intro, settings, market);
+  // A package's information opens as a page over the market; leaving the market closes it.
+  const detailSheet = ctx.capabilities.extensions ? pageSheet(root.ownerDocument, signal, market, 'provider-detail-page') : undefined;
+  if (detailSheet) ctx.lifecycle.own(router.onChange(() => { if (router.route.query.view !== 'market') detailSheet.close(); }));
   // Installs and removals take effect after a restart: the restart control sits in every provider's
   // editor, under its type, while one waits. The market is mounted at once to know that, and reads its
   // catalog when first shown.
   const restartRow = ui.h('div', 'connection-restart');
   const restartRoot = ui.h('div', 'connection-restart-control'), restartStatus = ui.h('span', 'connection-restart-status');
   restartRow.append(restartRoot, ui.h('span', 'connection-restart-note', S.restartPending), restartStatus);
-  if (ctx.capabilities.extensions) {
+  if (detailSheet) {
     started.add('market');
-    catalog = mountExtensionContent({ ...ctx, root: market, route: router.route }, 'provider', {
-      restartRoot, statusRoot: restartStatus, deferCatalog: true,
+    catalog = mountExtensionContent({ ...ctx, root: market, route: router.route }, 'provider', detailSheet.page, {
+      restartRoot, restartStatus, deferCatalog: true,
       beforeReload: () => {}, onLoadError: () => {}, onChange: () => {}, onAdded: () => {}, onRemoved: () => {}, onUpdates: () => {},
       reveal: name => catalog?.details(name),
     });

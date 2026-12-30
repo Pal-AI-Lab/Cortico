@@ -3,6 +3,10 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   myWorlds: "Meus Worlds",
   marketTab: "Mercado de extensões",
+  cartTitle: "Baixados, ativos após reiniciar",
+  cartLabel: (n: number) => n ? `Worlds aguardando reinício: ${n}` : "Nenhum World aguardando reinício",
+  cartRemove: "Remover",
+  cartEmpty: "Os Worlds baixados do mercado aguardam aqui até o processo reiniciar.",
   extensionList: "Lista de extensões",
   filterByName: "Filtrar por nome",
   allStates: "Todos os estados",

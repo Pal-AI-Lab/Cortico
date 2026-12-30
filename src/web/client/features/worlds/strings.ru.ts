@@ -3,6 +3,10 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   myWorlds: "Мои World",
   marketTab: "Магазин расширений",
+  cartTitle: "Загружены, заработают после перезапуска",
+  cartLabel: (n: number) => n ? `Worlds ждут перезапуска: ${n}` : "Нет Worlds, ждущих перезапуска",
+  cartRemove: "Удалить",
+  cartEmpty: "Worlds, загруженные из магазина, ждут здесь перезапуска процесса.",
   extensionList: "Список расширений",
   filterByName: "Фильтр по имени",
   allStates: "Все состояния",

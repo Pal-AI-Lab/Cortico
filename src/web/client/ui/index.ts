@@ -42,6 +42,9 @@ export interface WebUiDeps {
 /** Each console ui's overlay host, for the dialogs WebUi does not name (see notice). */
 const overlays = new WeakMap<WebUi, OverlayEnv>();
 
+/** Environment for the framework's own dialogs outside the public panel contract. */
+export function dialogEnvironment(ui: WebUi): OverlayEnv { return overlays.get(ui)!; }
+
 /**
  * Tells the user something with a single 知道了: a confirm with nothing to choose. A ui the console did not
  * make (a test double) falls back to its confirm.

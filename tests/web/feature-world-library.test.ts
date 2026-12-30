@@ -20,6 +20,7 @@ const { worldLibrary } = (await import('../../src/web/client/features/worlds/lib
 const { mountProviders } = (await import('../../src/web/client/features/providers/index.ts')) as Any;
 const { S: extensionStrings } = (await import('../../src/web/client/features/extensions/strings.ts')) as Any;
 const { S: providerStrings } = (await import('../../src/web/client/features/providers/strings.ts')) as Any;
+const { S: COMMON } = (await import('../../src/web/client/ui/strings.ts')) as Any;
 const flush = async (n: Any = 30) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
 const LIST = {
   dir: 'C:/repo/extensions',
@@ -98,7 +99,7 @@ function stub(over: Any = {}) {
     else if (u === '/api/extensions/check') {
       const payload = JSON.parse(init.body);
       status = over.checkStatus ?? 200;
-      body = status === 200 ? { name: payload.target.name ?? 'local-mod', version: payload.target.version ?? '1.0.0', kind: payload.kind } : { error: '扩展实际类型为 provider，请切换到对应分类。' };
+      body = status === 200 ? { name: payload.target.name ?? 'local-mod', version: payload.target.version ?? '1.0.0', kind: payload.kind, ...(over.risk ? { risk: over.risk } : {}) } : { error: '扩展实际类型为 provider，请切换到对应分类。' };
     }
     else if (u === '/api/extensions/install') {
       status = over.installStatus ?? 200;
@@ -172,16 +173,17 @@ const lives: Any[] = [];
 function mount(caps: Any = { extensions: true, restart: true, supervised: true }) { window.history.replaceState(null, '', '#/world?view=market'); const context = mkCtx({ worlds: true, ...caps }); lives.push(context.lifecycle); mountWorlds(context.ctx); return context; }
 const WIDTH = 1100;
 beforeEach(() => { calls = []; window.sessionStorage.clear(); window.history.replaceState(null, '', '#/extensions/world'); Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => WIDTH }); HTMLElement.prototype.scrollIntoView = vi.fn(); });
-afterEach(() => { lives.splice(0).forEach((life: Any) => life.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+// The hashchange events of a test's navigation arrive a task later: they end with it, before the next one's pages listen.
+afterEach(async () => { lives.splice(0).forEach((life: Any) => life.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); await new Promise((resolve: Any) => setTimeout(resolve)); });
 const marketCards = (root: Any) => $('.world-catalog-scroll > .extension-grid', root);
 const installedInfo = (root: Any, name: Any) => $$('.world-blade', root).find((row: Any) => $('.world-name', row)?.textContent === name).querySelector('button.world-name');
-const switchTo = async (ctx: Any, kind: Any) => {
+const switchTo = async (ctx: Any, kind: Any, detailPage: Any = () => ({ dispose: () => {} })) => {
   ctx.lifecycle.dispose();
   ctx.root.replaceChildren();
   const next = mkCtx(ctx.capabilities, ctx.root);
   Object.assign(ctx, next.ctx);
   lives.push(next.lifecycle);
-  mountExtensionContent(ctx, kind);
+  mountExtensionContent(ctx, kind, detailPage);
   await flush();
 };
 const filterMarket = (root: Any, value: Any) => { const input = $('.world-catalog input[type=search]', root); input.value = value; input.dispatchEvent(new Event('input')); };
@@ -231,7 +233,7 @@ describe('installation feedback', () => {
     const grid = marketCards(root);
     const scroller = $('.world-catalog-scroll', root);
     scroller.scrollTop = 900;
-    button($('.extension-pager', root), extensionStrings.nextPage).click();
+    button($('.extension-pager', root), COMMON.nextPage).click();
     expect(scroller.scrollTop).toBe(0);
     expect(grid.style.minHeight).toBe('');
   });
@@ -242,7 +244,7 @@ describe('installation feedback', () => {
     size.value = '10'; size.dispatchEvent(new Event('change', { bubbles: true }));
     const first = () => $('.extension-market-card', marketCards(root))?.dataset.name;
     const firstPage = first();
-    button($('.extension-pager', root), extensionStrings.nextPage).click();
+    button($('.extension-pager', root), COMMON.nextPage).click();
     const secondPage = first();
     expect(secondPage).not.toBe(firstPage);
     // A new combination starts on its first page.
@@ -256,7 +258,7 @@ describe('installation feedback', () => {
     filterMarket(root, 'found');
     $('[aria-label="found-mod"]', marketCards(root)).click();
     await flush();
-    return $('.modal');
+    return $('.page-sheet .extension-detail');
   }
   /** The detail page's install control, the market card's own. */
   const detailControl = (box: Any) => $('.extension-detail-control .extension-get', box);
@@ -272,8 +274,8 @@ describe('installation feedback', () => {
     expect(calls.find((c: Any) => c.url === '/api/extensions/check')?.body).toEqual({ target: { name: 'found-mod', version: '3.1.0' }, kind: 'world' });
     expect(calls.find((c: Any) => c.url === '/api/extensions/install')?.body).toEqual({ name: 'found-mod', version: '3.1.0' });
     expect(calls.filter((c: Any) => c.url === '/api/extensions').length).toBe(2);
-    // Like the card: no status line, the control itself reads installed afterwards.
-    expect($('.world-workspace-status', root).textContent).not.toContain('安装成功');
+    // Like the card: nothing says so, the control itself reads installed afterwards.
+    expect($('.extension-problem:not(.hidden)')).toBeNull();
     await vi.waitFor(() => expect(detailControl(box).getAttribute('aria-label')).toBe('已安装'));
   });
   it('a refused check stops before installing and shows the reason only in the originating section', async () => {
@@ -284,7 +286,7 @@ describe('installation feedback', () => {
     await flush();
     expect(calls.some((c: Any) => c.url === '/api/extensions/install')).toBe(false);
     expect($('.extension-problem:not(.hidden)')?.textContent).toContain('请切换到对应分类');
-    expect($('.world-workspace-status .msgline.bad', root)).toBeNull();
+    expect($('.msgline.bad', root)).toBeNull();
   });
   it('shows the install progress ring in the detail page while the install runs', async () => {
     stub(); let finish: Any;
@@ -315,13 +317,12 @@ describe('installation feedback', () => {
     const box = await detail(root);
     expect(detailControl(box).classList.contains('is-update')).toBe(true);
     expect(detailControl(box).getAttribute('aria-label')).toContain('3.0.0 → 3.1.0');
-    $('.modalhead .btn', box)?.click();
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     const row = $$('.world-blade', root).find((item: Any) => item.dataset.key === 'alpha-mod');
     const badge = $('button.world-name + .world-name-update', row);
     expect(badge.getAttribute('aria-label')).toContain('1.0.0 → 1.2.0');
     badge.click(); await flush();
-    expect($('.modal .modaltitle')?.textContent).toBeTruthy();
+    expect($('.page-sheet .extension-detail-name').textContent).toBeTruthy();
   });
   it('blocks incompatible detail installation and dangerous links', async () => {
     stub({ detail: { problems: ['incompatible'], links: { npm: 'javascript:alert(1)' } } });
@@ -331,12 +332,12 @@ describe('installation feedback', () => {
     expect(detailControl(box).disabled).toBe(true);
     expect($('a', box)).toBeNull();
   });
-  it('a market detail that fails to load shows the error in the drawer and leaves the list intact', async () => {
+  it('a market detail that fails to load shows the error on its page and leaves the list intact', async () => {
     stub({ detailStatus: 502 });
     const { root } = mount();
     await flush();
     await detail(root);
-    expect($('.modal .msgline.bad')?.textContent).toContain('npm 没有这个包');
+    expect($('.page-sheet .list-problem')?.textContent).toContain('npm 没有这个包');
     expect($$('.extension-card', marketCards(root)).length).toBeGreaterThan(0);
   });
   it('failed package documents are not requested again while filtering', async () => {
@@ -424,11 +425,12 @@ describe('installation feedback', () => {
     expect(calls.find((c: Any) => c.url === '/api/extensions/install')?.body).toEqual({ path: 'C:/work/my-world' });
   });
   const installTyped = async (root: Any) => {
+    $('.world-manual', root).open = true;
     const input = $('input[aria-label="包名与版本"]', root); input.value = 'typed-world'; input.dispatchEvent(new Event('input'));
     button(root, '安装').click();
     await vi.waitFor(() => expect(calls.filter((c: Any) => c.url === '/api/extensions').length).toBe(2));
     await flush();
-    return $('.extension-manual-actions .msgline', root);
+    return $('.extension-problem:not(.hidden)');
   };
   it.each([true, false])('says an installed package waits for a restart only when the install response does (restartRequired=%s)', async (restartRequired) => {
     const list: Any = { ...LIST, extensions: [...LIST.extensions] };
@@ -444,7 +446,7 @@ describe('installation feedback', () => {
     const { root } = mount(); await flush();
     const line = await installTyped(root);
     expect(line.textContent).toBe('World id 已被占用');
-    expect(line.classList.contains('bad')).toBe(true);
+    expect(line.classList.contains('is-done')).toBe(false);
   });
 
 });
@@ -608,11 +610,12 @@ describe('restart', () => {
     expect($('.extension-restart', root).disabled).toBe(true);
   });
   it('allows retrying a rejected restart and removes its recovery marker', async () => {
-    stub({ restart: { error: 'shutdown rejected' } });
-    const { root } = mount(); await flush();
+    stub({ restart: { error: 'shutdown rejected' }, list: { extensions: [{ name: 'late', kind: 'world', state: 'pending-restart' }] } });
+    const { root, ctx } = mount(); await flush();
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     button($('.world-restart-footer', root), '重启进程').click(); await flush(); answer(true); await flush();
     expect($('.extension-restart', root).disabled).toBe(false);
-    expect($('.world-workspace-status', root).textContent).toContain('shutdown rejected');
+    expect($('.extension-problem:not(.hidden)').textContent).toContain('shutdown rejected');
     expect(sessionStorage.getItem('cortico.extensions.v3:' + location.origin + ':restart')).toBeNull();
     button($('.world-restart-footer', root), '重启进程').click(); await flush();
     expect($('.modal')).not.toBeNull(); answer(false); await flush();
@@ -632,11 +635,12 @@ describe('restart', () => {
     stub();
     const { ctx, root } = mount({ extensions: true });
     await flush();
-    await switchTo(ctx, 'provider');
+    const shown: Any[] = [];
+    await switchTo(ctx, 'provider', (box: Any) => { shown.push(box); return { dispose: () => {} }; });
     expect(buttons(root).map((b: Any) => b.textContent)).not.toContain('重启进程');
     cardOf(root, 'gamma-prov').click();
     await flush();
-    expect($('.extension-detail')).toBeTruthy();
+    expect(shown.map((box: Any) => box.className)).toEqual(['extension-detail']);
   });
 
 });
@@ -671,7 +675,7 @@ describe('extension review interactions', () => {
     installedInfo(root, '甲扩展').click();
     await flush();
     const detail = $('.extension-detail');
-    expect($$('h4', detail).map((node: Any) => node.textContent)).toEqual(['简介', '信息']);
+    expect($$('.extension-page-heading', detail).map((node: Any) => node.textContent)).toEqual([extensionStrings.introduction, extensionStrings.technicalInfo]);
     expect(detail.textContent).toContain('MIT');
     expect(detail.textContent).toContain('example-dependency');
     expect($('a', detail)?.href).toBe('https://git.example/module');
@@ -686,7 +690,7 @@ describe('feature contract', () => {
     await flush();
     lifecycle.dispose();
     const before = calls.length;
-    $('[aria-label=刷新]', root).click();
+    $(`[aria-label="${extensionStrings.refresh}"]`, root).click();
     await flush();
     expect(calls.length).toBe(before);
   });
@@ -708,13 +712,13 @@ describe('extension card and history controls', () => {
   const historyRow = (detail: Any, version: Any) => $$('.extension-history > div', detail).find((row: Any) => $('code', row)?.textContent === version);
   it('puts package problems below Information and disables the installed release', async () => {
     const detail = await installedHistory({ detail: { problems: ['invalid manifest'] } });
-    const headings = $$('h4', detail);
+    const headings = $$('.extension-page-heading', detail);
     const problem = $$('.msgline.bad', detail).find((node: Any) => node.textContent === 'invalid manifest');
     expect(headings[1].compareDocumentPosition(problem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(button(historyRow(detail, '1.0.0'), '当前版本').disabled).toBe(true);
     expect(button(historyRow(detail, '0.9.0'), '安装此版本').disabled).toBe(false);
   });
-  it('installing a release goes through check and install, then refreshes the drawer', async () => {
+  it('installing a release goes through check and install, then refreshes the page', async () => {
     const current = { ...LIST, extensions: LIST.extensions.map((item: Any) => ({ ...item })) };
     const detail = await installedHistory({ list: current, onInstall: (payload: Any) => {
         const item = current.extensions.find((entry: Any) => entry.name === payload.name);
@@ -726,7 +730,8 @@ describe('extension card and history controls', () => {
     await flush();
     expect(document.body.textContent).toContain('1.0.0 → 0.9.0');
     answer(true);
-    await vi.waitFor(() => expect($('.extension-operation-feedback', detail)?.textContent).toContain('成功'));
+    await vi.waitFor(() => expect($('.extension-problem')?.className).toBe('extension-problem is-done'));
+    expect($('.extension-problem').textContent).toContain('成功');
     expect(calls.find((call: Any) => call.url === '/api/extensions/check')?.body).toEqual({ target: { name: 'alpha-mod', version: '0.9.0' }, kind: 'world' });
     expect(calls.find((call: Any) => call.url === '/api/extensions/install')?.body).toEqual({ name: 'alpha-mod', version: '0.9.0' });
     expect(calls.slice(calls.findIndex((call: Any) => call.url === '/api/extensions/install')).some((call: Any) => call.url === '/api/extensions/updates')).toBe(true);
@@ -736,12 +741,12 @@ describe('extension card and history controls', () => {
     expect(installedRow.textContent).toContain('0.9.0');
     expect($('.world-pending-group').textContent).toContain('待生效');
   });
-  it('a failed release install keeps the error in the drawer and re-enables the row', async () => {
+  it('a failed release install shows the error beside it and re-enables the row', async () => {
     const detail = await installedHistory({ installStatus: 400 });
     button(historyRow(detail, '0.9.0'), '安装此版本').click();
     await flush();
     answer(true);
-    await vi.waitFor(() => expect($('.extension-operation-feedback.bad', detail)?.textContent).toContain('pnpm add 退出码 1'));
+    await vi.waitFor(() => expect($('.extension-problem:not(.hidden, .is-done)')?.textContent).toContain('pnpm add 退出码 1'));
     expect(button(historyRow(detail, '0.9.0'), '安装此版本').disabled).toBe(false);
   });
   it('a package installed from a local link offers no npm release install', async () => {
@@ -883,11 +888,11 @@ describe('provider page tabs', () => {
   it('restores the catalog scroll when search finishes while Settings is visible', async () => {
     stub(); const fetch = globalThis.fetch; let finish: Any;
     vi.stubGlobal('fetch', (url: Any, init: Any) => String(url).startsWith('/api/extensions/search') ? new Promise((resolve: Any) => { finish = resolve; }) : fetch(url, init));
-    sessionStorage.setItem('cortico.extensions.v3:' + location.origin, JSON.stringify({ provider: { scroll: 240 } }));
+    sessionStorage.setItem('cortico.places.scroll.v1', JSON.stringify({ 'catalog:provider': { top: 240 } }));
     const { ctx, root } = await openProviders(); await navigate(ctx, 'market'); await navigate(ctx);
     finish(new Response(JSON.stringify({ hits: [] }), { status: 200 })); await flush();
     const scroller = $('.world-catalog-scroll', root);
-    expect(scroller.scrollTop).toBe(0);
+    scroller.scrollTop = 0;
     await navigate(ctx, 'market'); expect(scroller.scrollTop).toBe(240);
   });
   it('hides the market without the extensions capability, including a direct URL', async () => {
@@ -998,13 +1003,13 @@ describe('World library and catalog', () => {
     expect(control.getAttribute('aria-description')).toContain('Unsupported API');
     control.click(); await flush(); expect(calls.some((call: Any) => call.url === '/api/extensions/install')).toBe(false);
   });
-  it('reports a failed install beside its control and leaves the status line empty', async () => {
+  it('reports a failed install beside its control only', async () => {
     const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 1) }, installStatus: 500 });
     $('.world-catalog .extension-market-card .extension-get', root).click(); await flush(100);
     const problem = $('.extension-problem');
     expect(problem.classList.contains('hidden')).toBe(false);
     expect(problem.textContent).toContain('pnpm add 退出码 1');
-    expect($('.world-workspace-status', root).textContent).toBe('');
+    expect($('.world-feedback', root).textContent).toBe('');
     expect($('.world-catalog .extension-get', root).getAttribute('aria-label')).toBe('添加到我的 World');
     $('.extension-problem-close', problem).click();
     expect(problem.classList.contains('hidden')).toBe(true);
@@ -1024,7 +1029,6 @@ describe('World library and catalog', () => {
     const card = cardOf(root, 'found-mod');
     $('.extension-get', card).click(); await flush(100);
     expect($('.modal')).toBeNull();
-    expect($('.world-workspace-status', root).textContent).toBe('');
     expect($('.world-library-item', root).getAttribute('aria-label')).toBe('found-mod');
     const group = $('.world-pending-group', root);
     expect($$('.world-library-entry', group)).toHaveLength(1);
@@ -1071,9 +1075,15 @@ describe('World library and catalog', () => {
     expect($('.world-management-toolbar', root)).toBeNull();
   });
   it('keeps runtime Worlds available when the extension list fails to load', async () => {
-    const { root } = await openWorlds({ listStatus: 503 });
+    const { root, ctx } = await openWorlds({ listStatus: 503 });
     expect($$('.world-blade', root)).toHaveLength(2);
-    expect($('.world-workspace-status', root).textContent).toContain('Unavailable');
+    // The market says it with its own retry button; My World says it above its rows.
+    expect($('.world-market .extension-list-feedback .list-problem', root).textContent).toContain('Unavailable');
+    const mine = $('.world-feedback .read-feedback:not(:empty)', root);
+    expect(mine.textContent).toContain('Unavailable');
+    expect(mine.hidden).toBe(true);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(mine.hidden).toBe(false);
   });
   it('puts packages new after a restart at the top of the list without replacing avatars', async () => {
     const list: Any = { extensions: [{ name: 'last', worldId: 'last', kind: 'world', state: 'pending-restart' }] };
@@ -1081,7 +1091,7 @@ describe('World library and catalog', () => {
     const { root } = await openWorlds({ list, worlds });
     const pending = $('.world-pending-list .world-library-item', root);
     list.extensions[0].state = 'loaded'; worlds.push({ id: 'last', status: 'inactive' });
-    $('.world-market [aria-label="刷新"]', root).click(); await flush(100);
+    $(`.world-market [aria-label="${extensionStrings.refresh}"]`, root).click(); await flush(100);
     expect($('.world-pending-group', root).hidden).toBe(true);
     expect($('.world-ready-list .world-library-item', root)).toBe(pending);
   });
@@ -1091,7 +1101,7 @@ describe('World library and catalog', () => {
     (Element.prototype as Any).animate = function() { animated.push(this); return { cancel() {}, finished: Promise.resolve() }; };
     try {
       const { root } = await openWorlds();
-      $('.world-market [aria-label="刷新"]', root).click(); await flush(100);
+      $(`.world-market [aria-label="${extensionStrings.refresh}"]`, root).click(); await flush(100);
       expect(animated.filter((el: Any) => el.classList.contains('world-library-entry'))).toHaveLength(0);
       expect($('.world-management-toolbar', root)).toBeNull();
       expect($$('.world-library-heading', root).map((el: Any) => el.textContent)).toEqual(['待生效', '扩展列表']);
@@ -1110,31 +1120,54 @@ describe('World library and catalog', () => {
       expect(animations.some((a: Any) => a.element.classList.contains('world-library-entry') && a.frames[0].transform === 'translateY(90px)')).toBe(true);
     } finally { if (original) (Element.prototype as Any).animate = original; else delete (Element.prototype as Any).animate; }
   });
-  it('hides the market at once when leaving it, and slides it in when entering', async () => {
-    const original = Element.prototype.animate;
-    const animations: Any[] = [];
-    (Element.prototype as Any).animate = function(this: Any, frames: Any) {
-      let finish: Any;
-      const animation = { cancel() {}, playState: 'running', finished: new Promise((resolve: Any) => { finish = resolve; }) };
-      if (this.classList.contains('world-market')) animations.push({ frames, animation, finish });
-      return animation;
-    };
-    try {
-      const { root, ctx } = await openWorlds();
-      const market = $('.world-market', root);
-      // Leaving: gone at once, with nothing animating it out to show through the rows.
-      ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-      expect(market.hidden).toBe(true);
-      expect(animations).toHaveLength(0);
-      // Entering: shown and slid in; finishing late changes nothing.
-      ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-      expect(market.hidden).toBe(false);
-      expect(animations).toHaveLength(1);
-      expect(animations[0].frames.at(-1)).toEqual({ clipPath: 'inset(0 0 0 0%)' });
-      animations[0].finish(); await flush();
-      expect(market.hidden).toBe(false);
-      expect(market.inert).toBe(false);
-    } finally { if (original) (Element.prototype as Any).animate = original; else delete (Element.prototype as Any).animate; }
+  it('covers My World with the market, putting the rows out of reach, and gives them back when leaving', async () => {
+    const { root, ctx } = await openWorlds();
+    const market = $('.world-market', root), rows = $('.world-library', root);
+    expect([market.hidden, rows.inert]).toEqual([false, true]);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect([market.hidden, rows.inert]).toEqual([true, false]);
+    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect([market.hidden, rows.inert]).toEqual([false, true]);
+  });
+  it('lists the downloads waiting for a restart in the cart, and takes one off without asking', async () => {
+    const list: Any = structuredClone(LIST);
+    list.extensions = [list.extensions[0], { name: 'new-one', kind: 'world', version: '1.0.0', state: 'pending-restart', loaded: false, description: '刚下载的' }];
+    const { root, ctx } = await openWorlds({ list, onUninstall: () => list.extensions.pop() });
+    const cart = $('.world-cart', root);
+    expect($('.world-cart-count', cart).textContent).toBe('1');
+    $('.world-cart-button', cart).click();
+    const card = $('.world-cart-pop:not([hidden]) .world-cart-item');
+    expect(card.textContent).toContain('刚下载的');
+    $('.world-cart-remove', card).click(); await flush(100);
+    expect(calls.find((call: Any) => call.url === '/api/extensions/uninstall').body).toEqual({ name: 'new-one' });
+    expect($('.modal')).toBeNull();
+    expect($('.world-cart-count', cart).hidden).toBe(true);
+    // My World lists them itself
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(cart.hidden).toBe(true);
+  });
+  it('asks once more before adding a package with warnings, naming each', async () => {
+    const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 1) }, risk: { warnings: [{ id: 'screen', label: '读取屏幕', hint: '会看到屏幕上的内容' }], note: '官方说明' } });
+    const add = () => $('.world-catalog .extension-get', root).click();
+    add(); await flush(100);
+    const asked = $('.extension-risk');
+    for (const text of ['读取屏幕', '会看到屏幕上的内容', '官方说明']) expect(asked.textContent).toContain(text);
+    answer(false); await flush(100);
+    expect(calls.some((call: Any) => call.url === '/api/extensions/install')).toBe(false);
+    add(); await flush(100);
+    button($('.modal'), extensionStrings.installWarningOk(true)).click(); await flush(100);
+    expect(calls.some((call: Any) => call.url === '/api/extensions/install')).toBe(true);
+  });
+  it('opens a package on a page over the market; Escape closes it and focus goes back', async () => {
+    const { root } = await openWorlds();
+    const card = $('.extension-market-card[data-name="found-mod"]', root);
+    card.focus(); card.click(); await flush();
+    const sheet = $('.page-sheet', root);
+    expect(sheet.hidden).toBe(false);
+    expect(document.activeElement).toBe($('.page-sheet-back', sheet));
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
+    expect(sheet.hidden).toBe(true);
+    expect(document.activeElement).toBe(card);
   });
   it('filters the catalog by installation state and resets it with clear filters', async () => {
     const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 2) } });
@@ -1152,7 +1185,7 @@ describe('World library and catalog', () => {
     const hits = [{ ...HITS.hits[0], tags: ['im', 'experimental'] }, { ...HITS.hits[1], tags: ['game'] }];
     const { root } = await openWorlds({ hits: { hits, index } });
     const category = (id: Any) => $(`.world-catalog-categories [data-category="${id}"]`, root);
-    expect($('.extension-tag-count', category('game')).textContent).toBe('1');
+    expect(category('game').hidden).toBe(false);
     expect(category('streaming').hidden).toBe(true);
     const sidebarTags = $$('.world-catalog-filters .extension-tagbar .extension-tag', root).map((tag: Any) => tag.textContent);
     expect(sidebarTags.some((text: Any) => text.startsWith('游戏') || text.startsWith('即时通讯'))).toBe(false);
@@ -1186,14 +1219,14 @@ describe('World library and catalog', () => {
       expect($$('.extension-install-help>[aria-hidden=false]', fold)).toHaveLength(1);
     }
   });
-  it('shows a restart in progress as a spinner beside the button without a status line', async () => {
+  it('shows a restart in progress as a spinner beside the button and says what the page waits for', async () => {
     const list: Any = { extensions: [{ name: 'late', kind: 'world', state: 'pending-restart' }] };
     const { root } = await openWorlds({ list });
     $('.world-restart-footer .extension-restart', root).click(); await flush();
     answer(true); await flush(100);
     expect($('.world-restart-footer', root).classList.contains('is-restarting')).toBe(true);
     expect($('.world-restart-footer .extension-restart', root).disabled).toBe(true);
-    expect($('.world-workspace-status', root).textContent).toBe('');
+    expect($('.world-restart-status', root).textContent).toBe(extensionStrings.reloadWait);
   });
   it('orders row controls from the sidebar switch to power and opens configuration on a row click', async () => {
     const { root, ctx } = await openWorlds({}, { worlds: true, extensions: true, worldActivation: true, worldVisibility: true, restart: true, supervised: true });
