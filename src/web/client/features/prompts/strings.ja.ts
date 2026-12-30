@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   memoryDesc: "Memory の構成と読み取りの規則を説明します。",
   partnerTitle: "利用者のプロフィール",
   partnerDesc: "利用者に関する長期的な情報を提供します。",
+  toolUsageTitle: "ツールの使い方",
   generatedDesc: "実行時の状態から生成され、システムプロンプトに含まれます。",
   prefixStats: (n: number, tok: string) => `${n} ブロック、展開後 約 ${tok} tokens`,
   pendingApply: "保存済み。現在の会話には未適用です",

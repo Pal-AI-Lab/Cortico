@@ -115,3 +115,7 @@ it('the built-in panels use only classes and variables that exist', () => {
   });
   expect(found).toEqual([]);
 });
+
+it('never turns the pointer into a question mark', () => {
+  expect(sheets.filter((file) => /cursor:\s*help/.test(readFileSync(file, 'utf8')))).toEqual([]);
+});

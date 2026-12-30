@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: 'Configurações', marketTab: 'Mercado de extensões',
-  pageTitle: 'Conexões de modelo', navLabel: 'Conexões de modelo', navGroup: 'Core', create: "+ Novo cartão de conexão", newName: 'Instância sem nome',
+  pageTitle: 'Conexões de modelo', navLabel: 'Conexões de modelo', navGroup: 'Core', create: "Novo cartão de conexão", newName: 'Instância sem nome',
   empty: 'Ainda não há conexões de modelo', emptyHint: 'Adicione uma conexão de modelo para habilitar a inferência.',
   activate: 'Definir como conexão atual', active: 'Modelo atual', missing: 'A conexão de modelo atual não existe: ',
   inUse: (names: string) => `Em uso por: ${names}`, names: (list: string[]) => list.join(', '),

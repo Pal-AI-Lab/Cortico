@@ -78,7 +78,8 @@ async function exportFrom(kind: ExtensionKind, exported: unknown, opts: BotDryMo
   (config as { worlds?: unknown }).worlds ??= {};
   const parts = def.build(fakeLoadedConfig(config, opts), []);
   const decl = parts.persona.webUi?.('zh');
-  const docs = [...(parts.webUi?.promptDocs ?? []), ...(decl?.promptDocs ?? []), ...(decl?.memory?.promptDocs ?? [])];
+  const own = parts.webUi?.promptDocs;
+  const docs = [...(typeof own === 'function' ? own('zh') : own ?? []), ...(decl?.promptDocs ?? []), ...(decl?.memory?.promptDocs ?? [])];
   return {
     file: withPrompts({
       tools: [...def.describe.tools],

@@ -206,7 +206,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       const label = mode === 'problem' ? joined(...problems) : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
-        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : [icon(doc, 'swap')]);
+        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? [icon(doc, 'alert')] : [icon(doc, 'swap')]);
       }
       node.state.title = label; node.state.setAttribute('aria-label', label);
       node.copy.hidden = isNew;
@@ -367,7 +367,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     layer: cards, scroller: cards, copyClass: 'connection-drag-copy',
   }, ctx.signal);
   const creator = ui.h('div', 'connection-create');
-  creator.append(ui.button(S.create, { variant: 'primary', onClick: () => run(create) }));
+  creator.append(ui.button(S.create, { variant: 'primary', icon: 'plus', onClick: () => run(create) }));
   index.append(creator, report, cards);
   ctx.lifecycle.own({ dispose: () => { renderId++; controller?.dispose(); } });
   let routeName = ctx.route.segments[1];

@@ -1,83 +1,7 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-export type WebUiIconName =
-  | 'console'
-  | 'message'
-  | 'activity'
-  | 'chart'
-  | 'boxes'
-  | 'bot'
-  | 'settings'
-  | 'play'
-  | 'pause'
-  | 'power'
-  | 'image'
-  | 'shirt'
-  | 'folder-open'
-  | 'download'
-  | 'cpu'
-  | 'text'
-  | 'eye'
-  | 'eye-off'
-  | 'pencil'
-  | 'refresh'
-  | 'trash'
-  | 'vote-up'
-  | 'vote-down'
-  | 'close'
-  | 'calendar'
-  | 'wrench'
-  | 'zap'
-  | 'package'
-  | 'code'
-  | 'home'
-  | 'alert'
-  | 'monitor'
-  | 'cortico'
-  | 'square-code'
-  | 'copy'
-  | 'reply'
-  | 'shield-check'
-  | 'sparkles'
-  | 'github'
-  | 'sliders'
-  | 'globe'
-  | 'check'
-  | 'sidebar'
-  | 'update'
-  | 'warning'
-  | 'arrow-left'
-  | 'chevron-left'
-  | 'chevron-right'
-  | 'radio-on'
-  | 'radio-off'
-  | 'help'
-  | 'plus'
-  | 'more'
-  | 'undo'
-  | 'undo-all'
-  | 'reset'
-  | 'save'
-  | 'expand-all'
-  | 'collapse-all'
-  | 'arrow-up'
-  | 'arrow-down'
-  | 'replace'
-  | 'replace-all'
-  | 'case-sensitive'
-  | 'whole-word'
-  | 'regex'
-  | 'list'
-  | 'gamepad'
-  | 'heart'
-  | 'mic'
-  | 'palette'
-  | 'windows'
-  | 'apple'
-  | 'linux'
-  | 'swap'
-  | 'external'
-  | 'cart';
+export type { WebUiIconName } from '../../shared/client-panel.ts';
+import type { WebUiIconName } from '../../shared/client-panel.ts';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
 
@@ -291,6 +215,24 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'M16 3v4' }],
     ['path', { d: 'M3.5 10h17' }],
   ],
+  sun: [
+    ['circle', { cx: '12', cy: '12', r: '4' }],
+    ['path', { d: 'M12 2.8v1.6M12 19.6v1.6M2.8 12h1.6M19.6 12h1.6M5.5 5.5l1.1 1.1M17.4 17.4l1.1 1.1M5.5 18.5l1.1-1.1M17.4 6.6l1.1-1.1' }],
+  ],
+  moon: [['path', { d: 'M12 3.9a5.4 5.4 0 0 0 8.1 8.1 8.1 8.1 0 1 1-8.1-8.1Z' }]],
+  clock: [
+    ['circle', { cx: '12', cy: '12', r: '9' }],
+    ['path', { d: 'M12 7v5l3.5 2' }],
+  ],
+  search: [
+    ['circle', { cx: '11', cy: '11', r: '7' }],
+    ['path', { d: 'm20.5 20.5-4.5-4.5' }],
+  ],
+  'file-plus': [
+    ['path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }],
+    ['path', { d: 'M14 3v5h5M12 12v5M9.5 14.5h5' }],
+  ],
+  redo: [['path', { d: 'm15 13.5 5-5-5-5M20 8.5h-9.5a6 6 0 0 0 0 12H13' }]],
   undo: [['path', { d: 'M9 13.5 4 8.5l5-5M4 8.5h9.5a6 6 0 0 1 0 12H11' }]],
   'undo-all': [['path', { d: 'M7 13.5 2 8.5l5-5M12.5 13.5l-5-5 5-5M7.5 8.5H15a6 6 0 0 1 0 12h-2.5' }]],
   reset: [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5' }]],

@@ -9,6 +9,7 @@ import type { WebUi } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
 import { WebUiInvokeError } from '../../../shared/client-panel.ts';
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { dismissable, placeNear } from '../../ui/popover.ts';
 import type { actionProblem } from '../../ui/problem.ts';
 import { createPrefixEditor, references, VARIABLE_DRAG_TYPE } from './editor.ts';
@@ -42,7 +43,8 @@ export async function savePrompt(ui: WebUi, doc: Pick<PromptDoc, 'key' | 'title'
 
 export interface PromptToolbar {
   el: HTMLElement;
-  say(text: string): void;
+  /** `mark` is drawn before the words. */
+  say(text: string, mark?: WebUiIconName): void;
   /** Saves, unless the conversation is under way with the prompt. */
   save(): void;
   /** Sets which buttons work, from what the page reports. */
@@ -111,7 +113,7 @@ export function promptToolbar(deps: {
   }
   el.append(actions);
 
-  const say = (text: string): void => { status.textContent = text; };
+  const say = (text: string, mark?: WebUiIconName): void => labelled(status, text, mark);
   const controls = (): void => {
     for (const button of actions.querySelectorAll<HTMLButtonElement>('button')) button.disabled = busy;
     save.disabled = revert.disabled = busy || deps.saving() || !deps.changed();

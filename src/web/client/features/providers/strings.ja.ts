@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: '設定', marketTab: '拡張マーケット',
-  pageTitle: 'モデル接続', navLabel: 'モデル接続', navGroup: 'Core', create: "+ 新しい接続カード", newName: '名前のないインスタンス',
+  pageTitle: 'モデル接続', navLabel: 'モデル接続', navGroup: 'Core', create: "新しい接続カード", newName: '名前のないインスタンス',
   empty: 'モデル接続はまだありません', emptyHint: 'モデル接続を追加すると推論できるようになります。',
   activate: '現在の接続に設定', active: '現在のモデル', missing: '現在のモデル接続が存在しません。設定での参照：',
   inUse: (names: string) => `使用中：${names}`, names: (list: string[]) => list.join('、'),

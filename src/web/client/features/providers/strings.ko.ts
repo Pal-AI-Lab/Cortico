@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: '설정', marketTab: '확장 마켓',
-  pageTitle: '모델 연결', navLabel: '모델 연결', navGroup: 'Core', create: "+ 새 연결 카드", newName: '이름 없는 인스턴스',
+  pageTitle: '모델 연결', navLabel: '모델 연결', navGroup: 'Core', create: "새 연결 카드", newName: '이름 없는 인스턴스',
   empty: '아직 모델 연결이 없습니다', emptyHint: '모델 연결을 추가해야 추론할 수 있습니다.',
   activate: '현재 연결로 설정', active: '현재 모델', missing: '현재 모델 연결이 없습니다. 설정에서 참조: ',
   inUse: (names: string) => `사용 중: ${names}`, names: (list: string[]) => list.join(', '),

@@ -80,8 +80,8 @@ export function createForkView(deps: ForkDeps): ForkView {
     const bar = ui.h('div', 'forkbanner');
     const st = deps.sessions().find((x) => x.id === id);
     const ended = !!st && st.endedAt != null;
-    const info = ui.h('span');
-    info.appendChild(ui.h('span', null, S.forkViewing));
+    const info = ui.h('span', 'forkinfo');
+    info.append(ui.icon('eye'), ui.h('span', null, S.forkViewing));
     info.appendChild(ui.h('b', null, label));
     info.appendChild(ui.h('span', 'meta2', noted('', id)));
     info.appendChild(

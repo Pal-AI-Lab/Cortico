@@ -12,7 +12,6 @@ export const S: Partial<typeof en> = {
   stateFailed: '로드 실패',
   statePendingRestart: '재시작 후 적용',
   disabled: '설치됨, 로드 안 됨',
-  worldNotLoaded: '설치됨. World 개요에서 로드하세요',
   template: '설치됨, 인스턴스 생성 가능',
 
   restartConfirmTitle: '프로세스를 재시작하시겠습니까?',
@@ -44,7 +43,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `${action} 중: ${name}…`,
   completed: (action: string, name: string) => `${action} 완료: ${name}.`,
   restartNeeded: '확장은 프로세스를 재시작한 뒤 적용됩니다.',
-  worldActivateHint: '활성화되지 않은 World는 World 개요에서 활성화하세요.',
+  worldActivateHint: '활성화되지 않은 World는 “내 World”에서 활성화하세요.',
 
   filterPlaceholder: '필터: 패키지 이름, 설명, 키워드',
   sortLabel: {
@@ -133,7 +132,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: '경고 태그가 붙은 확장 숨기기',
   indexFailed: (msg: string) => `공식 인덱스를 읽지 못해 태그, 배지, 평점을 표시하지 않습니다: ${msg}`,
   authorsMore: (name: string, more: number) => `${name} 외 ${more}명`,
-  roleSeparator: ': ',
   technicalInfo: '기술 정보',
   detailCategory: '카테고리',
   detailBadges: '배지',

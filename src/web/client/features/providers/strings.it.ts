@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: 'Impostazioni', marketTab: 'Mercato estensioni',
-  pageTitle: 'Connessioni ai modelli', navLabel: 'Connessioni ai modelli', navGroup: 'Core', create: "+ Nuova scheda di connessione", newName: 'Istanza senza nome',
+  pageTitle: 'Connessioni ai modelli', navLabel: 'Connessioni ai modelli', navGroup: 'Core', create: "Nuova scheda di connessione", newName: 'Istanza senza nome',
   empty: 'Ancora nessuna connessione ai modelli', emptyHint: "Aggiungi una connessione a un modello per abilitare l'inferenza.",
   activate: 'Imposta come connessione attuale', active: 'Modello attuale', missing: 'Connessione al modello attuale mancante: ',
   inUse: (names: string) => `In uso da: ${names}`, names: (list: string[]) => list.join(', '),

@@ -12,7 +12,6 @@ export const S: Partial<typeof en> = {
   stateFailed: '読み込み失敗',
   statePendingRestart: '再起動後に反映',
   disabled: 'インストール済み、未読み込み',
-  worldNotLoaded: 'インストール済み。World 一覧で読み込んでください',
   template: 'インストール済み、インスタンスを作成可能',
 
   restartConfirmTitle: 'プロセスを再起動しますか？',
@@ -44,7 +43,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `${action}中：${name}…`,
   completed: (action: string, name: string) => `${action}が完了しました：${name}。`,
   restartNeeded: '拡張はプロセスの再起動後に反映されます。',
-  worldActivateHint: '有効になっていない World は World 一覧で有効化してください。',
+  worldActivateHint: '有効になっていない World は「自分の World」で有効化してください。',
 
   filterPlaceholder: '絞り込み：パッケージ名、説明、キーワード',
   sortLabel: {
@@ -133,7 +132,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: '警告タグの付いた拡張機能を隠す',
   indexFailed: (msg: string) => `公式インデックスを読み込めなかったため、タグ、バッジ、評価を表示していません：${msg}`,
   authorsMore: (name: string, more: number) => `${name} ほか ${more} 名`,
-  roleSeparator: '：',
   technicalInfo: '技術情報',
   detailCategory: 'カテゴリ',
   detailBadges: 'バッジ',

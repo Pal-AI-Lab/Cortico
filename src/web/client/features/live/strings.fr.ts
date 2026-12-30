@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} msg, ~${tok} tok, ` + (ended ? 'terminée (figée)' : `non terminée (actualisée toutes les ${sec} s)`),
   forkReadOnly: 'Cette vue est en lecture seule ; la zone de saisie envoie toujours à la session principale.',
-  forkBack: '⏎ Retour à la session principale',
+  forkBack: 'Retour à la session principale',
   forkEmpty: "(Cette session n'a pas encore de messages)",
   forkFetchFailed: (msg: string) => `(échec de la récupération : ${msg})`,
 
@@ -85,8 +85,8 @@ export const S: Partial<typeof en> = {
     `entrée ${prompt} / sortie ${completion} / succès de cache ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Retour en bas',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} caractère${n > 1 ? 's' : ''}`,
+  jumpBottom: 'Retour en bas',
+  foldHead: (n: number) => `${n} caractère${n > 1 ? 's' : ''}`,
   ordinalTitle: (index: number) => `Item n° ${index} de la session`,
   userGlyphTitle: 'message user',
   empty: '(vide)',

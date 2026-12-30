@@ -131,8 +131,8 @@ export interface WebUiContribution {
   configOptions?(kind: string, language: Language): Array<{ value: string; label: string }>;
   /** 合并进状态快照的实现特有字段(框架给的基础字段在前,这里覆盖) */
   status?(): Record<string, unknown>;
-  /** 以 persona 作用域展示的提示词文件，框架负责读写。 */
-  promptDocs?: PromptDocDecl[];
+  /** 以 persona 作用域展示的提示词文件，框架负责读写。给函数时按请求语言生成标题与说明，各语言的 key 与路径须相同。 */
+  promptDocs?: PromptDocDecl[] | ((language: Language) => PromptDocDecl[]);
   /**
    * 非主循环 session 的额外工具 schema。
    * 每个 session 的声明方负责在此补充其工具。
@@ -357,6 +357,10 @@ function ownedByDeployment(loaded: LoadedConfig<CoreConfig>): (path: string) => 
  * Persona 声明 deploymentPath 时写该路径，否则读写 path。给了 `writable`(扩展包来源的 bot)时，Persona 的模板
  * 只有它放行的路径能写:包里的与框架里的都只读，避免修改 pnpm store 的硬链接。
  */
+/** `WebUiContribution.promptDocs` 在一种语言里的那份。 */
+const docsIn = (docs: WebUiContribution['promptDocs'], language: Language): PromptDocDecl[] =>
+  (typeof docs === 'function' ? docs(language) : docs ?? []);
+
 function derivePrompts<C extends CoreConfig>(
   parts: BotParts<C>,
   assembly: WorldAssembly,
@@ -370,7 +374,7 @@ function derivePrompts<C extends CoreConfig>(
   const docsOf = (language: Language) => {
     const seen = new Set<string>();
     return [
-      ...(contribution.promptDocs ?? []).map((d) => ({ ...d, scope: 'persona' as const })),
+      ...docsIn(contribution.promptDocs, language).map((d) => ({ ...d, scope: 'persona' as const })),
       ...(parts.persona.webUi?.(language)?.promptDocs ?? []).map((d) => ({ ...d, scope: 'persona' as const })),
 
       ...assembly.instances()
@@ -1122,7 +1126,13 @@ export function createBot<C extends CoreConfig>(
           const records = opts.days === 1 && opts.dailyTokenDays === undefined
             ? await core.usageLog.readRange(usageRecordRange(options))
             : await core.usageLog.readAll(usageRecordFilter(options));
-          return { ...aggregateUsage(records, options), rateSources: sources };
+          const usage = aggregateUsage(records, options);
+          const labels = new Map(parts.persona.declareSessions().map((decl) => [decl.id, decl.labels]));
+          return {
+            ...usage,
+            byRole: usage.byRole.map((group) => (labels.get(group.key) ? { ...group, labels: labels.get(group.key) } : group)),
+            rateSources: sources,
+          };
         },
         status: () => core.usageLog.status(),
       },

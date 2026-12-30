@@ -12,8 +12,8 @@ import { pageIntro } from '../../ui/page.ts';
 import { get } from '../../core/api.ts';
 import { browserSocketEnv, openFrameworkSocket, type SocketEnv } from '../../core/websocket.ts';
 import {
-  arr,
   str,
+  sessionsOf,
   type SessionStat,
   type StatusSnapshot,
 } from '../live/protocol.ts';
@@ -224,7 +224,7 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     try {
       const d = await get<{ sessions?: SessionStat[] }>('/api/sessions', { signal: ctx.signal });
       readingSessions.ok();
-      state.sessions = d?.sessions ?? [];
+      state.sessions = sessionsOf(d?.sessions);
       if (current === 'run') {
         sessions.render(state.sessions);
         run.render(state.status, state.sessions);
@@ -245,7 +245,7 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
       onFrame: (f) => {
         switch (f.t) {
           case 'hello':
-            state.sessions = arr<SessionStat>(f.sessions);
+            state.sessions = sessionsOf(f.sessions);
             state.status = (f.status as StatusSnapshot | null) ?? null;
             if (current === 'run') {
               run.render(state.status, state.sessions);
@@ -257,7 +257,7 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
             if (current === 'run') run.render(state.status, state.sessions);
             break;
           case 'sessions':
-            state.sessions = arr<SessionStat>(f.sessions);
+            state.sessions = sessionsOf(f.sessions);
             if (current === 'run') {
               run.render(state.status, state.sessions);
               sessions.render(state.sessions);

@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: '設定', marketTab: '擴充市集',
-  pageTitle: '模型供應商', navLabel: '模型供應商', navGroup: 'Core', create: "+ 新增供應商卡片", newName: '未命名實例',
+  pageTitle: '模型供應商', navLabel: '模型供應商', navGroup: 'Core', create: "新增供應商卡片", newName: '未命名實例',
   empty: '還沒有模型供應商', emptyHint: '新增一條模型連線後，Cortico 才能進行模型推理。',
   activate: '設為目前供應商', active: '目前模型', missing: '目前模型供應商不存在，設定中引用：',
   inUse: (names: string) => `其他實例使用中：${names}`, names: (list: string[]) => list.join('、'),

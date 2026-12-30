@@ -12,7 +12,6 @@ export const S: Partial<typeof en> = {
   stateFailed: 'Falló la carga',
   statePendingRestart: 'Se aplica al reiniciar',
   disabled: 'Instalada, sin cargar',
-  worldNotLoaded: 'Instalada; cárgala desde el Resumen de Worlds',
   template: 'Instalada; lista para crear instancias',
 
   restartConfirmTitle: '¿Reiniciar el proceso?',
@@ -44,7 +43,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `${action} en curso: ${name}…`,
   completed: (action: string, name: string) => `${action} completada: ${name}.`,
   restartNeeded: 'Las extensiones surten efecto después de reiniciar el proceso.',
-  worldActivateHint: 'Si el World no está activo, actívalo en Resumen de Worlds.',
+  worldActivateHint: 'Si el World no está activo, actívalo en “Mis Worlds”.',
 
   filterPlaceholder: 'Filtrar: nombre, descripción, palabras clave',
   sortLabel: {
@@ -133,7 +132,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: 'Ocultar extensiones con etiquetas de advertencia',
   indexFailed: (msg: string) => `No se pudo leer el índice oficial; las etiquetas, insignias y valoraciones no se muestran: ${msg}`,
   authorsMore: (name: string, more: number) => `${name} y ${more} más`,
-  roleSeparator: ': ',
   technicalInfo: 'Detalles técnicos',
   detailCategory: 'Categoría',
   detailBadges: 'Insignias',

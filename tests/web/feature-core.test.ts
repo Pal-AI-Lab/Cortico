@@ -719,7 +719,7 @@ describe('运行日志', () => {
 
     const [runSel, levelSel] = root.findAllTag('select');
     expect(runSel.children.map((o) => o.value)).toEqual(['r-b', 'r-a']);
-    expect(runSel.children[0].textContent).toBe('r-b（2026-08-12T10:00:00.000+08:00）');
+    expect(runSel.children[0].textContent).toBe('r-b (2026-08-12T10:00:00.000+08:00)');
     expect(runSel.value).toBe('r-b');
 
     levelSel.value = 'error';

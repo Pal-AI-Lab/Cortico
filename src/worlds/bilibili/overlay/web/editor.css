@@ -77,10 +77,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .icon-button:hover, .square-button:hover, .quiet-button:hover, .zoom-value:hover { background: var(--sheet); border-color: var(--line-strong); }
 .icon-button { width: 32px; padding: 0; font: 18px/1 var(--sans); }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; }
+.icon-button svg { width: 16px; height: 16px; }
 .icon-button:disabled { opacity: .35; cursor: default; }
 .square-button { width: 34px; font-size: 19px; }
 .quiet-button { padding: 5px 11px; color: var(--ink-soft); }
-.link-button { display: inline-flex; align-items: center; color: var(--ink-soft); text-decoration: none; }
+.link-button svg { width: 14px; height: 14px; }
+.link-button { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); text-decoration: none; }
 .primary-button { padding: 6px 17px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .primary-button:hover { background: var(--accent-2); }
 .primary-button:disabled { opacity: .55; cursor: wait; }
@@ -102,7 +105,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .mode-button:hover { background: var(--sheet-2); color: var(--ink); }
 .mode-button.active { background: var(--sheet); border-color: var(--line); color: var(--accent); }
 .mode-button.active::before { content: ""; position: absolute; left: -9px; top: 8px; bottom: 8px; width: 3px; background: var(--accent); }
-.mode-glyph { font: 20px/1.1 var(--mono); }
+.mode-glyph { display: inline-flex; }
+.mode-glyph svg { width: 20px; height: 20px; }
 
 .inspector-shell { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sheet); border-right: 1px solid var(--line-2); }
 .inspector-head { height: 72px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 13px 18px; border-bottom: 1px solid var(--line); }
@@ -196,7 +200,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .asset-card img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .asset-card.active { outline: 2px solid var(--accent); outline-offset: -2px; }
 .asset-card span { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 2px 3px; overflow: hidden; color: white; background: rgba(0,0,0,.58); font: 8px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.asset-remove { position: absolute; z-index: 3; right: 3px; top: 3px; width: 20px; height: 20px; padding: 0; border: 1px solid rgba(255,255,255,.55); background: rgba(40,32,29,.72); color: white; line-height: 18px; }
+.asset-remove { position: absolute; z-index: 3; right: 3px; top: 3px; width: 20px; height: 20px; padding: 0; border: 1px solid rgba(255,255,255,.55); background: rgba(40,32,29,.72); color: white; display: grid; place-items: center; }
+.asset-remove svg { width: 12px; height: 12px; }
 .asset-remove:hover { background: var(--danger); }
 .file-button input { display: none; }
 

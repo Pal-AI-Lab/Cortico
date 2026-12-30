@@ -12,7 +12,6 @@ export const S: Partial<typeof en> = {
   stateFailed: 'Laden fehlgeschlagen',
   statePendingRestart: 'Wirkt nach Neustart',
   disabled: 'Installiert, nicht geladen',
-  worldNotLoaded: 'Installiert; in der World-Übersicht laden',
   template: 'Installiert; bereit zum Erstellen von Instanzen',
 
   restartConfirmTitle: 'Prozess neu starten?',
@@ -44,7 +43,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `${action} von ${name} läuft…`,
   completed: (action: string, name: string) => `${action} von ${name} abgeschlossen.`,
   restartNeeded: 'Erweiterungen wirken erst nach dem Neustart des Prozesses.',
-  worldActivateHint: 'Ist die World nicht aktiv, aktiviere sie in der World-Übersicht.',
+  worldActivateHint: 'Ist die World nicht aktiv, aktiviere sie unter „Meine Worlds“.',
 
   filterPlaceholder: 'Filter: Name, Beschreibung, Stichwörter',
   sortLabel: {
@@ -133,7 +132,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: 'Erweiterungen mit Warn-Tags ausblenden',
   indexFailed: (msg: string) => `Der offizielle Index konnte nicht gelesen werden; Tags, Abzeichen und Bewertungen sind ausgeblendet: ${msg}`,
   authorsMore: (name: string, more: number) => `${name} und ${more} weitere`,
-  roleSeparator: ': ',
   technicalInfo: 'Technische Details',
   detailCategory: 'Kategorie',
   detailBadges: 'Abzeichen',

@@ -1295,11 +1295,11 @@ describe('开场引导', () => {
     expect(root.find('live-connection-value')!.textContent).toBe('未选择模型供应商');
     const modelConnection = { name: 'Alpha', model: 'test-model', module: 'fixture', moduleTitle: 'Fixture', baseUrl: 'https://example.invalid', ready: true };
     sockets[0].emit({ t: 'status', status: { modelConnection, onboardingPending: true } });
-    expect(root.find('live-connection-value')!.textContent).toBe('Alpha，test-model');
+    expect(root.find('live-connection-value')!.textContent).toBe('Alpha, test-model');
     expect(root.find('live-connection')!.title).toContain('https://example.invalid');
     expect(root.findAll('ob-acts').at(-1)!.children[0].disabled).toBe(false);
     sockets[0].emit({ t: 'status', status: { modelConnection: { ...modelConnection, name: 'Beta', model: 'other-model' } } });
-    expect(root.find('live-connection-value')!.textContent).toBe('Beta，other-model');
+    expect(root.find('live-connection-value')!.textContent).toBe('Beta, other-model');
     expect(fetched).not.toContain('/api/providers');
   });
 

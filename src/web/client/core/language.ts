@@ -45,6 +45,11 @@ export function pick<T>(table: LanguageTable<T>): T {
   return pickFor(LANGUAGE, table);
 }
 
+/** The name to show for something declared with one label and, optionally, one per language. */
+export function labelOf(named: { label?: string; labels?: Partial<Record<Language, string>> }): string | undefined {
+  return named.labels?.[LANGUAGE] || named.label;
+}
+
 /** The header every HTTP request carries. */
 export function languageHeaders(): Record<string, string> {
   return { [WEBUI_LANGUAGE_HEADER]: LANGUAGE };

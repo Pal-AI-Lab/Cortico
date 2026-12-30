@@ -20,6 +20,7 @@ export const S: Partial<typeof en> = {
   memoryDesc: "Описывает организацию и чтение Memory.",
   partnerTitle: "Профиль пользователя",
   partnerDesc: "Содержит долгосрочные сведения о человеке.",
+  toolUsageTitle: "Работа с инструментами",
   generatedDesc: "Создаётся из текущего состояния и включается в системный промпт.",
   prefixStats: (n: number, tok: string) => `${n} ${plural(n, 'блок', 'блока', 'блоков')}, после отрисовки около ${tok} token`,
   pendingApply: "Сохранено, но ещё не применено к этому разговору",

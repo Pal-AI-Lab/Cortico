@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `、${count} 件、~${tok} tok、` + (ended ? '終了（固定）' : `未終了（${sec} 秒ごとに更新）`),
   forkReadOnly: 'この表示は読み取り専用です。入力欄から送信したメッセージはメインセッションに届きます。',
-  forkBack: '⏎ メインセッションに戻る',
+  forkBack: 'メインセッションに戻る',
   forkEmpty: '（このセッションにはまだメッセージがありません）',
   forkFetchFailed: (msg: string) => `（取得に失敗しました：${msg}）`,
 
@@ -85,8 +85,8 @@ export const S: Partial<typeof en> = {
     `入力 ${prompt} / 出力 ${completion} / キャッシュヒット ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 一番下へ',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 文字`,
+  jumpBottom: '一番下へ',
+  foldHead: (n: number) => `${n} 文字`,
   ordinalTitle: (index: number) => `セッションの ${index} 番目の Item`,
   userGlyphTitle: 'user メッセージ',
   empty: '（空）',

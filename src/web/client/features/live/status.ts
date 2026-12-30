@@ -3,8 +3,9 @@
  */
 
 import { joined, named, noted } from '../../core/punctuation.ts';
-import type { WebUi } from '../../../shared/client-panel.ts';
+import type { WebUi, WebUiIconName } from '../../../shared/client-panel.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { S } from './strings.ts';
 
 /** 一枚 chip:纯文本片段与要加粗的读数交替。 */
@@ -27,6 +28,13 @@ export function applyDisplayName(doc: Document, name: string | undefined, curren
   if (!name || name === current) return false;
   doc.title = S.docTitle(name);
   return true;
+}
+
+/** 带图标的提醒 chip。 */
+function iconChip(ui: WebUi, name: WebUiIconName, text: string): HTMLElement {
+  const chip = ui.chip('', 'warn');
+  labelled(chip, text, name);
+  return chip;
 }
 
 /** 主循环运行阶段的一行说明;idle 或没有阶段时为 null。 */
@@ -101,8 +109,8 @@ export function createStatusBand(ui: WebUi): StatusBand {
       }
       // 先列影响 bot 能否响应的状态,累计统计排在后面。
       const loop = loopOf(st);
-      if (loop.paused) el.appendChild(ui.chip(S.chipPaused, 'warn'));
-      else if (loop.scheduleBlocked) el.appendChild(ui.chip(S.chipScheduleBlocked, 'warn'));
+      if (loop.paused) el.appendChild(iconChip(ui, 'pause', S.chipPaused));
+      else if (loop.scheduleBlocked) el.appendChild(iconChip(ui, 'clock', S.chipScheduleBlocked));
       if (loop.truncating) el.appendChild(ui.chip(S.chipTruncating, 'accent'));
       if (loop.behind) el.appendChild(ui.chip(S.chipBehind(loop.behind), 'warn'));
       // 人格概念(「梦中」这类)由Persona自报文本,框架照画不解释。

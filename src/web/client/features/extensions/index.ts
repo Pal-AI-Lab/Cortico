@@ -1,9 +1,10 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
-import { GAP, joined, named as labelled } from '../../core/punctuation.ts';
+import { GAP, joined, listed as inList, named as labelled } from '../../core/punctuation.ts';
 import { S as COMMON } from '../../ui/strings.ts';
 import { errText } from '../../ui/errors.ts';
 import { pageStep } from '../../ui/page-step.ts';
+import { stepReport } from '../../ui/sheet.ts';
 import { get, post, pickPath } from '../../core/api.ts';
 import { deviceName, type RemoteWorldView } from '../../core/link.ts';
 import { icon, brandMark, type WebUiIconName } from '../../ui/icons.ts';
@@ -1123,10 +1124,10 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     if (describe.provider) {
       const p = describe.provider;
       section.append(ui.kv([
-        { k: S.protocol, v: p.protocols.join(S.listSeparator) || '—' },
-        { k: S.authLabel, v: p.auth.map(a => S.authNames[a]).join(S.listSeparator) || '—' },
+        { k: S.protocol, v: inList(...p.protocols) || '—' },
+        { k: S.authLabel, v: inList(...p.auth.map(a => S.authNames[a])) || '—' },
         { k: S.runsOn, v: p.local ? S.runsLocal : S.runsCloud },
-        { k: S.inputLabel, v: p.input.map(i => S.inputNames[i]).join(S.listSeparator) || '—' },
+        { k: S.inputLabel, v: inList(...p.input.map(i => S.inputNames[i])) || '—' },
       ]));
       return { title: S.sectionProvider, el: section };
     } else if (describe.bot) {
@@ -2115,9 +2116,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
         { k: item?.builtin ? S.runtime : S.fieldVersion, v: data.published ? `${data.version}${GAP}${data.published.slice(0, 10)}` : data.version }, { k: S.fieldLicense, v: data.license ?? '—' },
         { k: S.fieldReleases, v: data.versionCount ? S.releaseCount(data.versionCount, data.created?.slice(0, 10) ?? '') : '—' },
         { k: S.fieldSize, v: data.unpackedSize === undefined ? '—' : S.sizeAndFiles(ui.fmt.bytes(data.unpackedSize), data.fileCount ?? 0) },
-        { k: S.fieldMaintainers, v: data.maintainers.join(S.listSeparator) || '—' },
+        { k: S.fieldMaintainers, v: inList(...data.maintainers) || '—' },
         { k: S.fieldNode, v: data.engines ?? '—' }, { k: S.fieldPlatform, v: (listed?.os ?? data.os)?.length ? osText((listed?.os ?? data.os)!) : S.osAny }, { k: S.fieldDeps, v: data.dependencies.join(S.listSeparator) || S.none },
-        { k: S.fieldKeywords, v: data.keywords?.join(S.listSeparator) || '—' },
+        { k: S.fieldKeywords, v: inList(...data.keywords ?? []) || '—' },
         { k: S.fieldDownloads, v: hit ? downloadsText(hit) : '—' }, { k: S.fieldDependents, v: hit ? String(hit.dependents) : '—' },
       ];
       information.append(ui.kv(rows));
@@ -2201,8 +2202,8 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     const people = authorNames(item?.author ?? data.author ?? listed?.author ?? '');
     const [first, ...rest] = people.length ? people : data.publisher ? [{ name: data.publisher }] : [];
     if (first) {
-      const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : rest.map(person => person.name).join(S.listSeparator);
-      const everyone = people.map(person => person.role ? `${person.role}${S.roleSeparator}${person.name}` : person.name).join(S.listSeparator);
+      const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : inList(...rest.map(person => person.name));
+      const everyone = inList(...people.map(person => person.role ? labelled(person.role, person.name) : person.name));
       facts.push({ label: S.authorLabel, value: first.name, line: true, ...sub ? { sub } : {}, title: everyone || first.name });
     }
     // 下载量：大字是市场统计窗口(index.window)里的下载，小字是累计；从没读到市场数据时是 npm 的近 30 天
@@ -2230,7 +2231,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       const [first, ...rest] = kinds;
       const value = ui.h('span', 'extension-fact-kind'); value.dataset.category = first.id;
       value.append(icon(doc, categoryIcon(first.id)), ui.h('span', '', first.label));
-      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: rest.map(entry => entry.label).join(S.listSeparator), title: kinds.map(entry => entry.label).join(S.listSeparator) } : {} });
+      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: inList(...rest.map(entry => entry.label)), title: inList(...kinds.map(entry => entry.label)) } : {} });
     }
     if (badgeList.length) { const value = ui.h('span', 'extension-fact-badges'); value.append(...badgeList); facts.push({ label: S.detailBadges, value }); }
     if (!facts.length) return undefined;
@@ -2329,7 +2330,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       if (report && incomplete.length) {
         void notice(ui, {
           title: supervised ? S.doneRestartSupervised : S.doneRestart,
-          body: [report.result ?? S.resultDefault, '', ...incomplete.map(step => `✗ ${labelled(step.label, step.detail ?? S.stepIncomplete)}`)].join('\n'),
+          body: stepReport(doc, report.result ?? S.resultDefault, incomplete.map(step => ({ ok: false, text: labelled(step.label, step.detail ?? S.stepIncomplete) }))),
         });
       }
       watchRestart(before);

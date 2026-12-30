@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: 'Configuration', marketTab: 'Marché des extensions',
-  pageTitle: 'Connexions de modèles', navLabel: 'Connexions de modèles', navGroup: 'Core', create: "+ Nouvelle carte de connexion", newName: 'Instance sans nom',
+  pageTitle: 'Connexions de modèles', navLabel: 'Connexions de modèles', navGroup: 'Core', create: "Nouvelle carte de connexion", newName: 'Instance sans nom',
   empty: 'Aucune connexion de modèle', emptyHint: "Ajoutez une connexion de modèle pour activer l'inférence.",
   activate: 'Définir comme connexion actuelle', active: 'Modèle actuel', missing: 'Connexion de modèle actuelle introuvable : ',
   inUse: (names: string) => `Utilisée par : ${names}`, names: (list: string[]) => list.join(', '),

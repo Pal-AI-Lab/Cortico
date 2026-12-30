@@ -190,6 +190,96 @@ export interface WebUiMemo {
 }
 
 // ---------------------------------------------------------------------------
+// 图标
+// ---------------------------------------------------------------------------
+
+/** 公用图标的名字，图形在 `src/web/client/ui/icons.ts`。同一个意思只用一个。 */
+export type WebUiIconName =
+  | 'console'
+  | 'message'
+  | 'activity'
+  | 'chart'
+  | 'boxes'
+  | 'bot'
+  | 'settings'
+  | 'play'
+  | 'pause'
+  | 'power'
+  | 'image'
+  | 'shirt'
+  | 'folder-open'
+  | 'download'
+  | 'cpu'
+  | 'text'
+  | 'eye'
+  | 'eye-off'
+  | 'pencil'
+  | 'refresh'
+  | 'trash'
+  | 'vote-up'
+  | 'vote-down'
+  | 'close'
+  | 'calendar'
+  | 'wrench'
+  | 'zap'
+  | 'package'
+  | 'code'
+  | 'home'
+  | 'alert'
+  | 'monitor'
+  | 'cortico'
+  | 'square-code'
+  | 'copy'
+  | 'reply'
+  | 'shield-check'
+  | 'sparkles'
+  | 'github'
+  | 'sliders'
+  | 'globe'
+  | 'check'
+  | 'sidebar'
+  | 'update'
+  | 'warning'
+  | 'arrow-left'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'radio-on'
+  | 'radio-off'
+  | 'help'
+  | 'plus'
+  | 'more'
+  | 'undo'
+  | 'undo-all'
+  | 'reset'
+  | 'save'
+  | 'expand-all'
+  | 'collapse-all'
+  | 'arrow-up'
+  | 'arrow-down'
+  | 'replace'
+  | 'replace-all'
+  | 'case-sensitive'
+  | 'whole-word'
+  | 'regex'
+  | 'list'
+  | 'gamepad'
+  | 'heart'
+  | 'mic'
+  | 'palette'
+  | 'windows'
+  | 'apple'
+  | 'linux'
+  | 'swap'
+  | 'external'
+  | 'cart'
+  | 'sun'
+  | 'moon'
+  | 'clock'
+  | 'search'
+  | 'redo'
+  | 'file-plus';
+
+// ---------------------------------------------------------------------------
 // UI 原语
 // ---------------------------------------------------------------------------
 
@@ -226,10 +316,17 @@ export interface WebUi {
   /** 卡片动作行。 */
   actions(): HTMLDivElement;
 
-  /** 按钮（`.btn` / `.btn.sm` / `.btn.primary` / `.btn.danger`）。 */
+  /**
+   * 公用图标，颜色随文字。读屏软件跳过它，所以只有图标的按钮还要给 `aria-label` 和悬停提示。
+   * 0.3.0 以前的宿主没有。
+   */
+  icon(name: WebUiIconName, cls?: string): SVGSVGElement;
+
+  /** 按钮（`.btn` / `.btn.sm` / `.btn.primary` / `.btn.danger`）。`icon` 是文字前的图标；文字为空时按钮只有图标。 */
   button(label: string, opts?: {
     variant?: 'plain' | 'primary' | 'danger';
     size?: 'sm' | 'md';
+    icon?: WebUiIconName;
     onClick?: (ev: MouseEvent) => void;
   }): HTMLButtonElement;
 
@@ -275,9 +372,9 @@ export interface WebUi {
   /** 将标签与任意控件包在 label 中；返回包装节点，控件句柄由调用方保留。 */
   field(label: string, control: HTMLElement): HTMLLabelElement;
 
-  /** 分段选择器；点击已选项和 setValue 均不触发用户回调，重复 value 的选项一同更新。 */
+  /** 分段选择器；点击已选项和 setValue 均不触发用户回调，重复 value 的选项一同更新。`icon` 画在选项的文字前。 */
   segmented(
-    items: readonly (string | { value: string; label?: string })[],
+    items: readonly (string | { value: string; label?: string; icon?: WebUiIconName })[],
     opts?: WebUiSegmentedOptions,
   ): WebUiSegmented;
 

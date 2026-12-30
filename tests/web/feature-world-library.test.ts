@@ -606,7 +606,7 @@ describe('restart', () => {
     await flush();
     expect(calls.find((c: Any) => c.url === '/api/run/restart')?.method).toBe('POST');
     expect(calls.some((c: Any) => c.url === '/api/run/lifecycle')).toBe(true);
-    expect(document.body.textContent).toContain('✗ 外部直播平台：需手动结束');
+    expect($('.step-report .is-bad').textContent).toContain('外部直播平台：需手动结束');
     expect($('.extension-restart', root).disabled).toBe(true);
   });
   it('allows retrying a rejected restart and removes its recovery marker', async () => {
@@ -1047,7 +1047,7 @@ describe('World library and catalog', () => {
     const worlds = [{ id: 'alpha', status: 'active', visible: true, tools: ['read'], lamps: [{ label: 'Link', state: 'online', hint: '2 clients' }] }];
     const { root } = await openWorlds({ worlds }, { worlds: true, worldVisibility: true, worldActivation: true });
     const row = $('.world-blade', root);
-    expect(row.textContent).toContain('Link：2 clients');
+    expect(row.textContent).toContain('Link: 2 clients');
     expect($('.world-modes', row)).toBeNull();
     $('[aria-label="停用 World"]', row).click(); await flush();
     expect(calls.some((call: Any) => call.url === '/api/worlds/activation')).toBe(false);
@@ -1342,7 +1342,8 @@ describe('World library and catalog', () => {
     it('can be switched like an extension, and is uninstalled on its device while that one is connected', async () => {
       const { root } = await openMine({ worlds: [world('pocket')], linked: [linked(true)] });
       const row = rowOf(root, 'pocket');
-      expect(row.textContent).toContain('在“小米 17”上（在线）');
+      expect(row.textContent).toContain('在“小米 17”上');
+      expect($('.world-state', row).textContent).not.toBe('离线');
       expect($('[data-slot="power"]', row).getAttribute('aria-disabled')).toBeNull();
       expect($('.iobtn-remove', row).getAttribute('aria-disabled')).toBe('true');
       expect($('.iobtn-remove', row).title).toContain('小米 17');
@@ -1350,7 +1351,15 @@ describe('World library and catalog', () => {
     });
     it('says its actions wait for the device, and can be taken off while the device is away', async () => {
       const { root } = await openMine({ worlds: [world('pocket'), world('other')], linked: [linked(false)] });
-      expect(rowOf(root, 'pocket').textContent).toContain('等“小米 17”连上');
+      const state = $('.world-state', rowOf(root, 'pocket'));
+      expect(state.textContent).toBe('离线');
+      expect(state.title).toBe('等“小米 17”连上，这个 World 的工具和操作才能用');
+      expect(state.tabIndex).toBe(0);
+      const before = window.location.hash;
+      state.click();
+      expect(window.location.hash).toBe(before);
+      expect($('.world-blade-note', rowOf(root, 'pocket'))).toBeNull();
+      expect($('.world-state', rowOf(root, 'other')).title).toBe('');
       $('.iobtn-remove', rowOf(root, 'pocket')).click(); await flush();
       expect(calls.some((call: Any) => call.url.endsWith('/remove'))).toBe(false);
       answer(true); await flush(100);
@@ -1538,14 +1547,18 @@ describe('World library and catalog', () => {
     expect(problem.textContent).toContain('World 启动失败');
     expect($('.world-feedback', root).textContent).toBe('');
   });
-  it('keeps a load failure to its state and opens the reason in the error popover', async () => {
+  it('keeps a load failure to its state, with the reason as its hint and nothing to press', async () => {
     const { root, ctx } = await openWorlds();
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     const row = $$('.world-blade', root).find((item: Any) => item.dataset.key === 'beta-mod');
     expect($('.world-blade-note', row)).toBeNull();
-    $('.world-state-problem', row).click();
-    const problem = $$('.extension-problem').find((el: Any) => !el.classList.contains('hidden'));
-    expect(problem.textContent).toContain('默认导出不是 WorldDefinition');
+    const state = $('.world-state', row);
+    expect(state.tagName).toBe('SPAN');
+    expect(state.querySelector('svg')).toBeNull();
+    expect(state.title).toContain('默认导出不是 WorldDefinition');
+    expect(state.tabIndex).toBe(0);
+    state.click();
+    expect($$('.extension-problem').some((el: Any) => !el.classList.contains('hidden'))).toBe(false);
   });
   it('opens extension info from an avatar and highlights a World without a package', async () => {
     const { root, ctx } = await openWorlds();

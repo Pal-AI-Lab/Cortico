@@ -47,7 +47,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
   const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
   bar.append(ui.h('span', 'grow'));
-  const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', onClick: () => void nuke() }) : null;
+  const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', icon: 'trash', onClick: () => void nuke() }) : null;
   if (nukeBtn) bar.appendChild(nukeBtn);
   el.append(reading.el, body, bar);
   // Shown once there is something to clear.

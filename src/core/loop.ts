@@ -1116,6 +1116,7 @@ export class MainLoop {
     try {
       this.mainTrack = this.d.tracker?.open(decl.id, decl.label, {
         id: decl.id,
+        ...(decl.labels ? { labels: decl.labels } : {}),
         messagesRef: () => this.d.session.records,
       }) ?? null;
       await this.bootstrap(generation);

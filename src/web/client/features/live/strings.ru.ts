@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} сообщ., ~${tok} tok, ` + (ended ? 'завершена (зафиксирована)' : `не завершена (обновляется каждые ${sec} с)`),
   forkReadOnly: 'Это представление только для чтения; поле ввода по-прежнему отправляет в основную сессию.',
-  forkBack: '⏎ Вернуться к основной сессии',
+  forkBack: 'Вернуться к основной сессии',
   forkEmpty: '(В этой сессии пока нет сообщений)',
   forkFetchFailed: (msg: string) => `(не удалось получить: ${msg})`,
 
@@ -85,8 +85,8 @@ export const S: Partial<typeof en> = {
     `вход ${prompt} / выход ${completion} / попадания в кэш ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Вниз',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} симв.`,
+  jumpBottom: 'Вниз',
+  foldHead: (n: number) => `${n} симв.`,
   ordinalTitle: (index: number) => `Элемент № ${index} в сессии`,
   userGlyphTitle: 'сообщение пользователя',
   empty: '(пусто)',

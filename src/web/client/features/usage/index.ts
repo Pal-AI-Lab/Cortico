@@ -5,6 +5,7 @@
  * 柱图由 chart.ts 提供，活跃度格子图由 activity.ts 提供。
  */
 
+import { labelOf } from '../../core/language.ts';
 import { GAP, joined } from '../../core/punctuation.ts';
 import type { WebUi, WebUiSheet, Disposable } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
@@ -120,7 +121,7 @@ export function mountUsage(ctx: FeatureContext): void {
     title: S.liveRefreshTitle(LIVE_MS / 1000),
     onChange: (on) => setLive(on),
   });
-  const refreshBtn = ui.button(S.refresh, { size: 'sm', onClick: () => void load() });
+  const refreshBtn = ui.button(S.refresh, { size: 'sm', icon: 'refresh', onClick: () => void load() });
   const intro = pageIntro(ui, S.pageTitle, undefined, [liveBox.el, refreshBtn]);
 
   // ---- 时间范围：页头第二行，随页头吸顶 --------------------------------------
@@ -550,7 +551,7 @@ export function mountUsage(ctx: FeatureContext): void {
         { signal: ctx.signal },
       );
       if (ctx.signal.aborted || mine !== generation) return;
-      state.data = d;
+      state.data = { ...d, byRole: (d.byRole ?? []).map((group) => ({ ...group, label: labelOf(group) })) };
       loadedAt = timeOfDay(Date.now());
       results.classList.remove('u-stale');
       reading.ok();

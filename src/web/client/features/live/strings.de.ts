@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} Nachr., ~${tok} tok, ` + (ended ? 'beendet (eingefroren)' : `nicht beendet (Aktualisierung alle ${sec} s)`),
   forkReadOnly: 'Diese Ansicht ist schreibgeschützt; das Eingabefeld sendet weiterhin an die Haupt-Session.',
-  forkBack: '⏎ Zurück zur Haupt-Session',
+  forkBack: 'Zurück zur Haupt-Session',
   forkEmpty: '(Diese Session hat noch keine Nachrichten)',
   forkFetchFailed: (msg: string) => `(Abruf fehlgeschlagen: ${msg})`,
 
@@ -85,8 +85,8 @@ export const S: Partial<typeof en> = {
     `Eingabe ${prompt} / Ausgabe ${completion} / Cache-Treffer ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Nach unten',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} Zeichen`,
+  jumpBottom: 'Nach unten',
+  foldHead: (n: number) => `${n} Zeichen`,
   ordinalTitle: (index: number) => `Item #${index} in der Session`,
   userGlyphTitle: 'user-Nachricht',
   empty: '(leer)',

@@ -12,6 +12,7 @@ import { buildHash, type Route, type Router } from '../core/router.ts';
 import { featureAvailable, type FrameworkFeature } from '../features/feature.ts';
 import { PROVIDER_ROUTE } from '../webui-pages/host.ts';
 import { icon, wordmark, type WebUiIconName } from '../ui/icons.ts';
+import { stepReport } from '../ui/sheet.ts';
 import { lampRow, paintLamps } from '../ui/lamp.ts';
 import type { WebUi } from '../../shared/client-panel.ts';
 import type { WebUiLamp, WebUiPageManifest } from '../../shared/webui-protocol.ts';
@@ -222,15 +223,16 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const localComplete = out?.localComplete ?? steps.every((step) => step.ok);
       const externalUnverified = (out?.externalChecks ?? [])
         .some((check) => check.status !== 'verified-ended');
-      const lines = steps.map((s) =>
-        `${s.ok ? '✓' : '✗'} ${noted(s.label, `${(s.elapsedMs / 1000).toFixed(1)}s`)}${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
       void notice(ui, {
         title: !localComplete
           ? S.resultLocalIncomplete
           : externalUnverified
             ? S.resultExternalUnverified
             : out?.ok === false ? S.resultUnverified : S.doneShutdown,
-        body: [out?.result ?? S.resultDefault, '', ...lines].join('\n'),
+        body: stepReport(doc, out?.result ?? S.resultDefault, steps.map((s) => ({
+          ok: s.ok,
+          text: noted(s.label, `${(s.elapsedMs / 1000).toFixed(1)}s`) + (s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`),
+        }))),
       });
     } catch (err) {
       if ((err as { name?: string } | null)?.name === 'AbortError') return;

@@ -27,7 +27,6 @@ const zh = {
   stateFailed: '加载失败',
   statePendingRestart: '待生效',
   disabled: '已安装，未加载',
-  worldNotLoaded: '已安装，前往 World 总览加载',
   template: '已安装，可创建实例',
 
   restartConfirmTitle: '重启进程？',
@@ -59,7 +58,7 @@ const zh = {
   progress: (action: string, name: string) => `正在${action}：${name}…`,
   completed: (action: string, name: string) => `${action}成功：${name}。`,
   restartNeeded: '扩展需重启进程后生效。',
-  worldActivateHint: '未激活的 World 要到 World 总览里激活。',
+  worldActivateHint: '未激活的 World 要到“我的 World”里激活。',
 
   filterPlaceholder: '筛选：包名、描述、关键字',
   sortLabel: {
@@ -148,7 +147,6 @@ const zh = {
   hideWarnings: '隐藏带警示标签的扩展',
   indexFailed: (msg: string) => `官方索引读取失败，标签、徽标与评分暂不显示：${msg}`,
   authorsMore: (name: string, more: number) => `${name} 和另外 ${more} 位`,
-  roleSeparator: '：',
   technicalInfo: '技术信息',
   detailCategory: '类别',
   detailBadges: '徽章',
@@ -256,7 +254,6 @@ export const en: typeof zh = {
   stateFailed: 'Load failed',
   statePendingRestart: 'Applies on restart',
   disabled: 'Installed, not loaded',
-  worldNotLoaded: 'Installed; load it in World overview',
   template: 'Installed; ready to create instances',
 
   restartConfirmTitle: 'Restart the process?',
@@ -288,7 +285,7 @@ export const en: typeof zh = {
   progress: (action: string, name: string) => `${action}: ${name}…`,
   completed: (action: string, name: string) => `${action} completed: ${name}.`,
   restartNeeded: 'Extensions take effect after the process restarts.',
-  worldActivateHint: 'If the World is not active, activate it in World overview.',
+  worldActivateHint: 'If the World is not active, activate it in My Worlds.',
 
   filterPlaceholder: 'Filter: name, description, keywords',
   sortLabel: {
@@ -377,7 +374,6 @@ export const en: typeof zh = {
   hideWarnings: 'Hide extensions with warning tags',
   indexFailed: (msg: string) => `Could not read the official index; tags, badges and ratings are hidden: ${msg}`,
   authorsMore: (name: string, more: number) => `${name} and ${more} more`,
-  roleSeparator: ': ',
   technicalInfo: 'Technical details',
   detailCategory: 'Category',
   detailBadges: 'Badges',

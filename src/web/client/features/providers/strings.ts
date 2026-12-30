@@ -10,7 +10,7 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 const zh = {
   settingsTab: '设置', marketTab: '扩展市场',
-  pageTitle: '模型供应商', navLabel: '模型供应商', navGroup: 'Core', create: "+ 新建供应商卡片", newName: '未命名实例',
+  pageTitle: '模型供应商', navLabel: '模型供应商', navGroup: 'Core', create: "新建供应商卡片", newName: '未命名实例',
   empty: '还没有模型供应商', emptyHint: '添加一条模型连接后，Cortico 才能进行模型推理。',
   activate: '设为当前供应商', active: '当前模型', missing: '当前模型供应商不存在，配置中引用：',
   inUse: (names: string) => `其他实例使用中：${names}`, names: (list: string[]) => list.join('、'),
@@ -50,7 +50,7 @@ const zh = {
 };
 export const en: typeof zh = {
   settingsTab: 'Settings', marketTab: 'Extension market',
-  pageTitle: 'Model connections', navLabel: 'Model connections', navGroup: 'Core', create: "+ New connection card", newName: 'Unnamed instance',
+  pageTitle: 'Model connections', navLabel: 'Model connections', navGroup: 'Core', create: "New connection card", newName: 'Unnamed instance',
   empty: 'No model connections yet', emptyHint: 'Add a model connection to enable inference.',
   activate: 'Set current connection', active: 'Current model', missing: 'Current model connection is missing: ',
   inUse: (names: string) => `In use by: ${names}`, names: (list: string[]) => list.join(', '),

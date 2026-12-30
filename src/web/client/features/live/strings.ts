@@ -71,7 +71,7 @@ const zh = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `，${count} 条，~${tok} tok，` + (ended ? '已结束（定格）' : `未结束（每 ${sec} 秒刷新）`),
   forkReadOnly: '此视图只读，输入框发出的消息仍送到主会话。',
-  forkBack: '⏎ 返回主 session',
+  forkBack: '返回主 session',
   forkEmpty: '（这个 session 还没有消息）',
   forkFetchFailed: (msg: string) => `（拉取失败：${msg}）`,
 
@@ -94,8 +94,8 @@ const zh = {
     `输入 ${prompt} / 输出 ${completion} / 命中 ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 回到底部',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
+  jumpBottom: '回到底部',
+  foldHead: (n: number) => `${n} 字`,
   ordinalTitle: (index: number) => `session 第 ${index} 条 Item`,
   userGlyphTitle: 'user 消息',
   empty: '（空）',
@@ -217,7 +217,7 @@ export const en: typeof zh = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} msgs, ~${tok} tok, ` + (ended ? 'ended (frozen)' : `not ended (refreshes every ${sec} s)`),
   forkReadOnly: 'This view is read-only; the input box still sends to the main session.',
-  forkBack: '⏎ Back to main session',
+  forkBack: 'Back to main session',
   forkEmpty: '(This session has no messages yet)',
   forkFetchFailed: (msg: string) => `(fetch failed: ${msg})`,
 
@@ -240,8 +240,8 @@ export const en: typeof zh = {
     `input ${prompt} / output ${completion} / cache hits ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Back to bottom',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} chars`,
+  jumpBottom: 'Back to bottom',
+  foldHead: (n: number) => `${n} chars`,
   ordinalTitle: (index: number) => `Item #${index} in session`,
   userGlyphTitle: 'user message',
   empty: '(empty)',

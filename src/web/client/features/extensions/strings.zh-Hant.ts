@@ -12,7 +12,6 @@ export const S: Partial<typeof en> = {
   stateFailed: '載入失敗',
   statePendingRestart: '待生效',
   disabled: '已安裝，未載入',
-  worldNotLoaded: '已安裝，前往 World 總覽載入',
   template: '已安裝，可建立實例',
 
   restartConfirmTitle: '重新啟動處理程序？',
@@ -44,7 +43,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `正在${action}：${name}…`,
   completed: (action: string, name: string) => `${action}成功：${name}。`,
   restartNeeded: '擴充需重新啟動處理程序後生效。',
-  worldActivateHint: '未啟用的 World 請到 World 總覽啟用。',
+  worldActivateHint: '未啟用的 World 請到「我的 World」啟用。',
 
   filterPlaceholder: '篩選：套件名稱、描述、關鍵字',
   sortLabel: {
@@ -133,7 +132,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: '隱藏帶警示標籤的擴充功能',
   indexFailed: (msg: string) => `官方索引讀取失敗，標籤、徽章與評分暫不顯示：${msg}`,
   authorsMore: (name: string, more: number) => `${name} 和另外 ${more} 位`,
-  roleSeparator: '：',
   technicalInfo: '技術資訊',
   detailCategory: '類別',
   detailBadges: '徽章',

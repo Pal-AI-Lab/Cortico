@@ -312,7 +312,7 @@ export class LinkHost {
   private track(decl: LinkDeclaration, hash: string, hub: LinkHub, appWorld: boolean, known?: KnownState): Entry {
     const world: LinkedWorld = new LinkedWorld({
       ...this.worldOptions(), decl, log: () => this.options.log().child(decl.id),
-      ...(hub === LOCAL_HUB ? {} : { place: () => entry.hub!.device || this.t.otherDevice }),
+      ...(hub === LOCAL_HUB ? {} : { place: () => (entry.hub!.device ? this.t.device(entry.hub!.device) : this.t.otherDevice) }),
       ...(known ? { known } : {}),
       remember: (state) => { entry.known = state; this.store(entry); },
     });

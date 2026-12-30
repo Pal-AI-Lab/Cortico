@@ -12,7 +12,6 @@ export const S: Partial<typeof en> = {
   stateFailed: 'Caricamento non riuscito',
   statePendingRestart: 'Effettivo al riavvio',
   disabled: 'Installata, non caricata',
-  worldNotLoaded: 'Installata; caricala dalla Panoramica dei World',
   template: 'Installata; pronta per creare istanze',
 
   restartConfirmTitle: 'Riavviare il processo?',
@@ -44,7 +43,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `${action} di ${name} in corso…`,
   completed: (action: string, name: string) => `Operazione completata: ${action.toLowerCase()} di ${name}.`,
   restartNeeded: 'Le estensioni hanno effetto dopo il riavvio del processo.',
-  worldActivateHint: 'Se il World non è attivo, attivalo in Panoramica dei World.',
+  worldActivateHint: 'Se il World non è attivo, attivalo in “I miei World”.',
 
   filterPlaceholder: 'Filtra: nome, descrizione, parole chiave',
   sortLabel: {
@@ -133,7 +132,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: 'Nascondi le estensioni con tag di avviso',
   indexFailed: (msg: string) => `Impossibile leggere l'indice ufficiale; tag, badge e valutazioni sono nascosti: ${msg}`,
   authorsMore: (name: string, more: number) => `${name} e altri ${more}`,
-  roleSeparator: ': ',
   technicalInfo: 'Dettagli tecnici',
   detailCategory: 'Categoria',
   detailBadges: 'Badge',

@@ -9,6 +9,7 @@ import { errText } from '../../ui/errors.ts';
 import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { fetchManifest, get } from '../../core/api.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { estTok } from '../live/context.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { createPrefixEditor, type PrefixBlock } from './editor.ts';
@@ -46,6 +47,7 @@ function description(segment: PrefixSegment, doc?: PromptDoc): { title: string; 
   switch (segment.sourceKey ?? segment.title) {
     case 'WORKSPACE': return { title: S.workspaceTitle, detail: S.workspaceDesc };
     case 'MEMORY': case 'memoryNote': return { title: S.memoryTitle, detail: doc?.description || S.memoryDesc };
+    case 'Using your tools': case 'persona.toolUsage': return { title: S.toolUsageTitle, detail: S.generatedDesc };
     case 'PARTNER': return { title: S.partnerTitle, detail: doc?.description || S.partnerDesc };
     default: return { title: doc?.title || segment.title, detail: doc?.description ?? (segment.sourceKey ? '' : S.generatedDesc) };
   }
@@ -77,11 +79,11 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
   preview.body.append(full);
   function state(): void {
     bar.controls();
-    bar.say(dirty.size ? S.dirtyCount(dirty.size) : pendingApply ? S.pendingApply : S.prefixStats(segments.length, ui.fmt.count(estTok(segments.map((s) => s.text).join('')))));
+    bar.say(dirty.size ? S.dirtyCount(dirty.size) : pendingApply ? S.pendingApply : S.prefixStats(segments.length, ui.fmt.count(estTok(segments.map((s) => s.text).join('')))), dirty.size ? 'pencil' : undefined);
     for (const { doc, badge } of sections) {
       const changed = !!doc && dirty.has(doc.key);
-      badge.textContent = changed ? S.unsaved : doc ? S.editable : S.readOnly;
-      if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent = joined(badge.textContent, S.outsidePrefix);
+      const words = changed ? S.unsaved : doc ? S.editable : S.readOnly;
+      labelled(badge, doc && !segments.some((s) => s.sourceKey === doc.key) ? joined(words, S.outsidePrefix) : words, changed ? 'pencil' : null);
       badge.classList.toggle('is-dirty', changed);
     }
   }

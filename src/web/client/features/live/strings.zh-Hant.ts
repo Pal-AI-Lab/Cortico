@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `，${count} 則，~${tok} tok，` + (ended ? '已結束（定格）' : `未結束（每 ${sec} 秒重新整理）`),
   forkReadOnly: '此檢視唯讀，輸入框發出的訊息仍送到主工作階段。',
-  forkBack: '⏎ 返回主 session',
+  forkBack: '返回主 session',
   forkEmpty: '（這個 session 還沒有訊息）',
   forkFetchFailed: (msg: string) => `（擷取失敗：${msg}）`,
 
@@ -85,8 +85,8 @@ export const S: Partial<typeof en> = {
     `輸入 ${prompt} / 輸出 ${completion} / 命中 ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 回到底部',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
+  jumpBottom: '回到底部',
+  foldHead: (n: number) => `${n} 字`,
   ordinalTitle: (index: number) => `session 第 ${index} 條 Item`,
   userGlyphTitle: 'user 訊息',
   empty: '（空）',

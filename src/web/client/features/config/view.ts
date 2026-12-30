@@ -6,13 +6,14 @@
  * x-options 动态获取候选；x-path 选择服务器本机路径；x-download 提供浏览器下载链接。
  */
 
-import type { WebUi, Disposable } from '../../../shared/client-panel.ts';
+import type { WebUi, WebUiIconName, Disposable } from '../../../shared/client-panel.ts';
 import { get, pickPath, post } from '../../core/api.ts';
 import { LANGUAGE } from '../../core/language.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { icon } from '../../ui/icons.ts';
 import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { S } from './strings.ts';
 
 /** 连续输入的请求去抖间隔。 */
@@ -464,9 +465,9 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   /** Groups whose last save failed: the page shows values config.json does not hold until each of them is saved or the page is loaded again. */
   const unsaved = new Set<string>();
 
-  function setMsg(text: string, bad?: boolean): void {
-    msg.textContent = text;
+  function setMsg(text: string, bad?: boolean, mark?: WebUiIconName): void {
     msg.className = 'msgline' + (bad ? ' bad' : '');
+    labelled(msg, text, bad ? 'alert' : mark);
   }
 
   /** 提交一组：`/api/config` 一次收一组（校验按那一组的 schema 走）。 */
@@ -489,7 +490,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       paintPending();
       if (unsaved.size) setMsg(S.unsaved, true);
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) { setMsg(S.autoSaves); msg.classList.add('is-hint'); }
-      else setMsg(S.saved);
+      else setMsg(S.saved, false, 'check');
       void refresh(anchor);
       deps.onSaved?.();
     } catch (err) {

@@ -134,7 +134,7 @@
   button { font-family: inherit; }
 
 
-  #rail { flex: none;
+  #rail { --rail-rule: color-mix(in srgb, var(--line) 78%, transparent); flex: none;
     display: flex; flex-direction: column; min-height: 0;
   }
   /* 字标是一整块笔画,颜色由 currentColor 取,所以只需要给高度。 */
@@ -168,7 +168,7 @@
 
   /* The keys and the run state in one row, the avatar and the name below them. */
   .railfoot { font-size: 12px; color: var(--ink-dim); display: flex; flex-wrap: wrap; align-items: center; }
-  .rail-who { display: flex; flex: 1 1 100%; order: 1; align-items: center; gap: 10px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  .rail-who { position: relative; display: flex; flex: 1 1 100%; order: 1; align-items: center; gap: 10px; min-width: 0; padding-top: 10px; }
   .rail-name {
     display: flex; align-items: center; gap: 6px; min-width: 0;
     padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; text-align: left;
@@ -231,6 +231,12 @@
   .btn.sm { padding: 4px 12px; font-size: var(--text-detail); }
   .btn-ico { display: inline-flex; align-items: center; gap: 6px; }
   .btn-ico .icon { width: 14px; height: 14px; }
+  /* words with an icon before them (ui/sheet.ts `labelled`) */
+  .has-icon { display: inline-flex; align-items: center; gap: 6px; }
+  .has-icon > .icon { flex: none; width: 14px; height: 14px; }
+  .btn.has-icon, .seg.has-icon { justify-content: center; }
+  .chip.has-icon { gap: 4px; }
+  .chip.has-icon > .icon { width: 12px; height: 12px; margin-block: -1px; }
 
   /* a word beside a button: cut short in the room there is, and in place of the free room once it says something */
   .inline-status { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -250,6 +256,9 @@
   table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
   table.data th { position: sticky; top: 0; color: var(--ink-soft); font-weight: 600; text-align: left; padding: 8px 12px; font-size: var(--text-detail); white-space: nowrap; border-bottom: 1px solid var(--line); }
   table.data td { padding: 6px 12px; border-top: 1px solid color-mix(in srgb,var(--line) 80%,transparent); vertical-align: top; }
+  /* a row with buttons is as tall as they are, so its words stand in the middle beside them */
+  table.data tr:has(td .btn) > td { vertical-align: middle; }
+  table.data td > .rowbar { margin-bottom: 0; }
   td.mono { font-family: var(--mono); font-size: var(--text-detail); color: var(--ink-soft); white-space: nowrap; }
   td.txt { word-break: break-word; white-space: pre-wrap; }
   .lv { font-family: var(--mono); font-size: var(--text-detail); font-weight: 600; }
@@ -328,6 +337,7 @@
     padding: 10px 16px; margin-bottom: 6px; color: var(--violet); font-size: 13px;
   }
   .forkbanner b { color: var(--ink); }
+  .forkinfo > .icon { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
   .forkbanner .meta2 { color: var(--ink-dim); }
 
   .anim-in { animation: rise-in var(--motion-base) var(--motion-out); }
@@ -407,7 +417,7 @@
   .toolhead .badge { color: var(--ink-blue); border-color: color-mix(in srgb,var(--ink-blue) 45%,transparent); }
   .toolargs { margin-top: 6px; }
   .toolargs pre.mono { color: var(--ink-soft); font-size: 12px; }
-  .foldhead { cursor: pointer; color: var(--ink-dim); font-size: 12px; user-select: none; }
+  .foldhead { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: 12px var(--sans); cursor: pointer; color: var(--ink-dim); user-select: none; }
   .foldhead:hover { color: var(--ink-soft); }
   .toolresult { margin-top: 8px; border-top: 1px dashed color-mix(in srgb,var(--accent-2) 45%,transparent); padding-top: 8px; }
   .toolresult.pending { color: var(--ink-dim); font-size: 12px; }
@@ -736,7 +746,7 @@
   .navgroup + .navgroup {
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+    border-top: 1px solid var(--rail-rule);
   }
   .stacklabel {
     margin: 0 10px 8px;
@@ -814,7 +824,11 @@
     background: color-mix(in srgb, var(--line) 84%, transparent);
   }
   .navdot { width: 6px; height: 6px; }
-  .railfoot { min-height: 62px; padding: 12px 16px 16px; border-top: 1px solid var(--line); gap: 10px; }
+  .railfoot { position: relative; min-height: 62px; padding: 12px 16px 16px; gap: 10px; }
+  /* the foot's lines start and end where those between the groups above do */
+  .railfoot::before, .rail-who::before { content: ''; position: absolute; top: 0; height: 1px; background: var(--rail-rule); }
+  .railfoot::before { left: 10px; right: 20px; }
+  .rail-who::before { left: -6px; right: 4px; }
   .rail-avatar-wrap {
     display: grid;
     flex: none;
@@ -1310,7 +1324,8 @@
     /* 底栏只留那几个键,接在横向导航的行尾。 */
     #rail { width: 100%; border-bottom: 1px solid var(--line); flex-direction: row; align-items: center; }
     nav.stack { flex: 1; min-width: 0; }
-    .railfoot { flex: none; min-height: 0; padding: 0 8px 0 2px; border-top: 0; }
+    .railfoot { flex: none; min-height: 0; padding: 0 8px 0 2px; }
+    .railfoot::before, .rail-who::before { display: none; }
     .rail-actions { width: auto; gap: 2px; }
     .rail-who, .rail-runstate { display: none; }
     #kernel-root { height: calc(100dvh - 54px); margin: 0; border-radius: 0; }
@@ -1622,6 +1637,7 @@
 /* 状态标记是浮在卡片上的小圆,各状态一种颜色 */
 .connection-state { --mark:var(--ink-dim); color:var(--mark); background:color-mix(in srgb,var(--mark) 14%,var(--sheet)); font:700 12px/1 var(--sans); }
 .connection-state .icon { width:12px; height:12px; stroke-width:2.4; }
+.connection-state[data-mode="problem"] .icon { width:14px; height:14px; stroke-width:2; }
 .connection-state[data-mode="problem"] { --mark:var(--danger); }
 .connection-state[data-mode="draft"] { --mark:var(--ink-soft); }
 .connection-state[data-mode="connect"] { --mark:var(--ok); font-size:11px; font-weight:600; }
@@ -1840,6 +1856,13 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-comment-reply svg { width: 14px; height: 14px; }
 .extension-icon-button { padding: 4px 6px; }
 .modal-warning { flex: none; width: 20px; height: 20px; color: var(--danger); }
+/* what a shutdown or restart did, step by step */
+.step-report ul { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.step-report p { margin: 0; white-space: pre-line; }
+.step-report li { display: flex; align-items: flex-start; gap: 6px; }
+.step-report li > .icon { margin-top: 4px; }
+.step-report .is-ok > .icon { color: var(--ok); }
+.step-report .is-bad > .icon { color: var(--danger); }
 /* a body given as text keeps its line breaks */
 .modal-text { white-space:pre-line; }
 .extension-icon-button svg { width: 14px; height: 14px; }
@@ -2247,19 +2270,17 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-blade-identity code{display:block;color:var(--ink-dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .world-place{display:flex;align-items:center;gap:4px;min-width:0;margin-top:4px;font-size:12px;line-height:1.5;color:var(--ink-soft)}
 .world-place .icon{flex:none;width:12px;height:12px}
-.world-place.is-offline{color:var(--warn)}
 .world-blade-signals{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--ink-dim);font-size:12px}
 .world-signals{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%}
 .world-signal{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--ink-soft)}
 .world-signal>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* State and lights line up with the middle of the name block (name and id), the row's top part. */
 .world-state{font-size:12px;line-height:20px;font-weight:600;white-space:nowrap;color:var(--ink-dim)}
-.world-state-problem{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;font:inherit;font-size:12px;line-height:20px;font-weight:600;color:var(--danger);cursor:pointer}
-.world-state-problem .icon{width:14px;height:14px}
-.world-state-problem:hover span{text-decoration:underline;text-underline-offset:2px}
-.world-state-problem:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--radius-sm)}
 .world-blade[data-state=attached] .world-state{color:var(--accent)}
 .world-blade[data-state=running] .world-state{color:var(--chart-7)}
+.world-blade[data-state=offline] .world-state{color:var(--warn)}
+.world-state[tabindex]{justify-self:start;cursor:default;border-radius:var(--radius-sm)}
+.world-state[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .world-blade[data-state=pending] .world-state{color:var(--warn)}
 .world-blade[data-state=failed] .world-state{color:var(--danger)}
 .world-blade-actions{display:grid;grid-template-columns:repeat(3,30px) 38px;align-items:center;gap:4px;justify-content:end}

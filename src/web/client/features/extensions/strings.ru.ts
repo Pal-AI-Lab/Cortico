@@ -18,7 +18,6 @@ export const S: Partial<typeof en> = {
   stateFailed: 'Ошибка загрузки',
   statePendingRestart: 'После перезапуска',
   disabled: 'Установлено, не загружено',
-  worldNotLoaded: 'Установлено; загрузите в обзоре World',
   template: 'Установлено; можно создавать экземпляры',
 
   restartConfirmTitle: 'Перезапустить процесс?',
@@ -50,7 +49,7 @@ export const S: Partial<typeof en> = {
   progress: (action: string, name: string) => `${action} ${name}…`,
   completed: (action: string, name: string) => `${action} ${name}: готово.`,
   restartNeeded: 'Расширения вступят в силу после перезапуска процесса.',
-  worldActivateHint: 'Если World не активен, активируйте его на странице «Обзор World».',
+  worldActivateHint: 'Если World не активен, активируйте его в разделе «Мои World».',
 
   filterPlaceholder: 'Фильтр: имя, описание, ключевые слова',
   sortLabel: {
@@ -139,7 +138,6 @@ export const S: Partial<typeof en> = {
   hideWarnings: 'Скрыть расширения с предупреждающими метками',
   indexFailed: (msg: string) => `Не удалось прочитать официальный индекс; метки, значки и оценки скрыты: ${msg}`,
   authorsMore: (name: string, more: number) => `${name} и ещё ${more}`,
-  roleSeparator: ': ',
   technicalInfo: 'Технические сведения',
   detailCategory: 'Категория',
   detailBadges: 'Значки',

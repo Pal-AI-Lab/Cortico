@@ -117,7 +117,7 @@ function sheet(ctx: WebUiPanelContext, view: EventsView, ctl: Controls, T: Text)
       options: LIMITS.map((n) => ({ value: n, label: T.recent(n) })),
       onInput: (v) => ctl.setLimit(v),
     }),
-    ui.button(T.refresh, { size: 'sm', onClick: () => ctl.reload() }),
+    ui.button(T.refresh, { size: 'sm', icon: 'refresh', onClick: () => ctl.reload() }),
   );
   card.body.appendChild(bar);
 

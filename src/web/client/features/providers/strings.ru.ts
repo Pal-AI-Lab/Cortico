@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: 'Настройки', marketTab: 'Магазин расширений',
-  pageTitle: 'Подключения к моделям', navLabel: 'Подключения к моделям', navGroup: 'Core', create: "+ Новая карточка подключения", newName: 'Безымянный экземпляр',
+  pageTitle: 'Подключения к моделям', navLabel: 'Подключения к моделям', navGroup: 'Core', create: "Новая карточка подключения", newName: 'Безымянный экземпляр',
   empty: 'Подключений к моделям пока нет', emptyHint: 'Добавьте подключение к модели, чтобы включить инференс.',
   activate: 'Сделать текущим подключением', active: 'Текущая модель', missing: 'Текущее подключение к модели отсутствует: ',
   inUse: (names: string) => `Используется: ${names}`, names: (list: string[]) => list.join(', '),

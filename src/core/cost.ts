@@ -2,6 +2,7 @@
 import { WORLD_USAGE_ROLE_PREFIX, type UsageRecord, type UsageSources } from './types.ts';
 import { billingBalances, recordCharges, type BillingBalance } from './billing.ts';
 import type { Charge } from './generation.ts';
+import type { Language } from './language.ts';
 import { getTimezoneOffsetMinutes, nowIso } from './util.ts';
 
 /** 已解析的具体时间粒度(桶宽) */
@@ -57,6 +58,8 @@ export interface UsageGroupStat extends UsageAccum {
   key: string;
   /** 声明方提供的 UsageRecord.label；与 key 相同时省略。缺失时显示 key，不推断角色名称。 */
   label?: string;
+  /** 各界面语言的显示名，优先于 `label`；由装配层按 SessionDecl.labels 补上。 */
+  labels?: Partial<Record<Language, string>>;
   cacheHitRate: number | null;
 }
 

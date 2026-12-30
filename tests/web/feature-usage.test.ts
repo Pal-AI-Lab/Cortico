@@ -1007,7 +1007,7 @@ describe('用量页挂载', () => {
     expect(root.findAll('compitem').length).toBe(3);
 
     // 成本、token 与调用次数共用一张图；柱子数 = 桶数，悬停的那一列画在上面的另一层
-    const [chart, spot] = root.findAllTag('svg');
+    const [chart, spot] = root.find('uchart')!.findAllTag('svg');
     expect(chart.findAll('barg').length).toBe(2);
     expect(spot.classList.contains('bspot')).toBe(true);
 
@@ -1048,7 +1048,7 @@ describe('用量页挂载', () => {
     expect(root.findAll('stat').length).toBe(0);
     expect(root.find('ukpis')!.findAll('placeholder').length).toBe(1);
     expect(root.find('ucomp')!.hidden).toBe(true);
-    expect(root.findAllTag('svg').length).toBe(0);
+    expect(root.find('uchart')!.findAllTag('svg').length).toBe(0);
     expect(root.textContent).toContain('这个范围内没有调用记录');
     expect(root.textContent).toContain('无数据');
   });
@@ -1077,7 +1077,7 @@ describe('用量页挂载', () => {
     await flush();
     expect(() => root.findButton('调用用途')!.dispatchEvent({ type: 'click' })).not.toThrow();
     // 没有高度的柱子不画，整块图仍可悬停
-    expect(root.findAllTag('svg')[0].findAll('bhit').length).toBe(1);
+    expect(root.find('uchart')!.findAllTag('svg')[0].findAll('bhit').length).toBe(1);
   });
 
   it('先发的请求后返回时不覆盖后一次查询的结果', async () => {
@@ -1323,15 +1323,15 @@ describe('用量页挂载', () => {
     seen.length = 0;
 
     const chart = root.find('uchart')!;
-    const svgMid = root.findAllTag('svg')[0];
+    const svgMid = root.find('uchart')!.findAllTag('svg')[0];
     const gridMid = root.find('ugrid');
     chart.clientWidth = 800;
     FakeResizeObserver.resize(chart);
     FakeResizeObserver.resize(chart);
     FakeResizeObserver.resize(chart);
-    expect(root.findAllTag('svg')[0]).toBe(svgMid); // 还在防抖窗口里
+    expect(root.find('uchart')!.findAllTag('svg')[0]).toBe(svgMid); // 还在防抖窗口里
     vi.advanceTimersByTime(200);
-    const svgAfter = root.findAllTag('svg')[0];
+    const svgAfter = root.find('uchart')!.findAllTag('svg')[0];
     expect(svgAfter).not.toBe(svgMid);
     expect(root.find('ugrid')).not.toBe(gridMid);
     expect(root.find('ugrid')!.classList.contains('is-entering')).toBe(false);
@@ -1339,7 +1339,7 @@ describe('用量页挂载', () => {
 
     FakeResizeObserver.resize(chart); // 宽度没变
     vi.advanceTimersByTime(200);
-    expect(root.findAllTag('svg')[0]).toBe(svgAfter);
+    expect(root.find('uchart')!.findAllTag('svg')[0]).toBe(svgAfter);
   });
 
   it('主题工作室换肤也重画（长期只剩这一条来路，不能只接 legacy 事件）', async () => {
@@ -1353,16 +1353,16 @@ describe('用量页挂载', () => {
     seen.length = 0;
 
     const studio = getThemeStudio({ doc });
-    const before = root.findAllTag('svg')[0];
+    const before = root.find('uchart')!.findAllTag('svg')[0];
     studio.setMode('dark');
-    expect(root.findAllTag('svg')[0]).not.toBe(before); // 真重画了
+    expect(root.find('uchart')!.findAllTag('svg')[0]).not.toBe(before); // 真重画了
     expect(seen.length).toBe(0);                        // 但没重取
 
     // 卸载后再换肤，这一页不该再有反应
     lifecycle.dispose();
-    const after = root.findAllTag('svg')[0];
+    const after = root.find('uchart')!.findAllTag('svg')[0];
     studio.setMode('light');
-    expect(root.findAllTag('svg')[0]).toBe(after);
+    expect(root.find('uchart')!.findAllTag('svg')[0]).toBe(after);
   });
 
   it('纵轴刻度变长时左侧留白跟着加宽，短刻度不加', async () => {

@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   memoryDesc: "說明 Memory 的組織方式和讀取約定。",
   partnerTitle: "使用者檔案",
   partnerDesc: "提供與使用者有關的長期資訊。",
+  toolUsageTitle: "工具用法",
   generatedDesc: "由運行狀態生成，作為系統提示詞的一部分傳送。",
   prefixStats: (n: number, tok: string) => `${n} 塊，算繪後約 ${tok} tokens`,
   pendingApply: "已儲存，尚未套用至目前對話",

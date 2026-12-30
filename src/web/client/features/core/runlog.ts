@@ -142,6 +142,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     onCommit: now,
   });
   const refreshBtn = ui.button(S.refresh, {
+    icon: 'refresh',
     size: 'sm',
     onClick: () => {
       runsLoaded = false;

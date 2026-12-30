@@ -151,12 +151,14 @@ function card(
   );
   name.title = name.textContent ?? '';
 
-  const del = ui.button('✕', {
+  const del = ui.button('', {
     size: 'sm',
     variant: 'danger',
+    icon: 'trash',
     onClick: () => { void remove(ctx, view, kind, entry, save, T); },
   });
   del.title = T.deleteHint;
+  del.setAttribute('aria-label', T.deleteHint);
 
   row.append(toggle, idInput, name, del);
   return row;

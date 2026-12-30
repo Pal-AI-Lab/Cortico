@@ -154,3 +154,8 @@ export function pick<T>(language: Language, table: LanguageTable<T>): T {
 export function punctuate(text: string, mark: string): string {
   return /[.!?。！？]$/u.test(text) ? text : text + mark;
 }
+
+/** One text in every language, for data that reaches browsers of different languages at once. */
+export function perLanguage(text: (language: Language) => string): Record<Language, string> {
+  return Object.fromEntries(LANGUAGES.map((language) => [language, text(language)])) as Record<Language, string>;
+}

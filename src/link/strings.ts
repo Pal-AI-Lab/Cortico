@@ -12,6 +12,7 @@ const zh = {
   lampStarting: '正在启动',
   lampStartFailed: (detail: string) => `启动失败：${detail}`,
   thisMachine: '本机',
+  device: (name: string) => `“${name}”`,
   otherDevice: '其他设备',
   offlinePanel: (place: string) => `${place}没有连接，这里的操作要等它连上。`,
   // 握手的拒绝理由
@@ -48,6 +49,7 @@ const en: typeof zh = {
   lampStarting: 'Starting',
   lampStartFailed: (detail) => `Failed to start: ${detail}`,
   thisMachine: 'this machine',
+  device: (name) => `"${name}"`,
   otherDevice: 'another device',
   offlinePanel: (place) => `${place} is not connected; actions here need it online.`,
   badHello: 'The first frame is not a valid hello',

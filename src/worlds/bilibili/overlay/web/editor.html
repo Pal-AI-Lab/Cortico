@@ -14,8 +14,8 @@
           <span><strong data-i18n="brandName">Overlay 编辑器</strong><small>BILIBILI LIVE</small></span>
         </div>
         <div class="history-actions">
-          <button class="icon-button" id="undo" type="button" title="撤销 (Ctrl+Z)" aria-label="撤销" data-i18n-title="undoTitle" data-i18n-aria-label="undo">↶</button>
-          <button class="icon-button" id="redo" type="button" title="重做 (Ctrl+Shift+Z)" aria-label="重做" data-i18n-title="redoTitle" data-i18n-aria-label="redo">↷</button>
+          <button class="icon-button" id="undo" type="button" title="撤销 (Ctrl+Z)" aria-label="撤销" data-i18n-title="undoTitle" data-i18n-aria-label="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13.5 4 8.5l5-5M4 8.5h9.5a6 6 0 0 1 0 12H11"/></svg></button>
+          <button class="icon-button" id="redo" type="button" title="重做 (Ctrl+Shift+Z)" aria-label="重做" data-i18n-title="redoTitle" data-i18n-aria-label="redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 13.5 5-5-5-5M20 8.5h-9.5a6 6 0 0 0 0 12H13"/></svg></button>
         </div>
         <div class="top-spacer"></div>
         <div class="preview-actions" aria-label="试显事件" data-i18n-aria-label="demoEvents">
@@ -23,7 +23,7 @@
           <button class="quiet-button" id="demo-danmaku" type="button" data-i18n="eventDanmaku">弹幕</button>
           <button class="quiet-button" id="demo-gift" type="button" data-i18n="eventGift">礼物</button>
         </div>
-        <a class="quiet-button link-button" id="open-overlay" href="/overlay" target="_blank" rel="noreferrer" data-i18n="obsPage">OBS 页面 ↗</a>
+        <a class="quiet-button link-button" id="open-overlay" href="/overlay" target="_blank" rel="noreferrer"><span data-i18n="obsPage">OBS 页面</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg></a>
         <span class="save-state" id="save-state" role="status" aria-live="polite"><i></i><span data-i18n="connecting">正在连接</span></span>
         <button class="quiet-button hidden" id="adopt-design" type="button" data-i18n="adoptRemote">采用远端</button>
         <button class="primary-button" id="save" type="button" data-i18n="saveDesign">保存设计</button>
@@ -32,13 +32,13 @@
       <main class="editor-main">
         <nav class="mode-rail" aria-label="编辑器工作区" data-i18n-aria-label="workspaces">
           <button class="mode-button active" type="button" data-mode="styles" aria-current="page">
-            <span class="mode-glyph">◩</span><span data-i18n="modeStyles">样式</span>
+            <span class="mode-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><path d="M7.5 11h.01"/><path d="M10 7.5h.01"/><path d="M14 7.5h.01"/></svg></span><span data-i18n="modeStyles">样式</span>
           </button>
           <button class="mode-button" type="button" data-mode="components">
-            <span class="mode-glyph">▣</span><span data-i18n="modeComponents">组件</span>
+            <span class="mode-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 7 4-7 4-7-4 7-4Z"/><path d="m5 10 7 4 7-4"/><path d="m5 14 7 4 7-4"/></svg></span><span data-i18n="modeComponents">组件</span>
           </button>
           <button class="mode-button" type="button" data-mode="layout">
-            <span class="mode-glyph">⌖</span><span data-i18n="modeLayout">布局</span>
+            <span class="mode-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4Z"/><path d="M4 9h16M10 9v11"/></svg></span><span data-i18n="modeLayout">布局</span>
           </button>
           <div class="rail-spacer"></div>
           <button class="mode-button" id="help" type="button" title="快捷键与使用说明" data-i18n-title="helpButtonTitle">

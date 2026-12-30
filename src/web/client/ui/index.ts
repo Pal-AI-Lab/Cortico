@@ -2,6 +2,7 @@
 
 import type { WebUiMemo, WebUi, Disposable } from '../../shared/client-panel.ts';
 import { esc, h } from './dom.ts';
+import { icon } from './icons.ts';
 import { webUiFormat } from './format.ts';
 import { kv, progress, statgrid, stat, table } from './data.ts';
 import { checkbox, field, input, segmented, select, textarea } from './fields.ts';
@@ -49,9 +50,9 @@ export function dialogEnvironment(ui: WebUi): OverlayEnv { return overlays.get(u
  * Tells the user something with a single 知道了: a confirm with nothing to choose. A ui the console did not
  * make (a test double) falls back to its confirm.
  */
-export function notice(ui: WebUi, opts: { title: string; body?: string }): Promise<void> {
+export function notice(ui: WebUi, opts: { title: string; body?: string | HTMLElement }): Promise<void> {
   const env = overlays.get(ui);
-  return env ? noticeDialog(env, opts) : ui.confirm(opts).then(() => undefined);
+  return env ? noticeDialog(env, opts) : ui.confirm({ title: opts.title, body: typeof opts.body === 'string' ? opts.body : opts.body?.textContent ?? '' }).then(() => undefined);
 }
 
 export function createWebUi(deps: WebUiDeps): WebUi {
@@ -75,6 +76,7 @@ export function createWebUi(deps: WebUiDeps): WebUi {
     rowbar: () => rowbar(doc),
     section: (title, description) => section(doc, title, description),
     actions: () => actions(doc),
+    icon: (name, cls) => icon(doc, name, cls),
     button: (label, opts) => button(doc, signal, label, opts),
     copyButton: (text, opts) => copyButton(env, showToast, text, opts),
     pill: (text, tone) => pill(doc, text, tone),

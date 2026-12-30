@@ -2,6 +2,8 @@
  * /api/usage 的线上 JSON 形状。usage 未挂载时允许空 series、null totals 和缺失字段，因此与服务端聚合器内部必填类型分开定义；数值由 uMetricVal/uTypeVal 集中归一。
  */
 
+import type { Language } from '../../../../core/language.ts';
+
 /** 一个累计单元：总量 + 成本三档拆分。桶点、子拆分、分组合计共用此形。 */
 export interface UsageAccum {
   calls?: number;
@@ -50,6 +52,8 @@ export interface UsageGroupStat extends UsageAccum {
   key: string;
   /** 声明方给的显示名；缺省时用 `key`。 */
   label?: string;
+  /** 各界面语言的显示名，优先于 `label`。 */
+  labels?: Partial<Record<Language, string>>;
   cacheHitRate?: number | null;
 }
 

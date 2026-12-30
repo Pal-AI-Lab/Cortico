@@ -1,5 +1,5 @@
 /** Both World views keep the same avatar nodes and row geometry. */
-import { named, noted } from '../../core/punctuation.ts';
+import { named } from '../../core/punctuation.ts';
 import { pageIdFor } from '../../../shared/webui-protocol.ts';
 import type { WebUiBadge, WebUiLamp, WebUiLink } from '../../../shared/webui-protocol.ts';
 import { get, post } from '../../core/api.ts';
@@ -656,7 +656,8 @@ export function mountWorlds(ctx: FeatureContext): void {
     const { world: m, extension: pack } = item, elsewhere = remoteOf(item), device = elsewhere && deviceName(elsewhere.hub);
     const pending = needsRestart(item);
     const failed = pack?.state === 'failed' || m?.status === 'missing';
-    row.dataset.state = pending ? 'pending' : failed ? 'failed' : m?.status === 'active' ? m.visible === false ? 'running' : 'attached' : 'inactive';
+    const offline = !pending && !failed && !!elsewhere && !elsewhere.connected;
+    row.dataset.state = pending ? 'pending' : failed ? 'failed' : offline ? 'offline' : m?.status === 'active' ? m.visible === false ? 'running' : 'attached' : 'inactive';
     const identity = ui.h('div', 'world-blade-identity');
     const heading = ui.h('h3');
     if (pack && market) {
@@ -672,12 +673,13 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.name ?? item.key));
     if (elsewhere) {
-      const place = ui.h('span', 'world-place', noted(S.onDevice(device!), elsewhere.connected ? S.linkOnline : S.linkOffline));
-      place.prepend(icon(doc, 'monitor')); place.classList.toggle('is-offline', !elsewhere.connected); identity.append(place);
+      const place = ui.h('span', 'world-place', S.onDevice(device!));
+      place.prepend(icon(doc, 'monitor')); identity.append(place);
     }
     const signals = ui.h('div', 'world-blade-signals');
-    const state = pending ? E.statePendingRestart : failed ? E.stateFailed : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : S.modeOff;
-    if (m?.status === 'active') {
+    const state = pending ? E.statePendingRestart : failed ? E.stateFailed : offline ? S.stateOffline : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : m ? S.modeOff : '';
+    // While its device is away, the state says so and no reading is current.
+    if (m?.status === 'active' && !offline) {
       const lamps = ui.h('span', 'world-signals'); paintSignals(lamps, m.lamps ?? []); signals.append(lamps); lampNodes.set(worldPageId(m.id), lamps);
     }
     if (m?.prefixDrifted) signals.append(ui.pill(S.prefixPending));
@@ -715,21 +717,17 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (m) {
       row.classList.add('is-configurable');
       row.dataset.world = m.id;
-      row.addEventListener('click', event => { if (!(event.target as Element).closest('button, a')) configure(m.id); }, { signal });
+      row.addEventListener('click', event => { const target = event.target as Element;
+        // A state that has a hint is only read.
+        if (target.closest('button, a, .world-state[tabindex]')) return;
+        configure(m.id); }, { signal });
     }
-    // A load failure reads as its state; the reason opens in the error popover beside it.
-    let stateNode: HTMLElement = ui.h('span', 'world-state', state);
-    if (failed) {
-      const reason = m?.reason || pack?.reason || S.missingReasonDefault;
-      const button = ui.h('button', 'world-state world-state-problem') as HTMLButtonElement; button.type = 'button';
-      button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', named(state, reason));
-      button.addEventListener('click', event => { event.stopPropagation(); problems.show(() => railList.querySelector(`.world-blade[data-key="${CSS.escape(item.key)}"] .world-state-problem`), reason); }, { signal });
-      stateNode = button;
-    }
+    // The reason for a failed load, or for a World whose device is away, is the hint on its state.
+    const why = failed ? m?.reason || pack?.reason || S.missingReasonDefault : offline ? S.offlineNote(device!) : '';
+    const stateNode = ui.h('span', 'world-state', state);
+    if (why) { stateNode.title = why; stateNode.tabIndex = 0; stateNode.setAttribute('role', 'note'); stateNode.setAttribute('aria-label', named(state, why)); }
     row.append(identity, stateNode, signals, actions);
     if (!failed && m?.status === 'inactive' && !canActivate) row.append(ui.h('p', 'world-blade-note', S.inactiveNoteManual(m.id)));
-    else if (!failed && !m && !pending) row.append(ui.h('p', 'world-blade-note', E.worldNotLoaded));
-    if (elsewhere && !elsewhere.connected) row.append(ui.h('p', 'world-blade-note', S.offlineNote(device!)));
     return row;
   }
   /** The state column fits the widest state shown, so every row keeps the same columns. */

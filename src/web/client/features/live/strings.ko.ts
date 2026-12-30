@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count}개, ~${tok} tok, ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
   forkReadOnly: '이 보기는 읽기 전용이며, 입력란에서 보낸 메시지는 기본 세션으로 갑니다.',
-  forkBack: '⏎ 기본 세션으로 돌아가기',
+  forkBack: '기본 세션으로 돌아가기',
   forkEmpty: '(이 세션에는 아직 메시지가 없습니다)',
   forkFetchFailed: (msg: string) => `(가져오지 못함: ${msg})`,
 
@@ -85,8 +85,8 @@ export const S: Partial<typeof en> = {
     `입력 ${prompt} / 출력 ${completion} / 캐시 적중 ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 맨 아래로',
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n}자`,
+  jumpBottom: '맨 아래로',
+  foldHead: (n: number) => `${n}자`,
   ordinalTitle: (index: number) => `세션의 ${index}번째 Item`,
   userGlyphTitle: 'user 메시지',
   empty: '(비어 있음)',

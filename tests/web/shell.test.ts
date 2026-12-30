@@ -276,7 +276,7 @@ describe('框架页那一段', () => {
     expect(groups.map((g) => labels(g))).toEqual([['控制台', '用量'], ['配置']]);
   });
 
-  it('控制台是一级入口,World 总览是实例树入口;系统提示词归 Persona & Memory 组,hidden 的页不占行', async () => {
+  it('控制台是一级入口,World 页是实例树入口;系统提示词归 Persona & Memory 组,hidden 的页不占行', async () => {
     stubStatus({});
     const { nav, navigated } = await mkShell({
       features: [
@@ -284,7 +284,7 @@ describe('框架页那一段', () => {
         feature('core', '运行诊断', undefined, 'Core'),
         feature('usage', '用量', undefined, 'Core'),
         feature('providers', '语言模型', undefined, 'Core'),
-        feature('world', 'World 总览', ['worlds'], undefined, 'world-root'),
+        feature('world', 'World 页', ['worlds'], undefined, 'world-root'),
         feature('extensions', '扩展', undefined, 'Core'),
         feature('prompts', '系统提示词', undefined, undefined, 'persona'),
         feature('appearance', '外观', undefined, undefined, 'hidden'),
@@ -502,17 +502,17 @@ describe('provider 那一段', () => {
     expect(items[2].find('navicon')).toBe(null);
   });
 
-  it('Persona排在 World 树之前， World 总览与实例保持同一共同区域', async () => {
+  it('Persona排在 World 树之前， World 页与实例保持同一共同区域', async () => {
     stubStatus({});
     const { nav } = await mkShell({
-      features: [feature('world', 'World 总览', ['worlds'], undefined, 'world-root')],
+      features: [feature('world', 'World 页', ['worlds'], undefined, 'world-root')],
       capabilities: { worlds: true },
       pages: providers,
     });
-    expect(labels(nav)).toEqual(['样例人格', 'World 总览', '样例 World']);
+    expect(labels(nav)).toEqual(['样例人格', 'World 页', '样例 World']);
     const tree = nav.find('navgroup-world-tree')!;
     expect(tree.find('stacklabel')!.textContent).toBe('World');
-    expect(labels(tree)).toEqual(['World 总览', '样例 World']);
+    expect(labels(tree)).toEqual(['World 页', '样例 World']);
     expect(tree.find('navmodule-list')!.find('navicon')).toBe(null);
   });
 });
@@ -635,7 +635,7 @@ describe('底部运行控制', () => {
     expect(seen.find((c) => c.url === '/api/run/shutdown')?.method).toBe('POST');
     const body = doc.body.textContent;
     expect(body).toContain('World 收尾(托管的外部进程与存档都在这一步)（4.2s）');
-    expect(body).toContain('✗ 托管 LLM server 停机（3.0s）');
+    expect(doc.body.find('is-bad')!.textContent).toContain('托管 LLM server 停机（3.0s）');
     expect(body).toContain('超时(3秒)');
   });
 

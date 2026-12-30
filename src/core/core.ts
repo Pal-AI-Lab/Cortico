@@ -344,6 +344,7 @@ export class Core<C extends CoreConfig = CoreConfig> {
     if (!decl) throw new Error(`未声明的session: ${opts.id}`);
     let observedMessages = opts.messages;
     const track = this.sessions.open(decl.id, decl.label, {
+      ...(decl.labels ? { labels: decl.labels } : {}),
       messagesRef: () => observedMessages,
     });
     this.forkRunning.set(decl.id, (this.forkRunning.get(decl.id) ?? 0) + 1);

@@ -50,7 +50,7 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 | `core` | 运行诊断 | run、session、事件、运行日志,以及 Core 自己的数据与配置 |
 | `usage` | 用量与成本 | 按 session、按天的 token 与费用 |
 | `providers` | 模型供应商 | 端点表(见 [providers.md](providers.md)) |
-| `world` | World 总览 | World 激活、停用、重启和状态 |
+| `world` | World | World 激活、停用、重启和状态 |
 | `extensions` | 扩展 | 安装、删除、npm 搜索与官方索引（标签、徽标、评分与评论、能力摘要、自描述与更新日志）、更新检查与安装历史版本（见 [extensions.md](extensions.md)） |
 | `prompts` | 系统提示词 | 前缀各段的模板;完整前缀按已保存文件渲染 |
 | `settings` / `appearance` | 设置 | 语言、外观、其他设备;入口是左栏底部那颗齿轮,不占左栏的行 |
@@ -90,7 +90,7 @@ World 留在原位照常运行，名称旁换成重启进程的入口;「待生�
 可以从这里拿掉(`POST /api/link/worlds/:id/remove`),那边还装着它的话，下次连上时重新出现。扩展市场里同名的包标出所在设备，
 不给安装、更新与换版本的按钮。
 
-左栏三组:Core(框架自己的页)、Persona & Memory(Persona 页、Memory 页、系统提示词)、World(总览与各实例)。
+左栏三组:Core(框架自己的页)、Persona & Memory(Persona 页、Memory 页、系统提示词)、World(World 页与各实例)。
 左栏顶上是框架字标,底部是这一台 bot 的头像与展示名(`displayName`),展示名下面写运行中或已暂停。
 根 URL 不带 hash 时跳转到 `live`；未知路由不显示页面内容，侧栏仍可导航。
 存储项按归属分页:Core 的在运行诊断的「数据」子页,一键清空也在那里;World、Persona 与 Memory 页
@@ -143,8 +143,8 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `pickPath` 打开本机路径选择器(World 装在别的设备上时弹在那台设备上),`setConfig` 写配置组,`mountSlot` 挂本页声明到某插槽的面板,
 `notice` 把操作结果弹在发起它的控件旁,失败留到操作员关掉,端点编辑页里的面板还有 `saveConnection`(像操作员按「保存」那样保存正在编辑的端点),
 `colorMode` 给出界面当前的明暗与切换通知,`ui` 提供界面组件(`sheet`、`table`、
-`log`、`toast`、`confirm`、`drawer`、`dialog`、`lightbox`、`promptInput`…)。`notice`、`colorMode` 与 `ui.dialog` 是可选成员,
-Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
+`log`、`toast`、`confirm`、`drawer`、`dialog`、`lightbox`、`promptInput`…)。图标用 `ui.icon(名字)`,按钮、分段选项的 `icon` 也填这个名字,名字见 `WebUiIconName`。
+`notice`、`colorMode` 与 `ui.dialog` 是可选成员;它们和 `ui.icon`、各处的 `icon` 选项 Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 `/api/`,不用裸定时器。
 
 ## HTTP API 的公开范围

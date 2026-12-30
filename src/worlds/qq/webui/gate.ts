@@ -91,7 +91,7 @@ async function toggleEnabled(
 
 function connSheet(ctx: WebUiPanelContext, st: QQGateState, T: Text): HTMLElement {
   const { ui } = ctx;
-  const card = ui.sheet({ title: T.connTitle, en: 'OneBot ⇄ core' });
+  const card = ui.sheet({ title: T.connTitle, en: 'OneBot' });
 
   const conn = !st.enabled
     ? T.notEnabled

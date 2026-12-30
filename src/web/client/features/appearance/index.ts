@@ -1,9 +1,10 @@
 /** 外观页读取 ThemeStudio 状态；调色草稿仅用于预览，卸载时撤销预览。 */
 
-import type { Disposable } from '../../../shared/client-panel.ts';
+import type { Disposable, WebUiIconName } from '../../../shared/client-panel.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { colourPicker } from '../../ui/colour-picker.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { dismissable, popupPlace } from '../../ui/popover.ts';
 import {
   THEME_APPEARANCE_LABELS,
@@ -30,6 +31,8 @@ function schemeIdAt(target: EventTarget | null, stop: HTMLElement): string | nul
   return null;
 }
 
+const MODE_ICONS: Readonly<Record<ThemeMode, WebUiIconName>> = { light: 'sun', dark: 'moon', system: 'monitor' };
+
 export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean } = {}): void {
   const { ui, root, signal } = ctx;
   const doc = root.ownerDocument;
@@ -48,7 +51,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   const bothKeys = (snap: ThemeSnapshot) => [`${snap.scheme.id}:light`, `${snap.scheme.id}:dark`];
   /** Shows `done` now and why the save failed once it has. */
   const outcome = (done: string): ThemeSaved => {
-    queueMicrotask(() => { if (!signal.aborted) setMsg(done); });
+    queueMicrotask(() => { if (!signal.aborted) setMsg(done, false, 'check'); });
     return (error) => { if (error !== null && !signal.aborted) setMsg(S.saveFailed(error), true); };
   };
   /**
@@ -80,7 +83,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     en: 'theme schema',
   });
   const modes = ui.segmented(
-    THEME_MODES.map((m) => ({ value: m, label: THEME_MODE_LABELS[m] })),
+    THEME_MODES.map((m) => ({ value: m, label: THEME_MODE_LABELS[m], icon: MODE_ICONS[m] })),
     {
       value: studio.mode,
       size: 'sm',
@@ -151,7 +154,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
             paint(value);
             drafts.set(draftKey(), draft);
             studio.preview(draft);
-            setMsg(S.previewing);
+            setMsg(S.previewing, false, 'eye');
           },
         }));
         doc.body.append(el);
@@ -240,9 +243,9 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
 
   // ── 刷新 ───────────────────────────────────────────────────────────
 
-  function setMsg(text: string, bad = false): void {
-    msg.textContent = text;
+  function setMsg(text: string, bad = false, mark?: WebUiIconName): void {
     msg.className = `msgline grow${bad ? ' bad' : ''}`;
+    labelled(msg, text, bad ? 'alert' : mark);
   }
 
   function disarmDelete(): void {
@@ -293,7 +296,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     syncPalette(snap.palette);
     const kept = drafts.get(draftKey(snap));
     if (kept) { draft = kept; syncPalette(kept); studio.preview(kept); }
-    if (kept || names.has(snap.scheme.id)) setMsg(S.previewing);
+    if (kept || names.has(snap.scheme.id)) setMsg(S.previewing, false, 'eye');
     else setMsg(snap.scheme.builtin ? S.builtinHint : S.customHint);
   }
 

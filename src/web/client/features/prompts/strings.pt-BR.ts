@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   memoryDesc: "Descreve a organização e leitura de Memory.",
   partnerTitle: "Perfil da pessoa",
   partnerDesc: "Fornece informações duradouras sobre a pessoa.",
+  toolUsageTitle: "Uso das ferramentas",
   generatedDesc: "Gerado a partir do estado atual e incluído no prompt do sistema.",
   prefixStats: (n: number, tok: string) => `${n} ${n === 1 ? 'bloco' : 'blocos'}, cerca de ${tok} tokens renderizados`,
   pendingApply: "Salvo; ainda não aplicado a esta conversa",

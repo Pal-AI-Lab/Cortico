@@ -183,6 +183,7 @@ export function confirm(
     const card = h(doc, 'div', 'modalcard confirm-card');
     card.setAttribute('style', 'width:min(460px,92vw)');
     const head = h(doc, 'div', 'modalhead');
+    if (opts.danger) head.appendChild(icon(doc, 'warning', 'icon modal-warning'));
     head.appendChild(h(doc, 'span', 'modaltitle', opts.title));
     const body = h(doc, 'div', 'modalbody');
     if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', null, opts.body));

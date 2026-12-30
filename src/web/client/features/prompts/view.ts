@@ -4,6 +4,7 @@ import type { WebUi, Disposable } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { actionProblem, listProblem } from '../../ui/problem.ts';
 import { S } from './strings.ts';
 import { sharedTemplate } from './titles.ts';
@@ -134,6 +135,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
           : S.loadedFromSource;
     const state = ui.msgline(loadedText());
     state.className += ' prompt-state';
+    const say = (unsaved: boolean): void => labelled(state, unsaved ? S.unsaved : loadedText(), unsaved ? 'pencil' : null);
     const warn = ui.msgline('');
     warn.className += ' prompt-warn';
     const area = ui.textarea({
@@ -143,7 +145,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       onInput: () => {
         const changed = area.value !== doc.content;
         dirty.set(doc.title, changed);
-        state.textContent = changed ? S.unsaved : loadedText();
+        say(changed);
         refreshWarn();
       },
       onCommit: () => void save(),
@@ -160,7 +162,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
 
     async function save(): Promise<void> {
       const off = ui.disable(saveBtn, area);
-      state.textContent = S.saving;
+      labelled(state, S.saving);
       try {
         const out = await post<{ error?: string; result?: string; revision?: string }>(
           '/api/prompts',
@@ -176,11 +178,11 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
           resetBtn.hidden = false;
         }
         dirty.set(doc.title, false);
-        state.textContent = S.savedResult(out?.result ?? S.saved);
+        labelled(state, S.savedResult(out?.result ?? S.saved), 'check');
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = S.unsaved;
+        say(true);
         problem(saveBtn, S.saveFailed(errText(err)));
       } finally {
         off.dispose();
@@ -196,7 +198,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       });
       if (!yes) return;
       const off = ui.disable(saveBtn, resetBtn, area);
-      state.textContent = S.resetting;
+      labelled(state, S.resetting);
       try {
         const out = await post<{ error?: string; result?: string }>(
           '/api/prompts/reset',
@@ -210,7 +212,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = area.value !== doc.content ? S.unsaved : loadedText();
+        say(area.value !== doc.content);
         problem(resetBtn, S.resetFailed(errText(err)));
       } finally {
         off.dispose();
@@ -224,7 +226,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       sheet.body.appendChild(renderVarPanel(ui, doc.vars, (name) => {
         insertAtCursor(area, `{{${name}}}`);
         dirty.set(doc.title, true);
-        state.textContent = S.unsaved;
+        say(true);
         refreshWarn();
       }));
     }

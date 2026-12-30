@@ -172,8 +172,8 @@ export const mountPanel: WebUiPanel = {
     const card = ui.sheet({ title: M.title, en: 'bring-up', desc: M.desc });
 
     const msg = msgLine(ctx, 'grow');
-    const btnAll = ui.button(M.mountAll, { variant: 'primary' });
-    const btnRefresh = ui.button(M.refresh, { size: 'sm' });
+    const btnAll = ui.button(M.mountAll, { variant: 'primary', icon: 'power' });
+    const btnRefresh = ui.button(M.refresh, { size: 'sm', icon: 'refresh' });
     const bar = ui.rowbar();
     bar.append(btnAll, msg.el, btnRefresh);
     card.body.appendChild(bar);

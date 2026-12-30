@@ -27,7 +27,7 @@
       redoTitle: '重做 (Ctrl+Shift+Z)',
       demoEvents: '试显事件',
       demo: '试显',
-      obsPage: 'OBS 页面 ↗',
+      obsPage: 'OBS 页面',
       connecting: '正在连接',
       adoptRemote: '采用远端',
       workspaces: '编辑器工作区',
@@ -338,7 +338,7 @@
       redoTitle: 'Redo (Ctrl+Shift+Z)',
       demoEvents: 'Test events',
       demo: 'Test',
-      obsPage: 'OBS page ↗',
+      obsPage: 'OBS page',
       connecting: 'Connecting',
       adoptRemote: 'Use server copy',
       workspaces: 'Editor workspaces',
@@ -1148,6 +1148,8 @@
     if (text !== undefined) element.textContent = text;
     return element;
   }
+  /** The `close` shape of the console's icons.ts; this page is served without the bundle. */
+  const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   function button(label, onClick, className = 'small-button') {
     const element = h('button', className, label);
     element.type = 'button';
@@ -1602,8 +1604,10 @@
           };
         }, { render: true });
       });
-      const remove = button('×', () => void deleteAsset(asset.id), 'asset-remove');
+      const remove = button('', () => void deleteAsset(asset.id), 'asset-remove');
       remove.title = T.deleteAsset;
+      remove.setAttribute('aria-label', T.deleteAsset);
+      remove.innerHTML = CLOSE_ICON;
       cell.append(card, remove);
       gallery.append(cell);
     }
@@ -2197,8 +2201,10 @@
       image.alt = '';
       card.append(image, h('span', null, asset.id.slice(0, 10)));
       card.addEventListener('click', () => mutate(() => { component.assetId = asset.id; }, { render: true }));
-      const remove = button('×', () => void deleteAsset(asset.id), 'asset-remove');
+      const remove = button('', () => void deleteAsset(asset.id), 'asset-remove');
       remove.title = T.deleteAsset;
+      remove.setAttribute('aria-label', T.deleteAsset);
+      remove.innerHTML = CLOSE_ICON;
       cell.append(card, remove);
       gallery.append(cell);
     }

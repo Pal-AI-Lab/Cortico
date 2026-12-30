@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   settingsTab: 'Einstellungen', marketTab: 'Erweiterungsmarkt',
-  pageTitle: 'Modellverbindungen', navLabel: 'Modellverbindungen', navGroup: 'Core', create: "+ Neue Verbindungskarte", newName: 'Unbenannte Instanz',
+  pageTitle: 'Modellverbindungen', navLabel: 'Modellverbindungen', navGroup: 'Core', create: "Neue Verbindungskarte", newName: 'Unbenannte Instanz',
   empty: 'Noch keine Modellverbindungen', emptyHint: 'Füge eine Modellverbindung hinzu, um Inferenz zu ermöglichen.',
   activate: 'Als aktuelle Verbindung festlegen', active: 'Aktuelles Modell', missing: 'Aktuelle Modellverbindung fehlt: ',
   inUse: (names: string) => `Verwendet von: ${names}`, names: (list: string[]) => list.join(', '),

@@ -123,12 +123,13 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   activity.append(ui.h('span', 'pulse'), activityText);
   const jump = ui.button(S.jumpBottom, {
     size: 'sm',
+    icon: 'arrow-down',
     onClick: () => {
       autoScroll = true;
       stick(true);
     },
   });
-  jump.className = 'btn sm tljump hidden';
+  jump.classList.add('tljump', 'hidden');
   el.append(scroll, activity, jump);
 
   /** call_id → 那颗卡上等结果的槽位。每次重画清空。 */
@@ -221,7 +222,10 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       box.appendChild(ui.h('pre', 'mono', content));
       return box;
     }
-    const head = ui.h('div', 'foldhead', S.foldHead(false, content.length));
+    const head = ui.h('button', 'foldhead');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', 'false');
+    head.append(ui.h('span', 'chev'), S.foldHead(content.length));
     const pre = ui.h('pre', 'mono', content);
     const wrap = clps(pre, false);
     head.addEventListener(
@@ -229,7 +233,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       () => {
         const open = !wrap.className.split(' ').includes('open');
         toggleClass(wrap, 'open', open);
-        head.textContent = S.foldHead(open, content.length);
+        head.setAttribute('aria-expanded', String(open));
       },
       { signal },
     );
