@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   nameHint: "Lettres anglaises, chiffres, - ou _ ; commence par une lettre ou un chiffre. Pas d'espaces ni de noms système réservés.",
   fixedModule: "Non modifiable après l'enregistrement",
   restartPending: "Les types de fournisseur ont changé ; redémarrez le processus pour les appliquer.",
-  test: 'Tester la connexion', testOk: 'Test réussi', testFailed: 'Échec du test',
+  test: 'Tester la connexion',
   keyEmpty: "Saisissez l'API Key", fetchModels: 'Récupérer la liste des modèles', noModels: "Le service n'a renvoyé aucun modèle.",
   keyMoved: "Le schéma, l'hôte ou le port de l'adresse a changé : la clé enregistrée n'y est pas envoyée. Saisissez-la à nouveau ou cochez « Utiliser la clé enregistrée ».",
   keepKey: 'Utiliser la clé enregistrée',

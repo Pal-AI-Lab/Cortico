@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   nameHint: '英文字母、數字、- 或 _，以字母或數字開頭，不允許空格或系統保留名稱。',
   fixedModule: '儲存後不可更改',
   restartPending: "供應商類型已變更，重新啟動程序後生效。",
-  test: '測試連線', testOk: '測試成功', testFailed: '測試失敗',
+  test: '測試連線',
   keyEmpty: '輸入 API Key', fetchModels: '取得模型清單', noModels: '服務沒有回傳模型。',
   keyMoved: "位址的協定、主機或連接埠變了，已存的 Key 不會送到新位址。重新填寫，或勾選「沿用已存的 Key」。",
   keepKey: '沿用已存的 Key',

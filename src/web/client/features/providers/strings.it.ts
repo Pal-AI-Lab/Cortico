@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   nameHint: 'Lettere inglesi, cifre, - o _; inizia con una lettera o una cifra. Niente spazi né nomi di sistema riservati.',
   fixedModule: 'Non modificabile dopo il salvataggio',
   restartPending: "I tipi di provider sono cambiati; riavvia il processo per applicarli.",
-  test: 'Testa connessione', testOk: 'Test riuscito', testFailed: 'Test non riuscito',
+  test: 'Testa connessione',
   keyEmpty: 'Inserisci la API Key', fetchModels: 'Recupera elenco modelli', noModels: 'Il servizio non ha restituito modelli.',
   keyMoved: "Lo schema, l'host o la porta dell'indirizzo è cambiato: la chiave salvata non viene inviata lì. Inseriscila di nuovo o seleziona «Usa la chiave salvata».",
   keepKey: 'Usa la chiave salvata',

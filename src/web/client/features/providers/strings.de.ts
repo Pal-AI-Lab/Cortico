@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   nameHint: 'Englische Buchstaben, Ziffern, - oder _; beginnt mit Buchstabe oder Ziffer. Keine Leerzeichen oder reservierten Systemnamen.',
   fixedModule: 'Nach dem Speichern nicht änderbar',
   restartPending: "Die Anbietertypen haben sich geändert; starten Sie den Prozess neu, um sie zu übernehmen.",
-  test: 'Verbindung testen', testOk: 'Test erfolgreich', testFailed: 'Test fehlgeschlagen',
+  test: 'Verbindung testen',
   keyEmpty: 'API Key eingeben', fetchModels: 'Modellliste abrufen', noModels: 'Der Dienst hat keine Modelle geliefert.',
   keyMoved: "Schema, Host oder Port der Adresse haben sich geändert; der gespeicherte Schlüssel wird nicht dorthin gesendet. Gib ihn erneut ein oder wähle „Gespeicherten Schlüssel verwenden“.",
   keepKey: 'Gespeicherten Schlüssel verwenden',

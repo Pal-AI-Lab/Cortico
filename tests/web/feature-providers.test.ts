@@ -198,8 +198,21 @@ it('cards carry no probe; the saved connection is tested from its detail form', 
   expect(root.querySelector('.connection-card button:not(.connection-state):not(.connection-tool)')).toBeNull();
   ([...root.querySelectorAll('button')].find(button => button.textContent === '测试连接') as HTMLButtonElement).click(); await flush();
   expect(calls.some(call => call.path === '/api/providers/Alpha/test')).toBe(true);
-  // nothing has a size here, so the button counts as off screen and the result comes as a toast
-  expect(document.querySelector('.toast')?.textContent).toMatch(/HTTP 200.*probe-model/);
+  expect(root.querySelector('.connection-actions .connection-test')?.textContent).toMatch(/HTTP 200.*probe-model/);
+});
+
+it('an edit takes back a test result, and one still running is not shown', async () => {
+  const { root } = await fixture();
+  const button = [...root.querySelectorAll('button')].find(el => el.textContent === '测试连接') as HTMLButtonElement;
+  const said = () => root.querySelector('.connection-test')!.textContent;
+  const type = (value: string) => { const url = root.querySelector('[aria-label="API 地址"]') as HTMLInputElement; url.value = value; url.dispatchEvent(new Event('input')); };
+  button.click(); await flush();
+  expect(said()).toContain('200');
+  type('https://wrong.test');
+  expect(said()).toBe('');
+  button.click(); type('https://other.test'); await flush();
+  expect(said()).toBe('');
+  expect(button.disabled).toBe(false);
 });
 
 it('a success shows beside its control and goes by itself; an error that replaces it stays', () => {

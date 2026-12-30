@@ -1,5 +1,6 @@
 import { joined } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
+import { connectionTest } from '../../ui/connection-test.ts';
 import { actionProblem } from '../../ui/problem.ts';
 import type { FeatureContext } from '../feature.ts';
 import { get, post } from '../../core/api.ts';
@@ -56,6 +57,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   if (persisted) (persisted.entry.spec ??= { model: '', thinking: false });
   const dirty = () => !persisted || snapshot(editing) !== snapshot(persisted);
   const problem = actionProblem(ui, root.ownerDocument, lifecycle.signal);
+  const tested = connectionTest(ui, root.ownerDocument, lifecycle.signal);
   const form = ui.h('div');
   root.append(form);
   /** Each field's check: null when valid, else the control the error popover points at and its message. */
@@ -105,7 +107,13 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A saved connection shows the discard button only while the form differs from what is saved. */
   let cancel: HTMLButtonElement | null = null;
   let saveButton: HTMLButtonElement | null = null;
+  /** What a test depends on: the prices, which the module may fill in later, are no part of it. */
+  const testable = () => snapshot({ ...editing, entry: { ...editing.entry, pricing: undefined } });
+  /** The form as the last test's result speaks of it. */
+  let shown = testable();
   const change = () => {
+    const now = testable();
+    if (now !== shown) { shown = now; tested.clear(); }
     if (cancel) cancel.hidden = !!saved && !dirty();
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
   };
@@ -341,15 +349,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
     const failed = errors.get('baseUrl')?.() ?? errors.get('key')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
-    button.disabled = true;
-    try {
+    await tested.run(button, async () => {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
-      if (lifecycle.disposed) return;
-      if (result.ok) problem(button, joined(S.testOk, `HTTP ${result.status ?? '—'}`, `${(result.elapsedMs / 1000).toFixed(1)}s`, result.model), 'ok');
-      else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
-    } catch (error) {
-      if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${errText(error)}`);
-    } finally { button.disabled = false; }
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : result.hint ?? result.error ?? '', detail: joined(`HTTP ${result.status ?? '—'}`, result.model) };
+    });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */
   const stepKey = (el: HTMLElement) => el.dataset.step;
@@ -400,8 +403,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
     // why the saved connection is not usable, in the server's words
-    const reason = ui.h('span', 'grow connection-reason', saved?.readiness.reason);
-    actions.append(reason, cancel);
+    const reason = ui.h('span', 'connection-reason inline-status', saved?.readiness.reason);
+    actions.append(reason, tested.status, ui.h('span', 'grow'), cancel);
     if (selectedModule) { const probe = ui.button(S.test, { onClick: () => run(() => test(probe), probe) }); actions.append(probe); }
     saveButton = ui.button(S.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
     actions.append(saveButton);

@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   nameHint: 'Letras del alfabeto inglés, dígitos, - o _; debe empezar con una letra o un dígito. Sin espacios ni nombres reservados del sistema.',
   fixedModule: 'No se puede cambiar después de guardar',
   restartPending: "Los tipos de proveedor cambiaron; reinicia el proceso para aplicarlos.",
-  test: 'Probar conexión', testOk: 'Prueba exitosa', testFailed: 'Prueba fallida',
+  test: 'Probar conexión',
   keyEmpty: 'Ingresa la API Key', fetchModels: 'Obtener lista de modelos', noModels: 'El servicio no devolvió modelos.',
   keyMoved: "Cambió el esquema, el host o el puerto de la dirección, así que la clave guardada no se envía ahí. Vuelve a ingresarla o marca «Usar la clave guardada».",
   keepKey: 'Usar la clave guardada',

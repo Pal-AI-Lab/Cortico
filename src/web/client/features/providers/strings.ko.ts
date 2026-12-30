@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   nameHint: '영문자, 숫자, - 또는 _를 쓰고 영문자나 숫자로 시작하세요. 공백과 시스템 예약 이름은 쓸 수 없습니다.',
   fixedModule: '저장 후에는 변경할 수 없습니다',
   restartPending: "공급자 유형이 변경되었습니다. 프로세스를 다시 시작하면 적용됩니다.",
-  test: '연결 테스트', testOk: '테스트 성공', testFailed: '테스트 실패',
+  test: '연결 테스트',
   keyEmpty: 'API Key 입력', fetchModels: '모델 목록 가져오기', noModels: '서비스가 모델을 반환하지 않았습니다.',
   keyMoved: "주소의 스킴, 호스트 또는 포트가 바뀌어 저장된 키를 새 주소로 보내지 않습니다. 다시 입력하거나 ‘저장된 키 사용’을 선택하세요.",
   keepKey: '저장된 키 사용',
