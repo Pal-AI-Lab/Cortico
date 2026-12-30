@@ -206,7 +206,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       const label = mode === 'problem' ? joined(...problems) : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
-        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? [icon(doc, 'alert')] : [icon(doc, 'swap')]);
+        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : [icon(doc, 'swap')]);
       }
       node.state.title = label; node.state.setAttribute('aria-label', label);
       node.copy.hidden = isNew;

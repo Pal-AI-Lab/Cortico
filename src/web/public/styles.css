@@ -1441,7 +1441,6 @@
 /* 状态标记是浮在卡片上的小圆,各状态一种颜色 */
 .connection-state { --mark:var(--ink-dim); width:24px; height:24px; color:var(--mark); background:color-mix(in srgb,var(--mark) 14%,var(--sheet)); font:700 12px/1 var(--sans); }
 .connection-state .icon { width:12px; height:12px; }
-.connection-state[data-mode="problem"] .icon { width:14px; height:14px; }
 .connection-state[data-mode="problem"] { --mark:var(--danger); }
 .connection-state[data-mode="draft"] { --mark:var(--ink-soft); }
 .connection-state[data-mode="connect"] { --mark:var(--ok); font-size:11px; font-weight:600; }
