@@ -29,6 +29,7 @@ import {
 import { fitRow } from '../../ui/fit-row.ts';
 import { icon } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { actionProblem } from '../../ui/problem.ts';
 import { promptInput } from '../../ui/prompt-input.tsx';
 import { createOnboarding, type OnboardingView } from './onboarding.ts';
@@ -257,7 +258,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
       }
       // 首启时运行是停着的（见 launcher）；发话与按下那颗按钮同样是让它开始跑。
       if (onboarding) {
-        void resumeRun();
+        void resumeRun().catch((err: unknown) => { if (!isAbort(err)) problem(sendButton(), errText(err)); });
         dismissOnboarding();
       }
       const attached = images.map((i) => ({ mime: i.mime, base64: i.base64, name: i.name }));
