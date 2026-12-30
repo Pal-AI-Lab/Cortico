@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: '等待上下文資料',
   sessionResetNote: 'SESSION 已截斷重建',
   debugUnavailable: '除錯通道無法使用',
-  debugNotMounted: '除錯通道無法使用，無法顯示時間軸。',
+  debugNotMounted: '除錯通道無法使用，無法顯示時間軸',
 
   // status.ts
   docTitle: (name: string) => `WebUI：${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'main 本次執行所有呼叫的快取命中率',
   chipBatchesPre: '累計 ',
   chipBatchesPost: ' 批',
-  chipPaused: '⏸ 已暫停',
+  chipPaused: '已暫停',
   chipBehind: (n: number) => `待投遞 ${n}`,
-  chipScheduleBlocked: '◷ 投遞扣留中',
+  chipScheduleBlocked: '投遞扣留中',
   chipTruncating: '截斷中',
   chipOnline: '在線 ',
   phaseDelivering: '正在把事件寫入上下文',
@@ -58,13 +58,13 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: '主 session',
-  forkViewing: '◉ 正在查看背景工作階段 ',
+  forkViewing: '正在查看背景工作階段 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `，${count} 則，~${tok} tok，` + (ended ? '已結束（定格）' : `未結束（每 ${sec} 秒重新整理）`),
   forkReadOnly: '此檢視唯讀，輸入框發出的訊息仍送到主工作階段。',
   forkBack: '⏎ 返回主 session',
   forkEmpty: '（這個 session 還沒有訊息）',
-  forkFetchFailed: (msg: string) => `(擷取失敗: ${msg})`,
+  forkFetchFailed: (msg: string) => `（擷取失敗：${msg}）`,
 
   // sessions.ts
   sessionBandTitle: 'Session 本次執行累計用量',

@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: 'In attesa dei dati di contesto',
   sessionResetNote: 'SESSIONE troncata e ricostruita',
   debugUnavailable: 'Canale di debug non disponibile',
-  debugNotMounted: 'Canale di debug non disponibile; impossibile mostrare la cronologia.',
+  debugNotMounted: 'Canale di debug non disponibile; impossibile mostrare la cronologia',
 
   // status.ts
   docTitle: (name: string) => `WebUI: ${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Percentuale di cache su tutte le chiamate di main in questa esecuzione',
   chipBatchesPre: 'totale ',
   chipBatchesPost: ' batch',
-  chipPaused: '⏸ In pausa',
+  chipPaused: 'In pausa',
   chipBehind: (n: number) => `${n} in attesa di consegna`,
-  chipScheduleBlocked: '◷ Consegna trattenuta',
+  chipScheduleBlocked: 'Consegna trattenuta',
   chipTruncating: 'Troncamento',
   chipOnline: 'in linea ',
   phaseDelivering: 'Scrittura degli eventi nel contesto',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Sessione principale',
-  forkViewing: '◉ Visualizzazione della sessione in background ',
+  forkViewing: 'Visualizzazione della sessione in background ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} msg, ~${tok} tok, ` + (ended ? 'terminata (congelata)' : `non terminata (aggiornata ogni ${sec} s)`),
   forkReadOnly: 'Questa vista è in sola lettura; la casella di inserimento invia comunque alla sessione principale.',

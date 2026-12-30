@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: 'Warte auf Kontextdaten',
   sessionResetNote: 'SESSION gekürzt und neu aufgebaut',
   debugUnavailable: 'Debug-Kanal nicht verfügbar',
-  debugNotMounted: 'Debug-Kanal nicht verfügbar; die Zeitleiste kann nicht angezeigt werden.',
+  debugNotMounted: 'Debug-Kanal nicht verfügbar; die Zeitleiste kann nicht angezeigt werden',
 
   // status.ts
   docTitle: (name: string) => `WebUI: ${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Cache-Trefferquote aller main-Aufrufe in diesem Lauf',
   chipBatchesPre: 'gesamt ',
   chipBatchesPost: ' Batches',
-  chipPaused: '⏸ Pausiert',
+  chipPaused: 'Pausiert',
   chipBehind: (n: number) => `${n} ausstehend`,
-  chipScheduleBlocked: '◷ Zustellung zurückgehalten',
+  chipScheduleBlocked: 'Zustellung zurückgehalten',
   chipTruncating: 'Kürzung läuft',
   chipOnline: 'online ',
   phaseDelivering: 'Ereignisse werden in den Kontext geschrieben',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Haupt-Session',
-  forkViewing: '◉ Hintergrund-Session wird angezeigt ',
+  forkViewing: 'Hintergrund-Session wird angezeigt ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} Nachr., ~${tok} tok, ` + (ended ? 'beendet (eingefroren)' : `nicht beendet (Aktualisierung alle ${sec} s)`),
   forkReadOnly: 'Diese Ansicht ist schreibgeschützt; das Eingabefeld sendet weiterhin an die Haupt-Session.',

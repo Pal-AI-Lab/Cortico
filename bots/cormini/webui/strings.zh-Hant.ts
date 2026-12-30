@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}，${dirty ? '有未提交的改動' : '乾淨'}，${checkpoints} 個存檔點`,
   historyLoading: '讀取提交歷史…',
-  historyFailed: '版本歷史無法使用',
+  historyFailed: (err) => `版本歷史無法使用：${err}`,
   rowLastCommit: '最近提交',
   logTitle: '提交紀錄',
   pathFilter: '只看某個路徑，例如 CONSTITUTION.md',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: '筆記',
   untitled: '新檔案',
   treeLoading: '讀取工作區目錄樹…',
-  workspaceFailed: '工作區無法使用',
+  workspaceFailed: (err) => `工作區無法使用：${err}`,
   workspaceTitle: '工作區',
   collapseSide: '收起目錄',
   expandSide: '展開目錄',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '還原為目前草稿',
   copyFull: '複製全文',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `第 ${line} 行 第 ${col} 欄，${lines} 行 ${chars} 字，${dirty ? '● 未儲存' : '✓ 已儲存'}`,
+    `第 ${line} 行 第 ${col} 欄，${lines} 行 ${chars} 字，${dirty ? '未儲存' : '已儲存'}`,
 };

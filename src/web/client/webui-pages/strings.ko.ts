@@ -42,5 +42,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `"${pageId}"의 "${panelId}" 패널에 mount 메서드가 없습니다`,
   noBuiltinPanel: (name: string) =>
-    `기본 제공 패널 "${name}"을(를) 찾을 수 없습니다.`,
+    `기본 제공 패널 "${name}"을(를) 찾을 수 없습니다`,
 };

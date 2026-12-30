@@ -15,7 +15,7 @@ export const dreamPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
     autoload<DreamState>(ctx, {
       loading: '读取潜意识状态…',
-      failed: '潜意识状态不可用',
+      failed: (err) => `潜意识状态不可用：${err}`,
       load: () => ctx.invoke<DreamState>('state'),
       render: (st) => [card(ctx, st)],
     });
@@ -59,7 +59,7 @@ function card(ctx: WebUiPanelContext, initial: DreamState): HTMLElement {
       setMsg(msg, out.message, !out.ok);
       paint(out.state);
     } catch (err) {
-      setMsg(msg, `触发失败: ${errText(err)}`, true);
+      setMsg(msg, `触发失败：${errText(err)}`, true);
       trigger.disabled = false;
     }
   };

@@ -111,7 +111,7 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
       render();
     } catch (err) {
       if (ctx.signal.aborted) return;
-      list.replaceChildren(ui.placeholder(`${T.historyFailed}: ${errText(err)}`));
+      list.replaceChildren(ui.placeholder(T.historyFailed(errText(err))));
       pager.replaceChildren();
     }
   }

@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: 'Ожидание данных контекста',
   sessionResetNote: 'SESSION усечена и пересобрана',
   debugUnavailable: 'Отладочный канал недоступен',
-  debugNotMounted: 'Отладочный канал недоступен; ленту нельзя показать.',
+  debugNotMounted: 'Отладочный канал недоступен; ленту нельзя показать',
 
   // status.ts
   docTitle: (name: string) => `WebUI: ${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Доля попаданий в кэш по всем вызовам main за этот запуск',
   chipBatchesPre: 'пакетов: ',
   chipBatchesPost: '',
-  chipPaused: '⏸ Приостановлено',
+  chipPaused: 'Приостановлено',
   chipBehind: (n: number) => `Ожидают доставки: ${n}`,
-  chipScheduleBlocked: '◷ Доставка удерживается',
+  chipScheduleBlocked: 'Доставка удерживается',
   chipTruncating: 'Усечение',
   chipOnline: 'в сети: ',
   phaseDelivering: 'Запись событий в контекст',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Основная сессия',
-  forkViewing: '◉ Просмотр фоновой сессии ',
+  forkViewing: 'Просмотр фоновой сессии ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} сообщ., ~${tok} tok, ` + (ended ? 'завершена (зафиксирована)' : `не завершена (обновляется каждые ${sec} с)`),
   forkReadOnly: 'Это представление только для чтения; поле ввода по-прежнему отправляет в основную сессию.',

@@ -718,8 +718,8 @@ export class WebUiPageHost {
     this.chrome = { pageId, activePanel, key, badgesKey, setBadges, ...(bar ? { tabs: bar } : {}) };
     if (page.reason) chrome.appendChild(ui.msgline(page.reason, true));
     const undeclared = [
-      page.undeclared?.tools.length ? S.undeclaredTools(page.undeclared.tools.join(', ')) : '',
-      page.undeclared?.events.length ? S.undeclaredEvents(page.undeclared.events.join(', ')) : '',
+      page.undeclared?.tools.length ? S.undeclaredTools(joined(...page.undeclared.tools)) : '',
+      page.undeclared?.events.length ? S.undeclaredEvents(joined(...page.undeclared.events)) : '',
     ].filter(Boolean);
     if (undeclared.length) chrome.appendChild(ui.msgline(joined(...undeclared)));
   }

@@ -18,7 +18,7 @@ const zh = {
     `git ${head}，${dirty ? '有未提交改动' : '干净'}，${checkpoints} 个存档点`,
   // history.ts
   historyLoading: '读取提交历史…',
-  historyFailed: '版本历史不可用',
+  historyFailed: (err: string) => `版本历史不可用：${err}`,
   rowLastCommit: '最近提交',
   logTitle: '提交流水',
   pathFilter: '只看某个路径，如 CONSTITUTION.md',
@@ -37,7 +37,7 @@ const zh = {
   templateNote: '笔记',
   untitled: '新档案',
   treeLoading: '读取工作区目录树…',
-  workspaceFailed: '工作区不可用',
+  workspaceFailed: (err: string) => `工作区不可用：${err}`,
   workspaceTitle: '工作区',
   collapseSide: '收起目录',
   expandSide: '展开目录',
@@ -107,7 +107,7 @@ const zh = {
   restoreDraft: '恢复为当前草稿',
   copyFull: '复制全文',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `第 ${line} 行 第 ${col} 列，${lines} 行 ${chars} 字，${dirty ? '● 未保存' : '✓ 已保存'}`,
+    `第 ${line} 行 第 ${col} 列，${lines} 行 ${chars} 字，${dirty ? '未保存' : '已保存'}`,
 };
 export const en: typeof zh = {
   gitUnavailable: 'git unavailable',
@@ -115,7 +115,7 @@ export const en: typeof zh = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}, ${dirty ? 'uncommitted changes' : 'clean'}, ${checkpoints} checkpoint${checkpoints === 1 ? '' : 's'}`,
   historyLoading: 'Reading commit history…',
-  historyFailed: 'Version history unavailable',
+  historyFailed: (err: string) => `Version history unavailable: ${err}`,
   rowLastCommit: 'Last commit',
   logTitle: 'Commit log',
   pathFilter: 'Only this path, e.g. CONSTITUTION.md',
@@ -133,7 +133,7 @@ export const en: typeof zh = {
   templateNote: 'Note',
   untitled: 'New file',
   treeLoading: 'Reading the workspace tree…',
-  workspaceFailed: 'Workspace unavailable',
+  workspaceFailed: (err: string) => `Workspace unavailable: ${err}`,
   workspaceTitle: 'Workspace',
   collapseSide: 'Hide files',
   expandSide: 'Show files',
@@ -203,7 +203,7 @@ export const en: typeof zh = {
   restoreDraft: 'Restore as current draft',
   copyFull: 'Copy full text',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Ln ${line}, Col ${col}\u2003${lines} line${lines === 1 ? '' : 's'}, ${chars} char${chars === 1 ? '' : 's'}\u2003${dirty ? '● Unsaved' : '✓ Saved'}`,
+    `Ln ${line}, Col ${col}\u2003${lines} line${lines === 1 ? '' : 's'}, ${chars} char${chars === 1 ? '' : 's'}\u2003${dirty ? 'Unsaved' : 'Saved'}`,
 };
 export const workspaceText = (language: Language) => pick(language, {
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,

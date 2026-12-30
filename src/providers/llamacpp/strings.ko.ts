@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: '결과 개수가 필요합니다',
   repoRequired: '저장소 이름이 필요합니다',
   bodyRequired: '요청 본문이 필요합니다',
-  serverUnreachable: 'llama-server에 연결할 수 없습니다. 엔드포인트 주소와 서버 상태를 확인하세요.',
+  serverUnreachable: 'llama-server에 연결할 수 없습니다. 엔드포인트 주소와 서버 상태를 확인하세요',
   externalServer: '엔드포인트에서 이미 서버가 실행 중입니다(외부에서 시작). 관리를 넘겨받지 않습니다',
   starting: 'llama-server 시작 중',
   spawnFailed: (message: string) => `프로세스를 시작하지 못했습니다: ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `프로세스 종료 code=${code}; stderr 끝부분: ${tail}`,
   badBaseUrl: (baseUrl: string) => `baseUrl에서 host/port를 알아낼 수 없습니다: ${baseUrl}`,
   missingBinary: (exe: string) => `런타임 디렉터리에 ${exe}이(가) 없습니다`,
-  healthTimeout: '/health 검사 시간이 초과되었습니다. 엔드포인트 주소와 서버 상태를 확인하세요.',
+  healthTimeout: '/health 검사 시간이 초과되었습니다. 엔드포인트 주소와 서버 상태를 확인하세요',
   downloadFailed: (file: string, message: string) => `${file} 다운로드 실패: ${message}`,
   extractFailed: (file: string, message: string) => `${file} 압축 해제 실패: ${message}`,
   installBusy: '다른 런타임을 설치하는 중입니다',
   description: '로컬 llama.cpp 모델에 연결하거나 관리합니다.',
-  saveBeforeRuntime: '런타임 작업 전에 설정을 저장하세요.',
-  saveBeforeModels: '모델 작업 전에 설정을 저장하세요.',
+  saveBeforeRuntime: '런타임 작업 전에 설정을 저장하세요',
+  saveBeforeModels: '모델 작업 전에 설정을 저장하세요',
 };
 
 export const panel: Partial<typeof panelEn> = {
@@ -134,5 +134,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: '로드 실패',
     unknown: '온라인',
   },
-  serverDown: 'llama-server에 연결할 수 없습니다. 엔드포인트 주소와 서버 상태를 확인하세요.',
+  serverDown: 'llama-server에 연결할 수 없습니다. 엔드포인트 주소와 서버 상태를 확인하세요',
 };

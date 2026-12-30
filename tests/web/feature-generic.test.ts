@@ -77,7 +77,7 @@ class FakeEl {
   open = false;
   innerHTML = '';
   clientWidth = 0;
-  style: Record<string, string> = {};
+  style: Any = { setProperty(): void {} };
   children: FakeEl[] = [];
   parent: FakeEl | null = null;
   attrs = new Map<string, string>();
@@ -439,7 +439,7 @@ describe('configField 的取值归一', () => {
   it('x-options 当前值为空串时补一项「(当前)」占位', async () => {
     const f = await mkField({ type: 'string', 'x-options': 'playback-secondary' }, '');
     expect(f.node.findAllTag('option').map((o: Any) => o.value)).toEqual(['']);
-    expect(f.node.findAllTag('option').map((o: Any) => o.textContent)).toEqual(['(当前)']);
+    expect(f.node.findAllTag('option').map((o: Any) => o.textContent)).toEqual(['（当前）']);
   });
 
   it('x-options 整张表来自声明方（含它自己的固定项），已选值即使不在表里也保留', async () => {
@@ -833,7 +833,7 @@ describe('存储页', () => {
     await flush();
     expect(root.findAll('strow').map((r: Any) => r.find('stlabel')!.textContent)).toEqual(['World 落盘', 'World 内存']);
     expect(root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘', '只在内存']);
-    expect(root.findButton('⚠ 一键清空服务端全部存储')).toBeNull();
+    expect(root.findButton('一键清空服务端全部存储')).toBeNull();
 
     const disk = await mkCtx({ storage: true });
     mountStorage(disk.ctx, { filter: (p) => p.key === 'events' });
@@ -869,7 +869,7 @@ describe('存储页', () => {
 
     root.findAll('strow')[0].findButton('清除')!.dispatchEvent({ type: 'click' });
     const modal = doc.body.find('modal')!;
-    expect(modal.textContent).toContain('⚠ 危险操作：事件库');
+    expect(modal.textContent).toContain('危险操作：事件库');
     expect(modal.textContent).toContain('经历不可恢复');
     expect(modal.findButton('仍要继续')).not.toBeNull();
     answerConfirm(doc, false);
@@ -907,13 +907,13 @@ describe('存储页', () => {
       '/api/storage': { parts },
     });
 
-    root.findButton('⚠ 一键清空服务端全部存储')!.dispatchEvent({ type: 'click' });
+    root.findButton('一键清空服务端全部存储')!.dispatchEvent({ type: 'click' });
     const modal = doc.body.find('modal')!;
     expect(modal.textContent).toContain('一键清空全部存储');
     answerConfirm(doc, true);
     await flush();
     const msg = doc.body.find('toast')!;
-    expect(msg.textContent).toContain('部分失败: world:a cache');
+    expect(msg.textContent).toContain('部分失败：world:a cache');
     expect(msg.classList.contains('bad')).toBe(true);
   });
 
@@ -922,7 +922,7 @@ describe('存储页', () => {
     const a = await mkCtx({ storage: true });
     mountStorage(a.ctx);
     await flush();
-    expect(a.root.textContent).toContain('(服务端未挂载存储清单)');
+    expect(a.root.textContent).toContain('（服务端未挂载存储清单）');
 
     stubFetch({}, ['/api/storage']);
     const b = await mkCtx({ storage: true });

@@ -5,6 +5,7 @@
 
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
+import { joined, noted } from '../../core/punctuation.ts';
 import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { errText, isAbort } from '../../ui/errors.ts';
 import { S } from './strings.ts';
@@ -104,7 +105,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
 
   async function nuke(): Promise<void> {
     if (!nukeBtn) return;
-    const list = everything.map((p) => `- ${p.label} (${p.owner})`).join('\n');
+    const list = everything.map((p) => `- ${noted(p.label, p.owner)}`).join('\n');
     const ok = await ui.confirm({ title: S.nukeTitle, body: `${S.nukeBody}\n\n${list}`, danger: true });
     if (!ok || signal.aborted) return;
     const lock = ui.disable(nukeBtn);
@@ -118,7 +119,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       const results = out.results || [];
       const bad = results.filter((x) => !x.ok);
       await load();
-      if (bad.length) problem(nukeBtn, S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')));
+      if (bad.length) problem(nukeBtn, S.partialFailed(joined(...bad.map((x) => `${x.owner} ${x.key}`))));
       else problem(nukeBtn, S.nukedAll(results.length), 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;

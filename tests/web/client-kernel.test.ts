@@ -1097,7 +1097,7 @@ describe('WebUiPageLoader —— resolvePanel', () => {
   it('扩展一个面板都没有时，列表退化成 (无)', async () => {
     const h = makeLoader(vi.fn(async () => ({ default: { panels: {} } })));
     const err = await catchErr(h.loader.resolvePanel('world:chat', 'gate', { js: JS_URL }));
-    expect(err.message).toContain('(无)');
+    expect(err.message).toContain('（无）');
   });
 
   it('panels[x] 存在但 mount 不是函数 → 同样报错', async () => {

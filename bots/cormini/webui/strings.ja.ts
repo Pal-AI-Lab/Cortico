@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}、${dirty ? '未コミットの変更あり' : 'クリーン'}、チェックポイント ${checkpoints} 個`,
   historyLoading: 'コミット履歴を読み込み中…',
-  historyFailed: 'バージョン履歴を利用できません',
+  historyFailed: (err) => `バージョン履歴を利用できません：${err}`,
   rowLastCommit: '最新のコミット',
   logTitle: 'コミット履歴',
   pathFilter: 'このパスのみ（例：CONSTITUTION.md）',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: 'メモ',
   untitled: '新しいファイル',
   treeLoading: 'ワークスペースのディレクトリツリーを読み込み中…',
-  workspaceFailed: 'ワークスペースを利用できません',
+  workspaceFailed: (err) => `ワークスペースを利用できません：${err}`,
   workspaceTitle: 'ワークスペース',
   collapseSide: 'ファイル一覧を隠す',
   expandSide: 'ファイル一覧を表示',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '現在の下書きとして復元',
   copyFull: '全文をコピー',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `${line} 行 ${col} 列、${lines} 行 ${chars} 文字、${dirty ? '● 未保存' : '✓ 保存済み'}`,
+    `${line} 行 ${col} 列、${lines} 行 ${chars} 文字、${dirty ? '未保存' : '保存済み'}`,
 };

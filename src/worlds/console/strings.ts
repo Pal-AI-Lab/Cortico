@@ -32,7 +32,7 @@ const zh = {
   pinVarDescription: '本场的控制台口令（worlds.console.pin）；没配置或形状不对时展开成模板里的缺省文案。',
   // ── 流上的系统提示与关闭理由 ───────────────────────────────────────
   greeting: '已连接。请发送 {type:"hello", name:"你的名字"} 报上名字。',
-  botOffline: 'bot下线',
+  botOffline: 'bot 下线',
   left: (name: string) => `${name} 离开了对话`,
   joined: (name: string) => `${name} 进入了对话`,
   notJson: '消息不是合法 JSON，已忽略',

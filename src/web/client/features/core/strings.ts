@@ -43,8 +43,8 @@ const zh = {
   // runlog.ts
   currentRun: '当前 run',
   allLevels: '全部级别',
-  areaPlaceholder: '区域前缀,如 worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
-  grepPlaceholder: '正则,匹配内容与 data',
+  areaPlaceholder: '区域前缀，如 worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
+  grepPlaceholder: '正则，匹配内容与 data',
   roundPlaceholder: '轮次',
   refresh: '刷新',
   logHeadTime: '时间',

@@ -31,7 +31,7 @@ export const memoryPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
     autoload<MemoryState>(ctx, {
       loading: '读取记忆概览…',
-      failed: 'Memory 视图不可用',
+      failed: (err) => `Memory 视图不可用：${err}`,
       load: () => ctx.invoke<MemoryState>('state'),
       render: (st) => [overviewCard(ctx, st), viewersCard(ctx, st), noteCard(ctx, st)],
     });
@@ -43,7 +43,7 @@ function overviewCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const card = ui.sheet({
     title: '工作区',
     en: 'workspace/',
-    desc: '她自己写的记忆文件。人物档案在 viewers/ 下按来源分目录;宪法是长期原则。',
+    desc: '她自己写的记忆文件。人物档案在 viewers/ 下按来源分目录；宪法是长期原则。',
   });
   card.body.appendChild(ui.statgrid([
     { k: '文件', v: st.workspaceFiles, unit: '个', accent: true },
@@ -65,7 +65,7 @@ function viewersCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const card = ui.sheet({
     title: '人物档案',
     en: 'viewers/<来源>/<ID>.md',
-    desc: '首行是一句话摘要,本 session 首次出现时会自动唤起。点开「工作区」可以改任何一份。',
+    desc: '首行是一句话摘要，本 session 首次出现时会自动唤起。点开“工作区”可以改任何一份。',
   });
   if (st.viewers.bySource.length) {
     card.body.appendChild(ui.statgrid(
@@ -80,12 +80,12 @@ function viewersCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   for (const a of st.viewers.archives) {
     table.addRow([
       { text: a.path, cls: 'mono' },
-      { text: a.summary || '(空)', cls: 'txt' },
+      { text: a.summary || '（空）', cls: 'txt' },
     ]);
   }
   card.body.appendChild(table.el);
   if (st.viewers.truncated) {
-    card.body.appendChild(dimLine(ctx, `只列出前 ${st.viewers.archives.length} 份;全量在工作区树里。`));
+    card.body.appendChild(dimLine(ctx, `只列出前 ${st.viewers.archives.length} 份；全量在工作区树里。`));
   }
   return card.el;
 }
@@ -95,7 +95,7 @@ function noteCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const card = ui.sheet({
     title: '记忆约定',
     en: 'prefix note',
-    desc: '前缀里那一段机制说明,不是花名册。',
+    desc: '前缀里那一段机制说明，不是花名册。',
   });
   card.body.appendChild(ui.h('pre', 'ct-note', st.note));
   return card.el;

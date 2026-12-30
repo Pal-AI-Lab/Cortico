@@ -1,9 +1,9 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  modeLight: '☀ Claro',
-  modeDark: '◐ Escuro',
-  modeSystem: '◒ Sistema',
+  modeLight: 'Claro',
+  modeDark: 'Escuro',
+  modeSystem: 'Sistema',
   appearanceLight: 'Claro',
   appearanceDark: 'Escuro',
   groupPaper: 'Camadas de fundo',

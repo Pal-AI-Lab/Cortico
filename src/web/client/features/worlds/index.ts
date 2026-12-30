@@ -70,6 +70,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const recent: string[] = [];
   /** The package just installed from the market, which pops into the list on its next render. */
   let arrival: { key: string } | undefined;
+  let worldsRead = false;
   let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse, layoutReady = false, linkReady = !canLink;
   /** Worlds that other devices bring in over Cortico Link, by World id. */
   let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
@@ -694,7 +695,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       const owner = market, key = item.key;
       const reason = elsewhere ? S.uninstallOnDevice(device!) : !pack || pack.builtin ? E.builtinNote : pack.enabled ? E.removeInUse : !owner ? E.remove : '';
       const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));
-      if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', `${E.remove}: ${reason}`); }
+      if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', named(E.remove, reason)); }
       actions.append(remove);
     }
     const configure = (id: string) => { markReturn(win, worldPageId(id)); router.navigate([PROVIDER_ROUTE, worldPageId(id)]); };
@@ -721,7 +722,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (failed) {
       const reason = m?.reason || pack?.reason || S.missingReasonDefault;
       const button = ui.h('button', 'world-state world-state-problem') as HTMLButtonElement; button.type = 'button';
-      button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', `${state}: ${reason}`);
+      button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', named(state, reason));
       button.addEventListener('click', event => { event.stopPropagation(); problems.show(() => railList.querySelector(`.world-blade[data-key="${CSS.escape(item.key)}"] .world-state-problem`), reason); }, { signal });
       stateNode = button;
     }
@@ -842,16 +843,17 @@ export function mountWorlds(ctx: FeatureContext): void {
       description: item.extension!.metadata?.description ?? item.extension!.description ?? '',
       avatar: () => avatar(avatarSrc(item)),
     })));
-    if (!items.length) readyList.replaceChildren(ui.placeholder(S.noWorlds));
+    // An empty list is one that was read; a failed reading says so above.
+    if (!items.length && worldsRead) readyList.replaceChildren(ui.placeholder(S.noWorlds));
     readyGroup.hidden = !!items.length && !items.some(item => !needsRestart(item));
   }
   async function load(): Promise<void> {
-    if (!ctx.capabilities.worlds) { render(); return; }
+    if (!ctx.capabilities.worlds) { worldsRead = true; render(); return; }
     const own = ++generation;
     try {
       const data = await get<{ worlds: WorldView[] }>('/api/worlds', { signal });
       if (signal.aborted || own !== generation) return;
-      readingWorlds.ok();
+      readingWorlds.ok(); worldsRead = true;
       worlds = data.worlds; worldsReady = true; render();
     } catch (error) {
       if (own === generation && readingWorlds.failed(error)) { worldsReady = true; render(); }

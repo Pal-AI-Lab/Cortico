@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: 'Un nombre de résultats est requis',
   repoRequired: 'Un dépôt est requis',
   bodyRequired: 'Un corps de requête est requis',
-  serverUnreachable: "llama-server est injoignable ; vérifiez l'URL de l'endpoint et l'état du serveur.",
+  serverUnreachable: "llama-server est injoignable ; vérifiez l'URL de l'endpoint et l'état du serveur",
   externalServer: "Un serveur tourne déjà sur l'endpoint (lancé en externe) ; pas de prise de contrôle",
   starting: 'Démarrage de llama-server',
   spawnFailed: (message: string) => `Échec du démarrage du processus : ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `Le processus s'est terminé code=${code} ; fin de stderr : ${tail}`,
   badBaseUrl: (baseUrl: string) => `Impossible de déduire host/port de baseUrl : ${baseUrl}`,
   missingBinary: (exe: string) => `Aucun ${exe} dans le répertoire d'exécution`,
-  healthTimeout: "La vérification /health a expiré ; vérifiez l'URL de l'endpoint et l'état du serveur.",
+  healthTimeout: "La vérification /health a expiré ; vérifiez l'URL de l'endpoint et l'état du serveur",
   downloadFailed: (file: string, message: string) => `Échec du téléchargement de ${file} : ${message}`,
   extractFailed: (file: string, message: string) => `Échec de l'extraction de ${file} : ${message}`,
   installBusy: "Un autre environnement d'exécution est en cours d'installation",
   description: 'Se connecter à des modèles llama.cpp locaux ou les gérer.',
-  saveBeforeRuntime: "Enregistrez la configuration avant les opérations sur l'environnement d'exécution.",
-  saveBeforeModels: 'Enregistrez la configuration avant les opérations sur les modèles.',
+  saveBeforeRuntime: "Enregistrez la configuration avant les opérations sur l'environnement d'exécution",
+  saveBeforeModels: 'Enregistrez la configuration avant les opérations sur les modèles',
 };
 export const panel: Partial<typeof panelEn> = {
   runtimeTitle: "Environnement d'exécution",
@@ -133,5 +133,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: 'échec du chargement',
     unknown: 'en ligne',
   } as Record<string, string>,
-  serverDown: "llama-server est injoignable ; vérifiez l'URL de l'endpoint et l'état du serveur.",
+  serverDown: "llama-server est injoignable ; vérifiez l'URL de l'endpoint et l'état du serveur",
 };

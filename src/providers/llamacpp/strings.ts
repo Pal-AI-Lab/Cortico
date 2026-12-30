@@ -37,7 +37,7 @@ const zh = {
   limitRequired: '需要结果条数',
   repoRequired: '需要仓库名',
   bodyRequired: '需要请求体',
-  serverUnreachable: "llama-server 不可达；请检查端点地址与服务状态。",
+  serverUnreachable: "llama-server 不可达；请检查端点地址与服务状态",
   externalServer: '端点已有服务在跑（外部启动），不接管',
   starting: 'llama-server 启动中',
   spawnFailed: (message: string) => `进程启动失败：${message}`,
@@ -47,13 +47,13 @@ const zh = {
   exited: (code: number | null, tail: string) => `进程退出 code=${code}；stderr 尾部：${tail}`,
   badBaseUrl: (baseUrl: string) => `baseUrl 无法解析出 host/port：${baseUrl}`,
   missingBinary: (exe: string) => `运行时目录里没有 ${exe}`,
-  healthTimeout: "/health 检查超时；请检查端点地址与服务状态。",
+  healthTimeout: "/health 检查超时；请检查端点地址与服务状态",
   downloadFailed: (file: string, message: string) => `下载 ${file} 失败：${message}`,
   extractFailed: (file: string, message: string) => `解压 ${file} 失败：${message}`,
   installBusy: '正在安装另一份运行时',
   description: '连接或托管本地 llama.cpp 模型。',
-  saveBeforeRuntime: '请先保存配置，再执行运行时操作。',
-  saveBeforeModels: '请先保存配置，再操作模型。',
+  saveBeforeRuntime: '请先保存配置，再执行运行时操作',
+  saveBeforeModels: '请先保存配置，再操作模型',
 };
 export const en: typeof zh = {
   tierOff: 'Off',
@@ -82,7 +82,7 @@ export const en: typeof zh = {
   limitRequired: 'A result count is required',
   repoRequired: 'A repository is required',
   bodyRequired: 'A request body is required',
-  serverUnreachable: "llama-server is unreachable; check the endpoint URL and server status.",
+  serverUnreachable: "llama-server is unreachable; check the endpoint URL and server status",
   externalServer: 'A server is already running at the endpoint (started externally); not taking over',
   starting: 'llama-server starting',
   spawnFailed: (message: string) => `Process failed to start: ${message}`,
@@ -92,13 +92,13 @@ export const en: typeof zh = {
   exited: (code: number | null, tail: string) => `Process exited code=${code}; stderr tail: ${tail}`,
   badBaseUrl: (baseUrl: string) => `Cannot derive host/port from baseUrl: ${baseUrl}`,
   missingBinary: (exe: string) => `No ${exe} in the runtime directory`,
-  healthTimeout: "The /health check timed out; check the endpoint URL and server status.",
+  healthTimeout: "The /health check timed out; check the endpoint URL and server status",
   downloadFailed: (file: string, message: string) => `Download of ${file} failed: ${message}`,
   extractFailed: (file: string, message: string) => `Extraction of ${file} failed: ${message}`,
   installBusy: 'Another runtime is being installed',
   description: 'Connect to or manage local llama.cpp models.',
-  saveBeforeRuntime: 'Save configuration before runtime operations.',
-  saveBeforeModels: 'Save configuration before model operations.',
+  saveBeforeRuntime: 'Save configuration before runtime operations',
+  saveBeforeModels: 'Save configuration before model operations',
 };
 export type Text = typeof zh;
 export const text = (language: Language) => pick(language, {
@@ -137,9 +137,9 @@ const panelZh = {
   browse: '选择目录',
   launchSection: '启动参数',
   launchSectionDesc: '在下一次启动 llama-server 时生效。',
-  contextSize: '上下文长度(-c)',
-  nGpuLayers: 'GPU 层数(-ngl)',
-  parallel: '并发槽位(--parallel)',
+  contextSize: '上下文长度（-c）',
+  nGpuLayers: 'GPU 层数（-ngl）',
+  parallel: '并发槽位（--parallel）',
   extraArgs: '附加启动参数',
   extraArgsHint: '按空格拆开追加到 llama-server 命令行。',
   autoStart: 'bot 启动时一并起 server',
@@ -194,7 +194,7 @@ const panelZh = {
     failed: '加载失败',
     unknown: '在线',
   } as Record<string, string>,
-  serverDown: "llama-server 不可达；请检查端点地址与服务状态。",
+  serverDown: "llama-server 不可达；请检查端点地址与服务状态",
 };
 export const panelEn: typeof panelZh = {
   runtimeTitle: 'Runtime',
@@ -284,7 +284,7 @@ export const panelEn: typeof panelZh = {
     failed: 'load failed',
     unknown: 'online',
   } as Record<string, string>,
-  serverDown: "llama-server is unreachable; check the endpoint URL and server status.",
+  serverDown: "llama-server is unreachable; check the endpoint URL and server status",
 };
 export const panel = {
   zh: panelZh, en: panelEn, 'zh-Hant': panelZhHant, ja: panelJa, ko: panelKo, fr: panelFr,

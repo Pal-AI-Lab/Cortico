@@ -15,7 +15,7 @@ const coreGroupZh = {
   description: "",
   language: {
     title: '语言',
-    description: 'WebUI 默认的语言;World 给模型看的文字也按它选。浏览器里选过语言的以浏览器的为准。',
+    description: 'WebUI 默认的语言；World 给模型看的文字也按它选。浏览器里选过语言的以浏览器的为准。',
   },
   displayName: {
     title: '展示名',

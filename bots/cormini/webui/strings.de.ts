@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}, ${dirty ? 'nicht committete Änderungen' : 'sauber'}, ${checkpoints} ${checkpoints === 1 ? 'Checkpoint' : 'Checkpoints'}`,
   historyLoading: 'Commit-Verlauf wird gelesen…',
-  historyFailed: 'Versionsverlauf nicht verfügbar',
+  historyFailed: (err) => `Versionsverlauf nicht verfügbar: ${err}`,
   rowLastCommit: 'Letzter Commit',
   logTitle: 'Commit-Log',
   pathFilter: 'Nur dieser Pfad, z. B. CONSTITUTION.md',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: 'Notiz',
   untitled: 'Neue Datei',
   treeLoading: 'Verzeichnisbaum des Arbeitsbereichs wird gelesen…',
-  workspaceFailed: 'Arbeitsbereich nicht verfügbar',
+  workspaceFailed: (err) => `Arbeitsbereich nicht verfügbar: ${err}`,
   workspaceTitle: 'Arbeitsbereich',
   collapseSide: 'Dateiliste ausblenden',
   expandSide: 'Dateiliste einblenden',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Als aktuellen Entwurf wiederherstellen',
   copyFull: 'Volltext kopieren',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Zeile ${line}, Spalte ${col}\u2003${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}, ${chars} Zeichen\u2003${dirty ? '● Nicht gespeichert' : '✓ Gespeichert'}`,
+    `Zeile ${line}, Spalte ${col}\u2003${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}, ${chars} Zeichen\u2003${dirty ? 'Nicht gespeichert' : 'Gespeichert'}`,
 };

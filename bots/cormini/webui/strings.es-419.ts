@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}, ${dirty ? 'cambios sin commit' : 'limpio'}, ${checkpoints} ${checkpoints === 1 ? 'punto de control' : 'puntos de control'}`,
   historyLoading: 'Leyendo el historial de commits…',
-  historyFailed: 'Historial de versiones no disponible',
+  historyFailed: (err) => `Historial de versiones no disponible: ${err}`,
   rowLastCommit: 'Último commit',
   logTitle: 'Registro de commits',
   pathFilter: 'Solo esta ruta, p. ej. CONSTITUTION.md',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: 'Nota',
   untitled: 'Archivo nuevo',
   treeLoading: 'Leyendo el árbol del espacio de trabajo…',
-  workspaceFailed: 'Espacio de trabajo no disponible',
+  workspaceFailed: (err) => `Espacio de trabajo no disponible: ${err}`,
   workspaceTitle: 'Espacio de trabajo',
   collapseSide: 'Ocultar archivos',
   expandSide: 'Mostrar archivos',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Restaurar como borrador actual',
   copyFull: 'Copiar texto completo',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Lín. ${line}, col. ${col}\u2003${lines} ${lines === 1 ? 'línea' : 'líneas'}, ${chars} ${chars === 1 ? 'carácter' : 'caracteres'}\u2003${dirty ? '● Sin guardar' : '✓ Guardado'}`,
+    `Lín. ${line}, col. ${col}\u2003${lines} ${lines === 1 ? 'línea' : 'líneas'}, ${chars} ${chars === 1 ? 'carácter' : 'caracteres'}\u2003${dirty ? 'Sin guardar' : 'Guardado'}`,
 };

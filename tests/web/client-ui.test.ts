@@ -197,6 +197,9 @@ class FakeDoc {
   createElement(tag: string): FakeEl {
     return new FakeEl(tag, this);
   }
+  createElementNS(_ns: string, tag: string): FakeEl {
+    return this.createElement(tag);
+  }
   addEventListener(type: string, fn: Listener, opts?: ListenOptions): void {
     this.listeners.add(type, fn, opts);
   }
@@ -1048,7 +1051,17 @@ describe('toast', () => {
       expect(host.children).toHaveLength(1);
       expect(host.children[0].className).toBe('toast bad');
 
+      // an error stays longer, waits while the pointer is on it, and closes on its ×
       vi.advanceTimersByTime(2100);
+      expect(host.children).toHaveLength(1);
+      host.children[0].dispatchEvent({ type: 'pointerenter' });
+      vi.advanceTimersByTime(10_000);
+      expect(host.children).toHaveLength(1);
+      host.children[0].find('extension-problem-close')!.dispatchEvent({ type: 'click' });
+      expect(host.children).toHaveLength(0);
+
+      ui.toast('又出错了', 'bad');
+      vi.advanceTimersByTime(6100);
       expect(host.children).toHaveLength(0);
     } finally {
       vi.useRealTimers();

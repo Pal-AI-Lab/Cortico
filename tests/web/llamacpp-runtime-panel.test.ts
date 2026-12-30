@@ -87,13 +87,13 @@ async function mountRuntimePanel(
 it('runtime schema fields save through the configuration transaction and retain rejected values', async () => {
   const panel = await mountRuntimePanel({ options: { runtime: { backend: defaultBackend() } } });
   try {
-    change(panel.field('GPU 层数(-ngl)'), '0');
+    change(panel.field('GPU 层数（-ngl）'), '0');
     await flush();
     expect(panel.read().options.launch.nGpuLayers).toBe(0);
-    change(panel.field('并发槽位(--parallel)'), '');
+    change(panel.field('并发槽位（--parallel）'), '');
     await flush();
     expect(panel.read().options.launch.parallel).toBe(LAUNCH_DEFAULTS.parallel);
-    expect(panel.field('并发槽位(--parallel)').value).toBe(String(LAUNCH_DEFAULTS.parallel));
+    expect(panel.field('并发槽位（--parallel）').value).toBe(String(LAUNCH_DEFAULTS.parallel));
     expect(panel.root.textContent).toContain('不能小于');
   } finally {
     panel.cleanup();

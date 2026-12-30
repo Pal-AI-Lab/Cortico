@@ -160,6 +160,7 @@ class FakeDoc {
   defaultView: Any = undefined;
   constructor() { this.body = new FakeEl('body', this); }
   createElement(tag: string): FakeEl { return new FakeEl(tag, this); }
+  createElementNS(_namespace: string, tag: string): FakeEl { return new FakeEl(tag, this); }
   addEventListener(type: string, fn: Listener, opts?: ListenOptions): void {
     this.listeners.add(type, fn, opts);
   }
@@ -617,7 +618,7 @@ describe('扩展失败隔离', () => {
     const stage = solo(() => ({ default: { panels: {} } }), [{ id: 'one', title: '第一格' }]);
     await stage.host.load();
     await stage.host.show('world:a', 'one');
-    expect(stage.slotText()).toContain('(无)');
+    expect(stage.slotText()).toContain('（无）');
   });
 
   it('mount 不是函数时报告无效的面板实现', async () => {

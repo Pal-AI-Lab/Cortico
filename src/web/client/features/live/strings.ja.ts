@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: 'コンテキストのデータを待っています',
   sessionResetNote: 'SESSION を切り詰めて再構築しました',
   debugUnavailable: 'デバッグチャネルを利用できません',
-  debugNotMounted: 'デバッグチャネルを利用できないため、タイムラインを表示できません。',
+  debugNotMounted: 'デバッグチャネルを利用できないため、タイムラインを表示できません',
 
   // status.ts
   docTitle: (name: string) => `WebUI：${name}`,
@@ -39,13 +39,13 @@ export const S: Partial<typeof en> = {
   chipNextSend: '次回送信 ',
   chipTotalInput: '累計入力 ',
   nextSendTitle: '次のリクエストでモデルに送るコンテキストの推定値',
-  totalInputTitle: 'main の今回の実行(Core 起動以降)の全呼び出しの入力トークン合計',
+  totalInputTitle: 'main の今回の実行（Core 起動以降）の全呼び出しの入力トークン合計',
   cacheTitle: 'main の今回の実行の全呼び出しのキャッシュヒット率',
   chipBatchesPre: '累計 ',
   chipBatchesPost: ' バッチ',
-  chipPaused: '⏸ 一時停止中',
+  chipPaused: '一時停止中',
   chipBehind: (n: number) => `配信待ち ${n}`,
-  chipScheduleBlocked: '◷ 配信保留中',
+  chipScheduleBlocked: '配信保留中',
   chipTruncating: '切り詰め中',
   chipOnline: '接続中 ',
   phaseDelivering: 'イベントをコンテキストに書き込み中',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'メインセッション',
-  forkViewing: '◉ バックグラウンドセッションを表示中 ',
+  forkViewing: 'バックグラウンドセッションを表示中 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `、${count} 件、~${tok} tok、` + (ended ? '終了（固定）' : `未終了（${sec} 秒ごとに更新）`),
   forkReadOnly: 'この表示は読み取り専用です。入力欄から送信したメッセージはメインセッションに届きます。',

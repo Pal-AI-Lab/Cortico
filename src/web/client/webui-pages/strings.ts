@@ -42,15 +42,15 @@ const zh = {
     `“${pageId}”缺少面板构建产物。仓内页面请先停止 bot，再运行 pnpm build:web；`
     + 'extensions/ 下的扩展请在包目录构建，再重启进程。',
   badBundleUrl: (pageId: string) => `“${pageId}”的面板产物地址不合法，已拒绝加载`,
-  bundleLoadFailed: (pageId: string, err: string) => `“${pageId}”的面板产物加载失败: ${err}`,
+  bundleLoadFailed: (pageId: string, err: string) => `“${pageId}”的面板产物加载失败：${err}`,
   badDefaultExport: (pageId: string) => `“${pageId}”的面板产物缺少有效的 default 导出，格式应为 { panels: { … } }`,
-  none: '(无)',
+  none: '（无）',
   noSuchBundlePanel: (pageId: string, panelId: string, known: string) =>
     `“${pageId}”的面板产物中没有“${panelId}”。可用面板：${known}`,
   badPanelImpl: (pageId: string, panelId: string) =>
     `“${pageId}”的面板“${panelId}”缺少 mount 方法`,
   noBuiltinPanel: (name: string) =>
-    `内置面板“${name}”不存在。`,
+    `内置面板“${name}”不存在`,
 };
 
 export const en: typeof zh = {
@@ -95,7 +95,7 @@ export const en: typeof zh = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `Panel "${panelId}" of "${pageId}" is missing the mount method`,
   noBuiltinPanel: (name: string) =>
-    `Built-in panel "${name}" not found.`,
+    `Built-in panel "${name}" not found`,
 };
 
 export const S = pick({

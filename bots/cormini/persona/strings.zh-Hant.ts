@@ -1,7 +1,7 @@
 import type { webUiEn, panelEn, configEn } from './strings.ts';
 
 export const webUiText: Partial<typeof webUiEn> = {
-  orientation: 'Persona的存在方式與後設認知說明。',
+  orientation: 'Persona 的存在方式與後設認知說明。',
   constitution: 'Persona 的長期原則。重新載入前綴或開始新上下文後生效。',
   memoryNote: '記憶約定：bot 的檔案怎麼存、什麼時候會自動浮現。',
   workspaceLabel: '工作區（bot 自己寫的記憶檔案）',

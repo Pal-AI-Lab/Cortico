@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: 'É necessária uma quantidade de resultados',
   repoRequired: 'É necessário um repositório',
   bodyRequired: 'É necessário um corpo de requisição',
-  serverUnreachable: 'O llama-server está inacessível; verifique a URL do endpoint e o status do servidor.',
+  serverUnreachable: 'O llama-server está inacessível; verifique a URL do endpoint e o status do servidor',
   externalServer: 'Já há um servidor em execução no endpoint (iniciado externamente); o controle não será assumido',
   starting: 'Iniciando o llama-server',
   spawnFailed: (message: string) => `Falha ao iniciar o processo: ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `O processo terminou com code=${code}; final do stderr: ${tail}`,
   badBaseUrl: (baseUrl: string) => `Não é possível obter host/port de baseUrl: ${baseUrl}`,
   missingBinary: (exe: string) => `Não há ${exe} no diretório do ambiente de execução`,
-  healthTimeout: 'A verificação de /health excedeu o tempo limite; verifique a URL do endpoint e o status do servidor.',
+  healthTimeout: 'A verificação de /health excedeu o tempo limite; verifique a URL do endpoint e o status do servidor',
   downloadFailed: (file: string, message: string) => `Falha no download de ${file}: ${message}`,
   extractFailed: (file: string, message: string) => `Falha na extração de ${file}: ${message}`,
   installBusy: 'Outro ambiente de execução está sendo instalado',
   description: 'Conecte-se a modelos locais do llama.cpp ou gerencie-os.',
-  saveBeforeRuntime: 'Salve a configuração antes de operar o ambiente de execução.',
-  saveBeforeModels: 'Salve a configuração antes de operar os modelos.',
+  saveBeforeRuntime: 'Salve a configuração antes de operar o ambiente de execução',
+  saveBeforeModels: 'Salve a configuração antes de operar os modelos',
 };
 
 export const panel: Partial<typeof panelEn> = {
@@ -134,5 +134,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: 'falha ao carregar',
     unknown: 'on-line',
   },
-  serverDown: 'O llama-server está inacessível; verifique a URL do endpoint e o status do servidor.',
+  serverDown: 'O llama-server está inacessível; verifique a URL do endpoint e o status do servidor',
 };

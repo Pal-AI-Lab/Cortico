@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}, ${dirty ? 'modifiche non committate' : 'pulito'}, ${checkpoints} checkpoint`,
   historyLoading: 'Lettura della cronologia dei commit…',
-  historyFailed: 'Cronologia versioni non disponibile',
+  historyFailed: (err) => `Cronologia versioni non disponibile: ${err}`,
   rowLastCommit: 'Ultimo commit',
   logTitle: 'Log dei commit',
   pathFilter: 'Solo questo percorso, es. CONSTITUTION.md',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: 'Nota',
   untitled: 'Nuovo file',
   treeLoading: "Lettura dell'albero dell'area di lavoro…",
-  workspaceFailed: 'Area di lavoro non disponibile',
+  workspaceFailed: (err) => `Area di lavoro non disponibile: ${err}`,
   workspaceTitle: 'Area di lavoro',
   collapseSide: 'Nascondi i file',
   expandSide: 'Mostra i file',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Ripristina come bozza attuale',
   copyFull: 'Copia testo completo',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Riga ${line}, col. ${col}\u2003${lines} ${lines === 1 ? 'riga' : 'righe'}, ${chars} ${chars === 1 ? 'carattere' : 'caratteri'}\u2003${dirty ? '● Non salvato' : '✓ Salvato'}`,
+    `Riga ${line}, col. ${col}\u2003${lines} ${lines === 1 ? 'riga' : 'righe'}, ${chars} ${chars === 1 ? 'carattere' : 'caratteri'}\u2003${dirty ? 'Non salvato' : 'Salvato'}`,
 };

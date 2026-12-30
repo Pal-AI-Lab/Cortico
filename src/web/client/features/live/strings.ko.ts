@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: '컨텍스트 데이터를 기다리는 중',
   sessionResetNote: 'SESSION을 잘라 내고 다시 만들었습니다',
   debugUnavailable: '디버그 채널을 사용할 수 없음',
-  debugNotMounted: '디버그 채널을 사용할 수 없어 타임라인을 표시할 수 없습니다.',
+  debugNotMounted: '디버그 채널을 사용할 수 없어 타임라인을 표시할 수 없습니다',
 
   // status.ts
   docTitle: (name: string) => `WebUI: ${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'main의 이번 실행 모든 호출의 캐시 적중률',
   chipBatchesPre: '누적 ',
   chipBatchesPost: '배치',
-  chipPaused: '⏸ 일시 중지됨',
+  chipPaused: '일시 중지됨',
   chipBehind: (n: number) => `전달 대기 ${n}`,
-  chipScheduleBlocked: '◷ 전달 보류 중',
+  chipScheduleBlocked: '전달 보류 중',
   chipTruncating: '자르는 중',
   chipOnline: '접속 ',
   phaseDelivering: '이벤트를 컨텍스트에 쓰는 중',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: '기본 세션',
-  forkViewing: '◉ 백그라운드 세션 보는 중 ',
+  forkViewing: '백그라운드 세션 보는 중 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count}개, ~${tok} tok, ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
   forkReadOnly: '이 보기는 읽기 전용이며, 입력란에서 보낸 메시지는 기본 세션으로 갑니다.',

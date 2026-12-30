@@ -34,8 +34,8 @@ export const S: Partial<typeof en> = {
   // runlog.ts
   currentRun: '目前 run',
   allLevels: '全部層級',
-  areaPlaceholder: '區域前綴,如 worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
-  grepPlaceholder: '正規表示式,比對內容與 data',
+  areaPlaceholder: '區域前綴，如 worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
+  grepPlaceholder: '正規表示式，比對內容與 data',
   roundPlaceholder: '輪次',
   refresh: '重新整理',
   logHeadTime: '時間',

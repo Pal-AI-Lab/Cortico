@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   proceedAnyway: '그래도 계속',
   confirm: '확인',
   gotIt: '확인했어요',
-  close: '✕ 닫기 (Esc)',
+  close: '닫기',
   dismiss: '닫기',
   retry: '다시 시도',
   back: '뒤로',

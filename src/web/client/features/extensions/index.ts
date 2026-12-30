@@ -1821,9 +1821,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       ...state.newOnly ? [item(S.newLabel, drop(() => { state.newOnly = false; }))] : [],
       ...state.platform ? [item(platformName(state.platform), drop(() => { state.platform = ''; }))] : [],
       ...state.tags.map(id => item(tagLabel(id) ?? id, drop(() => { state.tags = state.tags.filter(t => t !== id); }))),
-      ...state.author.trim() ? [item(`${S.advancedAuthor}: ${state.author.trim()}`, drop(() => { state.author = ''; }))] : [],
-      ...state.keyword.trim() ? [item(`${S.advancedKeyword}: ${state.keyword.trim()}`, drop(() => { state.keyword = ''; }))] : [],
-      ...state.license.trim() ? [item(`${S.advancedLicense}: ${state.license.trim()}`, drop(() => { state.license = ''; }))] : [],
+      ...state.author.trim() ? [item(labelled(S.advancedAuthor, state.author.trim()), drop(() => { state.author = ''; }))] : [],
+      ...state.keyword.trim() ? [item(labelled(S.advancedKeyword, state.keyword.trim()), drop(() => { state.keyword = ''; }))] : [],
+      ...state.license.trim() ? [item(labelled(S.advancedLicense, state.license.trim()), drop(() => { state.license = ''; }))] : [],
       ...state.sinceDays ? [item(S.sinceLabel(state.sinceDays), drop(() => { state.sinceDays = 0; }))] : [],
       ...state.minDownloads ? [item(`${S.advancedDownloads} ${ui.fmt.count(state.minDownloads)}`, drop(() => { state.minDownloads = 0; }))] : [],
     ];

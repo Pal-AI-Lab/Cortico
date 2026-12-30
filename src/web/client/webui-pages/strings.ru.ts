@@ -42,5 +42,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `У панели «${panelId}» страницы «${pageId}» нет метода mount`,
   noBuiltinPanel: (name: string) =>
-    `Встроенная панель «${name}» не найдена.`,
+    `Встроенная панель «${name}» не найдена`,
 };

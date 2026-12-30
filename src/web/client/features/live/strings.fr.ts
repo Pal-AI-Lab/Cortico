@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: 'En attente des données de contexte',
   sessionResetNote: 'SESSION tronquée et reconstruite',
   debugUnavailable: 'Canal de débogage indisponible',
-  debugNotMounted: 'Canal de débogage indisponible ; la chronologie ne peut pas être affichée.',
+  debugNotMounted: 'Canal de débogage indisponible ; la chronologie ne peut pas être affichée',
 
   // status.ts
   docTitle: (name: string) => `WebUI : ${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Taux de cache sur tous les appels main de cette exécution',
   chipBatchesPre: 'cumul ',
   chipBatchesPost: ' lots',
-  chipPaused: '⏸ En pause',
+  chipPaused: 'En pause',
   chipBehind: (n: number) => `${n} en attente de livraison`,
-  chipScheduleBlocked: '◷ Livraison retenue',
+  chipScheduleBlocked: 'Livraison retenue',
   chipTruncating: 'Troncature',
   chipOnline: 'en ligne ',
   phaseDelivering: 'Écriture des événements dans le contexte',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Session principale',
-  forkViewing: "◉ Affichage de la session d'arrière-plan ",
+  forkViewing: "Affichage de la session d'arrière-plan ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} msg, ~${tok} tok, ` + (ended ? 'terminée (figée)' : `non terminée (actualisée toutes les ${sec} s)`),
   forkReadOnly: 'Cette vue est en lecture seule ; la zone de saisie envoie toujours à la session principale.',

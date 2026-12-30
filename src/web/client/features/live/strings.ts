@@ -38,7 +38,7 @@ const zh = {
   ctxWaiting: '等待上下文数据',
   sessionResetNote: 'SESSION 已截断重建',
   debugUnavailable: '调试通道不可用',
-  debugNotMounted: "调试通道不可用，无法显示时间线。",
+  debugNotMounted: "调试通道不可用，无法显示时间线",
 
   // status.ts
   docTitle: (name: string) => `WebUI：${name}`,
@@ -52,9 +52,9 @@ const zh = {
   cacheTitle: 'main 本次运行所有调用的缓存命中率',
   chipBatchesPre: '累计 ',
   chipBatchesPost: ' 批',
-  chipPaused: '⏸ 已暂停',
+  chipPaused: '已暂停',
   chipBehind: (n: number) => `待投递 ${n}`,
-  chipScheduleBlocked: '◷ 投递扣留中',
+  chipScheduleBlocked: '投递扣留中',
   chipTruncating: '截断中',
   chipOnline: '在线 ',
   phaseDelivering: '正在把事件写入上下文',
@@ -67,13 +67,13 @@ const zh = {
 
   // fork.ts
   mainLabel: "主 session",
-  forkViewing: '◉ 正在查看后台会话 ',
+  forkViewing: '正在查看后台会话 ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `，${count} 条，~${tok} tok，` + (ended ? '已结束（定格）' : `未结束（每 ${sec} 秒刷新）`),
   forkReadOnly: '此视图只读，输入框发出的消息仍送到主会话。',
   forkBack: '⏎ 返回主 session',
   forkEmpty: '（这个 session 还没有消息）',
-  forkFetchFailed: (msg: string) => `(拉取失败: ${msg})`,
+  forkFetchFailed: (msg: string) => `（拉取失败：${msg}）`,
 
   // sessions.ts
   sessionBandTitle: "Session 本次运行累计用量",
@@ -184,7 +184,7 @@ export const en: typeof zh = {
   ctxWaiting: 'Waiting for context data',
   sessionResetNote: 'SESSION truncated and rebuilt',
   debugUnavailable: 'Debug channel unavailable',
-  debugNotMounted: "Debug channel unavailable; the timeline cannot be displayed.",
+  debugNotMounted: "Debug channel unavailable; the timeline cannot be displayed",
 
   // status.ts
   docTitle: (name: string) => `WebUI: ${name}`,
@@ -198,9 +198,9 @@ export const en: typeof zh = {
   cacheTitle: 'Cache hit rate over all main calls in this run',
   chipBatchesPre: 'total ',
   chipBatchesPost: ' batches',
-  chipPaused: '⏸ Paused',
+  chipPaused: 'Paused',
   chipBehind: (n: number) => `${n} pending delivery`,
-  chipScheduleBlocked: '◷ Delivery held',
+  chipScheduleBlocked: 'Delivery held',
   chipTruncating: 'Truncating',
   chipOnline: 'online ',
   phaseDelivering: 'Writing events into context',
@@ -213,7 +213,7 @@ export const en: typeof zh = {
 
   // fork.ts
   mainLabel: "Main session",
-  forkViewing: '◉ Viewing background session ',
+  forkViewing: 'Viewing background session ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} msgs, ~${tok} tok, ` + (ended ? 'ended (frozen)' : `not ended (refreshes every ${sec} s)`),
   forkReadOnly: 'This view is read-only; the input box still sends to the main session.',

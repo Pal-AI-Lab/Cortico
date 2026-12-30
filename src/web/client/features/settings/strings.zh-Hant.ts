@@ -14,7 +14,7 @@ export const S: Partial<typeof en> = {
   reloadTitle: '切換介面語言？',
   reloadBody: '頁面將重新整理，未儲存的編輯會遺失。Bot 將繼續執行。',
   access: '存取',
-  accessDesc: '這個 WebUI 設定了存取密碼;登入狀態儲存在目前瀏覽器的 Cookie 裡。',
+  accessDesc: '這個 WebUI 設定了存取密碼；登入狀態儲存在目前瀏覽器的 Cookie 裡。',
   signOut: '登出',
   appearance: '外觀',
   appearanceDesc: 'WebUI 主題、明暗模式與自訂配色。',
@@ -45,8 +45,8 @@ export const S: Partial<typeof en> = {
   removeDeviceBody: (worlds: string) => worlds
     ? `它的 World（${worlds}）會從這裡拿掉。這台裝置要重新配對才能再連線。`
     : '這台裝置要重新配對才能再連線。',
-  devicesLoadFailed: (msg: string) => `讀取裝置失敗: ${msg}`,
-  deviceActionFailed: (msg: string) => `操作失敗: ${msg}`,
+  devicesLoadFailed: (msg: string) => `讀取裝置失敗：${msg}`,
+  deviceActionFailed: (msg: string) => `操作失敗：${msg}`,
 
   pageTitle: '設定',
   sectionsAria: '設定分區',

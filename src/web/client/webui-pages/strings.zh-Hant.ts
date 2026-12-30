@@ -33,13 +33,13 @@ export const S: Partial<typeof en> = {
     `「${pageId}」缺少面板建置產物。儲存庫內頁面請先停止 bot，再執行 pnpm build:web；`
     + 'extensions/ 下的擴充功能請在套件目錄建置，再重新啟動處理程序。',
   badBundleUrl: (pageId: string) => `「${pageId}」的面板產物位址不合法，已拒絕載入`,
-  bundleLoadFailed: (pageId: string, err: string) => `「${pageId}」的面板產物載入失敗: ${err}`,
+  bundleLoadFailed: (pageId: string, err: string) => `「${pageId}」的面板產物載入失敗：${err}`,
   badDefaultExport: (pageId: string) => `「${pageId}」的面板產物缺少有效的 default 匯出，格式應為 { panels: { … } }`,
-  none: '(無)',
+  none: '（無）',
   noSuchBundlePanel: (pageId: string, panelId: string, known: string) =>
     `「${pageId}」的面板產物中沒有「${panelId}」。可用面板：${known}`,
   badPanelImpl: (pageId: string, panelId: string) =>
     `「${pageId}」的面板「${panelId}」缺少 mount 方法`,
   noBuiltinPanel: (name: string) =>
-    `內建面板「${name}」不存在。`,
+    `內建面板「${name}」不存在`,
 };

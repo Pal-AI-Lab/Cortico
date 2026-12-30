@@ -110,7 +110,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     en: 'palette',
     desc: S.paletteSheetDesc,
   });
-  paletteFold.el.classList.add('theme-palette-fold');
+  paletteFold.el.classList.add('fold-plain');
   const nameInput = ui.input({ cls: 'mono', placeholder: S.schemeName });
   nameInput.maxLength = 40;
   nameInput.addEventListener('input', () => {

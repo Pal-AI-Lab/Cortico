@@ -19,7 +19,7 @@ export const text: Partial<typeof en> = {
   promptDocDescription: '控制台對話環境的常駐事實。',
   pinVarDescription: '本場的控制台口令（worlds.console.pin）；沒設定或形狀不對時展開成範本裡的預設文案。',
   greeting: '已連線。請傳送 {type:"hello", name:"你的名字"} 報上名字。',
-  botOffline: 'bot下線',
+  botOffline: 'bot 下線',
   left: (name: string) => `${name} 離開了對話`,
   joined: (name: string) => `${name} 進入了對話`,
   notJson: '訊息不是有效的 JSON，已忽略',

@@ -237,7 +237,7 @@ export class ProviderSettings {
       if (state.ready) {
         return { label: S.availableLamp, state: 'online', hint: S.availableLampReady(name) };
       }
-      if (state.reason) reason = `${name}: ${state.reason}`;
+      if (state.reason) reason = `${name}${/^(zh|ja)/.test(language) ? '：' : ': '}${state.reason}`;
     }
     return { label: S.availableLamp, state: 'offline', hint: reason };
   }

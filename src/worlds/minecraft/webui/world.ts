@@ -78,7 +78,7 @@ function fmtWhen(W: Text, iso: string | null, now: Date): string {
 /** 存档自述里能读出多少写多少;一项都读不出来就不摆这一行 */
 function infoRows(W: Text, w: MinecraftWorldInfo, now: Date): Array<{ k: string; v: string }> {
   const rows: Array<{ k: string; v: string }> = [
-    { k: W.lastActive, v: `${fmtWhen(W, w.modified, now)}${w.modified ? `(${w.modified.slice(0, 16).replace('T', ' ')})` : ''}` },
+    { k: W.lastActive, v: `${fmtWhen(W, w.modified, now)}${w.modified ? ` (${w.modified.slice(0, 16).replace('T', ' ')})` : ''}` },
     { k: W.diskSize, v: fmtBytes(w.sizeBytes) },
   ];
   const info = w.info;

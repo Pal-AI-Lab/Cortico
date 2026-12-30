@@ -139,7 +139,7 @@ it('saves a connection without a model as needing setup', () => {
   const { hub, root } = fixture();
   expect(hub.list('en').providers).toEqual([]);
   hub.save(null, { name: 'Draft', entry: { ...entry, spec: { model: '', thinking: false } }, secretValue: 'test-key' }, 'en');
-  expect(hub.list('en').providers[0].readiness).toEqual({ state: 'needs-setup', reason: 'Model is required.' });
+  expect(hub.list('en').providers[0].readiness).toEqual({ state: 'needs-setup', reason: 'Model is required' });
   expect(() => hub.activate('Draft', 'en')).toThrow();
   hub.save(null, { name: 'Connection', entry, secretValue: 'test-key' }, 'en');
   expect(readFileSync(join(root, 'Connection', '.env'), 'utf8')).toContain('CORTICO_KEY_CONNECTION=test-key');

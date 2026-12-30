@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}, ${dirty ? 'modifications non commitées' : 'propre'}, ${checkpoints} point${checkpoints > 1 ? 's' : ''} de contrôle`,
   historyLoading: "Lecture de l'historique des commits…",
-  historyFailed: 'Historique des versions indisponible',
+  historyFailed: (err) => `Historique des versions indisponible\u00a0: ${err}`,
   rowLastCommit: 'Dernier commit',
   logTitle: 'Journal des commits',
   pathFilter: 'Seulement ce chemin, p. ex. CONSTITUTION.md',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: 'Note',
   untitled: 'Nouveau fichier',
   treeLoading: "Lecture de l'arborescence de l'espace de travail…",
-  workspaceFailed: 'Espace de travail indisponible',
+  workspaceFailed: (err) => `Espace de travail indisponible\u00a0: ${err}`,
   workspaceTitle: 'Espace de travail',
   collapseSide: 'Masquer les fichiers',
   expandSide: 'Afficher les fichiers',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: 'Restaurer comme brouillon actuel',
   copyFull: 'Copier le texte complet',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `Ligne ${line}, col. ${col}\u2003${lines} ligne${lines > 1 ? 's' : ''}, ${chars} caractère${chars > 1 ? 's' : ''}\u2003${dirty ? '● Non enregistré' : '✓ Enregistré'}`,
+    `Ligne ${line}, col. ${col}\u2003${lines} ligne${lines > 1 ? 's' : ''}, ${chars} caractère${chars > 1 ? 's' : ''}\u2003${dirty ? 'Non enregistré' : 'Enregistré'}`,
 };

@@ -11,7 +11,7 @@ export const resetPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
     autoload<ResetState>(ctx, {
       loading: '读取重置范围…',
-      failed: '统一重置不可用',
+      failed: (err) => `统一重置不可用：${err}`,
       load: () => ctx.invoke<ResetState>('state'),
       render: (st, reload) => [runCard(ctx, st, reload), scopeCard(ctx, st)],
     });
@@ -35,14 +35,14 @@ function runCard(ctx: WebUiPanelContext, st: ResetState, reload: () => void): HT
     return card.el;
   }
   if (!st.checkpoints.length) {
-    card.body.appendChild(ui.placeholder('没有可用存档点，请先在「存档点」面板创建。'));
+    card.body.appendChild(ui.placeholder('没有可用存档点，请先在“存档点”面板创建。'));
     return card.el;
   }
 
   const pick = ui.select({
     options: st.checkpoints.map((c) => ({
       value: c.name,
-      label: `${c.name} · ${c.hash}${c.message ? ` · ${c.message}` : ''}`,
+      label: `${c.name}（${c.hash}${c.message ? `，${c.message}` : ''}）`,
     })),
   });
   const msg = ui.msgline('');
@@ -65,14 +65,14 @@ async function execute(
 ): Promise<void> {
   const { ui } = ctx;
   const first = await ui.confirm({
-    title: `回滚到存档点「${checkpoint}」并清空全部存储?`,
+    title: `回滚到存档点“${checkpoint}”并清空全部存储？`,
     body: '工作区恢复到该存档点，然后清除清单中的全部存储。已提交的工作区版本可查询；清除的数据不可恢复。',
     danger: true,
   });
   if (!first) return;
   const second = await ui.confirm({
     title: '再确认',
-    body: `确认回滚到「${checkpoint}」并清除清单中的全部存储？`,
+    body: `确认回滚到“${checkpoint}”并清除清单中的全部存储？`,
     danger: true,
   });
   if (!second) return;
@@ -84,7 +84,7 @@ async function execute(
     const bad = out.results.filter((r) => !r.ok);
     setMsg(
       msg,
-      `${out.ok ? '✓ ' : '部分失败: '}${out.persona};清理 ${out.results.length} 项`
+      `${out.ok ? '' : '部分失败：'}${out.persona}；清理 ${out.results.length} 项`
       + (bad.length ? `(${bad.map((r) => r.key).join('、')} 失败)` : ''),
       bad.length > 0,
     );
@@ -93,7 +93,7 @@ async function execute(
     }
     reload();
   } catch (err) {
-    setMsg(msg, `重置失败: ${errText(err)}`, true);
+    setMsg(msg, `重置失败：${errText(err)}`, true);
   } finally {
     busy.dispose();
     btn.disabled = false;
@@ -119,7 +119,7 @@ function scopeCard(ctx: WebUiPanelContext, st: ResetState): HTMLElement {
     if (p.danger) cell.appendChild(ui.pill('不可恢复', 'off'));
     table.addRow([
       { el: cell },
-      { text: p.location ?? (p.kind === 'memory' ? '(内存)' : '—'), cls: 'mono' },
+      { text: p.location ?? (p.kind === 'memory' ? '（内存）' : '—'), cls: 'mono' },
       { text: p.note ?? '—', cls: 'txt' },
     ]);
   }

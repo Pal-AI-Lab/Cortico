@@ -59,6 +59,7 @@ class FakeEl {
   readonly ownerDocument: FakeDoc;
   readonly nodeType = 1;
   className = '';
+  style: Any = { setProperty(): void {} };
   id = '';
   href = '';
   title = '';
@@ -528,7 +529,7 @@ describe('底部运行控制', () => {
     });
     const { el } = await mkShell({ capabilities: { run: true } });
     await flush();
-    const run = el.findAll('rail-action')[0];
+    const run = el.find('rail-run')!;
     expect(run.getAttribute('aria-label')).toBe('暂停运行');
     click(run);
     await flush();
@@ -662,7 +663,7 @@ describe('底部运行控制', () => {
     await proceed(doc);
 
     const body = doc.body.textContent;
-    expect(body).toContain('本地已关机,外部状态未确认');
+    expect(body).toContain('本地已关机，外部状态未确认');
     expect(body).not.toContain('有步骤没走完');
     expect(body).toContain('[P0]');
   });
@@ -812,7 +813,7 @@ describe('框架更新提示', () => {
     const { el } = await mkShell();
     await flush();
     const hint = el.find('brand')!.children.find((part) => part.tagName === 'a')!;
-    expect(hint.textContent).toBe('Cortico 1.3.0 已发布(当前 1.2.3)');
+    expect(hint.textContent).toBe('Cortico 1.3.0 已发布（当前 1.2.3）');
     expect(hint.href).toBe('https://github.com/Pal-AI-Lab/Cortico/releases/tag/v1.3.0');
   });
 

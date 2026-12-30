@@ -1,4 +1,4 @@
-import { joined } from '../../core/punctuation.ts';
+import { joined, noted } from '../../core/punctuation.ts';
 import { errText } from '../../ui/errors.ts';
 import { connectionTest } from '../../ui/connection-test.ts';
 import { actionProblem } from '../../ui/problem.ts';
@@ -341,7 +341,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const label = property.title ?? path, unit = property['x-suffix'];
     const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal, undefined, problem);
     control.node.setAttribute('aria-label', label);
-    body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
+    body.append(ui.field(noted(label, unit), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));
   }
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */

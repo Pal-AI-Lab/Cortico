@@ -5,61 +5,61 @@ export const botText: Partial<typeof botEn> = {
   storage: {
     events: {
       label: 'イベントストア（今回の実行の分割ファイル）',
-      note: '今回の実行のイベント記録を消去します。以前の記録は残ります',
+      note: '今回の実行のイベント記録を消去します。以前の記録は残ります。',
       stat: (count: number, cursor: number, size: string) => `${count} 件（カーソル ${cursor} まで） / ${size}`,
       cleared: (n: number) => `今回の実行のイベントを ${n} 件消去しました`,
     },
     session: {
       label: 'メインセッション（現在の会話コンテキスト）',
-      note: '会話コンテキストを消去してセッションを開き直します。Memory とイベントストアは残します。バッチの処理中はそのバッチの終了後に実行します',
+      note: '会話コンテキストを消去してセッションを開き直します。Memory とイベントストアは残します。バッチの処理中はそのバッチの終了後に実行します。',
       stat: (records: number, ktok: number, size: string) => `${records} 件 / ~${ktok}k token / ${size}`,
       cleared: 'セッションを消去して開き直しました（system プレフィックス + 開始メッセージ）',
     },
     runlog: {
       label: '実行ログ（今回の実行）',
-      note: '今回の実行のログを消去し、以前の実行のログは残します。実行ログはモデルのコンテキストに入りません',
+      note: '今回の実行のログを消去し、以前の実行のログは残します。実行ログはモデルのコンテキストに入りません。',
       cleared: '実行ログを消去しました',
     },
     usage: {
       label: 'token 使用量の記録（コストページのデータ元）',
-      note: 'モデルの使用量とコストの記録をすべて消去します。コストページは以降に書き込まれる記録から集計し直します。これらの記録はモデルのコンテキストに入りません',
+      note: 'モデルの使用量とコストの記録をすべて消去します。コストページは以降に書き込まれる記録から集計し直します。これらの記録はモデルのコンテキストに入りません。',
       stat: (n: number, size: string) => `${n} 件 / ${size}`,
       cleared: (n: number) => `使用量の記録を ${n} 件消去しました`,
     },
     toolcalls: {
       label: 'ツール呼び出しの記録（ツール名 / 元の引数 / 結果）',
-      note: '今回の実行のツール呼び出しログを消去します。モデルのコンテキスト内のツール結果は変わりません',
+      note: '今回の実行のツール呼び出しログを消去します。モデルのコンテキスト内のツール結果は変わりません。',
       stat: (n: number, size: string | null) => `${n} 件${size === null ? '（ファイルなし）' : ` / ${size}`}`,
       cleared: 'ツール呼び出しの記録を消去しました',
     },
     state: {
       label: 'Core の状態',
-      note: 'Persona の状態、引き継ぎ時刻、モデルの連続失敗の記録を消去します。配信カーソルと World の表示状態は残します',
+      note: 'Persona の状態、引き継ぎ時刻、モデルの連続失敗の記録を消去します。配信カーソルと World の表示状態は残します。',
       stat: (n: number, lastHandoff: string) => `Persona の状態 ${n} 項目 / 前回の引き継ぎ ${lastHandoff}`,
       never: 'なし',
       cleared: 'Core の状態を既定値に戻しました',
     },
     wakes: {
       label: '永続タイマー',
-      note: 'すべてのタイマーを取り消します（通知は発生しません）',
+      note: 'すべてのタイマーを取り消します（通知は発生しません）。',
       stat: (n: number) => `${n} 個が発火待ち`,
       cleared: (n: number) => `タイマーを ${n} 個取り消しました`,
     },
     tracker: {
       label: 'セッション統計（使用量 / キャッシュヒット）',
-      note: '統計をリセットし、実行中のセッションの項目は残します',
+      note: '統計をリセットし、実行中のセッションの項目は残します。',
       stat: (n: number) => `${n} 個のセッション`,
       cleared: 'セッション統計をリセットしました',
     },
     pending: {
       label: '配信待ちのイベント',
-      note: 'まだ配信していないイベントを破棄します。再起動後も再配信されません。イベントストアの記録と、本文を後から生成するイベントは残ります',
+      note: 'まだ配信していないイベントを破棄します。再起動後も再配信されません。イベントストアの記録と、本文を後から生成するイベントは残ります。',
       stat: (n: number) => `${n} 件が配信待ち`,
       cleared: (n: number) => `配信待ちのイベントを ${n} 件破棄しました`,
     },
     media: {
       label: '添付ファイルストア（イベントとツール結果の画像・音声）',
-      note: '添付ファイルをすべて削除します。イベントとセッションの記録は残ります。削除された添付ファイルはコンテキスト内に説明文だけが残ります',
+      note: '添付ファイルをすべて削除します。イベントとセッションの記録は残ります。削除された添付ファイルはコンテキスト内に説明文だけが残ります。',
       stat: (n: number, size: string) => `${n} 個 / ${size}`,
       cleared: (n: number) => `添付ファイルを ${n} 個削除しました`,
     },
@@ -102,8 +102,8 @@ export const botText: Partial<typeof botEn> = {
     summaryUnverified: (items: string[]) => `ローカルのシャットダウンは完了しましたが、外部状態の終了は確認できていません：${items.join('、')}（手動での確認が必要）`,
   },
   storagePartGone: (world: string, key: string) => `${world} の保存項目 ${key} は現在のインスタンスに存在しません`,
-  panelNoInvoke: (panel: string) => `パネルのデータ処理がありません: ${panel}`,
-  panelNoStream: (panel: string) => `パネルのストリームがありません: ${panel}`,
+  panelNoInvoke: (panel: string) => `パネルのデータ処理がありません：${panel}`,
+  panelNoStream: (panel: string) => `パネルのストリームがありません：${panel}`,
 };
 
 export const assemblyText: Partial<typeof assemblyEn> = {

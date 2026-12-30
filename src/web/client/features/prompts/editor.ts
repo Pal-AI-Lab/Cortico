@@ -8,6 +8,7 @@ import {
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { motionTiming } from '../../core/motion.ts';
+import { named } from '../../core/punctuation.ts';
 import { icon } from '../../ui/icons.ts';
 import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
@@ -96,13 +97,13 @@ class VariableWidget extends WidgetType {
     button.className = 'prompt-reference-label';
     button.draggable = true;
     button.textContent = this.preview ? this.variable.value === undefined ? this.token : valueOf(this.variable, this.fallback) : this.variable.name;
-    button.title = `${this.variable.name}: ${this.variable.description}`;
+    button.title = named(this.variable.name, this.variable.description);
     const remove = doc.createElement('button');
     remove.type = 'button';
     remove.className = 'prompt-reference-remove';
     remove.append(icon(doc, 'close'));
     remove.title = S.removeReference;
-    remove.setAttribute('aria-label', `${S.removeReference}: ${this.variable.name}`);
+    remove.setAttribute('aria-label', named(S.removeReference, this.variable.name));
     const range = () => {
       const at = view.posAtDOM(root);
       return references(view.state.doc.toString()).find((r) => r.from === at);

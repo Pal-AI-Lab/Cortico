@@ -148,8 +148,9 @@ export function createShell(deps: ShellDeps): WebUiShell {
   // 暂停键的 aria-label 已说明运行状态，读屏跳过这行。
   const runState = ui.h('span', 'rail-runstate');
   runState.setAttribute('aria-hidden', 'true');
+  runState.addEventListener('click', () => runButton.click(), { signal });
   const ident = ui.h('div', 'rail-ident');
-  ident.append(botName, runState);
+  ident.append(botName);
   const who = ui.h('div', 'rail-who');
   who.append(avatar.el, ident);
   const footActions = ui.h('div', 'rail-actions');
@@ -163,7 +164,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
   settingsButton.setAttribute('aria-label', S.settingsAria);
   settingsButton.title = S.settingsTitle;
   settingsButton.appendChild(icon(doc, 'settings'));
-  footActions.append(runButton, settingsButton, shutdownButton);
+  footActions.append(settingsButton, shutdownButton, runButton, runState);
   foot.append(who, footActions);
 
   let paused = false;

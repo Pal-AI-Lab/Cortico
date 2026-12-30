@@ -3,12 +3,12 @@ import { pick, type Language } from '../../../core/language.ts';
 /** 「登录 B 站」面板的浏览器端文案。 */
 const loginZh = {
   sheetTitle: '登录 B 站',
-  sheetDesc: '在打开的 B 站页面确认登录;页面上显示的就是将要使用的账号。',
+  sheetDesc: '在打开的 B 站页面确认登录；页面上显示的就是将要使用的账号。',
   kCredential: '登录凭证',
   configured: '已配置',
   notConfigured: '未配置',
   kIdentity: '当前身份',
-  loggedIn: (uid: number) => `已登录(uid ${uid})`,
+  loggedIn: (uid: number) => `已登录（uid ${uid}）`,
   anonymous: '匿名或未接入',
   kProgress: '进度',
   phase: {
@@ -16,13 +16,13 @@ const loginZh = {
     scanned: '已扫码，等待确认',
     expired: '链接已过期，请重新登录',
   } as Record<string, string>,
-  done: (uid: number | null) => `登录成功${uid ? `(uid ${uid})` : ''},已写入配置，直播间正在重连`,
+  done: (uid: number | null) => `登录成功${uid ? `(uid ${uid})` : ''}，已写入配置，直播间正在重连`,
   start: '浏览器登录',
   restart: '重新登录',
-  openPage: '打开确认页 ↗',
+  openPage: '打开确认页',
   cancel: '取消登录',
-  failed: (err: string) => `登录失败:${err}`,
-  stateFailed: (err: string) => `读取登录状态失败:${err}`,
+  failed: (err: string) => `登录失败：${err}`,
+  stateFailed: (err: string) => `读取登录状态失败：${err}`,
 };
 
 const loginEn: typeof loginZh = {
@@ -43,7 +43,7 @@ const loginEn: typeof loginZh = {
   done: (uid: number | null) => `Signed in${uid ? ` (uid ${uid})` : ''}; saved to the config, the live room is reconnecting`,
   start: 'Sign in with browser',
   restart: 'Sign in again',
-  openPage: 'Open confirmation page ↗',
+  openPage: 'Open confirmation page',
   cancel: 'Cancel sign-in',
   failed: (err: string) => `Sign-in failed: ${err}`,
   stateFailed: (err: string) => `Could not read the sign-in state: ${err}`,
@@ -61,11 +61,11 @@ const zh = {
     connected: '已接入',
     retrying: '重连中',
   } as Record<string, string>,
-  logEmpty: '(等待直播间消息…)',
+  logEmpty: '（等待直播间消息…）',
   colCount: '条数',
   scrollToEnd: '回到底部',
-  roomWithShort: (real: number, short: number) => `${real}(短号 ${short})`,
-  roomUnresolved: (roomId: number) => `${roomId}(还没换算出真实房间号)`,
+  roomWithShort: (real: number, short: number) => `${real}（短号 ${short}）`,
+  roomUnresolved: (roomId: number) => `${roomId}（还没换算出真实房间号）`,
   roomUnset: '未配置',
   kFeed: '接入',
   kRoom: '直播间',
@@ -75,7 +75,7 @@ const zh = {
   offline: '未开播',
   kIdentity: '身份',
   identityMasked: '近期弹幕缺少观众 uid',
-  loggedIn: (uid: number) => `已登录(uid ${uid})`,
+  loggedIn: (uid: number) => `已登录（uid ${uid}）`,
   identityPending: '待观察',
   kLastError: '最近错误',
   crowdKept: (selected: number, input: number) => `拥挤（上批保留 ${selected}/${input}）`,
@@ -96,8 +96,8 @@ const zh = {
   unitTimes: '次',
   unitGifts: '个',
   unitItems: '条',
-  countsEmpty: '(还没收到任何 cmd)',
-  stateFailed: (err: string) => `读取直播间状态失败: ${err}`,
+  countsEmpty: '（还没收到任何 cmd）',
+  stateFailed: (err: string) => `读取直播间状态失败：${err}`,
 };
 
 const en: typeof zh = {

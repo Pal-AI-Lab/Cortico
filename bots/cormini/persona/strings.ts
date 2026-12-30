@@ -11,7 +11,7 @@ import { webUiText as webUiRu, panelText as panelRu, configText as configRu } fr
 
 /** persona.ts 给 WebUI 的文案。 */
 const webUiZh = {
-  orientation: 'Persona的存在方式与元认知说明。',
+  orientation: 'Persona 的存在方式与元认知说明。',
   constitution: 'Persona 的长期原则。重载前缀或开始新上下文后生效。',
   memoryNote: '记忆约定：bot 的档案怎么存、什么时候会自动浮现。',
   workspaceLabel: '工作区（bot 自己写的记忆文件）',

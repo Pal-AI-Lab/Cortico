@@ -42,5 +42,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `Al panel “${panelId}” de “${pageId}” le falta el método mount`,
   noBuiltinPanel: (name: string) =>
-    `No se encontró el panel integrado “${name}”.`,
+    `No se encontró el panel integrado “${name}”`,
 };

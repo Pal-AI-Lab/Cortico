@@ -26,7 +26,7 @@ export const memoryPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
     autoload<MemoryState>(ctx, {
       loading: '读取记忆分层…',
-      failed: 'Memory 视图不可用',
+      failed: (err) => `Memory 视图不可用：${err}`,
       load: () => ctx.invoke<MemoryState>('state'),
       render: (st) => [tiersCard(ctx, st), memoCard(ctx, st), matrixCard(ctx, st)],
     });
@@ -44,7 +44,7 @@ function tiersCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const table = ui.table({ head: ['层', '装的是什么', '此刻'] });
   for (const t of st.tiers) {
     table.addRow([
-      { text: `${t.id}·${t.title}`, cls: 'mono' },
+      { text: `${t.id} ${t.title}`, cls: 'mono' },
       { text: t.detail, cls: 'txt' },
       { text: t.live, cls: 'mono' },
     ]);
@@ -68,14 +68,14 @@ function memoCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
     { k: 'archived/', v: memo.archived, unit: '条' },
   ]));
 
-  card.body.appendChild(ui.section('常驻区(全文进前缀,时间序:最旧在前)'));
+  card.body.appendChild(ui.section('常驻区（全文进前缀，时间序：最旧在前）'));
   card.body.appendChild(fileList(ctx, memo.resident, '常驻区是空的'));
-  card.body.appendChild(ui.section('active/(前缀里只出现文件名)'));
+  card.body.appendChild(ui.section('active/（前缀里只出现文件名）'));
   card.body.appendChild(fileList(ctx, memo.active, 'active/ 目前是空的'));
   card.body.appendChild(dimLine(
     ctx,
     memo.archived > 0
-      ? `archived/ 里还有 ${memo.archived} 条归档,前缀里只报数量,正文由 agent 主动翻。`
+      ? `archived/ 里还有 ${memo.archived} 条归档，前缀里只报数量，正文由 agent 主动翻。`
       : 'archived/ 目前是空的。',
   ));
   return card.el;

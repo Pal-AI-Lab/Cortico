@@ -1056,7 +1056,7 @@ const devMinecraftBadges: WorldWebUiDecl['badges'] = [
 ];
 const devBilibiliBadges: WorldWebUiDecl['badges'] = [
   { label: '接入', value: '已接入', tone: 'on' },
-  { label: '直播间', value: '7734200 · 直播中', tone: 'on' },
+  { label: '直播间', value: '7734200，直播中', tone: 'on' },
   { label: '身份', value: '可认人', tone: 'on' },
   { label: 'Overlay', value: '1 个订阅', tone: 'on' },
 ];
@@ -1077,7 +1077,7 @@ const devFakeWorlds: World[] = MINIMAL ? [] : [
   devFakeWorld(
     'bilibili', (language) => [...bilibiliPanelDecls(language)], [
       { label: '接入', state: 'online' },
-      { label: '直播间', state: 'online', hint: '7734200 · 直播中' },
+      { label: '直播间', state: 'online', hint: '7734200，直播中' },
       { label: '身份', state: 'online', hint: '可认人' },
       { label: 'Overlay', state: 'online', hint: DEV_BILIBILI_OVERLAY_URL ?? undefined },
     ], devBilibiliBadges,

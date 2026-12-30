@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
   gitLine: (head: string, dirty: boolean, checkpoints: number) =>
     `git ${head}, ${dirty ? '커밋하지 않은 변경 있음' : '깨끗함'}, 체크포인트 ${checkpoints}개`,
   historyLoading: '커밋 기록을 읽는 중…',
-  historyFailed: '버전 기록을 사용할 수 없습니다',
+  historyFailed: (err) => `버전 기록을 사용할 수 없습니다: ${err}`,
   rowLastCommit: '최근 커밋',
   logTitle: '커밋 기록',
   pathFilter: '이 경로만 보기(예: CONSTITUTION.md)',
@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   templateNote: '노트',
   untitled: '새 파일',
   treeLoading: '작업 공간 디렉터리 트리를 읽는 중…',
-  workspaceFailed: '작업 공간을 사용할 수 없습니다',
+  workspaceFailed: (err) => `작업 공간을 사용할 수 없습니다: ${err}`,
   workspaceTitle: '작업 공간',
   collapseSide: '파일 목록 숨기기',
   expandSide: '파일 목록 보기',
@@ -94,5 +94,5 @@ export const S: Partial<typeof en> = {
   restoreDraft: '현재 초안으로 복원',
   copyFull: '전체 복사',
   cursor: (line: number, col: number, lines: number, chars: number, dirty: boolean) =>
-    `${line}행 ${col}열\u2003${lines}행 ${chars}자\u2003${dirty ? '● 저장 안 됨' : '✓ 저장됨'}`,
+    `${line}행 ${col}열\u2003${lines}행 ${chars}자\u2003${dirty ? '저장 안 됨' : '저장됨'}`,
 };

@@ -206,7 +206,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       const label = mode === 'problem' ? joined(...problems) : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
-        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);
+        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : [icon(doc, 'swap')]);
       }
       node.state.title = label; node.state.setAttribute('aria-label', label);
       node.copy.hidden = isNew;
@@ -229,7 +229,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     return toolButton('trash', S.remove, async () => {
       if (isNewDraft(identity)) { if (await ui.confirm({ title: S.cancel, body: S.discardNew, danger: true })) await remove(identity); return; }
       const current = await get<Detail>(connectionPath(identity), opts);
-      if (current.references.length) { await notice(ui, { title: S.remove, body: S.referenced + current.references.join(', ') }); return; }
+      if (current.references.length) { await notice(ui, { title: S.remove, body: S.referenced + joined(...current.references) }); return; }
       if (await ui.confirm({ title: S.remove, body: S.deleteConfirm, danger: true })) await remove(identity);
     });
   }

@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   proceedAnyway: 'Continuer quand même',
   confirm: 'Confirmer',
   gotIt: 'Compris',
-  close: '✕ Fermer (Échap)',
+  close: 'Fermer',
   dismiss: 'Fermer',
   retry: 'Réessayer',
   back: 'Retour',

@@ -19,7 +19,7 @@ export const checkpointsPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
     autoload<CheckpointsState>(ctx, {
       loading: '读取存档点…',
-      failed: '存档点不可用',
+      failed: (err) => `存档点不可用：${err}`,
       load: () => ctx.invoke<CheckpointsState>('state'),
       render: (st, reload) => [listCard(ctx, st, reload), createCard(ctx, reload)],
     });
@@ -50,7 +50,7 @@ function listCard(
 
   if (!st.checkpoints.length) {
     card.body.appendChild(ui.placeholder(
-      st.status.repo ? '还没有存档点' : 'persona/ 还没有建仓(bot 启动后自动建并打 checkpoint0)',
+      st.status.repo ? '还没有存档点' : 'persona/ 还没有建仓（bot 启动后自动建并打 checkpoint0）',
     ));
     card.body.appendChild(msg);
     return card.el;
@@ -100,8 +100,8 @@ async function remove(
   reload: () => void,
 ): Promise<void> {
   const ok = await ctx.ui.confirm({
-    title: `删除存档点「${name}」?`,
-    body: '只删这个标记,persona/ 里的文件与提交都不动。',
+    title: `删除存档点“${name}”？`,
+    body: '只删这个标记，persona/ 里的文件与提交都不动。',
   });
   if (!ok) return;
   try {
@@ -109,7 +109,7 @@ async function remove(
     setMsg(msg, out.result);
     reload();
   } catch (err) {
-    setMsg(msg, `删除失败: ${errText(err)}`, true);
+    setMsg(msg, `删除失败：${errText(err)}`, true);
   }
 }
 
@@ -125,7 +125,7 @@ async function rollback(
 ): Promise<void> {
   const { ui } = ctx;
   const first = await ui.confirm({
-    title: `回滚到存档点「${name}」?`,
+    title: `回滚到存档点“${name}”？`,
     body: '工作区恢复到该存档点，再按清单清除 session、事件库、状态、定时器、统计、用量和 World 缓存。'
       + '已提交的工作区版本可查询；清除的数据不可恢复。',
     danger: true,
@@ -133,7 +133,7 @@ async function rollback(
   if (!first) return;
   const second = await ui.confirm({
     title: '再确认',
-    body: `确认回滚到「${name}」并清除清单中的全部存储？`,
+    body: `确认回滚到“${name}”并清除清单中的全部存储？`,
     danger: true,
   });
   if (!second) return;
@@ -145,13 +145,13 @@ async function rollback(
     const bad = out.results.filter((r) => !r.ok);
     setMsg(
       msg,
-      `${out.ok ? '✓ ' : '部分失败: '}${out.persona};清理 ${out.results.length} 项`
+      `${out.ok ? '' : '部分失败：'}${out.persona}；清理 ${out.results.length} 项`
       + (bad.length ? `(${bad.map((r) => r.key).join('、')} 失败)` : ''),
       bad.length > 0,
     );
     reload();
   } catch (err) {
-    setMsg(msg, `重置失败: ${errText(err)}`, true);
+    setMsg(msg, `重置失败：${errText(err)}`, true);
   } finally {
     busy.dispose();
     btn.disabled = false;
@@ -165,8 +165,8 @@ function createCard(ctx: WebUiPanelContext, reload: () => void): HTMLElement {
     en: 'tag',
     desc: '先提交工作区当前的改动，再创建存档点。',
   });
-  const name = ui.input({ placeholder: '名字(字母数字、下划线、点、连字符或中文)', cls: 'mono' });
-  const note = ui.input({ placeholder: '说明(可空)' });
+  const name = ui.input({ placeholder: '名字（字母数字、下划线、点、连字符或中文）', cls: 'mono' });
+  const note = ui.input({ placeholder: '说明（可空）' });
   const msg = ui.msgline('');
   const create = ui.button('创建', {
     variant: 'primary',
@@ -182,7 +182,7 @@ function createCard(ctx: WebUiPanelContext, reload: () => void): HTMLElement {
             note.value = '';
             reload();
           },
-          (err: unknown) => { setMsg(msg, `创建失败: ${errText(err)}`, true); },
+          (err: unknown) => { setMsg(msg, `创建失败：${errText(err)}`, true); },
         )
         .finally(() => { busy.dispose(); });
     },

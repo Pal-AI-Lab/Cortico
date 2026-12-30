@@ -29,7 +29,7 @@ export const S: Partial<typeof en> = {
   ctxWaiting: 'Aguardando dados de contexto',
   sessionResetNote: 'SESSION truncada e reconstruída',
   debugUnavailable: 'Canal de depuração indisponível',
-  debugNotMounted: 'Canal de depuração indisponível; a linha do tempo não pode ser exibida.',
+  debugNotMounted: 'Canal de depuração indisponível; a linha do tempo não pode ser exibida',
 
   // status.ts
   docTitle: (name: string) => `WebUI: ${name}`,
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Taxa de acerto de cache de todas as chamadas do main nesta execução',
   chipBatchesPre: 'lotes: ',
   chipBatchesPost: '',
-  chipPaused: '⏸ Pausado',
+  chipPaused: 'Pausado',
   chipBehind: (n: number) => `${n} aguardando entrega`,
-  chipScheduleBlocked: '◷ Entrega retida',
+  chipScheduleBlocked: 'Entrega retida',
   chipTruncating: 'Truncando',
   chipOnline: 'on-line: ',
   phaseDelivering: 'Gravando eventos no contexto',
@@ -58,7 +58,7 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Sessão principal',
-  forkViewing: '◉ Vendo a sessão em segundo plano ',
+  forkViewing: 'Vendo a sessão em segundo plano ',
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
     `, ${count} ${count === 1 ? 'mensagem' : 'mensagens'}, ~${tok} tok, ` + (ended ? 'encerrada (congelada)' : `não encerrada (atualiza a cada ${sec} s)`),
   forkReadOnly: 'Esta visualização é somente leitura; a caixa de entrada continua enviando para a sessão principal.',

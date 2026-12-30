@@ -2,7 +2,7 @@
  * 控制台页只读状态条，使用 ui.chip 的统一 tone。控制动作归其他控制页；本 feature 仅更新 document.title，品牌名与面包屑由 host 根据状态渲染。
  */
 
-import { joined, named } from '../../core/punctuation.ts';
+import { joined, named, noted } from '../../core/punctuation.ts';
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
 import { S } from './strings.ts';
@@ -43,7 +43,7 @@ export function phaseLabel(ui: WebUi, phase: RunPhase | null): string | null {
   }
   const parts = [head];
   if (phase.round !== undefined) parts.push(S.phaseRound(phase.round));
-  if (phase.running.length > 0) parts.push(S.phaseRunning(phase.running.join(', ')));
+  if (phase.running.length > 0) parts.push(S.phaseRunning(joined(...phase.running)));
   return joined(...parts);
 }
 
@@ -66,7 +66,7 @@ export function createConnectionButton(ui: WebUi, open: (name: string | null) =>
       const conn = st?.modelConnection;
       name = conn?.name ?? null;
       value.textContent = conn ? joined(conn.name, conn.model ?? '-') : S.noProvider;
-      el.title = conn ? `${conn.moduleTitle} (${conn.module})\n${conn.baseUrl}` : S.noProvider;
+      el.title = conn ? `${noted(conn.moduleTitle, conn.module)}\n${conn.baseUrl}` : S.noProvider;
     },
   };
 }

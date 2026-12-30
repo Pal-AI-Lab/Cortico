@@ -23,7 +23,7 @@ const zh = {
   reloadTitle: '切换界面语言？',
   reloadBody: '页面将刷新，未保存的编辑会丢失。Bot 将继续运行。',
   access: '访问',
-  accessDesc: '这个 WebUI 设置了访问密码;登录态保存在当前浏览器的 Cookie 里。',
+  accessDesc: '这个 WebUI 设置了访问密码；登录态保存在当前浏览器的 Cookie 里。',
   signOut: '退出登录',
   appearance: '外观',
   appearanceDesc: 'WebUI 主题、明暗模式与自定义配色。',
@@ -54,8 +54,8 @@ const zh = {
   removeDeviceBody: (worlds: string) => worlds
     ? `它的 World（${worlds}）会从这里拿掉。这台设备要重新配对才能再连接。`
     : '这台设备要重新配对才能再连接。',
-  devicesLoadFailed: (msg: string) => `读取设备失败: ${msg}`,
-  deviceActionFailed: (msg: string) => `操作失败: ${msg}`,
+  devicesLoadFailed: (msg: string) => `读取设备失败：${msg}`,
+  deviceActionFailed: (msg: string) => `操作失败：${msg}`,
 
   pageTitle: '设置',
   sectionsAria: '设置分区',

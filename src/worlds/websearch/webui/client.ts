@@ -38,6 +38,7 @@ const setupPanel: WebUiPanel = {
     // ------------------------------------------------------------ 地址
     const address = ui.sheet({ title: t.baseUrl, desc: t.baseUrlDesc });
     const urlInput = ui.input({ cls: 'mono grow', onCommit: () => void saveBaseUrl() });
+    urlInput.setAttribute('aria-label', t.baseUrl);
     const urlSave = ui.button(t.save, { size: 'sm', onClick: () => void saveBaseUrl() });
     const urlRow = ui.rowbar();
     urlRow.append(urlInput, urlSave);
@@ -47,6 +48,7 @@ const setupPanel: WebUiPanel = {
     const keys = ui.sheet({ title: t.key, desc: t.keyDesc });
     const status = ui.h('div', 'rowbar');
     const input = ui.input({ type: 'password', cls: 'mono grow', onCommit: () => void saveKey() });
+    input.setAttribute('aria-label', t.key);
     const save = ui.button(t.save, { size: 'sm', variant: 'primary', onClick: () => void saveKey() });
     const link = ui.h('a', '', t.getKey);
     link.target = '_blank';

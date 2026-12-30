@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: 'Se requiere una cantidad de resultados',
   repoRequired: 'Se requiere un repositorio',
   bodyRequired: 'Se requiere un cuerpo de solicitud',
-  serverUnreachable: 'No se puede acceder a llama-server; revisa la URL del endpoint y el estado del servidor.',
+  serverUnreachable: 'No se puede acceder a llama-server; revisa la URL del endpoint y el estado del servidor',
   externalServer: 'Ya hay un servidor en ejecución en el endpoint (iniciado externamente); no se toma el control',
   starting: 'Iniciando llama-server',
   spawnFailed: (message: string) => `No se pudo iniciar el proceso: ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `El proceso terminó con code=${code}; final de stderr: ${tail}`,
   badBaseUrl: (baseUrl: string) => `No se puede obtener host/port de baseUrl: ${baseUrl}`,
   missingBinary: (exe: string) => `No hay ${exe} en el directorio del entorno de ejecución`,
-  healthTimeout: 'La comprobación de /health agotó el tiempo de espera; revisa la URL del endpoint y el estado del servidor.',
+  healthTimeout: 'La comprobación de /health agotó el tiempo de espera; revisa la URL del endpoint y el estado del servidor',
   downloadFailed: (file: string, message: string) => `Falló la descarga de ${file}: ${message}`,
   extractFailed: (file: string, message: string) => `Falló la extracción de ${file}: ${message}`,
   installBusy: 'Se está instalando otro entorno de ejecución',
   description: 'Conéctate a modelos locales de llama.cpp o gestiónalos.',
-  saveBeforeRuntime: 'Guarda la configuración antes de operar el entorno de ejecución.',
-  saveBeforeModels: 'Guarda la configuración antes de operar los modelos.',
+  saveBeforeRuntime: 'Guarda la configuración antes de operar el entorno de ejecución',
+  saveBeforeModels: 'Guarda la configuración antes de operar los modelos',
 };
 
 export const panel: Partial<typeof panelEn> = {
@@ -134,5 +134,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: 'falló la carga',
     unknown: 'en línea',
   },
-  serverDown: 'No se puede acceder a llama-server; revisa la URL del endpoint y el estado del servidor.',
+  serverDown: 'No se puede acceder a llama-server; revisa la URL del endpoint y el estado del servidor',
 };

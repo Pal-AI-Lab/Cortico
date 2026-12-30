@@ -489,7 +489,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       paintPending();
       if (unsaved.size) setMsg(S.unsaved, true);
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) { setMsg(S.autoSaves); msg.classList.add('is-hint'); }
-      else setMsg('✓ ' + S.saved);
+      else setMsg(S.saved);
       void refresh(anchor);
       deps.onSaved?.();
     } catch (err) {
