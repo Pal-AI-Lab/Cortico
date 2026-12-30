@@ -30,7 +30,7 @@ import { S as EXTENSIONS } from '../features/extensions/strings.ts';
 import { takeReturn } from '../core/world-nav.ts';
 import { icon } from '../ui/icons.ts';
 import { errText } from '../ui/errors.ts';
-import { actionProblem } from '../ui/problem.ts';
+import { actionProblem, readFeedback } from '../ui/problem.ts';
 
 /** WebUI 页路由的首段，与框架页路由分开。 */
 export const PROVIDER_ROUTE = 'provider';
@@ -472,16 +472,18 @@ export class WebUiPageHost {
     });
     const view = createToolsView(ui);
     slot.appendChild(view.el);
-    try {
-      const out = await get<{ tools?: ToolSchemaDoc[] }>('/api/tool-schemas', { signal: lifecycle.signal });
-      view.render(out?.tools ?? []);
-    } catch (err) {
-      if ((err as { name?: string } | null)?.name !== 'AbortError') {
-        this.deps.onError(err);
-        view.render([]);
-        view.note(TOOLS.loadFailed(errText(err)));
+    const read = async (): Promise<void> => {
+      try {
+        const out = await get<{ tools?: ToolSchemaDoc[] }>('/api/tool-schemas', { signal: lifecycle.signal });
+        reading.ok();
+        view.render(out?.tools ?? []);
+      } catch (err) {
+        if (reading.failed(err)) this.deps.onError(err);
       }
-    }
+    };
+    const reading = readFeedback(this.deps.doc, { signal: lifecycle.signal, words: TOOLS.loadFailed, retry: read });
+    view.feedback.append(reading.el);
+    await read();
     if (gen !== this.generation) lifecycle.dispose();
   }
 

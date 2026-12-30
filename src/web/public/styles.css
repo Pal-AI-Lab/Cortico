@@ -461,7 +461,7 @@
   }
   .tool-schema-summary::-webkit-details-marker { display: none; }
   .tool-schema-summary::before { grid-column: 1; grid-row: 1; }
-  .tool-schema-title { grid-column: 1; grid-row: 1; padding-left: 24px; color: var(--ink); font: 600 13px var(--mono); }
+  .tool-schema-title { grid-column: 1; grid-row: 1; padding-left: 24px; color: var(--ink); font: 600 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tool-schema-short {
     grid-column: 2; color: var(--ink-soft); font-size: 12px; line-height: 1.5;
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;

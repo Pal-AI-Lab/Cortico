@@ -4,6 +4,9 @@
  */
 
 import type { WebUi } from '../../../shared/client-panel.ts';
+import { estimateTokens } from '../../../../protocol/open-responses/tokens.ts';
+import { joined } from '../../core/punctuation.ts';
+import { foldText, searchTerms } from '../../features/extensions/search.ts';
 import type { ToolSchemaDoc } from '../../features/live/protocol.ts';
 import { S } from './strings.ts';
 
@@ -82,19 +85,29 @@ export function groupTools(
   ];
 }
 
-/** 卡片与它的可搜文本(筛选时按这一串比对)。 */
+/** 卡片、它的可搜文本(筛选时按这一串比对)与估算 token。 */
 interface CardEntry {
   el: HTMLElement;
   haystack: string;
+  /** 名字、说明、参数序列化后按字符估算。 */
+  tokens: number;
 }
 
 function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   const card = ui.h('details', 'tool-schema-card');
   const summary = ui.h('summary', 'tool-schema-summary');
   const rows = schemaParameterRows(schema.parameters);
+  const title = ui.h('span', 'tool-schema-title', schema.name);
+  const short = ui.h('span', 'tool-schema-short', schema.description || S.noDescription);
+  // Cut to fit the row, each says the rest when pointed at.
+  summary.addEventListener('pointerenter', () => {
+    for (const [el, cut] of [[title, title.scrollWidth > title.clientWidth], [short, short.scrollHeight > short.clientHeight]] as const) {
+      el.title = cut ? el.textContent! : '';
+    }
+  });
   summary.append(
-    ui.h('span', 'tool-schema-title', schema.name),
-    ui.h('span', 'tool-schema-short', schema.description || S.noDescription),
+    title,
+    short,
     ui.pill(S.paramCount(rows.length)),
   );
   card.appendChild(summary);
@@ -140,17 +153,18 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   body.appendChild(raw);
   card.appendChild(body);
 
-  const haystack = `${schema.name} ${schema.description || ''} ${rows
+  const haystack = foldText(`${schema.name} ${schema.description || ''} ${rows
     .map((r) => `${r.path} ${r.description}`)
-    .join(' ')}`.toLocaleLowerCase();
-  return { el: card, haystack };
+    .join(' ')}`);
+  const tokens = estimateTokens(JSON.stringify({ name: schema.name, description: schema.description, parameters: schema.parameters }));
+  return { el: card, haystack, tokens };
 }
 
 export interface ToolsView {
   el: HTMLElement;
   render(schemas: readonly ToolSchemaDoc[]): void;
-  /** 拉不到完整工具表时的说明(仍然把当前主循环的那份画出来) */
-  note(text: string): void;
+  /** 读不到工具表时的说明放在这里 */
+  feedback: HTMLElement;
 }
 
 export function createToolsView(ui: WebUi): ToolsView {
@@ -167,28 +181,33 @@ export function createToolsView(ui: WebUi): ToolsView {
   });
   bar.append(search);
   const groups = ui.h('div', 'schema-groups');
-  const noteLine = ui.msgline('');
-  sheet.body.append(bar, noteLine, groups);
+  const feedback = ui.h('div');
+  sheet.body.append(bar, feedback, groups);
 
-  /** 分栏与卡片,筛选时按这两张表逐个开关,不重建 DOM;分栏标题旁的数目随筛选变。 */
+  /** 分栏与卡片,筛选时按这两张表逐个开关,不重建 DOM;分栏标题旁的数目与估算 token 随筛选变。 */
   let sections: Array<{ el: HTMLElement; count: HTMLElement; cards: CardEntry[] }> = [];
 
   function applyFilter(raw: string): void {
-    const q = raw.trim().toLocaleLowerCase();
+    const terms = searchTerms(raw);
     for (const sec of sections) {
       let shown = 0;
+      let tokens = 0;
       for (const card of sec.cards) {
-        const hit = !q || card.haystack.includes(q);
+        const hit = terms.every((term) => card.haystack.includes(term));
         card.el.classList.toggle('hidden', !hit);
-        if (hit) shown++;
+        if (hit) {
+          shown++;
+          tokens += card.tokens;
+        }
       }
       sec.el.classList.toggle('hidden', shown === 0);
-      sec.count.textContent = S.toolCount(shown);
+      sec.count.textContent = joined(S.toolCount(shown), S.toolTokens(ui.fmt.count(tokens)));
     }
   }
 
   return {
     el: sheet.el,
+    feedback,
     render(schemas) {
       while (groups.children.length) groups.children[0].remove();
       sections = [];
@@ -203,7 +222,7 @@ export function createToolsView(ui: WebUi): ToolsView {
         const head = ui.h('button', 'toolgroup-head');
         head.type = 'button';
         head.setAttribute('aria-expanded', 'true');
-        const count = ui.h('span', 'toolgroup-count', S.toolCount(tools.length));
+        const count = ui.h('span', 'toolgroup-count');
         head.append(ui.h('span', 'gt', name), count, ui.h('span', 'grow'), ui.h('span', 'toolgroup-sign'));
         const list = ui.h('div', 'toolgroup-list');
         head.addEventListener('click', () => {
@@ -218,9 +237,6 @@ export function createToolsView(ui: WebUi): ToolsView {
         sections.push({ el: section, count, cards });
       }
       applyFilter(search.value);
-    },
-    note(text) {
-      noteLine.textContent = text;
     },
   };
 }

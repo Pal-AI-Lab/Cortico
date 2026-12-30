@@ -18,6 +18,7 @@ export const S: Partial<typeof en> = {
   toolsTitle: 'Biblioteca de ferramentas',
   toolsDesc: 'Definições de ferramentas fornecidas atualmente ao modelo. Somente leitura.',
   toolCount: (n: number) => `${n} ${n === 1 ? 'ferramenta' : 'ferramentas'}`,
+  toolTokens: (n: string) => `${n} tokens estimados`,
   toolsFilter: 'Filtrar por nome ou descrição da ferramenta…',
   toolsEmpty: 'A tabela de ferramentas está vazia; ela aparece aqui quando o loop principal iniciar',
   loadFailed: (msg: string) => `Endpoint da tabela de ferramentas indisponível: ${msg}`,

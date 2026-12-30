@@ -18,6 +18,7 @@ export const S: Partial<typeof en> = {
   toolsTitle: "Bibliothèque d'outils",
   toolsDesc: 'Définitions des outils actuellement fournies au modèle. Lecture seule.',
   toolCount: (n: number) => `${n} outil${n > 1 ? 's' : ''}`,
+  toolTokens: (n: string) => `${n} tokens estimés`,
   toolsFilter: "Filtrer par nom ou description d'outil…",
   toolsEmpty: 'La table des outils est vide ; elle apparaît ici dès le démarrage de la boucle principale',
   loadFailed: (msg: string) => `Endpoint de la table des outils indisponible : ${msg}`,

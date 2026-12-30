@@ -18,6 +18,7 @@ export const S: Partial<typeof en> = {
   toolsTitle: 'Tool-Bibliothek',
   toolsDesc: 'Aktuelle Tool-Definitionen, die dem Modell bereitgestellt werden. Schreibgeschützt.',
   toolCount: (n: number) => `${n} ${n === 1 ? 'Tool' : 'Tools'}`,
+  toolTokens: (n: string) => `geschätzt ${n} Token`,
   toolsFilter: 'Nach Tool-Name oder Beschreibung filtern…',
   toolsEmpty: 'Die Tool-Tabelle ist leer; sie erscheint hier, sobald die Hauptschleife startet',
   loadFailed: (msg: string) => `Endpunkt der Tool-Tabelle nicht verfügbar: ${msg}`,

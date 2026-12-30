@@ -18,6 +18,7 @@ export const S: Partial<typeof en> = {
   toolsTitle: '도구 라이브러리',
   toolsDesc: '현재 모델에 제공하는 도구 정의이며 읽기 전용입니다.',
   toolCount: (n: number) => `${n}개`,
+  toolTokens: (n: string) => `추정 ${n} token`,
   toolsFilter: '도구 이름이나 설명으로 필터…',
   toolsEmpty: '도구 표가 비어 있습니다. 메인 루프가 시작되면 여기에 나타납니다',
   loadFailed: (msg: string) => `도구 표 API를 사용할 수 없습니다: ${msg}`,

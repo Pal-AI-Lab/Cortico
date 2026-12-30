@@ -18,6 +18,7 @@ export const S: Partial<typeof en> = {
   toolsTitle: '工具庫',
   toolsDesc: '目前提供給模型的工具定義，唯讀。',
   toolCount: (n: number) => `${n} 個`,
+  toolTokens: (n: string) => `估算 ${n} token`,
   toolsFilter: '篩選工具名稱或說明…',
   toolsEmpty: '工具表為空——主迴圈啟動後會在這裡出現',
   loadFailed: (msg: string) => `工具表介面無法使用：${msg}`,

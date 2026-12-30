@@ -18,6 +18,7 @@ export const S: Partial<typeof en> = {
   toolsTitle: 'ツールライブラリ',
   toolsDesc: '現在モデルに提供しているツール定義です。読み取り専用です。',
   toolCount: (n: number) => `${n} 個`,
+  toolTokens: (n: string) => `推定 ${n} token`,
   toolsFilter: 'ツール名や説明で絞り込み…',
   toolsEmpty: 'ツール表は空です。メインループが起動するとここに表示されます',
   loadFailed: (msg: string) => `ツール表の API を利用できません：${msg}`,
