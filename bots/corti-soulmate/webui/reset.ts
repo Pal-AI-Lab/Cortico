@@ -120,7 +120,7 @@ function scopeCard(ctx: WebUiPanelContext, st: ResetState): HTMLElement {
   const table = ui.table({ head: [T.colItem, T.colPlace, T.colAfter] });
   for (const p of st.parts) {
     const name = ui.h('span', null, p.label);
-    const cell = ui.h('div', 'ct-cellops');
+    const cell = ui.h('div', 'chips');
     cell.append(name);
     if (p.danger) cell.appendChild(ui.pill(T.irreversible, 'off'));
     table.addRow([

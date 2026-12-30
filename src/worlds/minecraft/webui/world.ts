@@ -296,7 +296,7 @@ export const worldPanel: WebUiPanel = {
         const box = ui.h('details', 'mc-group');
         box.open = opened.has(g.id);
         const sum = ui.h('summary');
-        sum.append(ui.h('span', null, g.label), ui.h('span', 'mc-groupcount', W.count(items.length)));
+        sum.append(ui.h('span', 'chev'), ui.h('span', null, g.label), ui.h('span', 'mc-groupcount', W.count(items.length)));
         box.append(sum);
         const grid = ui.h('div', `mc-worlds ${detail ? 'detail' : 'grid'}`);
         for (const w of items) grid.append(worldCard(w, st, now, detail));
@@ -419,7 +419,8 @@ export const worldPanel: WebUiPanel = {
  */
 function fold(ctx: WebUiPanelContext, title: string, note: string): { el: HTMLElement; body: HTMLElement } {
   const el = ctx.ui.h('details', 'mc-fold');
-  const sum = ctx.ui.h('summary', null, title);
+  const sum = ctx.ui.h('summary');
+  sum.append(ctx.ui.h('span', 'chev'), title);
   const body = ctx.ui.h('div', 'mc-foldbody');
   if (note) body.append(ctx.ui.h('div', 'pagedesc', note));
   el.append(sum, body);

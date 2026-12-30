@@ -51,7 +51,6 @@ export const S: Partial<typeof en> = {
   varEmpty: '（此刻為空，會落到預設文案）',
   varUnreported: '未提供此變數；預留位置將原樣保留。',
   listSep: '、',
-  warnSep: '；',
   prefixEmpty: '前綴現在是空的',
   loadFailed: (msg: string) => `載入失敗：${msg}`,
 

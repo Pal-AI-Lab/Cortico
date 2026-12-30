@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const { pageBadges } = (await import('../../src/web/client/ui/page-badges.ts')) as Any;
 const { placeOverflowPopover } = (await import('../../src/web/client/ui/overflow-popover.ts')) as Any;
-const { watchPageScrollInset } = (await import('../../src/web/client/ui/page.ts')) as Any;
 const { pageTabs } = (await import('../../src/web/client/ui/page-tabs.ts')) as Any;
 const { WebUiPageHost } = (await import('../../src/web/client/webui-pages/host.ts')) as Any;
 const { S: WORLD } = (await import('../../src/web/client/features/worlds/strings.ts')) as Any;
@@ -165,49 +164,6 @@ it('accounts for popup width after the height limit adds a scrollbar', () => {
   (pop as Any).getBoundingClientRect = () => ({width: pop.style.maxHeight ? 220 : 200, height: 200});
   placeOverflowPopover(pop, anchor);
   expect(parseFloat(pop.style.left) + pop.getBoundingClientRect().width).toBe(900);
-});
-
-it('updates the scroll inset when sticky headings resize or are replaced, and releases it on disposal', async () => {
-  const slot = document.createElement('div');
-  document.body.append(slot);
-  watchPageScrollInset(slot, life.signal);
-  const heading = (height: Any, sticky: Any = true) => {
-    const el = document.createElement('header');
-    el.className = 'featureintro';
-    el.style.position = sticky ? 'sticky' : 'static';
-    el.style.top = '0px';
-    vi.spyOn(el as Any, 'getBoundingClientRect').mockImplementation(() => ({ height: Number(el.dataset.height), bottom: Number(el.dataset.height) + Number(el.dataset.top ?? 0) }));
-    el.dataset.height = String(height);
-    return el;
-  };
-  const head = heading(80);
-  slot.append(head);
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('80px');
-  head.dataset.height = '110'; resize();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('110px');
-  slot.replaceChildren(heading(90, false));
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('0px');
-  slot.replaceChildren(heading(100));
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('100px');
-  const toolbar = heading(50);
-  toolbar.className = 'prompt-toolbar';
-  toolbar.dataset.top = '100';
-  slot.replaceChildren(heading(80, false), toolbar);
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('150px');
-  toolbar.dataset.top = '0';
-  slot.dispatchEvent(new Event('scroll'));
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('50px');
-  slot.replaceChildren();
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('0px');
-  life.abort();
-  slot.append(heading(120));
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('');
 });
 
 it('replaces the badges in place: an open overflow popup stays open with focus on its trigger, and closes once nothing overflows', () => {

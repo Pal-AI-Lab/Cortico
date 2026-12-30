@@ -12,4 +12,4 @@ export const hostSheets = (): string[] => [
   ENTRY,
 ];
 /** The sheets the built-in panels bring, each scoped to its own page. */
-export const panelSheets = (): string[] => list('src/*').filter((file) => /\/webui\/.*\.css$/.test(file) && !file.startsWith('src/web/'));
+export const panelSheets = (): string[] => list('src/*', 'bots/*').filter((file) => /\/webui\/.*\.css$/.test(file) && !file.startsWith('src/web/'));

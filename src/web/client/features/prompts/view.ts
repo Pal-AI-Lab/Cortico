@@ -156,7 +156,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
 
     function refreshWarn(): void {
       const msgs = varWarnings(area.value, doc.vars ?? []);
-      warn.textContent = msgs.join(S.warnSep);
+      warn.textContent = msgs.join('\n');
       warn.className = msgs.length ? 'msgline prompt-warn bad' : 'msgline prompt-warn';
     }
 

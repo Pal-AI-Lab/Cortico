@@ -94,7 +94,7 @@ function markdownPreview(ctx: WebUiPanelContext, source: string): string {
 
 /** 只有图标的小按钮(侧栏标题行、文件头、查找框),名字在 title 和 aria-label 里。 */
 function iconButton(ctx: WebUiPanelContext, cls: string, icon: WebUiIconName, label: string, onClick: () => void): HTMLButtonElement {
-  const btn = ctx.ui.h('button', ('ct-iconbtn ' + cls).trim());
+  const btn = ctx.ui.h('button', cls.startsWith('prompt-find') ? cls : `iobtn ct-iconbtn ${cls}`.trim());
   btn.type = 'button';
   btn.append(ctx.ui.icon(icon));
   btn.title = label;
@@ -264,7 +264,7 @@ class WorkspaceView {
     });
     this.findInput.spellcheck = false;
     const toggle = (icon: WebUiIconName, label: string, key: keyof typeof this.findFlags): HTMLButtonElement => {
-      const btn = iconButton(ctx, 'ct-findtoggle', icon, label, () => {
+      const btn = iconButton(ctx, 'prompt-find-button prompt-find-toggle', icon, label, () => {
         this.findFlags[key] = !this.findFlags[key];
         btn.setAttribute('aria-pressed', String(this.findFlags[key]));
         this.seekFind();
@@ -273,7 +273,7 @@ class WorkspaceView {
       btn.setAttribute('aria-pressed', 'false');
       return btn;
     };
-    this.findField = ui.h('div', 'ct-findfield');
+    this.findField = ui.h('div', 'prompt-find-input');
     this.findField.append(
       this.findInput,
       toggle('case-sensitive', T.matchCase, 'caseSensitive'),
@@ -282,30 +282,30 @@ class WorkspaceView {
     );
     this.replaceInput = ui.input({ placeholder: T.replaceWith });
     this.replaceInput.spellcheck = false;
-    this.findCount = ui.h('span', 'ct-findcount');
+    this.findCount = ui.h('span', 'prompt-find-count');
     this.findCount.setAttribute('aria-live', 'polite');
-    this.findBar = ui.h('div', 'ct-find ct-hidden');
-    const expand = iconButton(ctx, 'ct-findexpand', 'chevron-right', T.replace, () => {
+    this.findBar = ui.h('div', 'prompt-find hidden');
+    const expand = iconButton(ctx, 'prompt-find-button prompt-find-expand', 'chevron-right', T.replace, () => {
       const on = this.findBar.classList.toggle('is-replacing');
       expand.setAttribute('aria-expanded', String(on));
       if (on) this.replaceInput.focus();
     });
     expand.setAttribute('aria-expanded', 'false');
-    const findRow = ui.h('div', 'ct-findrow');
+    const findRow = ui.h('div', 'prompt-find-row');
     findRow.append(
       this.findField,
       this.findCount,
-      iconButton(ctx, '', 'arrow-up', T.previous, () => this.jumpFind(-1)),
-      iconButton(ctx, '', 'arrow-down', T.next, () => this.jumpFind(1)),
-      iconButton(ctx, '', 'close', T.close, () => this.toggleFind(false)),
+      iconButton(ctx, 'prompt-find-button', 'arrow-up', T.previous, () => this.jumpFind(-1)),
+      iconButton(ctx, 'prompt-find-button', 'arrow-down', T.next, () => this.jumpFind(1)),
+      iconButton(ctx, 'prompt-find-button', 'close', T.close, () => this.toggleFind(false)),
     );
-    const replaceRow = ui.h('div', 'ct-findrow ct-replacerow');
+    const replaceRow = ui.h('div', 'prompt-find-row prompt-find-replace');
     replaceRow.append(
       this.replaceInput,
-      iconButton(ctx, '', 'replace', T.replace, () => this.replaceOne()),
-      iconButton(ctx, '', 'replace-all', T.replaceAll, () => this.replaceAll()),
+      iconButton(ctx, 'prompt-find-button', 'replace', T.replace, () => this.replaceOne()),
+      iconButton(ctx, 'prompt-find-button', 'replace-all', T.replaceAll, () => this.replaceAll()),
     );
-    const findRows = ui.h('div', 'ct-findrows');
+    const findRows = ui.h('div', 'prompt-find-rows');
     findRows.append(findRow, replaceRow);
     this.findBar.append(expand, findRows);
     // 框里的按键都不把焦点交给编辑器,连按 Enter 一直往下找、往下替换;组词时的按键属于输入法
@@ -336,7 +336,7 @@ class WorkspaceView {
     this.editWrap.append(this.findMarks, this.editor, this.preview);
     this.editor.addEventListener('scroll', () => { this.findMarks.scrollTop = this.editor.scrollTop; }, { signal: ctx.signal });
 
-    this.histWrap = ui.h('div', 'ct-hist ct-hidden');
+    this.histWrap = ui.h('div', 'ct-hist hidden');
 
     const findLayer = ui.h('div', 'ct-findlayer');
     findLayer.append(this.findBar);
@@ -479,11 +479,11 @@ class WorkspaceView {
         const label = ui.h('span', 'ct-name', `${n.name}/`);
         // 名字太长时截成省略号,悬停看全路径
         row.title = `${n.path}/`;
-        const box = ui.h('div', shown ? null : 'ct-hidden');
+        const box = ui.h('div', shown ? null : 'hidden');
         row.append(ui.h('span', 'chev'), label);
         row.setAttribute('aria-expanded', String(shown));
         const toggle = (): void => {
-          const hidden = box.classList.toggle('ct-hidden');
+          const hidden = box.classList.toggle('hidden');
           const dirs = this.openDirs();
           if (hidden) dirs.delete(n.path); else dirs.add(n.path);
           this.saveOpenDirs(dirs);
@@ -833,10 +833,10 @@ class WorkspaceView {
   private setPane(kind: 'empty' | 'edit' | 'hist'): void {
     this.fileArea.hidden = kind === 'empty';
     this.emptyNote.hidden = kind !== 'empty';
-    this.editWrap.classList.toggle('ct-hidden', kind !== 'edit');
-    this.histWrap.classList.toggle('ct-hidden', kind !== 'hist');
-    this.findBar.classList.toggle('ct-hidden', kind !== 'edit' || this.findBar.dataset.open !== '1');
-    this.foot.classList.toggle('ct-hidden', kind === 'hist');
+    this.editWrap.classList.toggle('hidden', kind !== 'edit');
+    this.histWrap.classList.toggle('hidden', kind !== 'hist');
+    this.findBar.classList.toggle('hidden', kind !== 'edit' || this.findBar.dataset.open !== '1');
+    this.foot.classList.toggle('hidden', kind === 'hist');
   }
 
   private syncMeta(): void {
@@ -915,14 +915,14 @@ class WorkspaceView {
   // -------------------------------------------------------------------------
 
   private toggleFind(open: boolean): void {
-    if (open && this.editWrap.classList.contains('ct-hidden')) this.setPane('edit');
+    if (open && this.editWrap.classList.contains('hidden')) this.setPane('edit');
     if (open) {
       const a = this.editor;
       const sel = a.value.slice(a.selectionStart, a.selectionEnd);
       if (sel && !sel.includes('\n')) this.findInput.value = sel;
     }
     this.findBar.dataset.open = open ? '1' : '';
-    this.findBar.classList.toggle('ct-hidden', !open);
+    this.findBar.classList.toggle('hidden', !open);
     if (!open) { this.paintMarks([]); this.editor.focus(); return; }
     this.findInput.focus();
     this.findInput.select();

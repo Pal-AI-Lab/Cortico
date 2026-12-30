@@ -51,7 +51,6 @@ export const S: Partial<typeof en> = {
   varEmpty: '(vacío en este momento; se usa el texto predeterminado)',
   varUnreported: 'La variable no se proporcionó; su marcador de posición queda sin cambios.',
   listSep: ', ',
-  warnSep: '; ',
   prefixEmpty: 'El prefijo está vacío en este momento',
   loadFailed: (msg: string) => `Falló la carga: ${msg}`,
 

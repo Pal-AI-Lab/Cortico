@@ -136,7 +136,7 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
       next.append(ui.icon('chevron-right'));
       prev.disabled = page === 0;
       next.disabled = page === pages - 1;
-      pager.append(prev, ui.h('span', 'ct-pageof', T.pageOf(page + 1, pages)), next);
+      pager.append(prev, ui.h('span', 'page-of', T.pageOf(page + 1, pages)), next);
     }
   }
   render();

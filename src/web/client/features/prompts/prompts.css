@@ -8,7 +8,7 @@
 .prompt-tool .icon { width:16px; height:16px; }
 .prompt-actions > :not(.prompt-tool) { margin-inline-start:4px; }
 .prompt-tool + :not(.prompt-tool) { margin-inline-start:12px; }
-.prompt-toolbar .btn.danger { background:var(--danger); color:light-dark(#fff,var(--sheet)); }
+.prompt-toolbar .btn.danger { background:var(--danger); color:light-dark(#fff,var(--sheet)); -webkit-text-stroke:var(--on-fill-stroke); }
 .prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 80%,var(--ink)); }
 .prompt-help { color:var(--ink-dim); font-size:11px; line-height:1.65; }
   .prefix-stage { position: relative; display: flex; align-items: flex-start; gap: 0; margin-top: 24px; }
@@ -60,7 +60,7 @@
   @keyframes section-refused-0 { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--section-color) 22%, transparent); } }
   @keyframes section-refused-1 { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--section-color) 22%, transparent); } }
 
-  .prefix-flags { position: relative; flex: 0 0 158px; transition: flex-basis var(--motion-base) var(--motion-out); }
+  .prefix-flags { position: relative; flex: 0 0 var(--flags-width, 158px); height: var(--flags-height); transition: flex-basis var(--motion-base) var(--motion-out); }
   .prefix-flag {
     position: absolute;
     left: 0;
@@ -168,7 +168,7 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
 /* a phone: each section's flag and variables stand above its text instead of beside it (index.ts, positionLabels) */
 @container webui-content (max-width:560px) {
   .prefix-stage > .prefix-grip, .prefix-dividers { display:none; }
-  .prefix-stage > .prefix-flags { position:absolute; inset:0 0 auto; z-index:2; height:0 !important; pointer-events:none; }
+  .prefix-stage > .prefix-flags { position:absolute; inset:0 0 auto; z-index:2; height:0; pointer-events:none; }
   .prefix-label > * { pointer-events:auto; }
   .prefix-stage > .prefix-flags .prefix-flag { right:0; flex-direction:row; align-items:center; gap:8px; min-height:40px; transform:none; }
   .prefix-stage > .prefix-flags .prefix-flag::after { display:none; }
@@ -183,7 +183,7 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
   .prompt-actions > .prompt-tool + :not(.prompt-tool) { margin-inline-start:4px; }
 }
 @container webui-content (max-width:720px) {
-  .prefix-flags { flex-basis:150px !important; }
+  .prefix-flags { flex-basis:150px; }
   .prefix-grip { flex-basis:7px; }
 }
 .prefix-fold-status { flex:none; width:20px; margin-left:12px; border:0; background:none; cursor:pointer; text-align:center; font:16px/1.5 var(--mono); transition:transform var(--motion-fast) var(--motion-out); }
@@ -197,7 +197,7 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
 .prompt-reference-label { min-width:0; border:0; background:none; padding:0 4px; font:11px/1.5 var(--mono); text-align:left; cursor:grab; overflow-wrap:anywhere; }
 .prompt-reference.is-preview { color:var(--ink); }
 .prompt-reference.is-preview .prompt-reference-label { white-space:pre-wrap; font:inherit; }
-.prompt-reference-remove { flex:none; align-self:center; border:0; padding:0 4px 0 1px; color:var(--section-color); background:none; font:13px/1 var(--sans); cursor:pointer; }
+.prompt-reference-remove { flex:none; align-self:center; border:0; padding:0 4px 0 1px; color:var(--section-color); background:none; cursor:pointer; }
 .prompt-reference-remove .icon { display:block; width:12px; height:12px; }
 .reference-arrive { animation:reference-arrive var(--motion-base) var(--motion-out); }
 @keyframes reference-arrive { from { transform:translateX(10px); background:color-mix(in srgb,var(--section-color) 32%,var(--sheet)); } to { transform:translateX(0); } }

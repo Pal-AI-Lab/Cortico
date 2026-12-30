@@ -60,7 +60,6 @@ const zh = {
   varEmpty: '（此刻为空，会落到缺省文案）',
   varUnreported: "未提供此变量；占位符将原样保留。",
   listSep: '、',
-  warnSep: '；',
   prefixEmpty: '前缀现在是空的',
   loadFailed: (msg: string) => `加载失败：${msg}`,
 
@@ -166,7 +165,6 @@ export const en: typeof zh = {
   varEmpty: '(empty right now; falls back to the default text)',
   varUnreported: "Variable not provided; its placeholder remains unchanged.",
   listSep: ', ',
-  warnSep: '; ',
   prefixEmpty: 'The prefix is empty right now',
   loadFailed: (msg: string) => `Load failed: ${msg}`,
 

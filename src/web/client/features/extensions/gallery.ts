@@ -34,14 +34,12 @@ function picture(doc: Document, image: GalleryImage): HTMLImageElement {
 }
 
 /**
- * The 图片 section: its heading and the row of pictures, following the page's signal. A picture that
+ * The row of pictures, following the page's signal. A picture that
  * fails to load leaves the row (and the lightbox); when none is left the section goes too.
  */
 export function gallery(doc: Document, images: readonly GalleryImage[], signal: AbortSignal): HTMLElement {
   const section = doc.createElement('div');
   section.className = 'extension-gallery-section';
-  const heading = doc.createElement('h4');
-  heading.textContent = S.gallery;
   const el = doc.createElement('div');
   el.className = 'extension-gallery';
   const track = doc.createElement('div');
@@ -65,7 +63,7 @@ export function gallery(doc: Document, images: readonly GalleryImage[], signal: 
   for (const img of track.querySelectorAll('img')) img.addEventListener('load', update, { signal });
   update();
   el.append(track, prev, next);
-  section.append(heading, el);
+  section.append(el);
   return section;
 }
 

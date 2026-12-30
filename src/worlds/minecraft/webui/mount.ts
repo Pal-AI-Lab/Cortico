@@ -216,8 +216,8 @@ export const mountPanel: WebUiPanel = {
     // ---- 三条链路各自的渲染 ----
 
     const showFor = (external: boolean): void => {
-      for (const b of [srv.start, srv.stop, pickServer]) b.style.display = external ? 'none' : '';
-      for (const b of [extStart, extStop, extRelink]) b.style.display = external ? '' : 'none';
+      for (const b of [srv.start, srv.stop, pickServer]) b.hidden = external;
+      for (const b of [extStart, extStop, extRelink]) b.hidden = !external;
       srv.row.name.textContent = external ? M.externalServer : M.gameServer;
     };
 

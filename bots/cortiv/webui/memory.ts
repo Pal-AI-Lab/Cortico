@@ -54,7 +54,7 @@ function overviewCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
     { k: T.constitution, v: st.constitutionChars, unit: T.charsUnit },
   ]));
   if (st.topLevel.length) {
-    const box = ui.h('div', 'ct-chips');
+    const box = ui.h('div', 'chips ct-chips');
     for (const name of st.topLevel) box.appendChild(ui.chip(name));
     card.body.appendChild(box);
   } else {
@@ -102,6 +102,6 @@ function noteCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
     en: 'prefix note',
     desc: T.noteDesc,
   });
-  card.body.appendChild(ui.h('pre', 'ct-note', st.note));
+  card.body.appendChild(ui.h('pre', 'mono ct-note', st.note));
   return card.el;
 }

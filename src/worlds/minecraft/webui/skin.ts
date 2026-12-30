@@ -53,7 +53,7 @@ export const skinPanel: WebUiPanel = {
     /** 一个角色一个隐藏的 file input:点的是卡里那颗钮 */
     const pickers = new Map<MinecraftSkinRole['role'], HTMLInputElement>();
     for (const role of ['bot', 'player'] as const) {
-      const input = ui.h('input', 'mc-hidden');
+      const input = ui.h('input', 'hidden');
       input.type = 'file';
       input.accept = 'image/png';
       input.addEventListener('change', () => {

@@ -77,7 +77,7 @@ function memoCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
 function fileList(ctx: WebUiPanelContext, names: string[], empty: string): HTMLElement {
   const { ui } = ctx;
   if (!names.length) return ui.placeholder(empty);
-  const box = ui.h('div', 'ct-chips');
+  const box = ui.h('div', 'chips ct-chips');
   for (const n of names) box.appendChild(ui.chip(n));
   return box;
 }
@@ -111,7 +111,7 @@ function matrixCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
 function cellNode(ctx: WebUiPanelContext, cell: { allowed: FileOp[]; denied: Array<{ op: FileOp; reason: string }> }): HTMLElement {
   const { ui } = ctx;
   const T = opsText(ctx.language);
-  const box = ui.h('div', 'ct-cellops');
+  const box = ui.h('div', 'chips');
   const writable = cell.allowed.filter((op) => op !== 'read');
   if (!writable.length) {
     box.appendChild(ui.pill(T.readOnly, 'off'));

@@ -42,14 +42,14 @@
           </button>
           <div class="rail-spacer"></div>
           <button class="mode-button" id="help" type="button" title="快捷键与使用说明" data-i18n-title="helpButtonTitle">
-            <span class="mode-glyph">?</span><span data-i18n="help">帮助</span>
+            <span class="mode-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.1-2.5 3.6M12 16.8h.01"/></svg></span><span data-i18n="help">帮助</span>
           </button>
         </nav>
 
         <aside class="inspector-shell">
           <div class="inspector-head">
             <div><p id="workspace-kicker">STYLE</p><h1 id="workspace-title" data-i18n="stylesEditor">样式编辑器</h1></div>
-            <button class="square-button" id="create" type="button" title="新建" data-i18n-title="create">＋</button>
+            <button class="square-button" id="create" type="button" title="新建" aria-label="新建" data-i18n-title="create" data-i18n-aria-label="create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
           <div class="inspector-scroll" id="inspector" aria-live="polite"></div>
         </aside>
@@ -73,9 +73,9 @@
                   <option value="20">20 px</option>
                 </select>
               </label>
-              <button class="icon-button" id="zoom-out" type="button" aria-label="缩小" data-i18n-aria-label="zoomOut">−</button>
+              <button class="icon-button" id="zoom-out" type="button" aria-label="缩小" data-i18n-aria-label="zoomOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
               <button class="zoom-value" id="zoom-reset" type="button" title="适合画布" data-i18n-title="fitCanvas"><span id="zoom-label" data-i18n="fit">适合</span></button>
-              <button class="icon-button" id="zoom-in" type="button" aria-label="放大" data-i18n-aria-label="zoomIn">＋</button>
+              <button class="icon-button" id="zoom-in" type="button" aria-label="放大" data-i18n-aria-label="zoomIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             </div>
           </div>
           <div class="canvas-viewport" id="canvas-viewport">

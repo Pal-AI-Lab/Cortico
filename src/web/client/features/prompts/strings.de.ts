@@ -51,7 +51,6 @@ export const S: Partial<typeof en> = {
   varEmpty: '(gerade leer; fällt auf den Standardtext zurück)',
   varUnreported: 'Variable nicht bereitgestellt; ihr Platzhalter bleibt unverändert.',
   listSep: ', ',
-  warnSep: '; ',
   prefixEmpty: 'Das Präfix ist gerade leer',
   loadFailed: (msg: string) => `Laden fehlgeschlagen: ${msg}`,
 

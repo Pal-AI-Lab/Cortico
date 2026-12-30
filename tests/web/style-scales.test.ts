@@ -107,10 +107,11 @@ function unknown(text: string, css: string): string[] {
 it('the built-in panels use only classes and variables that exist', () => {
   expect(unknown("ui.h('div', 'known nope'); x = 'var(--gone)'", '.known{--here:1}')).toEqual(['--gone', 'nope']);
   const host = hostSheets().map((file) => readFileSync(file, 'utf8')).join('\n');
-  const files = list('src/*').filter((file) => /\/webui\/.*\.(ts|tsx|css)$/.test(file) && !file.startsWith('src/web/'));
+  const files = list('src/*', 'bots/*').filter((file) => /\/webui\/.*\.(ts|tsx|css)$/.test(file) && !file.startsWith('src/web/'));
   expect(files.length).toBeGreaterThan(5);
   const found = files.flatMap((file) => {
-    const own = files.filter((other) => other.endsWith('.css') && other.startsWith(file.slice(0, file.indexOf('/webui/') + 7)));
+    // the three bots' panels share one sheet, Cormini's
+    const own = files.filter((other) => other.endsWith('.css') && other.startsWith(file.startsWith('bots/') ? 'bots/' : file.slice(0, file.indexOf('/webui/') + 7)));
     return unknown(readFileSync(file, 'utf8'), [host, ...own.map((other) => readFileSync(other, 'utf8'))].join('\n')).map((name) => `${file}: ${name}`);
   });
   expect(found).toEqual([]);

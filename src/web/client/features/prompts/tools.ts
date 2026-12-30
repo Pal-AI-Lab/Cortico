@@ -193,7 +193,7 @@ export function variablePopups(ui: WebUi, doc: Document, signal: AbortSignal): V
 
 export function variableTool(ui: WebUi, doc: Document, name: WebUiIconName, text: string, onClick: () => void): HTMLButtonElement {
   const button = ui.button('', { onClick });
-  button.classList.add('btn-ico', 'prompt-vars-tool');
+  button.classList.add('prompt-vars-tool');
   button.title = text;
   button.setAttribute('aria-label', text);
   button.append(icon(doc, name));

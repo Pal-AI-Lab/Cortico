@@ -265,11 +265,11 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       const minHeight = Math.ceil(Math.max(50, g.collapsed ? 0 : 2 * clearance + section.vars.offsetHeight));
       return { minHeight, padding: g.collapsed ? 0 : Math.max(0, Math.ceil(minHeight - (g.height - g.padding))), top: 0 };
     });
-    flags.style.height = `${host.offsetHeight}px`;
+    flags.style.setProperty('--flags-height', `${host.offsetHeight}px`);
     editor.setSpacing(spacing);
   }
   function applyWidth(): void {
-    flags.style.flexBasis = `${labelWidth}px`;
+    flags.style.setProperty('--flags-width', `${labelWidth}px`);
     scheduleGeometry();
   }
   grip.addEventListener('pointerdown', (event) => {
