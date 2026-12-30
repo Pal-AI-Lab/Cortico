@@ -11,6 +11,30 @@ export function placeNear(box: HTMLElement, anchor: Element, opts: PlaceOptions 
   return placeBox(box, anchor, { within: contentEdges(anchor), ...opts });
 }
 
+/**
+ * Where a popup with a grid to press stands (the calendar, the colour picker): beside `anchor`, or in a window no wider
+ * than a phone along the bottom edge at full width, over a shade that closes it. The press on the shade ends there; it
+ * does not reach the page under it.
+ */
+export function popupPlace(box: HTMLElement, anchor: Element, close: () => void): { place(): void; remove(): void } {
+  const doc = box.ownerDocument;
+  const shade = doc.createElement('div');
+  shade.className = SHADE;
+  shade.addEventListener('click', close);
+  return {
+    place() {
+      const sheet = !!doc.defaultView!.matchMedia?.('(max-width: 720px)').matches;
+      box.classList.toggle('is-sheet', sheet);
+      if (sheet) {
+        box.style.left = box.style.top = '';
+        if (!shade.isConnected) box.before(shade);
+      } else { shade.remove(); placeNear(box, anchor); }
+    },
+    remove() { shade.remove(); box.remove(); },
+  };
+}
+const SHADE = 'sheet-shade';
+
 export function dismissable(doc: Document, signal: AbortSignal, opts: {
   /** The open popup, null while closed. */
   box(): HTMLElement | null;
@@ -21,7 +45,8 @@ export function dismissable(doc: Document, signal: AbortSignal, opts: {
   follow?(): void;
 }): void {
   const { box, trigger, close, follow } = opts;
-  const inside = (node: EventTarget | null): boolean => !!box()?.contains(node as Node) || !!trigger()?.contains(node as Node);
+  const inside = (node: EventTarget | null): boolean => !!box()?.contains(node as Node) || !!trigger()?.contains(node as Node)
+    || !!(node as Element | null)?.classList?.contains(SHADE);
   const moved = follow ?? close;
   doc.addEventListener('pointerdown', (event) => { if (box() && !inside(event.target)) close(); }, { capture: true, signal });
   doc.addEventListener('keydown', (event) => {

@@ -142,6 +142,7 @@ class FakeEl {
   get lastChild(): FakeEl | null { return this.children[this.children.length - 1] ?? null; }
 
   appendChild(node: FakeEl): FakeEl {
+    if (node.tagName === '#fragment') { this.append(...node.children.slice()); return node; }
     node.parent?.children.splice(node.parent.children.indexOf(node), 1);
     node.parent = this;
     this.children.push(node);
@@ -271,6 +272,7 @@ class FakeWindow {
   ResizeObserver = FakeResizeObserver;
   requestAnimationFrame(fn: () => void): number { fn(); return 0; }
   setTimeout(fn: () => void, ms: number): unknown { return setTimeout(fn, ms); }
+  clearTimeout(id: Any): void { clearTimeout(id); }
   /** 主题变量表。`themeColor` 读的就是它。 */
   vars: Record<string, string> = { '--chart-1': '#336699', '--ink-dim': '#777777' };
   addEventListener(type: string, fn: Listener, opts?: ListenOptions): void {
@@ -298,6 +300,7 @@ class FakeDoc {
     this.defaultView = view;
   }
   createElement(tag: string): FakeEl { return new FakeEl(tag, this); }
+  createDocumentFragment(): FakeEl { return new FakeEl('#fragment', this); }
   /** 首页注入的主题记录在这套假 DOM 里不存在。 */
   getElementById(_id: string): null { return null; }
   createElementNS(_ns: string, tag: string): FakeEl { return new FakeEl(tag, this); }
@@ -722,10 +725,10 @@ describe('格式化', () => {
     expect(c.fmtMetric(12.345, 'cost')).toBe('$12.35');
     expect(c.fmtMetric(1.5, 'cost', 'EUR')).toBe('€1.50');
     expect(c.fmtMetric(3.7, 'calls')).toBe('4 次');
-    expect(c.fmtMetric(9999, 'tokens')).toBe('9999 tok');
-    expect(c.fmtMetric(12345, 'tokens')).toBe('12.3k tok');
-    expect(c.fmtMetric(12300000, 'tokens')).toBe('12.3M tok');
-    expect(c.fmtMetric(1230000000, 'tokens')).toBe('1.23B tok');
+    expect(c.fmtMetric(9999, 'tokens')).toBe('9999 token');
+    expect(c.fmtMetric(12345, 'tokens')).toBe('12.3k token');
+    expect(c.fmtMetric(12300000, 'tokens')).toBe('12.3M token');
+    expect(c.fmtMetric(1230000000, 'tokens')).toBe('1.23B token');
   });
 
   it('fmtAxis：不带单位；最大刻度不到 100 的成本两位小数，其余走 k/M/B 口径', async () => {
@@ -748,14 +751,17 @@ describe('格式化', () => {
     expect(c.bucketLabel('2026-08-12T14:30', 'minute')).toBe('14:30');
     expect(c.bucketLabel('2026-08-12T14', 'hour')).toBe('14h');
     expect(c.bucketLabel('2026-08-12', 'day')).toBe('08-12');
-    expect(c.bucketLabel('2026-08-10', 'week')).toBe('08-10周');
+    expect(c.bucketLabel('2026-08-10', 'week')).toBe('08-10');
     expect(c.bucketLabel('2026-08', 'month')).toBe('2026-08');
 
     expect(c.bucketFull('2026-08-12T14:30', 'minute')).toBe('2026-08-12 14:30');
     expect(c.bucketFull('2026-08-12T14', 'hour')).toBe('2026-08-12 14:00');
     expect(c.bucketFull('2026-08-12', 'day')).toBe('2026-08-12');
-    expect(c.bucketFull('2026-08-10', 'week')).toBe('2026-08-10 起（周）');
-    expect(c.bucketFull('2026-08', 'month')).toBe('2026-08（月）');
+    // 周写起止，跨年时两头都带年份
+    expect(c.bucketFull('2026-08-10', 'week')).toBe('2026-08-10 — 08-16');
+    expect(c.bucketFull('2026-12-28', 'week')).toBe('2026-12-28 — 2027-01-03');
+    expect(c.bucketSpan('2026-08-10', 'week')).toBe('08-10 — 08-16');
+    expect(c.bucketFull('2026-08', 'month')).toBe('2026-08');
   });
 
   it('uTipHtml：外来文本转义，超过 16 行就"其余从略"', async () => {
@@ -852,7 +858,8 @@ describe('tooltip', () => {
     expect(host.children.length).toBe(0);
   });
 
-  it('同一个 key 不重写正文；hide 顺带清掉高亮', async () => {
+  it('同一个 key 不重写正文；hide 淡出后藏起', async () => {
+    vi.useFakeTimers();
     const { createUsageTip } = (await import(TOOLTIP)) as Any;
     const doc = new FakeDoc();
     const host = doc.createElement('div');
@@ -864,15 +871,8 @@ describe('tooltip', () => {
     tip.show('<b>c</b>', 'k2');
     expect(tip.el.innerHTML).toBe('<b>c</b>');
 
-    const rect = doc.createElement('rect');
-    tip.setHi(rect);
-    expect(rect.classList.contains('seghi')).toBe(true);
-    const other = doc.createElement('rect');
-    tip.setHi(other); // 换一个 → 前一个必须先摘
-    expect(rect.classList.contains('seghi')).toBe(false);
-    expect(other.classList.contains('seghi')).toBe(true);
     tip.hide();
-    expect(other.classList.contains('seghi')).toBe(false);
+    vi.advanceTimersByTime(1000);
     expect(tip.el.classList.contains('hidden')).toBe(true);
   });
 
@@ -887,8 +887,8 @@ describe('tooltip', () => {
     expect(Number.parseFloat(tip.el.style.left)).toBeLessThan(win.innerWidth - 5);
     expect(Number.parseFloat(tip.el.style.top)).toBeLessThan(win.innerHeight - 5);
     tip.move({ clientX: -500, clientY: -500 });
-    expect(tip.el.style.left).toBe('4px');
-    expect(tip.el.style.top).toBe('4px');
+    expect(tip.el.style.left).toBe('8px');
+    expect(tip.el.style.top).toBe('8px');
   });
 });
 
@@ -978,18 +978,6 @@ describe('活跃度格子图', () => {
     expect(narrower.cells.filter((c: Any) => c.style.transitionDelay).length).toBe(0);
   });
 
-  it('悬停一天 → tooltip 写日期与当天 token 数；移出格子图即收起', async () => {
-    const { box, tip, cells } = await draw({ from: '2026-08-25', to: '2026-08-31' }, null);
-    const cell = cells.find((c: Any) => c.dataset.day === '2026-08-30')!;
-    cell.closest = (): Any => cell; // 桩里没有选择器匹配；真实 DOM 由 closest('.ucell[data-day]') 找到这一格
-    const grid = box.find('ugrid')!;
-    grid.dispatchEvent({ type: 'mousemove', target: cell, clientX: 1, clientY: 1 });
-    expect(tip.show).toHaveBeenCalledTimes(1);
-    expect(tip.show.mock.calls[0][0]).toContain('2026-08-30');
-    expect(tip.show.mock.calls[0][0]).toContain(`${(3000).toLocaleString()} token`);
-    grid.dispatchEvent({ type: 'mouseleave', target: grid });
-    expect(tip.hide).toHaveBeenCalled();
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1005,7 +993,8 @@ describe('用量页挂载', () => {
     mountUsage(ctx);
     await flush();
 
-    expect(seen.length).toBe(1);
+    // 另一次取的是 World 的显示名
+    expect(seen.filter((u) => u.startsWith('/api/usage')).length).toBe(1);
     expect(seen[0]).toContain('bucket=auto');
     expect(seen[0]).toContain(`dailyTokenDays=${ACTIVITY_CONTEXT_DAYS}`);
     expect(root.findTag('h1')!.textContent).toBe('用量与成本');
@@ -1017,20 +1006,17 @@ describe('用量页挂载', () => {
     expect(root.findAll('compseg').length).toBe(3);
     expect(root.findAll('compitem').length).toBe(3);
 
-    // 成本、token 与调用次数共用一张图；柱子数 = 桶数，每根由一枚圆角 clipPath 约束外轮廓
-    const svgs = root.findAllTag('svg');
-    expect(svgs.length).toBe(1);
-    expect(svgs[0].findAll('barg').length).toBe(2);
-    expect(svgs[0].findAllTag('clipPath').length).toBe(2);
-    expect(svgs[0].findAllTag('clipPath')[0].findTag('rect')!.getAttribute('rx')).not.toBe(null);
+    // 成本、token 与调用次数共用一张图；柱子数 = 桶数，悬停的那一列画在上面的另一层
+    const [chart, spot] = root.findAllTag('svg');
+    expect(chart.findAll('barg').length).toBe(2);
+    expect(spot.classList.contains('bspot')).toBe(true);
 
     // 活跃度格子图：范围内的两天有用量
     const days = root.find('ugrid')!.findAll('ucell').filter((c: Any) => c.dataset.day >= '2026-08-01');
     expect(days.map((c: Any) => [c.dataset.day, c.dataset.level])).toEqual([['2026-08-01', '4'], ['2026-08-02', '2']]);
 
-    // 日期框常驻，显示服务端算出的范围；不再印桶数
-    const dates = root.find('udates')!.findAllTag('input');
-    expect([dates[0].value, dates[1].value]).toEqual(['2026-08-01', '2026-08-02']);
+    // 日期显示服务端算出的范围；不再印桶数
+    expect(root.findAll('date-full').map((el: Any) => el.textContent)).toEqual(['2026/8/1', '2026/8/2']);
     expect(root.textContent).not.toContain('桶');
   });
 
@@ -1090,7 +1076,8 @@ describe('用量页挂载', () => {
     mountUsage(ctx);
     await flush();
     expect(() => root.findButton('调用用途')!.dispatchEvent({ type: 'click' })).not.toThrow();
-    expect(root.findAllTag('svg')[0].findAll('barg').length).toBe(2);
+    // 没有高度的柱子不画，整块图仍可悬停
+    expect(root.findAllTag('svg')[0].findAll('bhit').length).toBe(1);
   });
 
   it('先发的请求后返回时不覆盖后一次查询的结果', async () => {
@@ -1098,7 +1085,7 @@ describe('用量页挂载', () => {
     vi.stubGlobal('fetch', (url: unknown) => {
       seen.push(String(url));
       return new Promise((resolve) => {
-        replies.push((body) => resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(body)) }));
+        if (String(url).startsWith('/api/usage')) replies.push((body) => resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(body)) }));
       });
     });
     const { ctx, root } = await mkCtx({ usage: true });
@@ -1111,8 +1098,7 @@ describe('用量页挂载', () => {
     await flush();
     replies[0]!(older);
     await flush();
-    const dates = root.find('udates')!.findAllTag('input');
-    expect([dates[0].value, dates[1].value]).toEqual(['2026-08-02', '2026-08-02']);
+    expect(root.findAll('date-full').map((el: Any) => el.textContent)).toEqual(['2026/8/2', '2026/8/2']);
   });
 
   /** 币种下拉是档案卡里第二个 select，按它第一个选项的名字认出来。 */
@@ -1170,7 +1156,7 @@ describe('用量页挂载', () => {
     const box = root.find('urate')!;
     expect(box.hidden).toBe(false);
     expect(box.findAllTag('input')).toEqual([]);
-    expect(box.textContent).toBe('$1 = ¥6.6892Feed 2026-10-25');
+    expect(box.textContent).toBe('$1 = ¥6.6892Feed2026-10-25');
   });
 
   it('汇率来自内置值时写明内置日期', async () => {
@@ -1193,8 +1179,7 @@ describe('用量页挂载', () => {
     await flush();
     expect(root.findAll('stat').length).toBe(6);
     expect(root.find('u-stale')).not.toBeNull();
-    expect(root.find('unotice')!.hidden).toBe(false);
-    expect(root.find('unotice')!.textContent).toContain('炸了');
+    expect(root.find('read-feedback')!.textContent).toContain('炸了');
   });
 
   it('按下拆分维度 → 重画但不重取（数据没变，变的是画法）', async () => {
@@ -1239,7 +1224,7 @@ describe('用量页挂载', () => {
     model.dispatchEvent({ type: 'click' });
     world.dispatchEvent({ type: 'click' });
     expect(pressed()).toEqual(['false', 'true', 'true']);
-    expect(root.findAll('leglbl').map((el: Any) => el.textContent)).toEqual(['qq，m-big', '未归属，m-big', '未归属，m-small']);
+    expect(root.findAll('leglbl').map((el: Any) => el.textContent)).toEqual(['qq\u2003m-big', '未归属\u2003m-big', '未归属\u2003m-small']);
     role.dispatchEvent({ type: 'click' });
     expect(pressed()).toEqual(['true', 'false', 'true']);
   });
@@ -1261,28 +1246,6 @@ describe('用量页挂载', () => {
     root.findButton('刷新')!.dispatchEvent({ type: 'click' });
     await flush();
     expect(seen.length).toBe(1);
-  });
-
-  it('日期框常驻：切到「自定义」沿用当前范围；改日期即切到自定义档并按新日期取数', async () => {
-    stubFetch({ '/api/usage': sample() });
-    const { ctx, root } = await mkCtx({ usage: true });
-    const { mountUsage } = (await import(USAGE)) as Any;
-    mountUsage(ctx);
-    await flush();
-    const [from] = root.find('udates')!.findAllTag('input');
-
-    root.findButton('自定义')!.dispatchEvent({ type: 'click' });
-    await flush();
-    expect(seen.at(-1)).toContain('from=2026-08-01');
-    expect(seen.at(-1)).toContain('to=2026-08-02');
-
-    root.findButton('近 7 天')!.dispatchEvent({ type: 'click' });
-    await flush();
-    from.value = '2026-07-20';
-    from.dispatchEvent({ type: 'change' });
-    await flush();
-    expect(root.findButton('自定义')!.classList.contains('active')).toBe(true);
-    expect(seen.at(-1)).toContain('from=2026-07-20');
   });
 
   it('自动刷新：勾上才有表，取消即停；离开这一页一根都不剩', async () => {
@@ -1428,22 +1391,4 @@ describe('用量页挂载', () => {
     expect(longer.left - long.left).toBeGreaterThanOrEqual((longer.longest - long.longest) * 7);
   });
 
-  it('鼠标压在色块上 → tooltip 出正文并高亮该块；移出图即收起', async () => {
-    stubFetch({ '/api/usage': sample() });
-    const { ctx, root } = await mkCtx({ usage: true });
-    const { mountUsage } = (await import(USAGE)) as Any;
-    mountUsage(ctx);
-    await flush();
-
-    const svg = root.findAllTag('svg')[0];
-    const seg = svg.findAll('bseg')[0];
-    seg.dispatchEvent({ type: 'mousemove', target: seg, clientX: 100, clientY: 100 });
-    const tip = root.find('u-tip')!;
-    expect(tip.classList.contains('hidden')).toBe(false);
-    expect(tip.innerHTML).toContain('2026-08-01');
-
-    svg.dispatchEvent({ type: 'mouseleave', target: svg });
-    expect(tip.classList.contains('hidden')).toBe(true);
-    expect(svg.findAll('seghi').length).toBe(0);
-  });
 });

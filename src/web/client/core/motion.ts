@@ -14,9 +14,14 @@ const CURVES = { out: 'cubic-bezier(.32,.72,0,1)', in: 'cubic-bezier(.4,0,1,1)',
  */
 export function motionTiming(el: Element, time: keyof typeof TIMES = 'base', curve: keyof typeof CURVES = 'out'): { duration: number; easing: string } {
   const root = el.ownerDocument.documentElement, style = el.ownerDocument.defaultView?.getComputedStyle?.(root);
-  const m = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(style?.getPropertyValue(`--motion-${time}`) ?? '');
   const easing = style?.getPropertyValue(`--motion-${curve}`).trim();
-  return { duration: m ? Math.round(parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1)) : TIMES[time], easing: easing || CURVES[curve] };
+  return { duration: cssMs(root, `--motion-${time}`, TIMES[time]), easing: easing || CURVES[curve] };
+}
+
+/** A duration the stylesheet gives `el` as a custom property (`160ms`, `.16s`), in milliseconds; `fallback` where it has none. */
+export function cssMs(el: Element, name: string, fallback: number): number {
+  const m = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(el.ownerDocument.defaultView?.getComputedStyle?.(el).getPropertyValue(name) ?? '');
+  return m ? Math.round(parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1)) : fallback;
 }
 
 export interface FoldOptions {
@@ -132,14 +137,54 @@ function gapBeside(el: HTMLElement, win: Window, axis: 'x' | 'y'): number {
 const clipped = new WeakMap<HTMLElement, { overflow: string; runs: number }>();
 /**
  * Clips `el` while `motion` runs. Its own overflow comes back after the last of motions that overlap (a fold clicked
- * again halfway): each would otherwise keep the clip the one before set as the overflow to restore.
+ * again halfway): each would otherwise keep the clip the one before set as the overflow to restore. `hidden` holds the
+ * content's outer margins inside `el`; `clip` leaves them where they are without it.
  */
-function clipFor(el: HTMLElement, motion: Animation): void {
+function clipFor(el: HTMLElement, motion: Animation, how: 'hidden' | 'clip' = 'hidden'): void {
   const entry = clipped.get(el) ?? { overflow: el.style.overflow, runs: 0 };
   entry.runs++; clipped.set(el, entry);
-  el.style.overflow = 'hidden';
+  el.style.overflow = how;
   const done = () => { if (--entry.runs) return; el.style.overflow = entry.overflow; clipped.delete(el); };
   void motion.finished.then(done, done);
+}
+
+const shown = new WeakMap<HTMLElement, boolean>();
+/**
+ * Shows or hides a part of a page as its state asks: the first call only sets it, a later one that changes it folds, and
+ * one that does not leaves a running fold alone. A part inside something hidden is set at once.
+ */
+export function foldTo(el: HTMLElement, open: boolean, opts?: FoldOptions): void {
+  const was = shown.get(el);
+  if (was === open) return;
+  shown.set(el, open);
+  if (was === undefined || !el.parentElement?.getClientRects?.().length) { el.hidden = !open; return; }
+  fold(el, open, opts);
+}
+
+/**
+ * Makes `change` (new content, a panel swapped, a clamp lifted or put back) ease `el`'s height from what it was to
+ * what it becomes, so what follows moves once and in one direction. A clamp (`max-height`) is lifted while it runs, so
+ * a box folding back to its clamp shrinks to it too. Interrupted, it carries on from the height it had reached. With low
+ * motion only `change` runs.
+ */
+export function resize(el: HTMLElement, change: () => void): void {
+  const win = el.ownerDocument.defaultView;
+  if (!win || motionLevel(win) === 'low' || !el.animate) { change(); return; }
+  const from = el.getBoundingClientRect().height;
+  for (const running of el.getAnimations()) if (running.id === 'resize') running.cancel();
+  change();
+  const to = el.getBoundingClientRect().height;
+  if (Math.abs(to - from) < .5) return;
+  const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
+  clipFor(el, el.animate([box(from), box(to)], { id: 'resize', ...motionTiming(el, 'base', 'out') }), 'clip');
+}
+
+/** Fades in parts a change of layout moved, where they now stand. */
+export function fadeIn(parts: Iterable<HTMLElement>): void {
+  for (const part of parts) {
+    if (!part.animate || motionLevel(part.ownerDocument.defaultView) === 'low') return;
+    part.animate([{ opacity: 0 }, { opacity: 1 }], motionTiming(part, 'base', 'out'));
+  }
 }
 
 export interface SlideOptions extends KeyframeAnimationOptions {

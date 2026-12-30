@@ -59,6 +59,13 @@ export function extendMiniElement(cls: { prototype: Any }): void {
   lazy('style', () => ({ setProperty(): void {}, removeProperty(): void {}, getPropertyValue: () => '' }));
   define('hidden', { get(this: Any) { return this.__hidden ?? false; }, set(this: Any, v: boolean) { this.__hidden = v; } });
   define('removeAttribute', { value(this: MiniNode, k: string) { this.attrs.delete(k); } });
+  define('before', { value(this: MiniNode, ...nodes: Any[]) {
+    for (const node of nodes) {
+      node.remove();
+      this.parent!.children.splice(this.parent!.children.indexOf(this), 0, node);
+      node.parent = this.parent;
+    }
+  } });
   define('hasAttribute', { value(this: MiniNode, k: string) { return this.attrs.has(k); } });
   define('toggleAttribute', { value(this: MiniNode, k: string, force?: boolean) {
     const on = force ?? !this.attrs.has(k);

@@ -5,24 +5,28 @@
  * 柱图由 chart.ts 提供，活跃度格子图由 activity.ts 提供。
  */
 
-import { joined, noted } from '../../core/punctuation.ts';
+import { GAP, joined } from '../../core/punctuation.ts';
 import type { WebUi, WebUiSheet, Disposable } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
+import { readFeedback } from '../../ui/problem.ts';
 import { createMemo } from '../../core/memo.ts';
 import { esc } from '../../ui/dom.ts';
-import { errText, isAbort } from '../../ui/errors.ts';
 import { webUiFormat, currencyName, currencySymbol, formatMoney } from '../../ui/format.ts';
+import { timeOfDay } from '../../ui/dates.ts';
 import { getThemeStudio } from '../../theme/studio.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { ACTIVITY_CONTEXT_DAYS, renderActivity } from './activity.ts';
-import { bucketLabel, renderChart } from './chart.ts';
+import { bucketSpan, renderChart } from './chart.ts';
 import { U_TYPES, themeColorResolver } from './labels.ts';
 import { bucketFits, MAX_BUCKETS, rangeDays, usageQuery } from './range.ts';
 import { createUsageState } from './state.ts';
 import { S } from './strings.ts';
 import { createUsageTip } from './tooltip.ts';
 import type { UsageAccum, UsageAggregate, UsageBucketOption, UsageDailyTokens, UsageDim, UsageGroupStat, UsageMetric, UsageRateSource } from './types.ts';
+import { fadeIn, foldTo, resize } from '../../core/motion.ts';
+import { dateRange } from '../../ui/date-range.ts';
+import { fitRow } from '../../ui/fit-row.ts';
 
 /** 自动刷新的周期。 */
 const LIVE_MS = 15_000;
@@ -83,13 +87,18 @@ function costValue(ui: WebUi, amount: number, a: Partial<UsageAccum>, cur: strin
   return el;
 }
 
-/** 离开页面引起的 abort,不当作失败显示。 */
 /** 节标题右侧放这一节的切换控件。 */
-function headActions(ui: WebUi, sheet: WebUiSheet, ...actions: HTMLElement[]): void {
+function headActions(ui: WebUi, sheet: WebUiSheet, ...actions: HTMLElement[]): HTMLElement {
   const title = sheet.el.querySelector('h3')!;
   const head = ui.h('div', 'usec-head');
   title.replaceWith(head);
   head.append(title, ...actions);
+  return head;
+}
+
+/** 部署时区里的今天；还不知道时区时用本机的。 */
+function dayIn(timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
 /** 控件条里的一组：小标签加它管的控件。 */
@@ -115,42 +124,50 @@ export function mountUsage(ctx: FeatureContext): void {
   const intro = pageIntro(ui, S.pageTitle, undefined, [liveBox.el, refreshBtn]);
 
   // ---- 时间范围：页头第二行，随页头吸顶 --------------------------------------
-  // 日期框一直在：预设档显示它算出的范围，改日期即切到自定义档，切换时这一行不变形。
+  // 日期读到后一直在：预设档显示它算出的范围，改日期即切到自定义档，切换时这一行不变形。
   const presets = ui.segmented(PRESETS, {
     size: 'sm',
     value: String(state.days),
     onSelect: (v) => {
       state.days = Number(v);
       if (state.days === 0) {
-        state.from = fromInput.value;
-        state.to = toInput.value;
+        state.from = range.from();
+        state.to = range.to();
       }
       void load();
     },
   });
   presets.el.classList.add('uswitch');
-  const pickDate = (): void => {
-    state.days = 0;
-    state.from = fromInput.value;
-    state.to = toInput.value;
-    presets.setValue('0');
-    void load();
-  };
-  const fromInput = ui.input({ type: 'date', onChange: pickDate });
-  const toInput = ui.input({ type: 'date', onChange: pickDate });
+  const range = dateRange(doc, ctx.signal, {
+    labels: { from: S.rangeFrom, to: S.rangeTo },
+    today: () => dayIn(state.data?.timezone ?? undefined),
+    onChange: () => {
+      state.days = 0;
+      state.from = range.from();
+      state.to = range.to();
+      presets.setValue('0');
+      void load();
+    },
+  });
   // 统计按部署时区分日，这里只显示，与日期框同样式。
   const timezone = ui.input({ type: 'text' });
   timezone.readOnly = true;
   timezone.tabIndex = -1;
   timezone.classList.add('utz');
+  timezone.setAttribute('aria-label', S.timezone);
   const dates = ui.h('span', 'udates');
-  dates.append(fromInput, ui.h('span', 'ulabel', '—'), toInput, timezone);
-  /** 取数失败与账目存储异常；没有时整行不占位。 */
-  const notice = ui.msgline('', true);
+  dates.append(range.el, timezone);
+  dates.hidden = true;
+  /** 刷新失败与账目存储异常，在结果之外，不随过期的结果变淡；没有时不占位。 */
+  const notice = ui.h('div', 'list-problem');
+  notice.hidden = true;
+  notice.setAttribute('role', 'status');
   notice.classList.add('unotice');
   const rangeBar = ui.h('div', 'urangebar');
   rangeBar.append(presets.el, dates);
-  intro.append(rangeBar, notice);
+  // 放不下时依次：藏时区、收窄按钮、日期去掉年份、藏日期（选了自定义时仍显示）
+  fitRow(rangeBar, ctx.signal, { steps: 4, parts: '.seg, .date-range, .utz' });
+  intro.append(rangeBar);
 
   // ---- 总览：读数、成本构成与计费口径 -----------------------------------------
   const overview = ui.sheet({ title: S.sectionOverview });
@@ -167,12 +184,14 @@ export function mountUsage(ctx: FeatureContext): void {
   // 换算币种的汇率与出处，只读。放在「计费口径」左边：控件靠右排，它出现、变长只往左长，不推动选择框。
   const rateText = ui.h('span', 'ulabel');
   const rateSource = ui.h('span', 'ulabel ursrc');
+  const rateDate = ui.h('span', 'ulabel udate');
   const rateBox = ui.h('span', 'urate');
-  rateBox.append(rateText, rateSource);
+  rateBox.append(rateText, rateSource, rateDate);
   rateBox.hidden = true;
   const ledger = ui.h('span', 'uledger');
   ledger.append(rateBox, ui.h('span', 'ulabel', S.ledger), basisSelect, currencySelect);
-  headActions(ui, overview, ledger);
+  // 先试着留在标题那一行：藏汇率日期，再藏「计费口径」；还放不下才换行，换行后同样先藏日期
+  fitRow(headActions(ui, overview, ledger), ctx.signal, { steps: 5, parts: 'h3, .urate > *, .uledger > .ulabel, .uledger > select' });
   const cards = ui.h('div', 'ukpis');
   const compBox = ui.h('div', 'ucomp');
   const billingNote = ui.h('p', 'muted ufoot');
@@ -190,7 +209,7 @@ export function mountUsage(ctx: FeatureContext): void {
   const metricSeg = ui.segmented(METRICS, {
     size: 'sm',
     value: state.metric,
-    onSelect: (v) => { state.metric = v as UsageMetric; renderMain(); },
+    onSelect: (v) => { state.metric = v as UsageMetric; resize(trend.body, renderMain); },
   });
   metricSeg.el.classList.add('uswitch');
   headActions(ui, trend, metricSeg.el);
@@ -230,21 +249,20 @@ export function mountUsage(ctx: FeatureContext): void {
         b.btn.classList.toggle('active', !!state.splitDims[b.dim]);
         b.btn.setAttribute('aria-pressed', String(!!state.splitDims[b.dim]));
       }
-      renderMain();
+      resize(trend.body, renderMain);
     }, { signal: ctx.signal });
     splitWrap.appendChild(btn);
     return { dim, btn };
   });
   const sortBox = ui.checkbox(S.sortByShare, {
     title: S.sortByShareTitle,
-    onChange: (on) => { state.sortByShare = on; renderMain(); },
+    onChange: (on) => { state.sortByShare = on; resize(trend.body, renderMain); },
   });
   const mainLegend = ui.h('div', 'chart-legend');
   const mainBox = ui.h('div', 'uchart');
-  const mainNote = ui.h('p', 'muted unote');
   const chartCtrls = ui.h('div', 'uctrls');
   chartCtrls.append(group(ui, S.granularity, bucketSeg.el), group(ui, S.split, splitWrap, sortBox.el));
-  trend.body.append(chartCtrls, mainLegend, mainBox, mainNote);
+  trend.body.append(chartCtrls, mainLegend, mainBox);
 
   // ---- 分组明细：同一时刻显示一张 -------------------------------------------
   const breakdown = ui.sheet({ title: S.sectionBreakdown });
@@ -279,7 +297,7 @@ export function mountUsage(ctx: FeatureContext): void {
     { value: 'model', label: S.byModel },
     { value: 'instance', label: S.byInstance },
     { value: 'world', label: S.byWorld },
-  ], { size: 'sm', value: 'role', onSelect: (v) => showGroup(v as GroupKey) });
+  ], { size: 'sm', value: 'role', onSelect: (v) => resize(tableBox, () => showGroup(v as GroupKey)) });
   groupSeg.el.classList.add('uswitch');
   headActions(ui, breakdown, groupSeg.el);
   breakdown.body.appendChild(tableBox);
@@ -287,19 +305,17 @@ export function mountUsage(ctx: FeatureContext): void {
 
   const results = ui.h('div', 'uresults');
   results.append(overview.el, activity.el, trend.el, breakdown.el);
-  root.append(intro, results);
+  root.append(intro, notice, results);
 
   // ---- 渲染 -----------------------------------------------------------------
 
   function renderMain(): void {
     const calls = state.metric === 'calls';
-    for (const { dim, btn } of splitBtns) if (dim === 'type' || dim === 'world') btn.disabled = calls;
+    for (const { dim, btn } of splitBtns) if (dim === 'type' || dim === 'world') { btn.disabled = calls; btn.title = calls ? S.splitNotForCalls : ''; }
     if (!state.data) return;
-    const unpriced = state.data.totals?.unpricedCalls || 0;
-    mainNote.textContent = state.metric === 'cost' && unpriced > 0 ? S.compUnpriced(unpriced) : '';
     renderChart(
       { doc, ui, box: mainBox, legend: mainLegend, tip, color },
-      state.data,
+      { ...state.data, byWorld: labeledWorlds(state.data) },
       { metric: state.metric, dims: state.splitDims, sort: state.sortByShare },
     );
   }
@@ -329,33 +345,33 @@ export function mountUsage(ctx: FeatureContext): void {
     const failed = f.calls || 0;
     const unpriced = t.unpricedCalls || 0;
 
-    const items: Parameters<typeof ui.stat>[0][] = [
+    const items: (Parameters<typeof ui.stat>[0] & { full?: string })[] = [
       {
-        k: S.cardKnownCost, v: costValue(ui, t.cost || 0, t, cur), accent: true,
-        unit: unpriced > 0 ? S.unpriced(unpriced) : `${S.cardCoverage} ${t.pricedCalls || 0} / ${calls}`,
+        k: S.cardKnownCost, v: costValue(ui, t.cost || 0, t, cur), full: costText(t.cost || 0, t, cur), accent: true,
+        unit: unpriced > 0 ? S.unpriced(webUiFormat.count(unpriced)) : `${S.cardCoverage} ${webUiFormat.count(t.pricedCalls || 0)} / ${webUiFormat.count(calls)}`,
       },
       {
-        k: S.cardCalls, v: calls.toLocaleString(),
+        k: S.cardCalls, v: webUiFormat.count(calls),
         unit: failed > 0
-          ? joined(`${S.cardFailed} ${S.failedCalls(failed.toLocaleString())}`, S.burned(webUiFormat.count((f.promptTokens || 0) + (f.completionTokens || 0))))
+          ? joined(`${S.cardFailed} ${S.failedCalls(webUiFormat.count(failed))}`, S.burned(webUiFormat.count((f.promptTokens || 0) + (f.completionTokens || 0))))
           : '',
       },
       { k: S.cardInput, v: webUiFormat.count(t.promptTokens || 0), unit: S.hitRate(webUiFormat.percent(t.cacheHitRate)) },
       { k: S.cardOutput, v: webUiFormat.count(t.completionTokens || 0), unit: S.reasoningShare(webUiFormat.percent(rShare)) },
-      { k: S.cardAvgCost, v: okCalls ? costValue(ui, avgCost, successful, cur, 3) : '—', unit: okCalls ? S.approxTok(webUiFormat.count(Math.round(avgTok))) : '' },
-      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', unit: peak ? bucketLabel(peak.bucket, d.bucket || 'day') : '' },
+      { k: S.cardAvgCost, v: okCalls ? costValue(ui, avgCost, successful, cur, 3) : '—', full: okCalls ? costText(avgCost, successful, cur, 3) : '', unit: okCalls ? S.approxTok(webUiFormat.count(Math.round(avgTok))) : '' },
+      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: peak ? bucketSpan(peak.bucket, d.bucket || 'day') : '' },
     ];
     cards.replaceChildren(...items.map((item) => {
       const el = ui.stat(item);
-      // 窄窗口里副行会截断，悬停可看全文。
-      if (item.unit) el.title = item.unit;
+      // 金额后的「+未计价」和副行放不下时截断，悬停可看全文。
+      const full = [item.full, item.unit].filter(Boolean).join('\n');
+      if (full) el.title = full;
       return el;
     }));
   }
 
   /** 一条横条加图例；没有已知成本时整行收起，原因写在图下。 */
   function renderComposition(d: UsageAggregate): void {
-    compBox.replaceChildren();
     const cur = d.currency || 'USD';
     const t: Partial<UsageGroupStat> = d.totals || {};
     const total = t.cost || 0;
@@ -367,7 +383,7 @@ export function mountUsage(ctx: FeatureContext): void {
       { label: S.partOutput, val: t.costOutput || 0, color: color(U_TYPES[2]!.color) },
     ];
     if (t.costOther) parts.push({ label: S.partOther, val: t.costOther, color: color('chart-4') });
-    const bar = ui.h('div', 'compbar');
+    const bar = ui.h('div', 'sharebar compbar');
     const leg = ui.h('div', 'compleg');
     // 横条的一段与它的图例互相联动：悬停任一个，两者一起高亮，其余淡出。
     const focus = (seg: HTMLElement | null, it: HTMLElement | null): void => {
@@ -381,7 +397,7 @@ export function mountUsage(ctx: FeatureContext): void {
       seg.style.width = (p.val / total) * 100 + '%';
       seg.style.background = p.color;
       const it = ui.h('span', 'compitem');
-      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${noted(webUiFormat.money(p.val, cur), webUiFormat.percent(p.val / total))}</div>`;
+      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${webUiFormat.money(p.val, cur)}${GAP}${webUiFormat.percent(p.val / total)}</div>`;
       seg.addEventListener('mouseenter', () => { focus(seg, it); tip.show(tipHtml, p.label); }, { signal: ctx.signal });
       seg.addEventListener('mousemove', (ev) => tip.move(ev), { signal: ctx.signal });
       seg.addEventListener('mouseleave', () => { focus(null, null); tip.hide(); }, { signal: ctx.signal });
@@ -398,7 +414,7 @@ export function mountUsage(ctx: FeatureContext): void {
       );
       leg.appendChild(it);
     }
-    compBox.append(ui.h('span', 'ulabel', S.compTitle), bar, leg);
+    compBox.replaceChildren(ui.h('span', 'ulabel', S.compTitle), bar, leg);
   }
 
   /**
@@ -418,7 +434,7 @@ export function mountUsage(ctx: FeatureContext): void {
       if (g.label && g.label !== g.key) name.appendChild(ui.h('span', 'data-extra', ` ${g.key}`));
       table.addRow([
         name,
-        { text: g.calls || 0, cls: 'mono' },
+        { text: webUiFormat.count(g.calls || 0), cls: 'mono' },
         { text: webUiFormat.count(g.promptTokens), cls: 'mono' },
         { text: webUiFormat.count(g.completionTokens), cls: 'mono' },
         { text: webUiFormat.percent(g.cacheHitRate), cls: 'mono' },
@@ -428,21 +444,20 @@ export function mountUsage(ctx: FeatureContext): void {
     }
   }
 
-  /** 预设档时日期框显示服务端算出的范围；正在编辑的框不覆盖。 */
+  /** 日期显示服务端算出的范围；没有限定的一头分别是最早和今天。 */
   function renderRange(d: UsageAggregate): void {
-    if (doc.activeElement !== fromInput) fromInput.value = d.from ?? '';
-    if (doc.activeElement !== toInput) toInput.value = d.to ?? '';
+    range.setValue(d.from ?? '', d.to || dayIn(d.timezone ?? undefined));
     timezone.value = d.timezone ?? '';
     timezone.hidden = !timezone.value;
+    if (dates.hidden) { dates.hidden = false; fadeIn([dates]); }
   }
 
-  /** 顶部提示行只放需要处理的问题；统计口径写在总览下方。 */
-  let staleNote = '';
   function renderRateSource(source: UsageRateSource | undefined): void {
     rateSource.textContent = '';
+    rateDate.textContent = source?.kind === 'live' ? source.date : '';
     if (source?.kind === 'builtin') rateSource.textContent = S.rateBuiltin(source.date);
     else if (source?.kind === 'live') {
-      const link = ui.h('a', '', `${source.feed} ${source.date}`);
+      const link = ui.h('a', '', source.feed);
       link.href = source.site;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
@@ -453,8 +468,8 @@ export function mountUsage(ctx: FeatureContext): void {
   function renderNotes(): void {
     const d = state.data;
     const ledgerError = d?.ledger?.error ? S.ledgerError(d.ledger.pending, d.ledger.error).trim() : '';
-    notice.textContent = [staleNote, ledgerError].filter(Boolean).join(' ');
-    notice.hidden = !notice.textContent;
+    if (ledgerError) notice.textContent = ledgerError;
+    foldTo(notice, !!ledgerError);
   }
 
   function renderAll(d: UsageAggregate, daily: readonly UsageDailyTokens[] | null): void {
@@ -475,15 +490,17 @@ export function mountUsage(ctx: FeatureContext): void {
     currencySelect.value = currency;
     const shown = d.currency || 'USD';
     const rate = shown === 'USD' ? undefined : d.rates?.[shown];
-    rateBox.hidden = rate === undefined;
-    if (rate !== undefined) rateText.textContent = `${currencySymbol('USD')}1 = ${currencySymbol(shown)}${Number(rate.toPrecision(5))}`;
-    renderRateSource(d.rateSources?.[shown]);
+    // 先写字再展开，展开才量得到最后的宽度；收起时留着旧字，收完再说。
+    if (rate !== undefined) {
+      rateText.textContent = `${currencySymbol('USD')}1 = ${currencySymbol(shown)}${Number(rate.toPrecision(5))}`;
+      renderRateSource(d.rateSources?.[shown]);
+    }
+    foldTo(rateBox, rate !== undefined, { axis: 'x' });
     billingNote.textContent = S.billingHint +
-      (d.totals?.unknownUsageCalls ? S.unknownUsage(d.totals.unknownUsageCalls) : '');
+      (d.totals?.unknownUsageCalls ? S.unknownUsage(webUiFormat.count(d.totals.unknownUsageCalls)) : '');
     renderRange(d);
     renderNotes();
-    renderCards(d);
-    renderComposition(d);
+    resize(overview.body, () => { renderCards(d); renderComposition(d); });
     if (daily && d.from && d.to) {
       const prev = activityData;
       activityData = { daily, from: d.from, to: d.to };
@@ -494,9 +511,20 @@ export function mountUsage(ctx: FeatureContext): void {
     renderGroup(groupTables.role, d.byRole || [], cur);
     renderGroup(groupTables.model, d.byModel || [], cur);
     renderGroup(groupTables.instance, d.byInstance || [], cur);
+    renderWorlds(d);
+    resize(trend.body, renderMain);
+  }
+
+  /** World id 到 /api/worlds 给的显示名;不在清单里的(已删除的 World)首列只印 id。 */
+  let worldLabels = new Map<string, string>();
+  function labeledWorlds(d: UsageAggregate): UsageGroupStat[] {
+    return (d.byWorld || []).map((g) => ({ ...g, label: worldLabels.get(g.key) }));
+  }
+  /** 按 World 一表，末行是未归属。 */
+  function renderWorlds(d: UsageAggregate): void {
+    const worlds = labeledWorlds(d);
     const unattributed = d.unattributed?.calls ? [{ ...d.unattributed, key: S.unattributed }] : [];
-    renderGroup(groupTables.world, [...(d.byWorld || []), ...unattributed], cur);
-    renderMain();
+    renderGroup(groupTables.world, [...worlds, ...unattributed], d.currency || 'USD');
   }
 
   // ---- 取数 -----------------------------------------------------------------
@@ -504,8 +532,14 @@ export function mountUsage(ctx: FeatureContext): void {
   /** 每次取数自增;只有最新一次的结果或失败能落到页面上。 */
   let generation = 0;
   let loadedAt = '';
+  const reading = readFeedback(doc, {
+    signal: ctx.signal, body: cards, retry: () => load(),
+    // the results of the last reading stay, dimmed, with when and for which days they were read
+    words: (why) => (state.data ? `${S.stale(why, loadedAt)} ${state.data.from ?? ''} – ${state.data.to ?? ''}` : S.loadFailed(why)),
+  });
+  results.before(reading.el);
 
-  /** 主数据按所选粒度分桶;活跃度格子图的逐日 token 由同一次请求的 dailyTokenDays 带回。 */
+  /** 主数据按所选粒度分桶；dailyTokenDays 提供活跃度图的每日用量。 */
   async function load(): Promise<void> {
     const mine = ++generation;
     fitBuckets();
@@ -517,20 +551,12 @@ export function mountUsage(ctx: FeatureContext): void {
       );
       if (ctx.signal.aborted || mine !== generation) return;
       state.data = d;
-      loadedAt = ui.fmt.clock(new Date().toISOString());
-      staleNote = '';
+      loadedAt = timeOfDay(Date.now());
       results.classList.remove('u-stale');
+      reading.ok();
       renderAll(d, d.dailyTokens ?? null);
     } catch (err) {
-      if (isAbort(err) || ctx.signal.aborted || mine !== generation) return;
-      if (!state.data) {
-        cards.replaceChildren(ui.placeholder(S.loadFailed(errText(err))));
-        return;
-      }
-      // 保留上一次的结果,整块标为过期,并写明取回时刻。
-      staleNote = S.stale(errText(err), loadedAt);
-      renderNotes();
-      results.classList.add('u-stale');
+      if (mine === generation && reading.failed(err) && state.data) results.classList.add('u-stale');
     }
   }
 
@@ -576,6 +602,13 @@ export function mountUsage(ctx: FeatureContext): void {
   compBox.hidden = true;
   cards.appendChild(ui.placeholder(S.loading));
   void load();
+  // 读不到清单时 World 一表照样按 id 列出。
+  void get<{ worlds?: Array<{ id: string; label?: string }> }>('/api/worlds', { signal: ctx.signal }).then((data) => {
+    worldLabels = new Map((data.worlds ?? []).flatMap((world) => (world.label ? [[world.id, world.label] as const] : [])));
+    if (!state.data) return;
+    renderWorlds(state.data);
+    if (state.splitDims.world) renderMain();
+  }, () => {});
 }
 
 export const usageFeature: FrameworkFeature = {

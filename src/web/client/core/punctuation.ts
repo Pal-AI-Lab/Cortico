@@ -6,6 +6,9 @@ import { LANGUAGE } from './language.ts';
 
 const CHINESE = LANGUAGE === 'zh' || LANGUAGE === 'zh-Hant', FULL = CHINESE || LANGUAGE === 'ja';
 
+/** The space between a reading and its share of the whole, or the parts of a legend's name. */
+export const GAP = '\u2003';
+
 export const joined = (...parts: readonly (string | number | null | undefined | false)[]): string =>
   parts.filter(Boolean).join(CHINESE ? '，' : LANGUAGE === 'ja' ? '、' : ', ');
 

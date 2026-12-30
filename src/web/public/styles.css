@@ -542,7 +542,12 @@
 
   .segwrap.sm .seg { padding: 4px 10px; font-size: var(--text-detail); }
 
-  .u-tip { position: fixed; z-index: var(--z-popover); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(268px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); padding: 10px 12px; font: 12px var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+  .u-tip { position: fixed; z-index: var(--z-popover); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(268px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); padding: 10px 12px; font: 12px var(--sans); color: var(--ink); overflow-wrap: anywhere; --tip-out: 120ms; animation: hover-hint-in var(--motion-fast) var(--motion-out); }
+  /* fades in and out (ui/tip.ts) */
+  .u-tip.leaving { animation: hover-hint-out var(--tip-out) var(--motion-in) forwards; }
+  @keyframes hover-hint-in { from { opacity: 0; } }
+  @keyframes hover-hint-out { to { opacity: 0; } }
+  :where(:root[data-motion="low"]) { .u-tip, .u-tip.leaving { animation: none; } }
   .u-tip.hidden { display: none; }
   .u-tip .tt-h { font: 600 13px var(--mono); color: var(--accent); margin-bottom: 4px; }
   .u-tip .tt-tot { font: 12px var(--mono); color: var(--ink-soft); margin-bottom: 4px; }
@@ -2414,8 +2419,7 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.setcontrol > .check >
 .tlinner, .tlthink { max-width: var(--content-width); }
 
 /* Hover hints (base/ui/hover-hint.ts): the shared .u-tip box, smaller, fading in. */
-.u-tip.hover-hint{max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:var(--radius-md);font:12px/1.5 var(--sans);color:var(--ink);box-shadow:var(--shadow-2);animation:hover-hint-in var(--motion-fast) var(--motion-out)}
-@keyframes hover-hint-in{from{opacity:0}}
+.u-tip.hover-hint{max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:var(--radius-md);font:12px/1.5 var(--sans);color:var(--ink);box-shadow:var(--shadow-2);white-space:pre-line}
 
 /* Dropdowns (base/ui/dropdown.ts): every select, and every text field with suggestions, opens its list in one white rounded box, the row under the pointer highlighted and the chosen
    one bold. It fades in as it opens and is gone at once when it closes. */
@@ -2433,7 +2437,65 @@ input.field:is([list],[data-combo-list])::-webkit-calendar-picker-indicator{disp
 .combo-option[aria-disabled=true]{color:var(--ink-dim);cursor:default}
 /* a select left on its disabled first option shows it as a placeholder */
 select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
-:where(:root[data-motion="low"]) {.u-tip.hover-hint{animation:none}.combo-list{transition:none}}
+:where(:root[data-motion="low"]) {.combo-list{transition:none}}
+
+/* A range of days and the calendar its dates open (ui/date-range.ts): the days in between run on as one band, its two ends filled. */
+.date-range{display:inline-flex;align-items:center;gap:2px;box-sizing:border-box;height:32px;padding:0 4px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--sheet);white-space:nowrap}
+.date-range-end{height:24px;padding:0 8px;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink);font:var(--text-detail)/1.5 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer;transition:background var(--motion-fast),color var(--motion-fast)}
+.date-range-end:hover{background:var(--hover)}
+.date-range-end[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+/* a row short of room shows this one instead (usage.css) */
+.date-short{display:none}
+.date-range-dash{color:var(--ink-dim)}
+/* wide enough for the longest month's name in any language, so turning months never resizes it */
+.calendar{position:fixed;z-index:var(--z-popover);box-sizing:border-box;width:300px;padding:12px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-3);color:var(--ink);font:13px/1.5 var(--sans);transition:opacity var(--motion-fast) var(--motion-out)}
+@starting-style{.calendar{opacity:0}}
+:where(:root[data-motion="low"]) .calendar{transition:none}
+.calendar-head{display:flex;align-items:center;gap:4px;min-height:32px;margin-bottom:8px}
+/* the free room stands after the title: its button is only as wide as its words */
+.calendar-title{display:inline-flex;align-items:center;gap:4px;margin-right:auto;color:var(--ink);font-weight:600;white-space:nowrap}
+.calendar-title>span:first-child{display:inline-block}
+.calendar-title>span:first-child::first-letter{text-transform:uppercase}
+.calendar-head>.btn.sm{padding-inline:8px}
+.calendar-head>.btn[aria-pressed=true]{color:var(--accent)}
+.calendar-step{display:grid;place-items:center;width:28px;padding:0}
+.calendar-step .icon{width:16px;height:16px}
+.calendar-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.calendar-week+.calendar-week{margin-top:2px}
+.calendar-weekday{padding-bottom:4px;color:var(--ink-dim);font-size:12px;text-align:center}
+.calendar-grid:has(>.calendar-months){display:grid;align-items:stretch}
+.calendar-months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}
+.calendar-month{height:40px;margin:0 2px;padding:0;overflow:hidden;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink);font:13px/1 var(--sans);text-overflow:ellipsis;cursor:pointer;transition:background var(--motion-fast)}
+.calendar-month:hover{background:var(--hover)}
+.calendar-month[aria-current=date]{color:var(--accent);font-weight:600}
+.calendar-month[aria-selected=true]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.calendar-month[aria-disabled=true]{background:none;color:var(--ink-dim);opacity:.45;cursor:default}
+.calendar-day{height:32px;padding:0;border:0;background:none;color:var(--ink);font:13px/1 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.calendar-day>span{display:grid;place-items:center;width:32px;height:32px;margin:0 auto;border-radius:var(--radius-sm);transition:background var(--motion-fast),color var(--motion-fast)}
+.calendar-day:hover>span{background:var(--hover)}
+.calendar-day[aria-current=date]>span{color:var(--accent);font-weight:600}
+.calendar-day:is(.is-first,.is-last):focus-visible{outline-color:var(--ink)}
+.calendar-day.is-in{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.calendar-day.is-first{border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
+.calendar-day.is-last{border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+.calendar-day.is-first.is-last{border-radius:var(--radius-sm)}
+.calendar-day:is(.is-first,.is-last)>span{width:auto;background:var(--accent);color:#fff;font-weight:600}
+.calendar-day[aria-disabled=true]{color:var(--ink-dim);opacity:.45;cursor:default}
+.calendar-day[aria-disabled=true]:not(.is-first,.is-last)>span{background:none}
+@media (forced-colors:active){.calendar-day.is-in{border-block:1px solid Highlight}.calendar-day:is(.is-first,.is-last){border:2px solid Highlight}}
+/* In a phone's window it stands along the bottom edge, every day a finger wide (ui/popover.ts popupPlace). Six weeks of room, so turning months does not move the buttons above. */
+.sheet-shade{position:fixed;z-index:var(--z-popover);inset:0;background:rgb(0 0 0/.4);touch-action:none;transition:opacity var(--motion-base) var(--motion-out)}
+.is-sheet{inset:auto 0 0;width:auto;max-width:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:var(--radius-lg) var(--radius-lg) 0 0;touch-action:none;transition:transform var(--motion-slow) var(--motion-out)}
+@starting-style{.sheet-shade{opacity:0}.is-sheet{transform:translateY(100%)}}
+:where(:root[data-motion="low"]){.sheet-shade,.is-sheet{transition:none}}
+.calendar.is-sheet{font-size:16px}
+.calendar.is-sheet .calendar-head>.btn{min-height:44px;font-size:16px}
+.calendar.is-sheet .calendar-step{width:44px}
+.calendar.is-sheet .calendar-grid{min-height:304px}
+.calendar.is-sheet .calendar-day{height:44px;font-size:16px}
+.calendar.is-sheet .calendar-day>span{width:44px;height:44px}
+.calendar.is-sheet .calendar-day:is(.is-first,.is-last)>span{width:auto}
+.calendar.is-sheet .calendar-month{height:56px;font-size:16px}
 
 /* The extension info page's pictures (extensions/gallery.ts): a row that pages sideways, and a lightbox. */
 .extension-gallery-section{display:contents}

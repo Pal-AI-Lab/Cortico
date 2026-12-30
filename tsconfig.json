@@ -57,6 +57,10 @@
     "tests/web/extension-catalog.test.ts",
     "tests/web/feature-world-library.test.ts",
     "tests/web/usage-money.test.ts",
+    "tests/web/usage-activity.test.ts",
+    "tests/web/usage-page.test.ts",
+    "tests/web/date-range.test.ts",
+    "tests/web/fit-row.test.ts",
     "tests/web/ui-shared-widgets.test.ts",
     "src/worlds/*/webui/**",
     "bots/*/webui/**"

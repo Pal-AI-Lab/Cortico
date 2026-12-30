@@ -5,6 +5,7 @@
  * replaces the hint the next time.
  */
 import { placeNear } from './popover.ts';
+import { hideTip, showTip } from './tip.ts';
 
 const DELAY_MS = 450;
 
@@ -32,11 +33,12 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   let current: HTMLElement | null = null;
   let timer = 0;
 
-  const hide = (): void => { win.clearTimeout(timer); current = null; box.classList.add('hidden'); };
+  const hide = (now = false): void => { win.clearTimeout(timer); current = null; hideTip(box, now); };
+  const hideNow = (): void => hide(true);
   const show = (el: HTMLElement, text: string): void => {
     if (!el.isConnected) return;
     box.textContent = text;
-    box.classList.remove('hidden');
+    showTip(box);
     placeNear(box, el, { align: 'center' });
   };
 
@@ -53,8 +55,8 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   doc.addEventListener('pointerout', (event) => {
     if (current && !current.contains(event.relatedTarget as Node | null)) hide();
   }, { signal });
-  for (const type of ['pointerdown', 'keydown', 'wheel'] as const) doc.addEventListener(type, hide, { capture: true, signal });
-  doc.addEventListener('scroll', hide, { capture: true, passive: true, signal });
-  win.addEventListener('blur', hide, { signal });
+  for (const type of ['pointerdown', 'keydown', 'wheel'] as const) doc.addEventListener(type, hideNow, { capture: true, signal });
+  doc.addEventListener('scroll', hideNow, { capture: true, passive: true, signal });
+  win.addEventListener('blur', hideNow, { signal });
   signal.addEventListener('abort', () => { win.clearTimeout(timer); box.remove(); }, { once: true });
 }

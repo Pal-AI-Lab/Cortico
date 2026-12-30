@@ -43,6 +43,11 @@ export function formatMoney(n: number | null | undefined, currency?: string, dec
   return sign + (symbol === code ? code + ' ' : symbol) + digits;
 }
 
+export const DAY_MS = 86_400_000;
+/** The start of a `YYYY-MM-DD` day, in UTC; `dayAt` is the way back. */
+export const dayStart = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+export const dayAt = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
 export const webUiFormat: WebUiFormat = {
   count(n) {
     if (n == null) return '—';
