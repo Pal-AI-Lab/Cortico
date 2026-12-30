@@ -22,7 +22,8 @@ const DEFAULT_SECTIONS = [BLOCKS.endpoint, BLOCKS.model, BLOCKS.pricing, BLOCKS.
 interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: { state: string; reason?: string }; secretConfigured?: string }
 async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = { state: 'ready' }, secretConfigured = 'none' }: FixtureOptions = {}) {
   const calls: Array<{ path: string; body: any }> = [];
-  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness, config: [], references: [] });
+  const stored = new Map<string, unknown>();
+  const detail = (name: string) => ({ name, entry: structuredClone(stored.get(name) ?? entry), revision: 'r1', secretConfigured, readiness, config: [], references: [] });
   vi.stubGlobal('fetch', async (path: string, init: any) => {
     calls.push({ path, body: init.body ? JSON.parse(init.body) : null });
     let result: unknown = {};
@@ -32,6 +33,7 @@ async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sec
     else if (path === '/api/provider-modules/prices') result = { prices: [] };
     else if (/\/activate$/.test(path)) active = decodeURIComponent(path.split('/')[3]);
     else if (/\/delete$/.test(path)) names = names.filter(name => name !== decodeURIComponent(path.split('/')[3]));
+    else if (/\/save$/.test(path)) { const body = JSON.parse(init.body); stored.set(body.name, body.entry); result = detail(body.name); }
     else if (/\/models$/.test(path)) result = { models };
     else if (/\/test$/.test(path)) result = { ok: true, status: 200, elapsedMs: 1234, model: 'probe-model', usage: { input: 10, cachedInput: 0, output: 5, reasoning: 0 }, encryptedReasoning: false, charges: [] };
     else if (/^\/api\/providers\/[^/]+$/.test(path)) result = detail(decodeURIComponent(path.split('/')[3]));
@@ -249,6 +251,25 @@ it('fetched models become the model field\'s suggestions; picking one fills the 
   expect(root.textContent).not.toContain('8000');
 });
 
+it('keeps what was typed while a save was on its way as a draft of the saved connection', async () => {
+  const { root, calls } = await fixture(['Alpha'], 'Alpha', { config: [] });
+  const base = globalThis.fetch;
+  let release = () => {};
+  vi.stubGlobal('fetch', async (path: string, init: any) => {
+    if (!path.endsWith('/save')) return base(path, init);
+    calls.push({ path, body: JSON.parse(init.body) });
+    await new Promise<void>(done => { release = done; });
+    return new Response(JSON.stringify({ name: 'Alpha', entry: JSON.parse(init.body).entry, revision: 'r2', secretConfigured: 'none', readiness: { state: 'ready' }, config: [], references: [] }), { status: 200 });
+  });
+  const address = () => root.querySelector('[aria-label="API 地址"]') as HTMLInputElement;
+  const type = (value: string) => { address().value = value; address().dispatchEvent(new Event('input')); };
+  type('https://model.test/one');
+  ([...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement).click(); await flush();
+  type('https://model.test/two');
+  release(); await flush();
+  expect(address().value).toBe('https://model.test/two');
+  expect(root.querySelector('.connection-state')?.getAttribute('data-mode')).toBe('draft');
+});
 it('a saved connection offers discard only while the form differs from what is saved', async () => {
   const { root } = await fixture();
   const cancel = () => [...root.querySelectorAll('button')].find(button => button.textContent === '放弃更改') as HTMLButtonElement;
@@ -356,11 +377,11 @@ it('the protocol section edits maxRetryAfterMs in seconds; a blank field leaves 
   const connection = { id: 'llm.sample.Alpha.connection', owner: 'provider:sample', schema: { type: 'object', title: 'Alpha', properties: {
     'providers.Alpha.maxRetryAfterMs': { type: 'integer', nullable: true, title: '重试等待上限', 'x-scale': 1000, 'x-suffix': 's' } } } };
   const { root, calls } = await fixture(['Alpha'], 'Alpha', { config: [connection] });
-  const input = root.querySelector('[aria-label="重试等待上限"]') as HTMLInputElement;
-  const save = [...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement;
+  const input = () => root.querySelector('[aria-label="重试等待上限"]') as HTMLInputElement;
+  const save = (value: string) => { input().value = value; input().dispatchEvent(new Event('change')); ([...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement).click(); };
   const saves = () => calls.filter(call => call.path.endsWith('/save')).map(call => call.body.entry);
-  input.value = '90'; input.dispatchEvent(new Event('change')); save.click(); await flush();
+  save('90'); await flush();
   expect(saves().at(-1)).toMatchObject({ maxRetryAfterMs: 90_000 });
-  input.value = ''; input.dispatchEvent(new Event('change')); save.click(); await flush();
+  save(''); await flush();
   expect(saves().at(-1)).not.toHaveProperty('maxRetryAfterMs');
 });

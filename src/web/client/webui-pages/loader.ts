@@ -4,6 +4,7 @@
  * JS 与 CSS URL 均校验清单规定的路径和字符。样式与 JS 分开加载，只在那一页显示期间挂着(见 core/scope-css.ts)。
  */
 
+import { errText } from '../ui/errors.ts';
 import {
   isWebUiClientBundle,
   toDisposable,
@@ -92,7 +93,7 @@ export class WebUiPageLoader {
     try {
       mod = await this.deps.importModule(asset.js);
     } catch (err) {
-      throw new PanelBundleError(pageId, S.bundleLoadFailed(pageId, String(err)), err);
+      throw new PanelBundleError(pageId, S.bundleLoadFailed(pageId, errText(err)), err);
     }
 
     const candidate = (mod as { default?: unknown } | null)?.default;
@@ -124,7 +125,7 @@ export class WebUiPageLoader {
         if (entry.users > 0) entry.style.attach();
       }).catch((err: unknown) => {
         this.styles.delete(key);
-        this.deps.log?.(`「${pageId}」的样式加载失败`, { href, error: String(err) });
+        this.deps.log?.(`「${pageId}」的样式加载失败`, { href, error: errText(err) });
       });
     }
     if (entry.users++ === 0) entry.style?.attach();

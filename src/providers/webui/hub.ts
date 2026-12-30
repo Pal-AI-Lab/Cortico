@@ -18,6 +18,7 @@ import { instanceIsRunning } from '../../core/instance-lock.ts';
 import { CORE_DEFAULTS } from '../../core/config.ts';
 import { text } from './strings.ts';
 import { readLayout } from './layout.ts';
+import { secretReader } from '../../core/secrets.ts';
 
 function hubError(message: (S: ReturnType<typeof text>) => string, status?: number): LocalizedError {
   return new LocalizedError((language) => message(text(language)), status);
@@ -28,10 +29,11 @@ export interface DraftKey {
   secretValue?: string;
   /** Sends the stored key to an address on another origin. */
   moveSecret?: boolean;
+  /** The saved endpoint an unsaved copy takes its key from. A save also checks its revision. */
+  copyFrom?: { name: string; revision: string };
 }
 export interface ConnectionSave extends DraftKey {
   name: string;
-  copyFrom?: { name: string; revision: string };
   entry: LLMProviderEntry;
   expectedRevision?: string;
 }
@@ -176,7 +178,7 @@ export class ProviderHub {
         if (persisted) return this.registry.resolve(name);
         const keyed = withTypedSecret(name, draft, key.secretValue);
         this.checkKeyAddress(name, keyed, key);
-        return this.draftRegistry(name, keyed, key.secretValue).resolve(name);
+        return this.draftRegistry(name, keyed, key).resolve(name);
       },
       save: (requested, next) => {
         if (requested !== name || next.kind !== entry.kind) throw hubError(S => S.foreignRequest);
@@ -186,9 +188,18 @@ export class ProviderHub {
     const result = await contribution.invoke?.(panel, method, args);
     return { result, entry: draft };
   }
-  /** An unsaved entry's instances, reading the typed key in place of the stored one. */
-  private draftRegistry(name: string, entry: LLMProviderEntry, secretValue: string | undefined): ProviderRegistry {
-    return this.registry.previewRegistry(name, entry, entry.secret && secretValue ? { [entry.secret]: secretValue } : {});
+  /** An unsaved entry's instances, reading the typed key, or the one an unsaved copy's source has, in place of a stored one. */
+  private draftRegistry(name: string, entry: LLMProviderEntry, key: DraftKey): ProviderRegistry {
+    return this.registry.previewRegistry(name, entry, this.draftSecrets(name, entry, key));
+  }
+  private draftSecrets(name: string, entry: LLMProviderEntry, key: DraftKey): Record<string, string> {
+    if (!entry.secret) return {};
+    if (key.secretValue) return { [entry.secret]: key.secretValue };
+    const source = key.copyFrom?.name;
+    if (!source || this.config.providers[name] || this.config.providers[source]?.secret !== entry.secret) return {};
+    this.checkKeyAddress(source, entry, key);
+    const value = secretReader(join(this.path(source), '.env'))(entry.secret);
+    return value ? { [entry.secret]: value } : {};
   }
   private references(name: string): string[] {
     const files = new Set([this.file]);
@@ -353,7 +364,7 @@ export class ProviderHub {
       const { spec: _spec, ...withoutSpec } = requested;
       entry = validateEntry(module, action === 'models' ? withoutSpec : requested, language);
       this.checkKeyAddress(name, entry, draft);
-      registry = this.draftRegistry(name, entry, draft.secretValue);
+      registry = this.draftRegistry(name, entry, draft);
     } else {
       const saved = this.config.providers[name];
       if (!saved) throw hubError(S => S.unknownInstance, 404);

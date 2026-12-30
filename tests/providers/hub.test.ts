@@ -231,6 +231,21 @@ it('copies saved credentials only on final creation, without exposing them in de
   expect(readFileSync(join(root, 'Copy', '.env'), 'utf8')).toContain('test-secret');
 });
 
+it('an unsaved copy is probed with the key of its source, on the address that key was saved for only', async () => {
+  const { hub } = fixture();
+  const keys: Array<string | undefined> = [];
+  const server = createServer((req, res) => { keys.push(req.headers.authorization); res.writeHead(401).end('{}'); });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  try {
+    const entry: LLMProviderEntry = { kind: 'openai-responses-compat', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, spec: { model: 'm', thinking: true } };
+    const saved = hub.save(null, { name: 'Source', entry, secretValue: 'stored-key' }, 'en');
+    const copyFrom = { name: 'Source', revision: saved.revision! };
+    await hub.action('Copy', 'test', 'en', { entry: saved.entry, copyFrom });
+    expect(keys).toEqual(['Bearer stored-key']);
+    await expect(hub.action('Copy', 'test', 'en', { entry: { ...saved.entry, baseUrl: 'http://127.0.0.1:9' }, copyFrom })).rejects.toMatchObject({ status: 409 });
+    expect(keys).toHaveLength(1);
+  } finally { await new Promise(done => server.close(done)); }
+});
 it('a module panel tests with the typed key, saved or not, and leaves the stored one alone', async () => {
   const { hub, root } = fixture();
   const keys: Array<string | undefined> = [];

@@ -1,3 +1,4 @@
+import { errText } from '../ui/errors.ts';
 import type { WebUi } from '../../shared/client-panel.ts';
 import { postBlob } from '../core/api.ts';
 import { icon } from '../ui/icons.ts';
@@ -186,7 +187,7 @@ export function createAvatarControl(opts: {
           (err) => {
             if ((err as { name?: string } | null)?.name === 'AbortError') return;
             opts.onError(err);
-            ui.toast(err instanceof Error ? err.message : String(err), 'bad');
+            ui.toast(errText(err), 'bad');
           },
         ).finally(() => lock.dispose());
       }, 'image/png');

@@ -1,5 +1,6 @@
 /** WebUI 入口：贡献页路由交给 WebUiPageHost，框架路由交给对应 feature；空路由默认打开控制台。 */
 
+import { errText } from './ui/errors.ts';
 import { createMemo } from './core/memo.ts';
 import { fetchManifest, get } from './core/api.ts';
 import { withLanguage } from './core/language.ts';
@@ -183,7 +184,7 @@ export function boot(doc: Document = document): { dispose(): void } {
         lifecycle.dispose();
         slot.replaceChildren();
         const card = ui.sheet({ title: SHELL.featureLoadFailed(feature.label), en: 'feature error' });
-        card.body.appendChild(ui.msgline(err instanceof Error ? err.message : String(err), true));
+        card.body.appendChild(ui.msgline(errText(err), true));
         slot.appendChild(card.el);
       }
     })();

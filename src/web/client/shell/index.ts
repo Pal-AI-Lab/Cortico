@@ -256,7 +256,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
     }).catch((err: unknown) => {
       if ((err as { name?: string } | null)?.name === 'AbortError') return;
       onError(err);
-      ui.toast(err instanceof Error ? err.message : String(err), 'bad');
+      ui.toast(errText(err), 'bad');
     }).finally(() => {
       runPending = false;
       renderRun();

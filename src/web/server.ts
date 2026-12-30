@@ -2039,7 +2039,7 @@ export class WebApp {
         res.status(error instanceof LocalizedError ? error.status : 400).json({ error: this.errorText(error, req) });
       }
     });
-    const keyOf = (req: Request) => ({ secretValue: req.body.secretValue, moveSecret: req.body.moveSecret });
+    const keyOf = (req: Request) => ({ secretValue: req.body.secretValue, moveSecret: req.body.moveSecret, copyFrom: req.body.copyFrom });
     app.get('/api/providers', providerRoute((hub, req) => hub.list(this.languageOf(req))));
     app.get('/api/provider-modules', providerRoute((hub, req) => hub.moduleList(this.languageOf(req))));
     app.post('/api/provider-modules/config', express.json(), providerRoute((hub, req) => hub.groups(req.body.name || 'draft', req.body.entry, this.languageOf(req))));

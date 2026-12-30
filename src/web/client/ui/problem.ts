@@ -3,6 +3,7 @@
  * control and stays until dismissed; a success goes by itself after DONE_MS. The popover follows the control
  * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
+import { errText } from './errors.ts';
 import { icon } from './icons.ts';
 import { S as UI } from './strings.ts';
 import type { WebUi } from '../../shared/client-panel.ts';
@@ -115,7 +116,7 @@ export function listProblem(doc: Document, text: string, label: string, retry: (
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await retry(); }
-    catch (error) { message.textContent = error instanceof Error ? error.message : String(error); }
+    catch (error) { message.textContent = errText(error); }
     finally { button.disabled = false; }
   });
   box.append(message, button); return box;

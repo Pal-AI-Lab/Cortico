@@ -1,5 +1,6 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
+import { errText } from '../../ui/errors.ts';
 import { get, post, pickPath } from '../../core/api.ts';
 import { deviceName, type RemoteWorldView } from '../../core/link.ts';
 import { icon, brandMark } from '../../ui/icons.ts';
@@ -426,7 +427,6 @@ type Category = ExtensionKindView;
 const categories: Category[] = ['world', 'provider', 'bot'];
 const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'alert' } as const;
 const stateLabels = { failed: S.stateFailed, 'pending-restart': S.statePendingRestart };
-const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export interface ExtensionWorkspace {
   /** Reads only the installed packages when mounted; the catalog, updates and registry wait for the first `activate`. */
@@ -652,7 +652,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       }).catch(error => {
         if (!signal.aborted && box.isConnected) {
           const feedback = box.querySelector<HTMLElement>('.extension-operation-feedback')!;
-          feedback.textContent = errorText(error); feedback.classList.add('bad');
+          feedback.textContent = errText(error); feedback.classList.add('bad');
         }
       });
     }
@@ -967,7 +967,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     if (next) optimistic.mine = next; else delete optimistic.mine;
     apply(optimistic);
     try { apply(await withGithub(() => post<RatingView>('/api/extensions/vote', { name, vote: next }, { signal }))); }
-    catch (error) { if (signal.aborted) return; apply(before); if (!needsLogin(error)) message(kind, 'market', S.voteFailed(errorText(error)), true); }
+    catch (error) { if (signal.aborted) return; apply(before); if (!needsLogin(error)) message(kind, 'market', S.voteFailed(errText(error)), true); }
   }
   /** 服务端回 428:这个操作要先登录 GitHub。 */
   const needsLogin = (error: unknown) => (error as { status?: number }).status === 428;
@@ -1009,14 +1009,14 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         if (box.isConnected) { status.textContent = S.githubExpired; status.classList.add('bad'); open.remove(); row.remove(); }
         return false;
       } catch (error) {
-        if (box.isConnected) { status.textContent = errorText(error); status.classList.add('bad'); }
+        if (box.isConnected) { status.textContent = errText(error); status.classList.add('bad'); }
         return false;
       } finally { signingIn = null; }
     })();
   }
   async function signOut() {
     try { await post('/api/extensions/github/logout', undefined, { signal }); github = Promise.resolve({}); refreshAccounts(); }
-    catch (error) { if (!signal.aborted) ui.toast(errorText(error), 'bad'); }
+    catch (error) { if (!signal.aborted) ui.toast(errText(error), 'bad'); }
   }
   function accountSlot() {
     const slot = ui.h('span', 'extension-github-account'); slot.dataset.githubAccount = '';
@@ -1033,7 +1033,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     }, error => {
       if (signal.aborted) return;
       github = null;
-      slot.replaceChildren(ui.h('span', 'extension-github-error', errorText(error)));
+      slot.replaceChildren(ui.h('span', 'extension-github-error', errText(error)));
     });
     return slot;
   }
@@ -1115,7 +1115,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         if (signal.aborted) return;
         input.value = ''; list.querySelector('.extension-comment-empty')?.remove(); list.prepend(thread(posted));
         countOne();
-      } catch (error) { if (!signal.aborted && !needsLogin(error)) { feedback.textContent = S.commentFailed(errorText(error)); feedback.classList.add('bad'); } }
+      } catch (error) { if (!signal.aborted && !needsLogin(error)) { feedback.textContent = S.commentFailed(errText(error)); feedback.classList.add('bad'); } }
       finally { lock.dispose(); }
     } });
     const actions = ui.h('div', 'extension-comment-actions'); actions.append(accountSlot(), textBlockButton(input), submit);
@@ -1141,7 +1141,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
             const posted = await withGithub(() => post<CommentView>('/api/extensions/comments', { name, body, replyTo: top.id }, { signal }));
             if (signal.aborted) return;
             replies.append(commentItem(posted, open)); box?.remove(); box = null; countOne();
-          } catch (error) { if (!signal.aborted && !needsLogin(error)) { note.textContent = S.commentFailed(errorText(error)); note.classList.add('bad'); } }
+          } catch (error) { if (!signal.aborted && !needsLogin(error)) { note.textContent = S.commentFailed(errText(error)); note.classList.add('bad'); } }
           finally { lock.dispose(); }
         } });
         const row = ui.h('div', 'extension-comment-actions'); row.append(textBlockButton(field), cancel, send);
@@ -1162,7 +1162,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         list.append(...data.comments.map(thread)); cursor = data.next; more.hidden = !cursor;
         if (!list.hasChildNodes()) list.append(ui.h('p', 'muted extension-comment-empty', S.noComments));
         if (data.discussion && /^https:\/\//.test(data.discussion)) { link.href = data.discussion; link.hidden = false; }
-      } catch (error) { if (!signal.aborted) { feedback.textContent = S.commentsLoadFailed(errorText(error)); feedback.classList.add('bad'); } }
+      } catch (error) { if (!signal.aborted) { feedback.textContent = S.commentsLoadFailed(errText(error)); feedback.classList.add('bad'); } }
       finally { lock.dispose(); }
     }
     void page();
@@ -1490,13 +1490,13 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       const data = await get<{ dir: string; platform?: string; extensions: ExtensionView[] }>('/api/extensions', { signal });
       if (signal.aborted || generation !== loadGeneration) return !signal.aborted;
       installed = data.extensions; installedFetched = true; directory = data.dir; platform = data.platform ?? ''; renderRestart(); renderMarket(); restoreScroll(); workspace?.onChange(installed.filter(item => item.kind === kind || !item.kind)); return true;
-    } catch (error) { if (!signal.aborted && generation === loadGeneration) { installedFetched = true; message(kind, 'management', S.listLoadFailed(errorText(error)), true); restoreScroll(); workspace?.onLoadError(); } return false; }
+    } catch (error) { if (!signal.aborted && generation === loadGeneration) { installedFetched = true; message(kind, 'management', S.listLoadFailed(errText(error)), true); restoreScroll(); workspace?.onLoadError(); } return false; }
   }
   async function checkUpdates() {
     if (signal.aborted) return;
     const generation = ++updateGeneration;
     try { const data = await get<UpdateResultView>('/api/extensions/updates', { signal }); if (signal.aborted || generation !== updateGeneration) return; updates = new Map(data.updates.map(u => [u.name, u])); announceUpdates(); renderRestart(); renderMarket(); if (data.errors.length) message(kind, 'management', S.updateCheckFailed(data.errors.map(e => `${e.name}: ${e.error}`).join('; ')), true); }
-    catch (error) { if (!signal.aborted && generation === updateGeneration) message(kind, 'management', S.updateCheckFailed(errorText(error)), true); }
+    catch (error) { if (!signal.aborted && generation === updateGeneration) message(kind, 'management', S.updateCheckFailed(errText(error)), true); }
   }
   function search(owner: Category) { return refreshed(searchMarket(owner)); }
   async function searchMarket(owner: Category) {
@@ -1509,11 +1509,11 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
       // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
       if (!catalogCategoryIds(marketIndex.categories).includes(state.catalogCategory)) state.catalogCategory = 'all';
       message(owner, 'market', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); restoreScroll(); }
-    } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) { renderMarket(); restoreScroll(); } } }
+    } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errText(error)), true); if (owner === kind) { renderMarket(); restoreScroll(); } } }
   }
   async function loadRegistry() {
     try { registrySetting = await get<RegistryView>('/api/extensions/registry', { signal }); }
-    catch (error) { if (!signal.aborted) message(kind, 'registry', errorText(error), true); return; }
+    catch (error) { if (!signal.aborted) message(kind, 'registry', errText(error), true); return; }
     if (signal.aborted) return;
     if (registrySetting.registryError) { message(kind, 'registry', registrySetting.registryError, true); registryOpen = true; root.querySelector<HTMLElement>('#extension-registry')?.removeAttribute('hidden'); root.querySelector('.extension-registry-toggle')?.classList.add('is-open'); }
     if (registryInput) { registryInput.placeholder = registrySetting.registry ?? ''; if (registryDraft === null) registryInput.value = registrySetting.configured ?? ''; }
@@ -1522,7 +1522,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   async function saveRegistry(value: string) {
     const owner = kind;
     try { registrySetting = await post<RegistryView>('/api/extensions/registry', { registry: value }, { signal }); }
-    catch (error) { if (!signal.aborted) message(owner, 'registry', errorText(error), true); return; }
+    catch (error) { if (!signal.aborted) message(owner, 'registry', errText(error), true); return; }
     if (signal.aborted) return;
     registryDraft = null; detailsCache.clear(); updates = new Map(); announceUpdates();
     for (const state of Object.values(states)) {
@@ -1566,7 +1566,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         const refused = installed.find(item => item.name === name && item.state === 'failed');
         if (refused) problem = refused.reason || S.stateFailed;
       }
-    } catch (error) { if (!signal.aborted) problem = errorText(error); }
+    } catch (error) { if (!signal.aborted) problem = errText(error); }
     finally { busy.delete(identity); if (!signal.aborted) { renderRestart(); renderMarket(); } }
     if (problem === undefined || signal.aborted) return;
     const control = quiet ? anchor?.() : null;
@@ -1758,7 +1758,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     detailDrawer?.dispose(); detailDrawer = ui.drawer(item?.metadata?.displayName ?? item?.label ?? hit.name, box);
     void fetchDetail(hit.name, hit.version || undefined, true).then(data => {
       if (!signal.aborted && box.isConnected) { renderDetail(box, data, owner, hit); if (toComments) box.querySelector('.extension-comments')?.scrollIntoView({ block: 'start' }); }
-    }).catch(error => { if (!signal.aborted && box.isConnected) box.replaceChildren(ui.msgline(errorText(error), true)); });
+    }).catch(error => { if (!signal.aborted && box.isConnected) box.replaceChildren(ui.msgline(errText(error), true)); });
   }
 
   /**
@@ -1786,7 +1786,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
         });
       }
       watchRestart(before);
-    } catch (error) { if (!signal.aborted) { win.sessionStorage.removeItem(storageKey + ':restart'); showRestarting(false); message(kind, 'management', errorText(error), true); } }
+    } catch (error) { if (!signal.aborted) { win.sessionStorage.removeItem(storageKey + ':restart'); showRestarting(false); message(kind, 'management', errText(error), true); } }
   }
   /** Disables the restart control while the process is restarting. */
   function showRestarting(on: boolean) {
@@ -1854,13 +1854,13 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
     let inputRevision = 0;
     const source = ui.segmented([{ value: 'npm', label: S.npm }, { value: 'local', label: S.local }], { value: state.source, onSelect: value => { inputRevision++; state.source = value as 'npm' | 'local'; state.input = input.value = ''; syncSource(); save(); } });
     const manualBar = ui.rowbar(); const input = ui.input({ value: state.input, onInput: value => { inputRevision++; state.input = value; } });
-    const folder = ui.button(S.folder, { onClick: async () => { try { const path = await pickPath({ kind: 'directory', currentPath: input.value }, { signal }); if (path) { inputRevision++; state.input = input.value = path; } } catch (error) { message(kind, 'manual', errorText(error), true); } } });
+    const folder = ui.button(S.folder, { onClick: async () => { try { const path = await pickPath({ kind: 'directory', currentPath: input.value }, { signal }); if (path) { inputRevision++; state.input = input.value = path; } } catch (error) { message(kind, 'manual', errText(error), true); } } });
     folder.classList.add('extension-manual-folder');
     manualBar.append(input, folder);
     const target = (): Target => { if (state.source === 'local' && state.input.trim()) return { path: state.input.trim() }; const value = parseInstallInput(state.input); if (!value) throw new Error(S.invalidInput); return value; };
     const owner = kind;
-    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) message(owner, 'manual', errorText(error), true); } finally { lock.dispose(); } } });
-    const install = ui.button(S.install, { variant: 'primary', onClick: () => { try { void operate('install', target(), 'manual', owner); } catch (error) { message(owner, 'manual', errorText(error), true); } } });
+    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) message(owner, 'manual', errText(error), true); } finally { lock.dispose(); } } });
+    const install = ui.button(S.install, { variant: 'primary', onClick: () => { try { void operate('install', target(), 'manual', owner); } catch (error) { message(owner, 'manual', errText(error), true); } } });
     const manualActions = ui.rowbar(); manualActions.classList.add('extension-manual-actions'); manualActions.append(check, install, messageNodes.manual);
     const installHelp = ui.h('div', 'sh-desc extension-install-help');
     const help = { npm: ui.h('span', '', S.npmHelp), local: ui.h('span', '', S.localHelp) };

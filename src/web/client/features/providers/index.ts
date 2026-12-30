@@ -1,3 +1,4 @@
+import { errText } from '../../ui/errors.ts';
 import { actionProblem, listProblem } from '../../ui/problem.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
@@ -10,7 +11,7 @@ import { get, post } from '../../core/api.ts';
 import { validateProviderName } from '../../../../providers/name.ts';
 import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
-import { mountDetail, type DetailController } from './detail.ts';
+import { mountDetail, snapshot, type DetailController } from './detail.ts';
 import { dragList, moveGap, settledBox } from '../../core/drag.ts';
 import { measureReflow, prefersStill } from '../../core/motion.ts';
 
@@ -61,7 +62,7 @@ export function mountProviders(ctx: FeatureContext): void {
       settings.replaceChildren();
       try { await mountConnections(child, restartRow); }
       catch (error) {
-        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, error instanceof Error ? error.message : String(error), S.reload, load));
+        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, errText(error), S.reload, load));
       }
     };
     void load();
@@ -89,6 +90,9 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   /** The new cards not saved yet, by id, oldest first; a key typed in one is kept here only. */
   const newDrafts = new Map<string, Editing>();
   for (const id of drafts.newIds()) { const draft = drafts.get(id); if (draft) newDrafts.set(id, draft); }
+  /** Keys typed for saved connections and not saved yet, by name; like a new card's, they are kept here only. */
+  const typedKeys = new Map<string, string>();
+  const draftOf = (name: string): Editing | null => { const draft = drafts.get(name); return draft && { ...draft, secretValue: typedKeys.get(name) ?? '' }; };
   const invalid = new Set<string>();
   let controller: DetailController | null = null;
   let renderId = 0;
@@ -100,7 +104,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   const nodes = new Map<string, CardNode>();
   const rows = new Map<string, Connection>();
   const doc = root.ownerDocument;
-  const run = (work: () => Promise<unknown>, anchor?: HTMLElement) => { void work().catch(error => problem(anchor, (error instanceof Error ? error.message : String(error)))); };
+  const run = (work: () => Promise<unknown>, anchor?: HTMLElement) => { void work().catch(error => problem(anchor, errText(error))); };
   // 卡片的先后由用户拖动决定，按部署记在本机；没排过时沿用列表本来的顺序。
   const orderKey = `cortico.provider-order.v1:${state.scope}`;
   const storage = root.ownerDocument.defaultView!.localStorage;
@@ -238,7 +242,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     await select(id, true);
   }
   /** Forgets a card's unsaved edits, and a new card with them. */
-  function drop(identity: string) { drafts.remove(identity); invalid.delete(identity); newDrafts.delete(identity); }
+  function drop(identity: string) { drafts.remove(identity); typedKeys.delete(identity); invalid.delete(identity); newDrafts.delete(identity); }
   async function remove(identity: string): Promise<void> {
     if (isNewDraft(identity)) {
       drop(identity);
@@ -267,7 +271,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     try { await openDetail(identity, gen, scrollTop); } catch (error) {
       if (gen === renderId && !ctx.signal.aborted) {
         detailRoot.toggleAttribute('inert', false);
-        detailRoot.replaceChildren(listProblem(doc, (error instanceof Error ? error.message : String(error)), S.reload, () => select(identity, true)));
+        detailRoot.replaceChildren(listProblem(doc, errText(error), S.reload, () => select(identity, true)));
       }
     }
   }
@@ -275,15 +279,40 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const saved = isNewDraft(identity) ? null : await get<Detail>(connectionPath(identity), opts);
     if (gen !== renderId || ctx.signal.aborted) return;
     const detailView = ui.h('div');
-    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: newDrafts.get(identity) ?? drafts.get(identity),
+    /** Set once this form's connection is saved: until the form is drawn anew, its edits are a draft of what is saved now. */
+    let done: { result: Detail; sent: Editing } | null = null;
+    const keepSince = (since: Editing | null) => {
+      const { result, sent } = done!, { name } = result;
+      if (!since || snapshot(since) === snapshot(sent)) { drafts.remove(name); typedKeys.delete(name); return; }
+      const { copyFrom: _, ...edits } = since;
+      const secretValue = since.secretValue === sent.secretValue ? '' : since.secretValue;
+      // the server names the variable a typed key went to
+      const entry = since.entry.secret === sent.entry.secret && result.entry.secret ? { ...since.entry, secret: result.entry.secret } : since.entry;
+      drafts.set(name, { ...edits, entry, original: name, name: since.name === sent.name ? name : since.name, revision: result.revision, base: result.entry, secretValue });
+      typedKeys.set(name, secretValue);
+    };
+    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: newDrafts.get(identity) ?? draftOf(identity),
       // Edits persist as a browser draft as they happen; a form back at its saved state drops the draft.
       changed: (editing, hasErrors, dirty) => {
+        if (done) { keepSince(editing); return; }
         if (hasErrors) invalid.add(identity); else invalid.delete(identity);
         if (isNewDraft(identity)) { newDrafts.set(identity, editing); drafts.set(identity, editing); }
-        else if (dirty) drafts.set(identity, editing); else drafts.remove(identity);
+        else if (dirty) { drafts.set(identity, editing); typedKeys.set(identity, editing.secretValue); }
+        else { drafts.remove(identity); typedKeys.delete(identity); }
         paint();
       },
-      onSaved: async (name, show = true) => { keepPlace(identity, name); drop(identity); await refresh(); if (show) await select(name, true); },
+      onSaved: async (result, sent, show) => {
+        const { name } = result;
+        // edits made while it saved, here or with the card left and opened again, stay a draft of what is saved now
+        const since = newDrafts.get(identity) ?? draftOf(identity);
+        keepPlace(identity, name);
+        drop(identity);
+        done = { result, sent };
+        keepSince(since);
+        if (ctx.signal.aborted) return;
+        await refresh();
+        if (show || selected === identity) await select(name, true);
+      },
       cancelled: async () => { drop(identity); await select(isNewDraft(identity) ? fallback() : identity, true); },
     });
     if (gen !== renderId || ctx.signal.aborted) mounted.dispose();
@@ -350,7 +379,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     if (refreshing) return;
     refreshing = true;
     void refresh().catch(error => {
-      if (!ctx.signal.aborted) refreshError.replaceChildren(listProblem(doc, error instanceof Error ? error.message : String(error), S.reload, refresh));
+      if (!ctx.signal.aborted) refreshError.replaceChildren(listProblem(doc, errText(error), S.reload, refresh));
     }).finally(() => { refreshing = false; });
   }, USAGE_REFRESH_MS);
   paint();
