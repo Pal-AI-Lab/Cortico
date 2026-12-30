@@ -705,6 +705,19 @@ describe('当前项高亮', () => {
     expect(active(nav)).toEqual(['甲页']);
   });
 
+  it('当前项每次换页滚进视野一次；导航重排不再拉回来', async () => {
+    const { shell, nav } = await mk();
+    const shown: string[] = [];
+    (FakeEl.prototype as Any).scrollIntoView = function (this: FakeEl) { shown.push(this.find('lbl')!.textContent); };
+    try {
+      shell.setRoute(route('beta'));
+      shell.setPages([...providers]);
+      shell.setRoute(route('alpha'));
+    } finally { delete (FakeEl.prototype as Any).scrollIntoView; }
+    expect(active(nav)).toEqual(['甲页']);
+    expect(shown).toEqual(['乙页', '甲页']);
+  });
+
   it('provider 路由亮到对应那一项，而不是全都不亮', async () => {
     const { shell, nav } = await mk();
     shell.setRoute(route('provider', 'world:sample'));

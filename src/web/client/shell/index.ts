@@ -364,7 +364,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const rect = el.getBoundingClientRect();
       if (rect.height) was.set(pageId, rect.top);
     }
-    const scroll = nav.scrollTop;
+    const { scrollTop, scrollLeft } = nav;
     navLife?.abort();
     if (signal.aborted) return;
     navLife = new AbortController();
@@ -458,7 +458,8 @@ export function createShell(deps: ShellDeps): WebUiShell {
     }
 
     applyRoute();
-    nav.scrollTop = scroll;
+    nav.scrollTop = scrollTop; nav.scrollLeft = scrollLeft;
+    showCurrent();
     const arriving = entries.some(entry => entry.pageId && !before.has(entry.pageId));
     if (!arriving && was.size) slide(was);
   };
@@ -479,6 +480,16 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const [motion] = slideFrom([[el, 0, dy]], { axis: 'y', ...motionTiming(el) });
       if (mover) void motion?.finished.finally(() => el.classList.remove('nav-reorder')).catch(() => {});
     }
+  };
+
+  /** The route whose item was last brought into view; its item can appear later than the route does. */
+  let shownFor: Route | null = null;
+  /** Brings the current page's item into view once per route: a narrow window's navigation is one row that scrolls. */
+  const showCurrent = (): void => {
+    const current = route && route !== shownFor ? entries.find((entry) => matches(entry, route)) : undefined;
+    if (!current) return;
+    shownFor = route;
+    current.el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   const applyRoute = (): void => {
@@ -572,6 +583,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
     setRoute(next: Route): void {
       route = next;
       applyRoute();
+      showCurrent();
     },
     setBrand,
     setCapabilities(next: Record<string, boolean>): void {
