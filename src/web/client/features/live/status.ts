@@ -2,7 +2,7 @@
  * 控制台页只读状态条，使用 ui.chip 的统一 tone。控制动作归其他控制页；本 feature 仅更新 document.title，品牌名与面包屑由 host 根据状态渲染。
  */
 
-import { joined, named, noted } from '../../core/punctuation.ts';
+import { joined, named, withModel } from '../../core/punctuation.ts';
 import type { WebUi, WebUiIconName } from '../../../shared/client-panel.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
 import { labelled } from '../../ui/sheet.ts';
@@ -60,7 +60,7 @@ export interface ConnectionButton {
   render(st: StatusSnapshot | null): void;
 }
 
-/** 当前模型供应商:名字与模型,悬停看模块与地址;点击打开它在「模型供应商」里的设置,没有选中的就打开列表。 */
+/** 当前模型供应商:名字与模型,悬停看供应商类型;点击打开它在「模型供应商」里的设置,没有选中的就打开列表。 */
 export function createConnectionButton(ui: WebUi, open: (name: string | null) => void): ConnectionButton {
   let name: string | null = null;
   // ui.button 的点击监听随本页 signal 解除
@@ -73,8 +73,8 @@ export function createConnectionButton(ui: WebUi, open: (name: string | null) =>
     render(st) {
       const conn = st?.modelConnection;
       name = conn?.name ?? null;
-      value.textContent = conn ? joined(conn.name, conn.model ?? '-') : S.noProvider;
-      el.title = conn ? `${noted(conn.moduleTitle, conn.module)}\n${conn.baseUrl}` : S.noProvider;
+      value.replaceChildren(...conn ? withModel(el.ownerDocument, conn.name, conn.model) : [S.noProvider]);
+      el.title = conn ? conn.moduleTitle : S.noProvider;
     },
   };
 }

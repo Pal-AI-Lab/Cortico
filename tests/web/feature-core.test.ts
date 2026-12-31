@@ -108,10 +108,15 @@ class FakeEl {
     this.children.push(node);
     return node;
   }
-  append(...nodes: FakeEl[]): void {
-    for (const n of nodes) this.appendChild(n);
+  append(...nodes: (FakeEl | string)[]): void {
+    for (const n of nodes) {
+      if (typeof n !== 'string') { this.appendChild(n); continue; }
+      const text = new FakeEl('#text', this.ownerDocument);
+      text.textContent = n;
+      this.appendChild(text);
+    }
   }
-  replaceChildren(...nodes: FakeEl[]): void {
+  replaceChildren(...nodes: (FakeEl | string)[]): void {
     for (const c of this.children.slice()) c.parent = null;
     this.children = [];
     this.append(...nodes);

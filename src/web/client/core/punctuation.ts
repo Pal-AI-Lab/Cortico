@@ -28,3 +28,12 @@ export const named = (name: string, value: string): string =>
 
 export const noted = (text: string, note: string | null | undefined): string =>
   !note ? text : full(text, note) ? `${text}（${note}）` : `${text}${LANGUAGE === 'ko' ? '' : ' '}(${note})`;
+
+/** A provider's name with its model after it, fainter. */
+export function withModel(doc: Document, name: string, model: string | null | undefined): (string | Node)[] {
+  if (!model) return [name];
+  const el = doc.createElement('span');
+  el.className = 'model-note';
+  el.textContent = model;
+  return [name, ' ', el];
+}
