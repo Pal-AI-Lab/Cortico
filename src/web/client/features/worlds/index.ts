@@ -131,7 +131,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   search.setAttribute('aria-label', S.filterByName);
   const stateFilter = ui.select({ value: 'all', options: [
     { value: 'all', label: S.allStates }, { value: 'attached', label: S.modeAttached }, { value: 'running', label: S.modeRunning },
-    { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
+    { value: 'offline', label: S.stateOffline }, { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
   ], onChange: value => { filterState = value; applyFilter(true); } });
   const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
   newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
