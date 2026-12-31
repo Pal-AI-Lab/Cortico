@@ -17,7 +17,7 @@ import { S } from './strings.ts';
 import { catalogCategoryIds, categoryTone, inCatalogCategory, isFunctionTag, type CatalogCategory, type CatalogCategoryEntry } from './catalog.ts';
 import { isSvgUrl, risingValue, statsOf, wilsonLower, type Stats } from './rank.ts';
 import { readable } from '../../ui/readable.ts';
-import { placeNear } from '../../ui/popover.ts';
+import { explain, plainHint } from '../../ui/hover-hint.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../ui/problem.ts';
 import { cssMs, fold, foldTo, measureReflow, motionLevel, motionTiming, resize } from '../../core/motion.ts';
 import { rise } from '../../ui/page-sheet.ts';
@@ -25,7 +25,6 @@ import { edgeArrows } from '../../ui/strip.ts';
 import { keepScroll, type ScrollKeeper } from '../../core/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { atWidth } from '../../ui/fit-row.ts';
-import { hideTip, showTip } from '../../ui/tip.ts';
 
 /** The fade at the ends of a row of chips, in pixels (styles.css `.extension-strip`). */
 const STRIP_FADE = 32;
@@ -799,18 +798,6 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     const rank = (id: string) => tagGroup(id) * order.length + order.indexOf(id);
     return ids.filter(id => marketIndex.tags[id]).sort((a, b) => rank(a) - rank(b));
   }
-  /** 悬停浮层:指针在目标或浮层上时保持,两者都离开、失焦或滚动时收起。 */
-  const hintBox = ui.h('div', 'u-tip extension-hint hidden'); hintBox.setAttribute('role', 'tooltip');
-  doc.body.append(hintBox); lifecycle.add(() => hintBox.remove());
-  let hideTimer: { dispose(): void } | null = null;
-  const keepHint = () => { hideTimer?.dispose(); hideTimer = null; };
-  const hideHint = () => { keepHint(); hideTip(hintBox); };
-  const hideSoon = () => { keepHint(); hideTimer = lifecycle.timeout(hideHint, 150); };
-  hintBox.addEventListener('pointerenter', keepHint, { signal });
-  hintBox.addEventListener('pointerleave', hideSoon, { signal });
-  let hintAnchor: Element | null = null;
-  // Floating tips sit over the page; the wheel still scrolls what is under them.
-  hintBox.addEventListener('wheel', event => { const target = scrollerOf(hintAnchor); hideHint(); if (target) wheelInto(target, event); }, { passive: false, signal });
   const problems = problemPopover(doc, signal);
   /** Operation errors whose control was out of view, by operation; each opens once its control is in view. */
   const pendingProblems = new Map<string, { anchor: Anchor; text: string }>();
@@ -847,36 +834,13 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     listErrorText = text; paintListProblems();
     if (text) workspace?.onLoadError(text);
   }
-  doc.addEventListener('scroll', hideHint, { capture: true, passive: true, signal });
-  const HINT_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
-  const plainHint = (text: string) => text.replace(HINT_LINK, '$1');
-  function hintBody(text: string) {
-    const span = ui.h('span', ''); let last = 0;
-    for (const match of text.matchAll(HINT_LINK)) {
-      span.append(text.slice(last, match.index));
-      const link = ui.h('a', '', match[1]); link.href = match[2]; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      span.append(link); last = match.index! + match[0].length;
-    }
-    span.append(text.slice(last));
-    return span;
-  }
-  /** A name alone is the console's common hint (ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
+  /** The console's common hint (ui/hover-hint.ts): `title` alone, or a heading over `text`. */
+  function attachHint(el: HTMLElement, title: string, text?: string): void;
+  function attachHint(el: HTMLElement, title: () => string): void;
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
-    if (!text) {
-      if (typeof title === 'string') el.title = title;
-      else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
-      return;
-    }
-    el.setAttribute('aria-description', plainHint(text));
-    const show = () => {
-      keepHint(); hintAnchor = el;
-      // An empty title shows the text alone (the tags on a package's page, whose name is already on the chip).
-      const heading = typeof title === 'string' ? title : title();
-      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], hintBody(text)); showTip(hintBox);
-      placeNear(hintBox, el);
-    };
-    el.addEventListener('pointerenter', show, { signal }); el.addEventListener('focus', show, { signal });
-    el.addEventListener('pointerleave', hideSoon, { signal }); el.addEventListener('blur', hideHint, { signal });
+    if (typeof title === 'function') el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
+    else if (text) explain(el, title, text);
+    else el.title = title;
   }
   /**
    * A sidebar row keeps its explanation behind a question mark after its name (see `sidebarName`), shown while the row is hovered;
@@ -1182,7 +1146,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
       const button = ui.h('button', 'extension-stat extension-vote' + (mine ? ' is-mine' : '')) as HTMLButtonElement; button.type = 'button';
       button.append(icon(doc, value === 'up' ? 'vote-up' : 'vote-down'), ui.h('span', '', ui.fmt.count(count)));
       button.setAttribute('aria-pressed', String(mine)); button.setAttribute('aria-label', value === 'up' ? S.like : S.dislike);
-      button.addEventListener('click', event => { event.stopPropagation(); hideHint(); void vote(name, rating, mine ? null : value, button.closest('.extension-detail, .extension-market-card')!, value); }, { signal });
+      button.addEventListener('click', event => { event.stopPropagation(); void vote(name, rating, mine ? null : value, button.closest('.extension-detail, .extension-market-card')!, value); }, { signal });
       button.addEventListener('keydown', event => event.stopPropagation(), { signal });
       el.append(button);
     }
@@ -1309,7 +1273,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     const button = ui.h('button', 'extension-stat extension-stat-comments') as HTMLButtonElement; button.type = 'button'; button.dataset.commentsFor = name;
     for (const part of parts) button.append(typeof part === 'string' ? ui.h('span', '', part) : part);
     button.setAttribute('aria-label', S.comments);
-    button.addEventListener('click', event => { event.stopPropagation(); hideHint(); open(); }, { signal });
+    button.addEventListener('click', event => { event.stopPropagation(); open(); }, { signal });
     button.addEventListener('keydown', event => event.stopPropagation(), { signal });
     return button;
   }

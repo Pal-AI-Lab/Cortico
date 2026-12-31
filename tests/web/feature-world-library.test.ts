@@ -1384,13 +1384,12 @@ describe('World library and catalog', () => {
     it('is marked in the market, with nothing to install, update or switch versions with', async () => {
       const { root } = await openWorlds({ worlds: [world('pocket')], linked: [linked(true)] }, CAPS);
       const card = cardOf(root, 'found-mod');
-      // the mark stands where the install button would, and says on focus where the package is
+      // the mark stands where the install button would, and says in its hint where the package is
       const told = (place: Any) => {
         expect(place.textContent).not.toContain('小米 17');
         const marks = $$('.extension-get', place);
         expect(marks.map((mark: Any) => [mark.classList.contains('is-mark'), mark.getAttribute('aria-label')])).toEqual([[true, '已装在“小米 17”']]);
-        marks[0].dispatchEvent(new FocusEvent('focus'));
-        expect($('.extension-hint').textContent).toBe('已装在“小米 17”更新和卸载要在那台设备上操作');
+        expect(marks[0].dataset.tip).toBe('更新和卸载要在那台设备上操作');
       };
       told(card);
       card.click(); await flush(100);

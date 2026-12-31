@@ -282,6 +282,8 @@
     max-height: calc(100vh - 108px); overflow-y: auto;
     border-radius: var(--radius-md); box-shadow: var(--shadow-3);
   }
+  /* registered, so that ui/content-edges.ts reads its length and not the clamp() */
+  @property --page-gutter { syntax: '<length>'; inherits: true; initial-value: 20px; }
   @property --rise { syntax: '<length>'; inherits: false; initial-value: 6px; }
   @keyframes rise-in { from { opacity: 0; transform: translateY(var(--rise)); } to { opacity: 1; transform: none; } }
   .ctxpanel .cx-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
@@ -512,7 +514,7 @@
 
   .segwrap.sm .seg { padding: 4px 10px; font-size: var(--text-detail); }
 
-  .u-tip { position: fixed; z-index: var(--z-tip); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(268px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); padding: 10px 12px; font: 12px var(--sans); color: var(--ink); overflow-wrap: anywhere; border-radius: var(--radius-md); box-shadow: var(--shadow-3); --tip-out: var(--motion-fast); animation: hover-hint-in var(--motion-fast) var(--motion-out); }
+  .u-tip { position: fixed; z-index: var(--z-tip); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); padding: 6px 10px; font: 12px/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; border-radius: var(--radius-md); box-shadow: var(--shadow-2); --tip-out: var(--motion-fast); animation: hover-hint-in var(--motion-fast) var(--motion-out); }
   /* fades in and out (ui/tip.ts) */
   .u-tip.leaving { animation: hover-hint-out var(--tip-out) var(--motion-in) forwards; }
   @keyframes hover-hint-in { from { opacity: 0; } }
@@ -1682,11 +1684,6 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 /* 只剩状态行(取码中、过期后)时不要分隔线，免得和标题下的线叠成两道 */
 .extension-login-status:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 @keyframes extension-login-wait { 50% { opacity: .3; } }
-/* .u-tip (shown and hidden by ui/tip.ts) with links to click: it takes the pointer */
-.extension-hint { display: grid; gap: 4px; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); line-height: 1.65; white-space: normal; pointer-events: auto; }
-.extension-hint a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-.extension-hint b { font-weight: 600; color: var(--ink); }
-.extension-hint span { color: var(--ink-soft); white-space: pre-line; }
 /* 默认提示词 */
 .extension-prompt-body { margin: 0; max-height: 420px; overflow: auto; padding: 12px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet-2); font: 12px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 统计项:评分、评论、下载、日期 */
@@ -2366,8 +2363,13 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.setcontrol > .check >
 .liveview > .featureintro > .pagetitle { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .tlinner, .tlthink { max-width: var(--content-width); }
 
-/* Hover hints (ui/hover-hint.ts): the shared .u-tip box, smaller, fading in. */
-.u-tip.hover-hint{max-width:min(280px,calc(100vw - 16px));padding:6px 10px;font:12px/1.5 var(--sans);box-shadow:var(--shadow-2);white-space:pre-line}
+/* Hover hints (ui/hover-hint.ts) in the shared .u-tip box: text alone, or a heading (b) over an explanation (span). */
+.hover-hint{white-space:pre-line}
+.hover-hint b{display:block;font-weight:600}
+.hover-hint b+span{color:var(--ink-soft)}
+/* with links to click it takes the pointer */
+.hover-hint.has-links{pointer-events:auto}
+.hover-hint a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 
 /* Dropdowns (ui/dropdown.ts): every select, and every text field with suggestions, opens its list in one white rounded box, the row under the pointer highlighted and the chosen
    one bold. It fades in as it opens and is gone at once when it closes. */

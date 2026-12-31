@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Hover hints reach the keyboard and a touch as well as the mouse. */
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountHoverHints } from '../../src/web/client/ui/hover-hint.ts';
+import { explain, mountHoverHints } from '../../src/web/client/ui/hover-hint.ts';
 
 const life = new AbortController();
 afterEach(() => { document.body.replaceChildren(); });
@@ -47,5 +47,34 @@ it('a title set again under the pointer changes the hint at once and never bring
   el.title = '';
   await Promise.resolve();
   expect(el.hasAttribute('aria-description')).toBe(false);
+  own.abort();
+});
+
+it('shows a heading over an explanation in the same box, which the pointer can enter for its links', () => {
+  const own = new AbortController();
+  mountHoverHints(document, own.signal);
+  vi.useFakeTimers();
+  document.body.insertAdjacentHTML('beforeend', '<button id="d">D</button><button id="e">E</button><p id="f"></p>');
+  const [linked, plain, page] = ['d', 'e', 'f'].map((id) => document.getElementById(id)!);
+  explain(linked, 'Official', 'See [the list](https://example.com/list) first');
+  explain(plain, '', 'Text alone');
+  const over = (el: Element) => { el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); };
+  const shown = () => !box().matches('.hidden, .leaving');
+  expect(linked.getAttribute('aria-description')).toBe('See the list first');
+  over(linked);
+  vi.advanceTimersByTime(500);
+  expect([...box().children].map((part) => [part.localName, part.textContent])).toEqual([['b', 'Official'], ['span', 'See the list first']]);
+  expect(box().querySelector('a')!.href).toBe('https://example.com/list');
+  over(page); vi.advanceTimersByTime(100);
+  over(box().querySelector('a')!); vi.advanceTimersByTime(1000);
+  expect(shown()).toBe(true);
+  over(page); vi.advanceTimersByTime(1000);
+  expect(shown()).toBe(false);
+  over(plain); vi.advanceTimersByTime(500);
+  expect(box().textContent).toBe('Text alone');
+  expect(box().querySelector('b')).toBeNull();
+  over(page);
+  expect(shown()).toBe(false);
+  vi.useRealTimers();
   own.abort();
 });
