@@ -165,7 +165,7 @@ describe('分割线与栏宽', () => {
     await flush();
     const line = root.querySelector('.prompt-toolbar .prompt-status')!;
     expect(line.textContent).toContain('3 块');
-    expect(line.textContent).toContain('tokens');
+    expect(line.textContent).toContain('token');
   });
 });
 
@@ -362,4 +362,41 @@ it('omits the World configuration shortcut when the manifest disables configurat
   expect(root.querySelector<HTMLElement>('.prompt-settings-link')!).toBeNull();
 });
 
+});
+
+it('重置一份模板只重建它那一张；默认版本已恢复但没读到时，再按只重新读取', async () => {
+  const { createPromptsView } = (await import('../../src/web/client/features/prompts/view.ts' as string)) as Any;
+  const { S } = (await import('../../src/web/client/features/prompts/strings.ts' as string)) as Any;
+  const docs = ['甲', '乙'].map((title) => ({ key: title, title, content: `${title}改过`, revision: '1', origin: 'deployment' }));
+  let reads = 0;
+  const resets: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === '/api/prompts/reset') {
+      resets.push(JSON.parse(String(init!.body)).key);
+      Object.assign(docs[0]!, { content: '甲自带', origin: 'module' });
+      return new Response('{}');
+    }
+    if (++reads === 2) return new Response(JSON.stringify({ error: '读不到' }), { status: 500 });
+    return new Response(JSON.stringify({ prompts: docs.map((d) => ({ ...d })) }));
+  });
+  const life = new Lifecycle();
+  const ui = createWebUi({ memo: { get: (_k: string, d: unknown) => d, set() {} }, overlayHost: document.body, signal: life.signal, doc: document });
+  const view = createPromptsView({ ui, lifecycle: life, signal: life.signal, onError() {}, addLeaveGuard: () => ({ dispose() {} }) });
+  document.body.replaceChildren(view.el);
+  await view.load();
+  const cards = () => [...document.querySelectorAll<HTMLElement>('.prompt-card')];
+  const area = (i: number) => cards()[i]!.querySelector('textarea')!;
+  const resetFirst = () => [...cards()[0]!.querySelectorAll('button')].find((b) => b.textContent === S.resetToWorld)!.click();
+  area(1).value = '乙没保存';
+  resetFirst();
+  await vi.waitFor(() => expect(document.querySelector('.modal .btn.danger')).not.toBeNull());
+  document.querySelector<HTMLButtonElement>('.modal .btn.danger')!.click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('读不到'));
+  expect(cards()[0]!.querySelector('.prompt-state')!.textContent).toBe(S.resetDone);
+  resetFirst();
+  await vi.waitFor(() => expect(area(0).value).toBe('甲自带'));
+  expect(resets).toEqual(['甲']);
+  expect(cards()[0]!.querySelector('.prompt-state')!.textContent).toBe(S.resetDone);
+  expect(area(1).value).toBe('乙没保存');
+  life.dispose();
 });

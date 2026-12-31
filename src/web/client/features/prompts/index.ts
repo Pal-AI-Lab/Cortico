@@ -108,7 +108,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     const all = sections.every((s) => !s.collapsed);
     setTool(expand, all ? 'collapse-all' : 'expand-all', all ? S.collapseAll : S.expandAll);
   };
-  const intro = pageIntro(ui, S.title, S.introDesc);
+  const intro = pageIntro(ui, S.title);
   const status = ui.h('span');
   const bar = promptToolbar({
     ui, signal, problem, status, capabilities: ctx.capabilities, first: [expand],

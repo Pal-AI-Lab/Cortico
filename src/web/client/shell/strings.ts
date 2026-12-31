@@ -35,12 +35,11 @@ const zh = {
   resultLocalIncomplete: '本地关闭步骤未全部完成',
   resultExternalUnverified: '本地已关机，外部状态未确认',
   resultUnverified: '关闭步骤已执行，状态未确认',
-  resultDefault: '关闭步骤已执行',
+  resultDefault: '关闭步骤已执行。',
   noReceipt: (msg: string) =>
-    `未收到关闭结果（${msg}）；进程可能已退出。详情见当前运行的 data/runs/<run>/log.jsonl 中的 shutdown 记录。`,
+    `未收到关闭结果（${msg}），进程可能已退出。详情见当前运行的 data/runs/<run>/log.jsonl 中的 shutdown 记录。`,
   docTitle: (name: string) => `WebUI：${name}`,
-  renameTitle: '点击改名',
-  renameSaved: '展示名已保存',
+  renameTitle: '重新命名',
   renameFailed: (msg: string) => `展示名没保存成：${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} 已发布（当前 ${current}）`,
   // avatar.ts
@@ -50,12 +49,11 @@ const zh = {
   cropPreview: '头像裁剪预览',
   zoomAria: '头像缩放',
   zoom: '缩放',
-  note: '拖动图片调整位置，滚动鼠标滚轮或使用滑杆缩放；保存后写入 bot 根目录的 avatar.png。',
+  note: "拖动调整位置，滚轮或滑杆缩放。",
   cancel: '取消',
   save: '保存头像',
   cropTitle: '裁剪头像',
   noCanvas: '浏览器无法创建图片画布',
-  saved: '头像已保存',
   // ../main.ts
   featureLoadFailed: (label: string) => `“${label}”没能加载`,
 };
@@ -86,12 +84,11 @@ export const en: typeof zh = {
   resultLocalIncomplete: 'Local shutdown steps incomplete',
   resultExternalUnverified: 'Shut down locally; external state unverified',
   resultUnverified: 'Shutdown steps executed; state unverified',
-  resultDefault: 'Shutdown steps executed',
+  resultDefault: 'Shutdown steps executed.',
   noReceipt: (msg: string) =>
-    `No shutdown result received (${msg}); the process may have exited. See the shutdown records in data/runs/<run>/log.jsonl for the current run.`,
+    `No shutdown result received (${msg}). The process may have exited. See the shutdown records in data/runs/<run>/log.jsonl for the current run.`,
   docTitle: (name: string) => `WebUI: ${name}`,
-  renameTitle: 'Click to rename',
-  renameSaved: 'Display name saved',
+  renameTitle: 'Rename',
   renameFailed: (msg: string) => `Display name not saved: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} released (running ${current})`,
   // avatar.ts
@@ -101,12 +98,11 @@ export const en: typeof zh = {
   cropPreview: 'Avatar crop preview',
   zoomAria: 'Avatar zoom',
   zoom: 'Zoom',
-  note: 'Drag the image to reposition; use the mouse wheel or the slider to zoom. Saving writes avatar.png to the bot root directory.',
+  note: "Drag to reposition; scroll or use the slider to zoom.",
   cancel: 'Cancel',
   save: 'Save avatar',
   cropTitle: 'Crop avatar',
   noCanvas: 'The browser could not create an image canvas',
-  saved: 'Avatar saved',
   // ../main.ts
   featureLoadFailed: (label: string) => `"${label}" failed to load`,
 };

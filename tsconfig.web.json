@@ -52,6 +52,7 @@
     "tests/web/usage-activity.test.ts",
     "tests/web/usage-page.test.ts",
     "tests/web/colour-picker.test.ts",
+    "tests/web/copy-button.test.ts",
     "tests/web/date-range.test.ts",
     "tests/web/fit-row.test.ts",
     "tests/web/live-typing.test.ts",

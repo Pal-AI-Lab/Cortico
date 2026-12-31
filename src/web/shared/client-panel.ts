@@ -196,6 +196,7 @@ export interface WebUiMemo {
 /** 公用图标的名字，图形在 `src/web/client/ui/icons.ts`。同一个意思只用一个。 */
 export type WebUiIconName =
   | 'console'
+  | 'info'
   | 'message'
   | 'activity'
   | 'chart'
@@ -331,7 +332,10 @@ export interface WebUi {
     onClick?: (ev: MouseEvent) => void;
   }): HTMLButtonElement;
 
-  /** 点击时读取函数形式的文本。Clipboard API 失败后尝试 execCommand；均失败则显示错误和含原文的抽屉。 */
+  /**
+   * 点击时读取函数形式的文本。复制成功后按钮自己变成 `okText`（带图标的按钮变成对勾），1.6 秒后复原。
+   * Clipboard API 失败后尝试 execCommand；均失败则打开含原文的抽屉，里面写明复制失败。
+   */
   copyButton(text: string | (() => string), opts?: WebUiCopyOptions): HTMLButtonElement;
 
   /** 状态标签；on、off 分别使用启用和关闭色，plain 使用中性色。 */
@@ -711,7 +715,7 @@ export interface WebUiCopyOptions {
   /** 缺省 `sm`：这颗几乎总是跟在别的东西后面，不该抢主按钮的份量 */
   size?: 'sm' | 'md';
   variant?: 'plain' | 'primary';
-  /** 成功那条 toast 的措辞，缺省「已复制」 */
+  /** 成功后按钮上的字，缺省「已复制」；按钮里有图标时换成对勾，不用它 */
   okText?: string;
 }
 

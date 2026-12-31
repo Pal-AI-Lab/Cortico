@@ -11,10 +11,10 @@ import { S as ru } from './strings.ru.ts';
 
 const zh = {
   modeLight: '浅色',
-  modeDark: '黑夜',
+  modeDark: '深色',
   modeSystem: '跟随系统',
   appearanceLight: '浅色',
-  appearanceDark: '黑夜',
+  appearanceDark: '深色',
   groupPaper: "背景层级",
   groupInk: '文字与边界',
   groupState: '交互与状态',

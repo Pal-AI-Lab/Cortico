@@ -270,7 +270,7 @@
   }
   .ctxdonut:hover { transform: scale(1.05); }
   .ctxdonut::before { position: absolute; inset: 4px; content: ''; border-radius: 50%; background: var(--sheet); }
-  .ctxdonut .ctxpct { position: relative; z-index: 1; font: 650 11px/1 var(--mono); color: var(--ink); letter-spacing: -.25px; }
+  .ctxdonut .ctxpct { position: relative; z-index: 1; font: 700 11px/1 var(--mono); color: var(--ink); letter-spacing: -.01em; }
   .ctxdonut.warn { box-shadow: 0 0 0 1px color-mix(in srgb,var(--warn) 28%,transparent); }
   .ctxdonut.danger { box-shadow: 0 0 0 1px color-mix(in srgb,var(--danger) 28%,transparent); }
 
@@ -304,7 +304,7 @@
   .ctxpanel .cx-lbl .cx-note { color: var(--ink-dim); font-size: 11px; }
   .ctxpanel .cx-val { font: 12px/1 var(--mono); color: var(--ink); flex: none; }
   .ctxpanel .cx-pctcol { font: 11px/1 var(--mono); color: var(--ink-dim); flex: none; width: 34px; text-align: right; }
-  .ctxpanel .cx-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
+  .ctxpanel .cx-foot { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
   .ctxpanel .cx-foot b { color: var(--ink-soft); font-weight: 600; }
 
   .forkbanner {
@@ -509,12 +509,12 @@
   .confirm-card .modalbody > .rowbar:last-child { margin: 20px 0 0; }
   .modalcard.is-narrow { width: min(460px, 92vw); }
   .modalcard.dialog-card { width: fit-content; min-width: min(360px, 92vw); max-width: min(880px, 92vw); outline: none; }
-  .dialog-actions { flex: none; justify-content: flex-end; margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .dialog-actions { flex: none; justify-content: flex-end; margin: 0; padding: 12px 20px; border-top: 1px solid var(--line); }
   .seg:hover:not(.active) { background: var(--hover); }
 
   .segwrap.sm .seg { padding: 4px 10px; font-size: var(--text-detail); }
 
-  .u-tip { position: fixed; z-index: var(--z-tip); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); padding: 6px 10px; font: 12px/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; border-radius: var(--radius-md); box-shadow: var(--shadow-2); --tip-out: var(--motion-fast); animation: hover-hint-in var(--motion-fast) var(--motion-out); }
+  .u-tip { position: fixed; z-index: var(--z-tip); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); padding: 6px 10px; font: 12px/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; border-radius: var(--radius-md); box-shadow: var(--shadow-3); --tip-out: var(--motion-fast); animation: hover-hint-in var(--motion-fast) var(--motion-out); }
   /* fades in and out (ui/tip.ts) */
   .u-tip.leaving { animation: hover-hint-out var(--tip-out) var(--motion-in) forwards; }
   @keyframes hover-hint-in { from { opacity: 0; } }
@@ -856,7 +856,7 @@
     margin: 0 auto;
     padding: 32px var(--page-gutter) 0;
   }
-  .featureintro .pagetitle { margin: 0; line-height: 34px; }
+  .featureintro .pagetitle { margin: 0; line-height: 1.3; }
   .featureintro .pagedesc { margin: 6px 0 0; line-height: 22px; }
   .pagetitle { font: 600 22px/1.3 var(--sans); color: var(--ink); letter-spacing: -.01em; }
   .measure { max-width: var(--content-width); width: min(100%, var(--content-width)); margin-inline: auto; }
@@ -1246,7 +1246,7 @@
 /* White cards with a quiet border, as the World list's rows. */
 .connection-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:12px;min-width:0;border:1px solid var(--line);border-radius:var(--radius-lg);padding:12px;background:var(--sheet);cursor:pointer;transition:background var(--motion-fast),border-color var(--motion-fast),box-shadow var(--motion-base),transform var(--motion-base) var(--motion-out)}
 /* Hovered, a card lifts a little. */
-.connection-card:hover:not(.is-dragging,.connection-drag-copy){border-color:var(--line-strong);box-shadow:var(--shadow-2);transform:translateY(-1px)}
+.connection-card:hover:not(.is-dragging,.connection-drag-copy){border-color:var(--line-strong);box-shadow:var(--shadow-2);transform:translateY(-2px)}
 :root[data-motion="low"] .connection-card:hover{transform:none}
 .connection-card.is-active{border-color:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 14%,transparent)}
 .connection-card.is-selected{background:color-mix(in srgb,var(--ink) 4%,var(--sheet));outline:2px solid var(--ink-dim);outline-offset:-3px}
@@ -1368,6 +1368,8 @@
 
 .providerchrome > .msgline { margin-top: 24px; }
 .pagetitle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pagetitle-identity { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; min-width: 0; }
+.pagetitle-identity > .iobtn > .icon { width: 20px; height: 20px; transform: translateY(1px); }
 .pagetitle-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pagetitle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-left: auto; }
 /* 扩展的页头插槽:和标题行一样高,超出的裁掉,留 4px 给焦点框。 */
@@ -1593,7 +1595,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-detail-sub { font: 13px var(--mono); overflow-wrap: anywhere; }
 .extension-detail-cta { position: relative; flex: none; display: grid; gap: 8px; width: 172px; align-self: center; }
 .extension-detail-cta-below { position: absolute; top: calc(100% + 8px); left: 0; right: 0; display: grid; gap: 8px; }
-.extension-detail-cta-below:empty { display: none; }
+.extension-detail-cta-below:empty, .extension-detail-cta:not(:has(> :not(:empty))) { display: none; }
 /* Room under the header for what hangs below the control. */
 .extension-detail-control { display: flex; justify-content: center; gap: 10px; }
 .extension-detail-control .extension-erase { background: transparent; color: var(--ink-dim); box-shadow: inset 0 0 0 1px var(--line); }
@@ -1615,7 +1617,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-intro a { color: var(--accent); }
 /* A tab's heading with a note after its title (a count, a prompt's key), otherwise as 简介. */
 .extension-detail-heading-note > :is(span, code) { font-size: 12px; font-weight: 400; color: var(--ink-dim); }
-@container webui-content (max-width: 560px) { .extension-detail-header { flex-wrap: wrap; } .extension-detail-cta { width: 100%; } .extension-detail-cta-below { position: static; } }
+@container (max-width: 560px) { .extension-detail-header { flex-wrap: wrap; } .extension-detail-cta { width: 100%; } .extension-detail-cta-below { position: static; } }
 .extension-comments > h4 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; font-size: 22px; font-weight: 700; color: var(--ink); }
 .extension-rating { display: inline-flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 400; }
 /* 评论区 */
@@ -1734,7 +1736,11 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 :root[data-motion="low"]{--page-sheet-fade:0ms}
 .page-sheet{--page-sheet-room:44px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:24px calc(var(--world-inset) - var(--bar-room)) 48px var(--world-inset);background:var(--paper);container-type:inline-size}
 /* 盖严以后，底下被盖住的东西藏起来：Tab、读屏和页内查找不再进到它后面。退场一开始就露回来，淡出时看得见。 */
-.page-sheet-host:has(>.page-sheet:not([hidden],.is-leaving))>:not(.page-sheet){visibility:hidden;transition:visibility 0s var(--page-sheet-fade)}
+.page-sheet-host:has(>.page-sheet:not([hidden],.is-leaving,.world-page-detail))>:not(.page-sheet){visibility:hidden;transition:visibility 0s var(--page-sheet-fade)}
+/* The details on a World's own page take the place of its panels and scroll by themselves; the title and the tabs stay above. */
+[data-extension-detail]{container-type:inline-size}
+[data-extension-detail]>.panelslot{display:none}
+.page-sheet.world-page-detail{--world-inset:max(calc(var(--page-gutter) + var(--bar-room)),calc((100cqw - var(--content-width)) / 2));position:relative;inset:auto;flex:1;min-height:0}
 .page-sheet-column{max-width:min(880px,calc(100% - 2 * var(--page-sheet-room)));margin:0 auto}
 .page-sheet-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
 /* 返回：`.back-button` 加上底色、边框和字，成一个 pill,内容左边的留白放得下时在内容左边(和页面标题对齐)。放不下(page-sheet.ts 量了字宽，加 is-compact)
@@ -1890,7 +1896,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .page-step svg{flex:none;width:14px;height:14px}
 .page-of{min-width:44px;color:var(--ink-soft);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
 :is(.page-step,.page-of){font-size:12px;line-height:16px}
-.coreview .core-pager { gap: 8px; margin-top: 10px; min-height: 32px; font-size: 12px; color: var(--ink-dim); }
+.coreview .core-pager { gap: 8px; margin-top: 10px; min-height: 32px; font-size: 12px; line-height: 16px; color: var(--ink-dim); }
 .coreview .core-pager-size { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .coreview .core-pager-size select.field { width: auto; min-width: 72px; height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
 .pagetitle-link, .pagetabs-action { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; font: 13px/1 var(--sans); color: var(--ink-soft); white-space: nowrap; }
@@ -1909,7 +1915,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .featureintro .page-badge-row { margin-top: 10px; }
 .page-badge-row { display: flex; align-items: center; gap: 6px; height: 24px; min-width: 0; overflow: hidden; }
 .page-badge-row > .pill { flex: none; white-space: nowrap; }
-.page-badge-row > .pill, .page-badge-pop > .pill { line-height: 14px; }
+.page-badge-row > .pill, .page-badge-pop > .pill { line-height: 1.3; }
 .page-badge-more { cursor: pointer; }
 .page-badge-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .page-badge-pop { position: fixed; z-index: var(--z-popover); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: max-content; overflow: auto; padding: 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); max-width: 360px; }
@@ -1961,7 +1967,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 /* The avatar centres on its row, however tall. */
 .world-library-item{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;padding:0 4px;border:0;border-radius:var(--radius-lg);background:transparent;color:var(--ink-soft);cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* App icons: one rounded tile with a hairline edge, a soft drop shadow and a faint top light. */
-.world-avatar,.world-catalog .extension-avatar{--icon-edge:color-mix(in srgb,var(--ink) 13%,transparent);position:relative;border-radius:28%;background:var(--sheet);box-shadow:0 0 0 .5px var(--icon-edge),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 6px 14px -7px color-mix(in srgb,var(--ink) 30%,transparent)}
+.world-avatar,.world-catalog .extension-avatar{--icon-edge:color-mix(in srgb,var(--ink) 13%,transparent);position:relative;border-radius:28%;background:var(--sheet);box-shadow:0 0 0 .5px var(--icon-edge),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 6px 14px -7px color-mix(in srgb,var(--ink) 28%,transparent)}
 .world-avatar::after,.world-catalog .extension-avatar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgb(255 255 255/.16),rgb(255 255 255/0) 42%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.35)}
 /* In dark mode the top light is a hint only, so the tiles stay flat against the dark surface. */
 :root[data-color-mode="dark"] :is(.world-avatar,.world-catalog .extension-avatar)::after{background:linear-gradient(180deg,rgb(255 255 255/.05),rgb(255 255 255/0) 40%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
@@ -1975,7 +1981,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 :is(.extension-avatar-image,.world-avatar img){transition:opacity var(--motion-slow) var(--motion-out);user-select:none}
 /* Without its own icon a package shows the Cortico mark on the plain tile, framed like every other icon. */
 .world-catalog .extension-avatar-default{background:none}
-.world-avatar.is-default,.world-catalog .extension-avatar-default{color:color-mix(in srgb,var(--accent) 55%,var(--ink-soft))}
+.world-avatar.is-default,.world-catalog .extension-avatar-default{color:color-mix(in srgb,var(--accent) 45%,var(--ink-soft))}
 .world-avatar.is-default .brandmark{width:62%;height:62%}
 .world-avatar.is-default .accent{stroke:currentColor}
 .world-catalog .extension-avatar-default,.world-catalog .extension-avatar-image{border-radius:inherit}
@@ -1989,7 +1995,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-library-entry[data-state=failed]{--world-ring:var(--danger)}
 .world-library-entry .world-avatar{outline:1.5px solid var(--world-ring);outline-offset:2px}
 @media(hover:hover){
-  .world-library-item:hover .world-avatar{transform:scale(1.06)}
+  .world-library-item:hover .world-avatar{transform:scale(1.05)}
 }
 .world-library-item:active .world-avatar{transform:scale(.95);transition-duration:var(--motion-fast)}
 .world-library-item:focus-visible{outline:none}
@@ -2035,7 +2041,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-signal{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--ink-soft)}
 .world-signal>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* State and lights line up with the middle of the name block (name and id), the row's top part. */
-.world-state{font-size:12px;line-height:20px;font-weight:600;white-space:nowrap;color:var(--ink-dim)}
+.world-state{font-size:12px;line-height:1.5;font-weight:600;white-space:nowrap;color:var(--ink-dim)}
 .world-blade[data-state=attached] .world-state{color:var(--accent)}
 .world-blade[data-state=running] .world-state{color:var(--chart-7)}
 .world-blade[data-state=offline] .world-state{color:var(--warn)}
@@ -2100,8 +2106,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
    with them; the cards keep 10px on their left for their shadows, which the body's -10px offsets. */
 .world-catalog-body{display:flex;flex:1;gap:0;min-height:0;min-width:0;margin-left:-10px}
 .world-catalog-filters{flex:none;width:170px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;margin-left:10px;padding:0 10px 32px 0}
-.world-catalog-installation{display:flex;width:100%;margin:0 0 16px}
-.world-catalog-installation>*{flex:1 1 0;min-width:0;padding-inline:4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-catalog-installation{display:flex;flex-wrap:wrap;width:100%;margin:0 0 16px}
+.world-catalog-installation>*{flex:1 0 auto;max-width:100%;padding-inline:4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 类别条：搜索栏上方横着一排，放不下时左右翻(翻页竖条和两头渐隐见 .extension-strip) */
 .world-catalog-chipbar{isolation:isolate;min-width:0;margin:0 var(--world-inset) 12px 0}
 /* The margins beside the row count as the row, so its paging bars there stay up on the way to them. */
@@ -2304,6 +2310,13 @@ html.is-list-dragging,html.is-list-dragging *{cursor:none!important;user-select:
 .featureintro:has(> .introacts) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
 .featureintro:has(> .introacts) > :not(.introacts) { grid-column: 1; }
 .featureintro > .introacts { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 8px; }
+/* On a phone the title keeps its words on one line; the actions go under it when both do not fit. */
+@container webui-content (max-width: 560px) {
+  .featureintro:has(> .introacts) { display: flex; flex-wrap: wrap; row-gap: 8px; }
+  .featureintro:has(> .introacts) > * { flex: 1 0 100%; }
+  .featureintro:has(> .introacts) > :first-child { order: -2; flex: 1 1 auto; }
+  .featureintro > .introacts { order: -1; flex: none; max-width: 100%; }
+}
 
 /* ---------- 设置行：左栏名称，右栏控件，说明以小字贴在控件下 ---------- */
 .setrow { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 12px 0; }
@@ -2379,7 +2392,7 @@ input.field:is([list],[data-combo-list])::-webkit-calendar-picker-indicator{disp
 @starting-style{.combo-list{opacity:0}}
 /* Its scrollbar is the pages' own (the global ::-webkit-scrollbar rules), kept in the gutter the right padding
    gives up, so it never narrows the rows. */
-.combo-option{display:flex;align-items:center;gap:8px;min-height:32px;padding:6px 10px;border-radius:var(--radius-sm);white-space:nowrap;cursor:pointer}
+.combo-option{display:flex;align-items:center;gap:8px;min-height:30px;padding:6px 10px;border-radius:var(--radius-sm);white-space:nowrap;cursor:pointer}
 .combo-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .combo-option.is-active{background:var(--sheet-2)}
 .combo-option[aria-selected=true]{font-weight:600}
@@ -2478,7 +2491,7 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 .extension-gallery-shot{flex:none;scroll-snap-align:start;padding:0;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;background:var(--sheet-2);cursor:zoom-in;transition:border-color var(--motion-fast),box-shadow var(--motion-fast)}
 .extension-gallery-shot:hover{border-color:var(--line-strong);box-shadow:var(--shadow-2)}
 /* A picture is never wider than the row it sits in (the info column can be narrow). */
-.extension-gallery-shot img{display:block;height:220px;width:auto;min-width:120px;max-width:min(520px,100cqw);object-fit:cover}
+.extension-gallery-shot img{display:block;height:180px;width:auto;min-width:120px;max-width:min(520px,100cqw);object-fit:cover}
 .extension-gallery-nav{position:absolute;top:50%;display:grid;place-items:center;width:32px;height:32px;margin-top:-16px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--sheet);color:var(--ink);box-shadow:var(--shadow-2);cursor:pointer;transition:opacity var(--motion-fast)}
 .extension-gallery-nav:disabled{opacity:0;pointer-events:none}
 .extension-gallery-nav.is-prev{left:8px}

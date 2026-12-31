@@ -24,7 +24,7 @@ const zh = {
   leaveBlank: '留空',
   saving: '保存中…',
   unsaved: '未保存',
-  saveFailed: (err: string) => '失败：' + err,
+  saveFailed: (err: string) => '保存失败：' + err,
   emptyDefault: "此页没有配置项。",
   noSchema: "未提供配置项。",
   restartWorld: '重启 World 生效',

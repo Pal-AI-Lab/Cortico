@@ -2,10 +2,10 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   modeLight: '淺色',
-  modeDark: '黑夜',
+  modeDark: '深色',
   modeSystem: '跟隨系統',
   appearanceLight: '淺色',
-  appearanceDark: '黑夜',
+  appearanceDark: '深色',
   groupPaper: '背景層級',
   groupInk: '文字與邊界',
   groupState: '互動與狀態',

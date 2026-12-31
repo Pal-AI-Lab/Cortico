@@ -761,7 +761,7 @@ describe('bot 实例名', () => {
     await flush();
     expect(el.find('rail-name')!.textContent).toBe('示例');
     // 悬停说的是这一下能做什么;全名在改名框里。
-    expect(el.find('rail-name')!.title).toBe('点击改名');
+    expect(el.find('rail-name')!.title).toBe('重新命名');
     expect(doc.title).toBe('WebUI：示例');
   });
 

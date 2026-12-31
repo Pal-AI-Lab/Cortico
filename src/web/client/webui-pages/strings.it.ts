@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
     + ' Forza il ricaricamento della pagina.',
   pageFailed: (pageId: string) => `Impossibile aprire «${pageId}»`,
   noPage: (pageId: string) => `Pagina della WebUI non trovata: «${pageId}»`,
-  noPageHint: "Controlla l'indirizzo della pagina e lo stato di attivazione del modulo.",
+  noPageHint: "Controlla l'indirizzo della pagina e che il modulo sia attivato.",
   noPanels: (label: string) => `«${label}» non dichiara alcun pannello.`,
   noSuchPanel: (label: string, wanted: string) => `«${label}» non ha il pannello «${wanted}»`,
   provides: (list: string) => 'Pannelli disponibili: ' + list,
@@ -16,7 +16,7 @@ export const S: Partial<typeof en> = {
   notInstalled: 'Non disponibile',
   notActivated: 'non attivato',
   hidden: 'nascosto',
-  reloadPrefix: 'Prefisso da ricaricare, clicca per ricaricare',
+  reloadPrefix: 'Ricarica il prefisso',
   undeclaredTools: (names: string) => `Strumenti non dichiarati in describe: ${names}`,
   undeclaredEvents: (names: string) => `Eventi non dichiarati in describe: ${names}`,
   open: 'Apri',
@@ -24,11 +24,10 @@ export const S: Partial<typeof en> = {
   promptsTab: 'Template di prompt',
   storageTab: 'Cancella dati',
   toolsTab: 'Strumenti',
-  memoryDesc: 'I file di memoria che il bot scrive da solo e la cronologia di ogni modifica.',
   memoryTitle: 'Memoria',
   personaTitle: 'Persona',
-  reloadTitle: 'Ricaricare il prefisso di sistema?',
-  reloadBody: 'Rilegge tutte le fonti del prefisso e sostituisce il prefisso di sistema della sessione attuale. I messaggi della conversazione esistenti vengono conservati.',
+  reloadTitle: 'Ricaricare il prefisso?',
+  reloadBody: 'Rilegge il prompt di sistema e lo usa come nuovo prefisso della sessione attuale. I messaggi della conversazione esistenti vengono conservati.',
   prefixReloaded: 'Prefisso ricaricato',
   noBundle: (pageId: string) =>
     `Bundle dei pannelli mancante per «${pageId}». Per le pagine del repository, arresta prima il bot, poi esegui pnpm build:web;`
@@ -42,5 +41,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `Il pannello «${panelId}» di «${pageId}» non ha il metodo mount`,
   noBuiltinPanel: (name: string) =>
-    `Pannello integrato «${name}» non trovato`,
+    `Pannello integrato «${name}» non trovato.`,
 };

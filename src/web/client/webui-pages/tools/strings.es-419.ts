@@ -2,8 +2,8 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   ioGroup: (name: string | undefined) => `Herramientas de World: ${name}`,
-  groupCore: 'Acciones nativas (core)',
-  groupPersona: 'Herramientas de memoria / archivos (Persona)',
+  groupCore: 'Acciones nativas: core',
+  groupPersona: 'Herramientas de memoria / archivos: Persona',
   noDescription: '(sin descripción de la herramienta)',
   paramCount: (n: number) => `${n} ${n === 1 ? 'parámetro' : 'parámetros'}`,
   paramHeadPath: 'Ruta',
@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'Copiar esquema',
   fullSchema: 'JSON Schema completo',
   toolsTitle: 'Biblioteca de herramientas',
-  toolsDesc: 'Definiciones de herramientas que se proporcionan actualmente al modelo. Solo lectura.',
   toolCount: (n: number) => `${n} ${n === 1 ? 'herramienta' : 'herramientas'}`,
   toolTokens: (n: string) => `${n} tokens estimados`,
   toolsFilter: 'Filtrar por nombre o descripción de la herramienta…',

@@ -50,11 +50,27 @@ it('puts the colours back on the page when they could not be saved', async () =>
   setPaper('#123456');
   fails = 'disk full';
   press(S.saveAsCustom);
-  await vi.waitFor(() => expect(root.textContent).toContain('disk full'));
+  await vi.waitFor(() => expect(document.querySelector('.extension-problem, .toast')?.textContent).toContain('disk full'));
   expect(paper()).toBe('#123456');
   fails = null;
   press(S.saveAsCustom);
   await vi.waitFor(() => expect(saved.at(-1).custom[0].palettes.light.paper).toBe('#123456'));
+});
+
+it('asks before deleting a scheme, and keeps it when the answer is no', async () => {
+  press(S.saveAsCustom);
+  await vi.waitFor(() => expect(saved.at(-1)?.custom).toHaveLength(1));
+  const { name } = saved.at(-1).custom[0], writes = saved.length;
+  const answer = async (which: string) => {
+    press(S.deleteScheme);
+    await vi.waitFor(() => expect(document.querySelector('.modal')?.textContent).toContain(S.deleteTitle(name)));
+    document.querySelector<HTMLButtonElement>(`.modal ${which}`)!.click();
+    await vi.waitFor(() => expect(document.querySelector('.modal')).toBeNull());
+  };
+  await answer('.btn:not(.danger)');
+  expect(saved).toHaveLength(writes);
+  await answer('.btn.danger');
+  await vi.waitFor(() => expect(saved.at(-1).custom).toHaveLength(0));
 });
 
 it('opens a picker beside a colour, which goes with Escape, a press outside or another scheme', () => {

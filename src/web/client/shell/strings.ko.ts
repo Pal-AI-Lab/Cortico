@@ -26,12 +26,11 @@ export const S: Partial<typeof en> = {
   resultLocalIncomplete: '로컬 종료 단계 중 일부가 완료되지 않음',
   resultExternalUnverified: '로컬 종료 완료, 외부 상태 미확인',
   resultUnverified: '종료 단계 실행됨, 상태 미확인',
-  resultDefault: '종료 단계를 실행했습니다',
+  resultDefault: '종료 단계를 실행했습니다.',
   noReceipt: (msg: string) =>
     `종료 결과를 받지 못했습니다(${msg}). 프로세스가 이미 종료되었을 수 있습니다. 자세한 내용은 현재 실행의 data/runs/<run>/log.jsonl에 있는 shutdown 기록을 확인하세요.`,
   docTitle: (name: string) => `WebUI: ${name}`,
-  renameTitle: '클릭하여 이름 변경',
-  renameSaved: '표시 이름을 저장했습니다',
+  renameTitle: '이름 변경',
   renameFailed: (msg: string) => `표시 이름을 저장하지 못했습니다: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} 출시(현재 ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: '아바타 자르기 미리 보기',
   zoomAria: '아바타 확대/축소',
   zoom: '확대/축소',
-  note: '이미지를 드래그해 위치를 조정하고, 마우스 휠이나 슬라이더로 확대/축소하세요. 저장하면 봇 루트 디렉터리의 avatar.png에 기록됩니다.',
+  note: "드래그로 위치 조정, 휠이나 슬라이더로 확대, 축소.",
   cancel: '취소',
   save: '아바타 저장',
   cropTitle: '아바타 자르기',
   noCanvas: '브라우저에서 이미지 캔버스를 만들 수 없습니다',
-  saved: '아바타를 저장했습니다',
   // ../main.ts
   featureLoadFailed: (label: string) => `"${label}"을(를) 불러오지 못했습니다`,
 };

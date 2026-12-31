@@ -1020,7 +1020,7 @@ describe('用量页挂载', () => {
     expect(root.textContent).not.toContain('桶');
   });
 
-  it('分组明细同一时刻一张表：切换用途 / 模型 / 模型连接 / World 时首列跟着换,World 表末行是未归属', async () => {
+  it('分组明细同一时刻一张表：切换用途 / 模型 / 模型供应商 / World 时首列跟着换,World 表末行是未归属', async () => {
     stubFetch({ '/api/usage': sample() });
     const { ctx, root } = await mkCtx({ usage: true });
     const { mountUsage } = (await import(USAGE)) as Any;
@@ -1032,7 +1032,7 @@ describe('用量页挂载', () => {
     expect(firstCells()).toEqual(['甲 alpha', 'beta']);
     root.findButton('按模型')!.dispatchEvent({ type: 'click' });
     expect(firstCells()).toEqual(['m-big', 'm-small']);
-    root.findButton('按模型连接')!.dispatchEvent({ type: 'click' });
+    root.findButton('按模型供应商')!.dispatchEvent({ type: 'click' });
     expect(firstCells()).toEqual(['conn-a']);
     root.findButton('按 World')!.dispatchEvent({ type: 'click' });
     expect(firstCells()).toEqual(['qq', '未归属']);

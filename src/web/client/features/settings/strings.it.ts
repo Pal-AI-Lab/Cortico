@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   devices: 'Altri dispositivi',
   allowDevices: 'Consenti ad altri dispositivi di connettersi',
   allowDevicesNote: 'Se attivo, un telefono o un altro computer, abbinato una sola volta, può connettersi a questo bot per fargli usare i World di quel dispositivo o per aprire lì la WebUI.',
-  portClosed: (port: number) => `La porta ${port} non si è aperta, quindi gli altri dispositivi non possono connettersi. Disattiva e riattiva questa opzione per riprovare.`,
+  portClosed: (port: number) => `Impossibile aprire la porta ${port}, quindi nessun dispositivo può connettersi. Disattiva e riattiva questa opzione per riprovare.`,
   addDevice: 'Aggiungi un dispositivo',
   remoteNote: 'La connessione non è cifrata. Fuori dalla rete locale, connettiti tramite un reverse proxy HTTPS o uno strumento come Tailscale.',
   createCode: 'Crea codice di abbinamento',

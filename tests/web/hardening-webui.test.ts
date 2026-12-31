@@ -1873,8 +1873,8 @@ describe('工具 schema · 纯函数', () => {
       { name: 'noop' },
     ]);
     expect(groups.map(([k]: Any) => k)).toEqual([
-      '原生动作（core）',
-      '记忆 / 文件工具（Persona）',
+      '原生动作：core',
+      '记忆 / 文件工具：Persona',
       'World 工具：某 World',
     ]);
     expect(groups[0][1].map((t: Any) => t.name)).toEqual(['schedule_wake', 'fork']);

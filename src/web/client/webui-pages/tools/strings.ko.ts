@@ -2,8 +2,8 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   ioGroup: (name: string | undefined) => `World 도구: ${name}`,
-  groupCore: '기본 동작(core)',
-  groupPersona: '기억 / 파일 도구(Persona)',
+  groupCore: '기본 동작: core',
+  groupPersona: '기억 / 파일 도구: Persona',
   noDescription: '(도구 설명 없음)',
   paramCount: (n: number) => `매개변수 ${n}개`,
   paramHeadPath: '매개변수 경로',
@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'schema 복사',
   fullSchema: '전체 JSON Schema',
   toolsTitle: '도구 라이브러리',
-  toolsDesc: '현재 모델에 제공하는 도구 정의이며 읽기 전용입니다.',
   toolCount: (n: number) => `${n}개`,
   toolTokens: (n: string) => `추정 ${n} token`,
   toolsFilter: '도구 이름이나 설명으로 필터…',

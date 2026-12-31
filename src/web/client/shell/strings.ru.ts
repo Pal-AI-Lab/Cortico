@@ -26,12 +26,11 @@ export const S: Partial<typeof en> = {
   resultLocalIncomplete: 'Локальные шаги выключения выполнены не полностью',
   resultExternalUnverified: 'Локально выключено; внешнее состояние не проверено',
   resultUnverified: 'Шаги выключения выполнены; состояние не проверено',
-  resultDefault: 'Шаги выключения выполнены',
+  resultDefault: 'Шаги выключения выполнены.',
   noReceipt: (msg: string) =>
-    `Результат выключения не получен (${msg}); возможно, процесс уже завершился. См. записи shutdown в data/runs/<run>/log.jsonl текущего запуска.`,
+    `Результат выключения не получен (${msg}). Возможно, процесс уже завершился. записи shutdown в data/runs/<run>/log.jsonl текущего запуска.`,
   docTitle: (name: string) => `WebUI: ${name}`,
-  renameTitle: 'Нажмите, чтобы переименовать',
-  renameSaved: 'Отображаемое имя сохранено',
+  renameTitle: 'Переименовать',
   renameFailed: (msg: string) => `Отображаемое имя не сохранено: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Вышел Cortico ${latest} (запущен ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: 'Предпросмотр обрезки аватара',
   zoomAria: 'Масштаб аватара',
   zoom: 'Масштаб',
-  note: 'Перетащите изображение, чтобы сдвинуть его; масштабируйте колесом мыши или ползунком. При сохранении avatar.png записывается в корневую папку бота.',
+  note: "Перетащите для перемещения; колесо или ползунок меняют масштаб.",
   cancel: 'Отмена',
   save: 'Сохранить аватар',
   cropTitle: 'Обрезка аватара',
   noCanvas: 'Браузеру не удалось создать холст для изображения',
-  saved: 'Аватар сохранён',
   // ../main.ts
   featureLoadFailed: (label: string) => `Не удалось загрузить «${label}»`,
 };

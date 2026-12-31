@@ -17,10 +17,7 @@ export const S: Partial<typeof en> = {
   chipRoundsPost: ' 輪',
   subConfig: '設定',
   configEmpty: 'Core 沒有可調設定。',
-  netOffline: '介面無法連線',
-
-  // events.ts
-  eventsDesc: '事件記錄，agent 可查詢。',
+  netOffline: "即時偵錯連線已中斷，正在重新連線…",
   allSources: '全部來源',
   sourceTitle: '依來源篩選。候選項目取自已載入的事件。',
   showArchive: '顯示原始封存',
@@ -46,14 +43,14 @@ export const S: Partial<typeof en> = {
   copyEntry: '複製這一條',
 
   // sessions.ts
-  sessionsDesc: '本次處理程序內各 session 的 token 用量與快取命中，重新啟動後從零計數；已結束的臨時 session 只保留最近 8 個。跨重新啟動的統計見「用量與成本」。',
+  sessionsDesc: '本次處理程序內各會話的 token 用量與快取命中，重新啟動後從零計數。已結束的臨時會話只保留最近 8 個。跨重新啟動的統計見「用量與成本」。',
   sesHeadStatus: '狀態',
   sesHeadCalls: '呼叫',
-  sesHeadInput: '輸入 tok',
+  sesHeadInput: '輸入 token',
   sesHeadCache: '快取命中',
-  sesHeadOutput: '輸出 tok',
+  sesHeadOutput: '輸出 token',
   sesHeadMsgs: '訊息',
-  noSessions: '暫無 session',
+  noSessions: '暫無會話',
   running: '未結束',
   ended: '已結束',
 };

@@ -17,10 +17,7 @@ export const S: Partial<typeof en> = {
   chipRoundsPost: ' rodadas',
   subConfig: 'Configuração',
   configEmpty: 'O Core não tem configurações ajustáveis.',
-  netOffline: 'API inacessível',
-
-  // events.ts
-  eventsDesc: 'Registros de eventos que o agente pode consultar.',
+  netOffline: "Diagnóstico ao vivo desconectado; reconectando…",
   allSources: 'Todas as fontes',
   sourceTitle: 'Filtre por fonte. As opções vêm dos eventos carregados.',
   showArchive: 'Mostrar arquivo bruto',
@@ -49,9 +46,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: 'Uso de tokens e acertos de cache de cada sessão neste processo. As contagens recomeçam do zero ao reiniciar, e só as 8 sessões temporárias encerradas mais recentes são mantidas. Para o histórico entre reinícios, veja “Uso e custo”.',
   sesHeadStatus: 'Status',
   sesHeadCalls: 'Chamadas',
-  sesHeadInput: 'tok de entrada',
+  sesHeadInput: 'Tokens de entrada',
   sesHeadCache: 'Acertos de cache',
-  sesHeadOutput: 'tok de saída',
+  sesHeadOutput: 'Tokens de saída',
   sesHeadMsgs: 'Mensagens',
   noSessions: 'Ainda não há sessões',
   running: 'não encerrada',

@@ -116,6 +116,8 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     }),
   );
 
+  /** What a reset says, by template, on the card built after it. */
+  const resetResults = new Map<string, string>();
   const card = (doc: PromptDoc): HTMLElement => {
     const named = deps.shared?.has(doc.key) ? sharedTemplate(doc.key) : null;
     const sheet = ui.sheet({
@@ -125,6 +127,8 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     sheet.el.className += ' prompt-card';
     if (deps.shared?.has(doc.key)) sheet.el.querySelector('h3')!.appendChild(ui.chip(S.syncedChip, 'plain'));
     let revision = doc.revision;
+    // a text field joins lines with \n, whatever the file has
+    doc.content = doc.content.replace(/\r\n?/g, '\n');
     /** World 的环境提示词多说一句此刻读的是哪一层:保存永远落到部署层,包与 World 那两份不动。 */
     const loadedText = (): string => doc.origin === 'deployment'
       ? S.loadedFromDeployment
@@ -133,9 +137,12 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
         : doc.origin === 'module'
           ? S.loadedFromWorld
           : S.loadedFromSource;
-    const state = ui.msgline(loadedText());
+    /** The default is back but its text was not read yet: pressing again only reads it. */
+    let restored = false;
+    const state = ui.msgline(resetResults.get(doc.key) ?? loadedText());
+    resetResults.delete(doc.key);
     state.className += ' prompt-state';
-    const say = (unsaved: boolean): void => labelled(state, unsaved ? S.unsaved : loadedText(), unsaved ? 'pencil' : null);
+    const say = (unsaved: boolean, otherwise = loadedText()): void => labelled(state, unsaved ? S.unsaved : otherwise, unsaved ? 'pencil' : null);
     const warn = ui.msgline('');
     warn.className += ' prompt-warn';
     const area = ui.textarea({
@@ -172,13 +179,14 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
         if (out?.error) throw new Error(out.error);
         doc.content = area.value;
         revision = out?.revision;
+        restored = false;
         // 保存永远写部署层,所以存过一次之后这份就来自部署层了。
         if (doc.origin && doc.origin !== 'deployment') {
           doc.origin = 'deployment';
           resetBtn.hidden = false;
         }
         dirty.set(doc.title, false);
-        labelled(state, S.savedResult(out?.result ?? S.saved), 'check');
+        labelled(state, S.afterReload, 'check');
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
@@ -189,9 +197,9 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       }
     }
 
-    /** 删掉 bot 侧覆盖文件,整页重载:这份模板回到 World 自带的版本。 */
+    /** 删掉 bot 侧覆盖文件,只重建这一张:这份模板回到 World 自带的版本,别的模板不动。 */
     async function reset(): Promise<void> {
-      const yes = await ui.confirm({
+      const yes = restored && area.value === doc.content || await ui.confirm({
         title: S.resetTitle(doc.title),
         body: S.resetBody,
         danger: true,
@@ -200,20 +208,21 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       const off = ui.disable(saveBtn, resetBtn, area);
       labelled(state, S.resetting);
       try {
-        const out = await post<{ error?: string; result?: string }>(
-          '/api/prompts/reset',
-          { key: doc.key },
-          { signal: deps.signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        if (!restored) {
+          const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: doc.key }, { signal: deps.signal });
+          if (out?.error) throw new Error(out.error);
+          restored = true;
+        }
+        const fresh = (await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal: deps.signal })).prompts.find((p) => p.key === doc.key);
+        if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.set(doc.title, false);
-        ui.toast(out?.result ?? S.resetDone, 'ok');
-        await load();
+        resetResults.set(doc.key, S.resetDone);
+        sheet.el.replaceWith(card(fresh));
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        say(area.value !== doc.content);
-        problem(resetBtn, S.resetFailed(errText(err)));
+        say(area.value !== doc.content, restored ? S.resetDone : undefined);
+        problem(resetBtn, (restored ? S.resetUnread : S.resetFailed)(errText(err)));
       } finally {
         off.dispose();
       }

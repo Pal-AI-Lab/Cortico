@@ -1039,7 +1039,7 @@ describe('World library and catalog', () => {
     const pending = $('.world-blade', root);
     expect(pending.dataset.state).toBe('pending');
     expect(pending.textContent).toContain('待生效');
-    expect(buttons(pending).some((item: Any) => item.textContent === '激活 World')).toBe(false);
+    expect(buttons(pending).some((item: Any) => item.textContent === '启用 World')).toBe(false);
     $('.world-blade button.world-name', root).click(); await flush();
     expect($('.extension-detail').textContent).toContain('found-mod');
   });
@@ -1357,7 +1357,7 @@ describe('World library and catalog', () => {
       const { root } = await openMine({ worlds: [world('pocket'), world('other')], linked: [linked(false)] });
       const state = $('.world-state', rowOf(root, 'pocket'));
       expect(state.textContent).toBe('离线');
-      expect(state.title).toBe('等“小米 17”连上，这个 World 的工具和操作才能用');
+      expect(state.title).toBe('“小米 17”连接后，才能使用这个 World 的工具和操作。');
       expect(state.tabIndex).toBe(0);
       const before = window.location.hash;
       state.click();
@@ -1648,7 +1648,7 @@ describe('World library and catalog', () => {
     expect($('.world-workspace', root).dataset.view).toBe('mine');
     expect($$('.pagetab', root)).toHaveLength(1);
     expect($('.world-blade', root).classList.contains('is-configurable')).toBe(true);
-    $('[aria-label="激活 World"]', root).click(); await flush();
+    $('[aria-label="启用 World"]', root).click(); await flush();
     expect(calls.find((call: Any) => call.url === '/api/worlds/activation').body).toEqual({ id: 'builtin', enabled: true });
     expect(calls.some((call: Any) => call.url.startsWith('/api/extensions'))).toBe(false);
   });

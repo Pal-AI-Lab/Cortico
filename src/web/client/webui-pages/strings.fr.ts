@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
     + ' Forcez le rechargement de la page.',
   pageFailed: (pageId: string) => `Impossible d'ouvrir « ${pageId} »`,
   noPage: (pageId: string) => `Page de la WebUI introuvable : « ${pageId} »`,
-  noPageHint: "Vérifiez l'adresse de la page et l'état d'activation du module.",
+  noPageHint: "Vérifiez l'adresse de la page et que le module est activé.",
   noPanels: (label: string) => `« ${label} » ne déclare aucun panneau.`,
   noSuchPanel: (label: string, wanted: string) => `« ${label} » n'a pas de panneau « ${wanted} »`,
   provides: (list: string) => 'Panneaux disponibles : ' + list,
@@ -16,7 +16,7 @@ export const S: Partial<typeof en> = {
   notInstalled: 'Indisponible',
   notActivated: 'non activé',
   hidden: 'masqué',
-  reloadPrefix: 'Préfixe à recharger, cliquez pour recharger',
+  reloadPrefix: 'Recharger le préfixe',
   undeclaredTools: (names: string) => `Outils non déclarés dans describe : ${names}`,
   undeclaredEvents: (names: string) => `Événements non déclarés dans describe : ${names}`,
   open: 'Ouvrir',
@@ -24,11 +24,10 @@ export const S: Partial<typeof en> = {
   promptsTab: 'Modèles de prompt',
   storageTab: 'Effacer les données',
   toolsTab: 'Outils',
-  memoryDesc: 'Les fichiers de mémoire que le bot écrit lui-même, et l’historique de chaque modification.',
   memoryTitle: 'Mémoire',
   personaTitle: 'Persona',
-  reloadTitle: 'Recharger le préfixe système ?',
-  reloadBody: 'Relit toutes les sources du préfixe et remplace le préfixe système de la session actuelle. Les messages de conversation existants sont conservés.',
+  reloadTitle: 'Recharger le préfixe ?',
+  reloadBody: 'Relit le prompt système et remplace le préfixe de la session actuelle. Les messages de conversation existants sont conservés.',
   prefixReloaded: 'Préfixe rechargé',
   noBundle: (pageId: string) =>
     `Bundle de panneaux manquant pour « ${pageId} ». Pour les pages du dépôt, arrêtez d'abord le bot, puis lancez pnpm build:web ;`
@@ -42,5 +41,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `Le panneau « ${panelId} » de « ${pageId} » n'a pas de méthode mount`,
   noBuiltinPanel: (name: string) =>
-    `Panneau intégré « ${name} » introuvable`,
+    `Panneau intégré « ${name} » introuvable.`,
 };

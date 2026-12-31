@@ -10,6 +10,10 @@ const SHAPES: Readonly<Record<WebUiIconName, readonly Shape[]>> = {
     ['path', { d: 'm4 17 6-6-6-6' }],
     ['path', { d: 'M12 19h8' }],
   ],
+  info: [
+    ['circle', { cx: '12', cy: '12', r: '9' }],
+    ['path', { d: 'M12 8h.01M12 12v4' }],
+  ],
   message: [['path', { d: 'M6 4.5h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-4.5 3.5v-3.5H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z' }]],
   activity: [
     ['path', { d: 'M3 12h4l2-7 4 14 2-7h6' }],

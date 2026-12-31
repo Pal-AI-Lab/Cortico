@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
     + ' Erzwinge ein Neuladen der Seite.',
   pageFailed: (pageId: string) => `„${pageId}“ konnte nicht geöffnet werden`,
   noPage: (pageId: string) => `WebUI-Seite nicht gefunden: „${pageId}“`,
-  noPageHint: 'Prüfe die Seitenadresse und den Aktivierungsstatus des Moduls.',
+  noPageHint: "Prüfe die Seitenadresse und ob das Modul aktiviert ist.",
   noPanels: (label: string) => `„${label}“ deklariert keine Panels.`,
   noSuchPanel: (label: string, wanted: string) => `„${label}“ hat kein Panel „${wanted}“`,
   provides: (list: string) => 'Verfügbare Panels: ' + list,
@@ -16,7 +16,7 @@ export const S: Partial<typeof en> = {
   notInstalled: 'Nicht verfügbar',
   notActivated: 'nicht aktiviert',
   hidden: 'verborgen',
-  reloadPrefix: 'Präfix veraltet, zum Neuladen klicken',
+  reloadPrefix: 'Präfix neu laden',
   undeclaredTools: (names: string) => `Nicht in describe deklarierte Tools: ${names}`,
   undeclaredEvents: (names: string) => `Nicht in describe deklarierte Ereignisse: ${names}`,
   open: 'Öffnen',
@@ -24,11 +24,10 @@ export const S: Partial<typeof en> = {
   promptsTab: 'Prompt-Vorlagen',
   storageTab: 'Daten löschen',
   toolsTab: 'Tool-Tabelle',
-  memoryDesc: 'Die Gedächtnisdateien, die der Bot selbst schreibt, und der Verlauf jeder Änderung.',
   memoryTitle: 'Gedächtnis',
   personaTitle: 'Persona',
-  reloadTitle: 'Systempräfix neu laden?',
-  reloadBody: 'Liest alle Präfixquellen neu ein und ersetzt das Systempräfix der aktuellen Session. Bestehende Gesprächsnachrichten bleiben erhalten.',
+  reloadTitle: 'Präfix neu laden?',
+  reloadBody: 'Liest den System-Prompt neu ein und ersetzt damit das Präfix der aktuellen Session. Bestehende Gesprächsnachrichten bleiben erhalten.',
   prefixReloaded: 'Präfix neu geladen',
   noBundle: (pageId: string) =>
     `Panel-Bundle für „${pageId}“ fehlt. Bei Seiten aus dem Repository stoppe zuerst den Bot und führe dann pnpm build:web aus;`
@@ -42,5 +41,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `Dem Panel „${panelId}“ von „${pageId}“ fehlt die mount-Methode`,
   noBuiltinPanel: (name: string) =>
-    `Integriertes Panel „${name}“ nicht gefunden`,
+    `Integriertes Panel „${name}“ nicht gefunden.`,
 };

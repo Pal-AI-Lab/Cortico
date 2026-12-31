@@ -2,8 +2,8 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   ioGroup: (name: string | undefined) => `World 工具：${name}`,
-  groupCore: '原生動作（core）',
-  groupPersona: '記憶 / 檔案工具（Persona）',
+  groupCore: '原生動作：core',
+  groupPersona: '記憶 / 檔案工具：Persona',
   noDescription: '（未填寫工具說明）',
   paramCount: (n: number) => `${n} 個參數`,
   paramHeadPath: '參數路徑',
@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: '複製 schema',
   fullSchema: '完整 JSON Schema',
   toolsTitle: '工具庫',
-  toolsDesc: '目前提供給模型的工具定義，唯讀。',
   toolCount: (n: number) => `${n} 個`,
   toolTokens: (n: string) => `估算 ${n} token`,
   toolsFilter: '篩選工具名稱或說明…',

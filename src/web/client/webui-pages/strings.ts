@@ -14,7 +14,7 @@ const zh = {
     `WebUI 协议版本不一致：服务端 ${server}，页面 ${page}。请强制刷新页面。`,
   pageFailed: (pageId: string) => `页面“${pageId}”打开失败`,
   noPage: (pageId: string) => `WebUI 页面不存在：“${pageId}”`,
-  noPageHint: '请检查页面地址及模块激活状态。',
+  noPageHint: "请检查页面地址，以及模块是否已启用。",
   noPanels: (label: string) => `“${label}”没有声明任何面板。`,
   noSuchPanel: (label: string, wanted: string) => `“${label}”没有面板“${wanted}”`,
   provides: (list: string) => '可用面板：' + list,
@@ -22,9 +22,9 @@ const zh = {
   configEmpty: '配置组不可用。',
   backToWorlds: "返回 World 扩展",
   notInstalled: "不可用",
-  notActivated: '未激活',
+  notActivated: '未启用',
   hidden: '已隐藏',
-  reloadPrefix: '前缀待重载，点击重载',
+  reloadPrefix: '重载前缀',
   undeclaredTools: (names: string) => `未在 describe 中声明的工具：${names}`,
   undeclaredEvents: (names: string) => `未在 describe 中声明的事件：${names}`,
   open: '打开',
@@ -32,14 +32,13 @@ const zh = {
   promptsTab: '提示词模板',
   storageTab: '数据清理',
   toolsTab: '工具表',
-  memoryDesc: 'Bot 自己写下的记忆文件，以及每次修改的记录。',
   memoryTitle: '记忆',
   personaTitle: '人格',
-  reloadTitle: '重载 system 前缀？',
-  reloadBody: '重读全部前缀源并替换当前 session 的系统前缀，保留已有对话。',
+  reloadTitle: '重载前缀？',
+  reloadBody: '重新读取系统提示词并替换当前会话的前缀，保留已有对话。',
   prefixReloaded: '前缀已重载',
   noBundle: (pageId: string) =>
-    `“${pageId}”缺少面板构建产物。仓内页面请先停止 bot，再运行 pnpm build:web；`
+    `“${pageId}”缺少面板构建产物。仓内页面请先停止 bot，再运行 pnpm build:web。`
     + 'extensions/ 下的扩展请在包目录构建，再重启进程。',
   badBundleUrl: (pageId: string) => `“${pageId}”的面板产物地址不合法，已拒绝加载`,
   bundleLoadFailed: (pageId: string, err: string) => `“${pageId}”的面板产物加载失败：${err}`,
@@ -50,7 +49,7 @@ const zh = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `“${pageId}”的面板“${panelId}”缺少 mount 方法`,
   noBuiltinPanel: (name: string) =>
-    `内置面板“${name}”不存在`,
+    `内置面板“${name}”不存在。`,
 };
 
 export const en: typeof zh = {
@@ -59,7 +58,7 @@ export const en: typeof zh = {
     + ' Force a page refresh.',
   pageFailed: (pageId: string) => `Could not open "${pageId}"`,
   noPage: (pageId: string) => `WebUI page not found: "${pageId}"`,
-  noPageHint: 'Check the page address and module activation status.',
+  noPageHint: "Check the page address and whether the module is enabled.",
   noPanels: (label: string) => `"${label}" declares no panels.`,
   noSuchPanel: (label: string, wanted: string) => `"${label}" has no panel "${wanted}"`,
   provides: (list: string) => 'Available panels: ' + list,
@@ -67,9 +66,9 @@ export const en: typeof zh = {
   configEmpty: 'Configuration groups unavailable.',
   backToWorlds: "Back to World extensions",
   notInstalled: "Unavailable",
-  notActivated: 'not activated',
+  notActivated: 'not enabled',
   hidden: 'hidden',
-  reloadPrefix: 'Prefix drifted, click to reload',
+  reloadPrefix: 'Reload prefix',
   undeclaredTools: (names: string) => `Tools not declared in describe: ${names}`,
   undeclaredEvents: (names: string) => `Events not declared in describe: ${names}`,
   open: 'Open',
@@ -77,11 +76,10 @@ export const en: typeof zh = {
   promptsTab: 'Prompt templates',
   storageTab: 'Clear data',
   toolsTab: 'Tools',
-  memoryDesc: 'The memory files the bot writes itself, and a record of every change.',
   memoryTitle: 'Memory',
   personaTitle: 'Persona',
-  reloadTitle: 'Reload the system prefix?',
-  reloadBody: 'Re-reads all prefix sources and replaces the current session\'s system prefix. Existing conversation messages are kept.',
+  reloadTitle: 'Reload the prefix?',
+  reloadBody: "Reads the system prompt again and replaces the current session's prefix with it. Existing conversation messages are kept.",
   prefixReloaded: 'Prefix reloaded',
   noBundle: (pageId: string) =>
     `Panel bundle missing for "${pageId}". For repository pages, stop the bot first, then run pnpm build:web;`
@@ -95,7 +93,7 @@ export const en: typeof zh = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `Panel "${panelId}" of "${pageId}" is missing the mount method`,
   noBuiltinPanel: (name: string) =>
-    `Built-in panel "${name}" not found`,
+    `Built-in panel "${name}" not found.`,
 };
 
 export const S = pick({

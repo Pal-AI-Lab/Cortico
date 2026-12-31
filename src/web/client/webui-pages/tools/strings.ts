@@ -11,8 +11,8 @@ import { S as ru } from './strings.ru.ts';
 
 const zh = {
   ioGroup: (name: string | undefined) => `World 工具：${name}`,
-  groupCore: '原生动作（core）',
-  groupPersona: '记忆 / 文件工具（Persona）',
+  groupCore: '原生动作：core',
+  groupPersona: '记忆 / 文件工具：Persona',
   noDescription: '（未填写工具说明）',
   paramCount: (n: number) => `${n} 个参数`,
   paramHeadPath: '参数路径',
@@ -25,7 +25,6 @@ const zh = {
   copySchema: '复制 schema',
   fullSchema: '完整 JSON Schema',
   toolsTitle: '工具库',
-  toolsDesc: '当前提供给模型的工具定义，只读。',
   toolCount: (n: number) => `${n} 个`,
   toolTokens: (n: string) => `估算 ${n} token`,
   toolsFilter: '筛选工具名或说明…',
@@ -35,8 +34,8 @@ const zh = {
 
 export const en: typeof zh = {
   ioGroup: (name: string | undefined) => `World tools: ${name}`,
-  groupCore: 'Native actions (core)',
-  groupPersona: 'Memory / file tools (Persona)',
+  groupCore: 'Native actions: core',
+  groupPersona: 'Memory / file tools: Persona',
   noDescription: '(no tool description)',
   paramCount: (n: number) => `${n} params`,
   paramHeadPath: 'Path',
@@ -49,7 +48,6 @@ export const en: typeof zh = {
   copySchema: 'Copy schema',
   fullSchema: 'Full JSON Schema',
   toolsTitle: 'Tool library',
-  toolsDesc: 'Current tool definitions provided to the model. Read-only.',
   toolCount: (n: number) => `${n} tools`,
   toolTokens: (n: string) => `est. ${n} tokens`,
   toolsFilter: 'Filter by tool name or description…',

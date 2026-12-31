@@ -137,7 +137,7 @@ it('uses the shared page heading and never persists API Keys in browser drafts',
 it('a new draft keeps its card when the operator switches away', async () => {
   const { root } = await fixture();
   (root.querySelector('.connection-create > button') as HTMLButtonElement).click(); await flush();
-  expect(root.querySelector('.connection-card .connection-name')?.textContent).toBe('未命名实例');
+  expect(root.querySelector('.connection-card .connection-name')?.textContent).toBe('未命名供应商');
   const input = root.querySelector('[aria-label="供应商名称"]') as HTMLInputElement;
   input.value = 'Unsaved'; input.dispatchEvent(new Event('input')); await flush();
   (root.querySelector('[data-provider="Alpha"]') as HTMLElement).click(); await flush();

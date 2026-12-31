@@ -870,7 +870,7 @@ describe('live feature 挂载', () => {
     expect(answer.map((b) => b.find('monolog-body')!.textContent)).toEqual(['可以继续处理事件。', '该操作无法执行。', '其余结果保持有效。']);
     // final_answer 的气泡不印标签;拒绝印「拒绝」;phase 只在 hover
     expect(answer.map((b) => b.find('monolog-label')?.textContent ?? null)).toEqual([null, '拒绝', null]);
-    expect(answer[0].title).toBe('assistant 正文：final_answer');
+    expect(answer[0].title).toBe('assistant 正文（final_answer）');
     // 回执按 call_id 对号,与到达顺序无关
     expect(blocks[1].find('toolresult')!.textContent).toContain('队列中有 2 条事件');
     expect(blocks[3].find('toolresult')!.textContent).toContain('已发送');

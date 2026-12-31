@@ -6,7 +6,8 @@ import { errText } from '../../ui/errors.ts';
 import { pageStep } from '../../ui/page-step.ts';
 import { stepReport } from '../../ui/sheet.ts';
 import { get, post, pickPath } from '../../core/api.ts';
-import { deviceName, type RemoteWorldView } from '../../core/link.ts';
+import { deviceName, remoteWorlds, type LinkStateView, type RemoteWorldView } from '../../core/link.ts';
+import { extensionForWorld } from '../worlds/library.ts';
 import { icon, brandMark, type WebUiIconName } from '../../ui/icons.ts';
 import { dialogEnvironment, notice } from '../../ui/index.ts';
 import { confirm as confirmDialog } from '../../ui/overlay.ts';
@@ -553,8 +554,15 @@ export interface ExtensionController {
 /** A folded comment's height, about eleven lines, and how much longer than that a comment must be to fold. */
 const COMMENT_CLAMP_PX = 240, COMMENT_SLACK_PX = 64;
 export function mountExtensionContent(ctx: FeatureContext, kind: Category, detailPage: DetailPage, workspace?: ExtensionWorkspace): ExtensionController {
-  const { root, ui, lifecycle, capabilities } = ctx;
-  const doc = root.ownerDocument;
+  return createExtensionContent({ ...ctx, doc: ctx.root.ownerDocument }, kind, detailPage, ctx.root, workspace);
+}
+type ExtensionContext = Pick<FeatureContext, 'ui' | 'lifecycle' | 'capabilities'> & { doc: Document };
+/** Opens the details of a World's own extension by the World's id, for the info button on the World's page. */
+export function mountWorldExtensionDetails(ctx: ExtensionContext, detailPage: DetailPage): (id: string) => Promise<void> {
+  return createExtensionContent(ctx, 'world', detailPage).worldDetails;
+}
+/** Without `root` there is no market: only the details, which read the same lists. */
+function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionContext, kind: Category, detailPage: DetailPage, root?: HTMLElement, workspace?: ExtensionWorkspace) {
   const { signal } = lifecycle;
   const win = doc.defaultView!;
   const restartRoot = workspace?.restartRoot ?? ui.h('div', 'extension-catalog-restart');
@@ -566,7 +574,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     filter: '', sort: 'certified', page: 0, tags: [], officialOnly: false, certifiedOnly: false, newOnly: false, platform: '', advanced: false, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, hits: [], fetched: false, generation: 0,
     messages: {}, source: 'npm', input: '', catalogCategory: 'all', filtersFolded: false, installation: 'all',
   } satisfies CategoryState])) as unknown as Record<Category, CategoryState>;
-  try {
+  if (root) try {
     const saved = JSON.parse(win.sessionStorage.getItem(storageKey) ?? '{}');
     for (const kind of categories) if (saved[kind]) Object.assign(states[kind], saved[kind], { hits: [], fetched: false, generation: 0, messages: {} });
     for (const kind of categories) if (!HIT_SORTS.includes(states[kind].sort) || (kind !== 'world' && TREND_SORTS.includes(states[kind].sort))) states[kind].sort = 'certified';
@@ -663,7 +671,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
   const panel = ui.h('div', 'extension-category world-catalog'), scrollRoot = ui.h('div', 'world-catalog-scroll');
   let filterTimer = 0;
   /** Narrow, the filters start folded and stand over the results. */
-  const narrowFilters = atWidth(root.closest<HTMLElement>('.world-workspace') ?? root, signal, 720, (_, first) => {
+  const narrowFilters = root && atWidth(root.closest<HTMLElement>('.world-workspace') ?? root, signal, 720, (_, first) => {
     if (first) { syncFilterLayout?.(); return; }
     // the rail folding on its own passes through narrow widths: only the width that lasts counts
     win.clearTimeout(filterTimer);
@@ -750,21 +758,22 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     detail = { box, handle: detailPage(box) };
     return box;
   }
-  function showLocal(item: ExtensionView, box = openPage()) {
+  /** `catalog`: the market data still being read; the page is drawn again with it. */
+  function showLocal(item: ExtensionView, box = openPage(), catalog?: Promise<void>) {
     const local: PackageDetailView = { name: item.name, version: item.installedVersion ?? item.version ?? '—', versionCount: 0, history: [], warnings: [], frameworkApi: item.api ?? 0, dependencies: [], maintainers: [], links: {}, installed: true, ...item.metadata, description: item.description ?? item.metadata?.description, author: item.author };
     const paint = (data: PackageDetailView) => renderDetail(box, data, kind, states[kind].hits.find(hit => hit.name === item.name), item);
     paint(local);
     const read = () => !item.builtin && !/^(link:|file:)/.test(item.spec) && item.state !== 'removed'
       ? fetchDetail(item.name, undefined, true).then(data => ({ data, error: undefined }), error => ({ data: local, error: errText(error) }))
       : undefined;
-    const show = async (request: ReturnType<typeof read>): Promise<void> => {
-      if (!request) return;
-      const { data, error } = await request;
+    const show = async (request: ReturnType<typeof read>, catalog?: Promise<void>): Promise<void> => {
+      const [{ data, error }] = await Promise.all([request ?? { data: local, error: undefined }, catalog]);
       if (!box.isConnected) return;
-      if (error === undefined) paint(data);
-      else detailLoadError(box, error, () => show(read()));
+      if (catalog || error === undefined) paint(data);
+      if (error !== undefined) detailLoadError(box, error, () => show(read()));
     };
-    void show(read());
+    const request = read();
+    if (request || catalog) void show(request, catalog);
   }
   /** 累计、近 30 天、近 7 天;npm 下载统计没答上来的项显示「—」。 */
   function downloadsText(hit: SearchHitView) {
@@ -1486,6 +1495,29 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     const hit = states[kind].hits.find(hit => hit.name === name);
     if (hit) openDetail(hit, kind);
   }
+  /** A package on another device that the market does not list, as far as the device describes it. */
+  const hitOf = ({ package: { name } }: RemoteWorldView): SearchHitView & { installed: boolean } =>
+    ({ name, version: '', description: '', downloads: {}, dependents: 0, links: {}, installed: true });
+  async function worldDetails(id: string): Promise<void> {
+    if (detail?.box.isConnected) return;
+    const box = openPage();
+    const fill = async (): Promise<void> => {
+      const loaded = await load();
+      if (!box.isConnected) return;
+      const item = loaded ? extensionForWorld(id, installed) : undefined;
+      if (!item && loaded && capabilities.link) {
+        const state = await get<LinkStateView>('/api/link', { signal }).catch(() => undefined);
+        if (!box.isConnected) return;
+        const elsewhere = state && remoteWorlds(state).find(world => world.id === id);
+        if (elsewhere) { setRemote([elsewhere]); showPackage(box, hitOf(elsewhere), kind); return; }
+      }
+      if (!item) { box.replaceChildren(loaded ? listProblem(doc, S.notInstalled) : listProblem(doc, listErrorText, fill)); return; }
+      // The tags, badges and downloads come with the market data.
+      showLocal(item, box, states[kind].fetched && !states[kind].messages.market?.bad ? undefined : search(kind));
+      if (!item.builtin && item.state !== 'removed') void checkUpdates();
+    };
+    await fill();
+  }
   function renderRestart() {
     const pending = installed.some(item => (item.kind === kind || !item.kind) && item.state === 'pending-restart');
     const button = restartRoot.querySelector<HTMLButtonElement>('.extension-restart');
@@ -1600,6 +1632,7 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
    */
   function renderMarket(toTop = false): boolean {
     for (const [control, paint] of detailControls) if (control.isConnected) paint(); else detailControls.delete(control);
+    if (!root) { showProblems(); return false; }
     const reflow = measureCards();
     const state = states[kind];
     paintCategories?.();
@@ -2262,13 +2295,17 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
   function openDetail(hit: SearchHitView, owner: Category, toComments = false) {
     const item = installed.find(item => item.name === hit.name && item.state !== 'removed');
     if (kind !== 'world' && item && !toComments) { showLocal(item); return; }
-    const box = openPage();
+    showPackage(openPage(), hit, owner, toComments);
+  }
+  function showPackage(box: HTMLElement, hit: SearchHitView, owner: Category, toComments = false) {
+    const item = installed.find(item => item.name === hit.name && item.state !== 'removed');
     const fill = (): Promise<void> => fetchDetail(hit.name, hit.version || undefined, true).then(data => {
       if (!signal.aborted && box.isConnected) { renderDetail(box, data, owner, hit); if (toComments) box.querySelector('.extension-comments')?.scrollIntoView({ block: 'start' }); }
     }).catch(error => {
       if (signal.aborted || !box.isConnected) return;
       renderDetail(box, { name: hit.name, displayName: hit.displayName, version: hit.version, description: hit.description, links: hit.links, versionCount: 0, history: [], warnings: [], frameworkApi: 0, dependencies: [], maintainers: [], installed: !!item }, owner, hit);
-      detailLoadError(box, errText(error), fill, true);
+      // The package of a World on another device need not be published: what the device says of it is shown instead.
+      if (!remoteOf(hit.name)) detailLoadError(box, errText(error), fill, true);
     });
     void fill();
   }
@@ -2513,40 +2550,42 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, detai
     if (!renderMarket()) scrollRoot.scrollTop = keptScroll;
     reflow?.play(marketGrid);
   }
-  root.append(panel);
-  root.addEventListener('wheel', event => {
-    const target = event.target as Element;
-    if (target.closest('.world-catalog-scroll, .world-catalog-filters, select, textarea')) return;
-    const own = scrollerOf(target); if (own && root.contains(own) && own !== root) return;
-    wheelInto(scrollRoot, event);
-  }, { passive: false, signal });
-  lifecycle.add(save);
-  // Kept by the card at the top (the results draw in stages); a filter or the search, outside the list, also ends the wait.
-  scrollKeeper = keepScroll(scrollRoot, `catalog:${kind}`, signal, { within: root, anchor: { selector: ':scope .extension-market-card[data-name]', key: card => card.dataset.name } });
-  // 只看宽度变化
-  let panelWidth = panel.clientWidth;
-  if (typeof win.ResizeObserver === 'function') { const observer = new win.ResizeObserver(() => {
-    if (!panel.clientWidth || panel.clientWidth === panelWidth) return;
-    panelWidth = panel.clientWidth;
-    for (const row of marketGrid.querySelectorAll<HTMLElement>('.extension-card .extension-tag-row')) if (!row.classList.contains('is-open')) foldTags(row);
-  }); observer.observe(panel); lifecycle.add(() => observer.disconnect()); }
-  render();
-  void load();
-  if (!workspace?.deferCatalog) readCatalog();
-  try { const marker = win.sessionStorage.getItem(storageKey + ':restart'); if (marker) { showRestarting(true); watchRestart(JSON.parse(marker)); } } catch { /* Invalid recovery marker. */ }
+  if (root) {
+    root.append(panel);
+    root.addEventListener('wheel', event => {
+      const target = event.target as Element;
+      if (target.closest('.world-catalog-scroll, .world-catalog-filters, select, textarea')) return;
+      const own = scrollerOf(target); if (own && root.contains(own) && own !== root) return;
+      wheelInto(scrollRoot, event);
+    }, { passive: false, signal });
+    lifecycle.add(save);
+    // Kept by the card at the top (the results draw in stages); a filter or the search, outside the list, also ends the wait.
+    scrollKeeper = keepScroll(scrollRoot, `catalog:${kind}`, signal, { within: root, anchor: { selector: ':scope .extension-market-card[data-name]', key: card => card.dataset.name } });
+    // 只看宽度变化
+    let panelWidth = panel.clientWidth;
+    if (typeof win.ResizeObserver === 'function') { const observer = new win.ResizeObserver(() => {
+      if (!panel.clientWidth || panel.clientWidth === panelWidth) return;
+      panelWidth = panel.clientWidth;
+      for (const row of marketGrid.querySelectorAll<HTMLElement>('.extension-card .extension-tag-row')) if (!row.classList.contains('is-open')) foldTags(row);
+    }); observer.observe(panel); lifecycle.add(() => observer.disconnect()); }
+    render();
+    void load();
+    if (!workspace?.deferCatalog) readCatalog();
+    try { const marker = win.sessionStorage.getItem(storageKey + ':restart'); if (marker) { showRestarting(true); watchRestart(JSON.parse(marker)); } } catch { /* Invalid recovery marker. */ }
+  }
   const activate = () => {
     scrollKeeper?.restore(); renderInView(); showProblems();
     readCatalog();
     // Whether a provider is in use depends on the connections under Settings, which may have changed.
     if (kind === 'provider') void load();
   };
-  const setRemote = (worlds: readonly RemoteWorldView[]) => {
+  function setRemote(worlds: readonly RemoteWorldView[]) {
     const next = new Map(worlds.map(world => [world.package.name, world]));
     // Connecting and disconnecting changes nothing the market shows.
     const shownAs = (map: ReadonlyMap<string, RemoteWorldView>) => JSON.stringify([...map].map(([name, world]) => [name, world.package.version, deviceName(world.hub)]));
     const changed = shownAs(next) !== shownAs(remote);
     remote = next;
     if (changed) renderMarket();
-  };
-  return { details, remove, activate, restart, refresh: load, setRemote };
+  }
+  return { details, remove, activate, restart, refresh: load, setRemote, worldDetails };
 }

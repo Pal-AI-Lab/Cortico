@@ -76,7 +76,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let pollAgain = false;
   let poller: Disposable | null = null;
 
-  const sheet = ui.sheet({ title: S.sectionEvents, desc: S.eventsDesc });
+  const sheet = ui.sheet({ title: S.sectionEvents });
   const reading = readFeedback(sheet.el.ownerDocument, { signal: deps.signal, retry: () => (inited ? view.poll() : view.init()) });
   const bar = ui.rowbar();
   bar.classList.add('core-filters');

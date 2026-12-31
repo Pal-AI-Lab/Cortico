@@ -26,10 +26,7 @@ const zh = {
   chipRoundsPost: ' 轮',
   subConfig: '配置',
   configEmpty: 'Core 没有可调配置。',
-  netOffline: '接口不可达',
-
-  // events.ts
-  eventsDesc: '事件记录，agent 可查询。',
+  netOffline: "实时调试连接已断开，正在重连…",
   allSources: '全部来源',
   sourceTitle: '按来源过滤。候选项取自已加载的事件。',
   showArchive: '显示原始归档',
@@ -55,14 +52,14 @@ const zh = {
   copyEntry: '复制这一条',
 
   // sessions.ts
-  sessionsDesc: '本次进程内各 session 的 token 用量与缓存命中，重启后从零计数；已结束的临时 session 只保留最近 8 个。跨重启的统计见“用量与成本”。',
+  sessionsDesc: '本次进程内各会话的 token 用量与缓存命中，重启后从零计数。已结束的临时会话只保留最近 8 个。跨重启的统计见“用量与成本”。',
   sesHeadStatus: '状态',
   sesHeadCalls: '调用',
-  sesHeadInput: '输入 tok',
+  sesHeadInput: '输入 token',
   sesHeadCache: '缓存命中',
-  sesHeadOutput: '输出 tok',
+  sesHeadOutput: '输出 token',
   sesHeadMsgs: '消息',
-  noSessions: '暂无 session',
+  noSessions: '暂无会话',
   running: '未结束',
   ended: '已结束',
 };
@@ -84,10 +81,7 @@ export const en: typeof zh = {
   chipRoundsPost: ' rounds',
   subConfig: 'Config',
   configEmpty: 'Core has no tunable settings.',
-  netOffline: 'API unreachable',
-
-  // events.ts
-  eventsDesc: 'Event records, queryable by the agent.',
+  netOffline: "Live diagnostics disconnected; reconnecting…",
   allSources: 'All sources',
   sourceTitle: 'Filter by source. The choices come from loaded events.',
   showArchive: 'Show raw archive',
@@ -116,9 +110,9 @@ export const en: typeof zh = {
   sessionsDesc: 'Token usage and cache hits for each session in this process. Counts restart from zero on restart, and only the 8 most recent ended temporary sessions are kept. For history across restarts, see "Usage & cost".',
   sesHeadStatus: 'Status',
   sesHeadCalls: 'Calls',
-  sesHeadInput: 'Input tok',
+  sesHeadInput: 'Input tokens',
   sesHeadCache: 'Cache hit',
-  sesHeadOutput: 'Output tok',
+  sesHeadOutput: 'Output tokens',
   sesHeadMsgs: 'Messages',
   noSessions: 'No sessions yet',
   running: 'not ended',

@@ -17,10 +17,7 @@ export const S: Partial<typeof en> = {
   chipRoundsPost: ' Runden',
   subConfig: 'Konfiguration',
   configEmpty: 'Der Core hat keine einstellbaren Werte.',
-  netOffline: 'API nicht erreichbar',
-
-  // events.ts
-  eventsDesc: 'Ereignisdatensätze, vom Agenten abfragbar.',
+  netOffline: "Live-Diagnose getrennt; Verbindung wird wiederhergestellt…",
   allSources: 'Alle Quellen',
   sourceTitle: 'Nach Quelle filtern. Die Auswahl stammt aus geladenen Ereignissen.',
   showArchive: 'Rohes Archiv anzeigen',
@@ -49,9 +46,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: 'Token-Verbrauch und Cache-Treffer je Session in diesem Prozess. Die Zähler beginnen beim Neustart bei null, und nur die 8 zuletzt beendeten temporären Sessions bleiben erhalten. Für den Verlauf über Neustarts hinweg siehe „Verbrauch & Kosten“.',
   sesHeadStatus: 'Status',
   sesHeadCalls: 'Aufrufe',
-  sesHeadInput: 'Eingabe-tok',
+  sesHeadInput: 'Eingabe-Tokens',
   sesHeadCache: 'Cache-Treffer',
-  sesHeadOutput: 'Ausgabe-tok',
+  sesHeadOutput: 'Ausgabe-Tokens',
   sesHeadMsgs: 'Nachrichten',
   noSessions: 'Noch keine Sessions',
   running: 'nicht beendet',

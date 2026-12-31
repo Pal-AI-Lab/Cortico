@@ -6,7 +6,7 @@ export const S: Partial<typeof en> = {
     + ' 페이지를 강력 새로 고침하세요.',
   pageFailed: (pageId: string) => `"${pageId}" 페이지를 열지 못했습니다`,
   noPage: (pageId: string) => `WebUI 페이지를 찾을 수 없습니다: "${pageId}"`,
-  noPageHint: '페이지 주소와 모듈 활성화 상태를 확인하세요.',
+  noPageHint: "페이지 주소와 모듈이 사용 중인지 확인하세요.",
   noPanels: (label: string) => `"${label}"은(는) 패널을 선언하지 않았습니다.`,
   noSuchPanel: (label: string, wanted: string) => `"${label}"에 "${wanted}" 패널이 없습니다`,
   provides: (list: string) => '사용 가능한 패널: ' + list,
@@ -14,9 +14,9 @@ export const S: Partial<typeof en> = {
   configEmpty: '설정 그룹을 사용할 수 없습니다.',
   backToWorlds: "World 확장으로 돌아가기",
   notInstalled: '사용 불가',
-  notActivated: '비활성',
+  notActivated: '사용 안 함',
   hidden: '숨김',
-  reloadPrefix: '프리픽스 다시 불러오기 대기, 클릭하여 다시 불러오기',
+  reloadPrefix: '프리픽스 다시 불러오기',
   undeclaredTools: (names: string) => `describe에 선언되지 않은 도구: ${names}`,
   undeclaredEvents: (names: string) => `describe에 선언되지 않은 이벤트: ${names}`,
   open: '열기',
@@ -24,11 +24,10 @@ export const S: Partial<typeof en> = {
   promptsTab: '프롬프트 템플릿',
   storageTab: '데이터 정리',
   toolsTab: '도구',
-  memoryDesc: 'Bot가 직접 쓴 기억 파일과 바뀐 기록.',
   memoryTitle: '기억',
   personaTitle: '페르소나',
-  reloadTitle: '시스템 프리픽스를 다시 불러오시겠습니까?',
-  reloadBody: '모든 프리픽스 소스를 다시 읽어 현재 세션의 시스템 프리픽스를 교체합니다. 기존 대화는 유지됩니다.',
+  reloadTitle: '프리픽스를 다시 불러오시겠습니까?',
+  reloadBody: '시스템 프롬프트를 다시 읽어 현재 세션의 프리픽스를 교체합니다. 기존 대화는 유지됩니다.',
   prefixReloaded: '프리픽스를 다시 불러왔습니다',
   noBundle: (pageId: string) =>
     `"${pageId}"의 패널 빌드 결과물이 없습니다. 저장소 안의 페이지는 먼저 봇을 중지한 뒤 pnpm build:web을 실행하세요.`
@@ -42,5 +41,5 @@ export const S: Partial<typeof en> = {
   badPanelImpl: (pageId: string, panelId: string) =>
     `"${pageId}"의 "${panelId}" 패널에 mount 메서드가 없습니다`,
   noBuiltinPanel: (name: string) =>
-    `기본 제공 패널 "${name}"을(를) 찾을 수 없습니다`,
+    `기본 제공 패널 "${name}"을(를) 찾을 수 없습니다.`,
 };

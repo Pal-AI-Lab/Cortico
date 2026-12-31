@@ -184,7 +184,6 @@ export function createAvatarControl(opts: {
             image.src = `/api/avatar?v=${Date.now()}`;
             showImage(true);
             drawer.dispose();
-            ui.toast(S.saved);
           },
           (err) => {
             if ((err as { name?: string } | null)?.name === 'AbortError') return;

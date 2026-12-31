@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   leaveBlank: '留空',
   saving: '儲存中…',
   unsaved: '未儲存',
-  saveFailed: (err: string) => '失敗：' + err,
+  saveFailed: (err: string) => '儲存失敗：' + err,
   emptyDefault: '此頁沒有設定項目。',
   noSchema: '未提供設定項目。',
   restartWorld: '重新啟動 World 生效',

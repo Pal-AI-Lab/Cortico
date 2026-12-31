@@ -26,12 +26,11 @@ export const S: Partial<typeof en> = {
   resultLocalIncomplete: 'ローカルのシャットダウン手順が一部完了していません',
   resultExternalUnverified: 'ローカルはシャットダウン済み、外部の状態は未確認',
   resultUnverified: 'シャットダウン手順を実行済み、状態は未確認',
-  resultDefault: 'シャットダウン手順を実行しました',
+  resultDefault: 'シャットダウン手順を実行しました。',
   noReceipt: (msg: string) =>
     `シャットダウンの結果を受信できませんでした（${msg}）。プロセスは既に終了している可能性があります。詳細は現在の実行の data/runs/<run>/log.jsonl にある shutdown レコードを参照してください。`,
   docTitle: (name: string) => `WebUI：${name}`,
-  renameTitle: 'クリックして名前を変更',
-  renameSaved: '表示名を保存しました',
+  renameTitle: '名前を変更',
   renameFailed: (msg: string) => `表示名を保存できませんでした：${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} がリリースされました（現在 ${current}）`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: 'アバターの切り抜きプレビュー',
   zoomAria: 'アバターの拡大縮小',
   zoom: '拡大縮小',
-  note: '画像をドラッグして位置を調整し、マウスホイールかスライダーで拡大縮小します。保存するとボットのルートディレクトリの avatar.png に書き込みます。',
+  note: "ドラッグで位置を調整、ホイールやスライダーで拡大縮小。",
   cancel: 'キャンセル',
   save: 'アバターを保存',
   cropTitle: 'アバターの切り抜き',
   noCanvas: 'ブラウザーで画像キャンバスを作成できません',
-  saved: 'アバターを保存しました',
   // ../main.ts
   featureLoadFailed: (label: string) => `「${label}」を読み込めませんでした`,
 };

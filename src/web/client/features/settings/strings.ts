@@ -23,7 +23,7 @@ const zh = {
   reloadTitle: '切换界面语言？',
   reloadBody: '页面将刷新，未保存的编辑会丢失。Bot 将继续运行。',
   access: '访问',
-  accessDesc: '这个 WebUI 设置了访问密码；登录态保存在当前浏览器的 Cookie 里。',
+  accessDesc: '这个 WebUI 设置了访问密码，登录态保存在当前浏览器的 Cookie 里。',
   signOut: '退出登录',
   appearance: '外观',
   appearanceDesc: 'WebUI 主题、明暗模式与自定义配色。',
@@ -31,7 +31,7 @@ const zh = {
   devices: '其他设备',
   allowDevices: '允许其他设备连接',
   allowDevicesNote: '打开后，手机和别的电脑配对一次就能连到这个 Bot：让它使用那边的 World，或者在那边打开 WebUI。',
-  portClosed: (port: number) => `端口 ${port} 没有打开，别的设备现在连不上。把这个开关关掉再打开，会重试一次。`,
+  portClosed: (port: number) => `端口 ${port} 没有打开，其他设备无法连接。请关闭这个开关再打开，重试一次。`,
   addDevice: '添加设备',
   remoteNote: '连接没有加密。离开局域网使用时，经 HTTPS 反向代理或 Tailscale 这类工具连接。',
   createCode: '生成配对码',
@@ -52,7 +52,7 @@ const zh = {
   removeDevice: '移除',
   removeDeviceTitle: (name: string) => `移除“${name}”？`,
   removeDeviceBody: (worlds: string) => worlds
-    ? `它的 World（${worlds}）会从这里拿掉。这台设备要重新配对才能再连接。`
+    ? `它的 World（${worlds}）会从列表移除。这台设备要重新配对才能再连接。`
     : '这台设备要重新配对才能再连接。',
   devicesLoadFailed: (msg: string) => `读取设备失败：${msg}`,
   deviceActionFailed: (msg: string) => `操作失败：${msg}`,
@@ -84,7 +84,7 @@ export const en: typeof zh = {
   devices: 'Other devices',
   allowDevices: 'Allow other devices to connect',
   allowDevicesNote: 'When on, a phone or another computer, paired once, can connect to this bot to let it use the Worlds there or to open the WebUI there.',
-  portClosed: (port: number) => `Port ${port} did not open, so other devices cannot connect. Turn this off and on again to retry.`,
+  portClosed: (port: number) => `Port ${port} could not be opened, so no device can connect. Turn this switch off and on to try again.`,
   addDevice: 'Add a device',
   remoteNote: 'The connection is not encrypted. Outside the local network, connect through an HTTPS reverse proxy or a tool such as Tailscale.',
   createCode: 'Create pairing code',

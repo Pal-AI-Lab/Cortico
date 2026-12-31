@@ -17,10 +17,7 @@ export const S: Partial<typeof en> = {
   chipRoundsPost: '라운드',
   subConfig: '설정',
   configEmpty: 'Core에는 조정할 수 있는 설정이 없습니다.',
-  netOffline: 'API에 연결할 수 없음',
-
-  // events.ts
-  eventsDesc: '이벤트 기록이며 에이전트가 조회할 수 있습니다.',
+  netOffline: "실시간 진단 연결 끊김. 다시 연결 중…",
   allSources: '모든 소스',
   sourceTitle: '소스로 필터링합니다. 후보는 불러온 이벤트에서 가져옵니다.',
   showArchive: '원본 보관 기록 표시',
@@ -49,9 +46,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: '이 프로세스 안 각 세션의 token 사용량과 캐시 적중입니다. 재시작하면 0부터 다시 세며, 끝난 임시 세션은 최근 8개만 남깁니다. 재시작을 넘는 통계는 "사용량 및 비용"을 확인하세요.',
   sesHeadStatus: '상태',
   sesHeadCalls: '호출',
-  sesHeadInput: '입력 tok',
+  sesHeadInput: '입력 token',
   sesHeadCache: '캐시 적중',
-  sesHeadOutput: '출력 tok',
+  sesHeadOutput: '출력 token',
   sesHeadMsgs: '메시지',
   noSessions: '아직 세션이 없습니다',
   running: '진행 중',

@@ -17,10 +17,7 @@ export const S: Partial<typeof en> = {
   chipRoundsPost: ' ラウンド',
   subConfig: '設定',
   configEmpty: 'Core に調整できる設定はありません。',
-  netOffline: 'API に接続できません',
-
-  // events.ts
-  eventsDesc: 'イベントの記録です。エージェントが検索できます。',
+  netOffline: "診断接続が切断されました。再接続中…",
   allSources: 'すべてのソース',
   sourceTitle: 'ソースで絞り込みます。候補は読み込み済みのイベントから取得します。',
   showArchive: '生のアーカイブを表示',
@@ -49,9 +46,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: 'このプロセス内の各セッションの token 使用量とキャッシュヒットです。再起動するとゼロから数え直し、終了した一時セッションは直近 8 個だけ残ります。再起動をまたいだ統計は「使用量とコスト」を参照してください。',
   sesHeadStatus: '状態',
   sesHeadCalls: '呼び出し',
-  sesHeadInput: '入力 tok',
+  sesHeadInput: '入力 token',
   sesHeadCache: 'キャッシュヒット',
-  sesHeadOutput: '出力 tok',
+  sesHeadOutput: '出力 token',
   sesHeadMsgs: 'メッセージ',
   noSessions: 'セッションはまだありません',
   running: '未終了',

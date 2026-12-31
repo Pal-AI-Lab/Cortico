@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   leaveBlank: 'Dejar vacío',
   saving: 'Guardando…',
   unsaved: 'Sin guardar',
-  saveFailed: (err: string) => 'Error: ' + err,
+  saveFailed: (err: string) => 'No se pudo guardar: ' + err,
   emptyDefault: 'Esta página no tiene campos de configuración.',
   noSchema: 'No se proporcionaron campos de configuración.',
   restartWorld: 'se aplica al reiniciar el World',

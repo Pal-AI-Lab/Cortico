@@ -14,7 +14,7 @@ export const S: Partial<typeof en> = {
   reloadTitle: '切換介面語言？',
   reloadBody: '頁面將重新整理，未儲存的編輯會遺失。Bot 將繼續執行。',
   access: '存取',
-  accessDesc: '這個 WebUI 設定了存取密碼；登入狀態儲存在目前瀏覽器的 Cookie 裡。',
+  accessDesc: '這個 WebUI 設定了存取密碼，登入狀態儲存在目前瀏覽器的 Cookie 裡。',
   signOut: '登出',
   appearance: '外觀',
   appearanceDesc: 'WebUI 主題、明暗模式與自訂配色。',
@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   devices: '其他裝置',
   allowDevices: '允許其他裝置連線',
   allowDevicesNote: '開啟後，手機和別的電腦配對一次就能連到這個 Bot：讓它使用那邊的 World，或者在那邊開啟 WebUI。',
-  portClosed: (port: number) => `連接埠 ${port} 沒有開啟，別的裝置現在連不上。把這個開關關掉再開啟，會重試一次。`,
+  portClosed: (port: number) => `連接埠 ${port} 沒有開啟，其他裝置無法連線。請關閉這個開關再開啟，重試一次。`,
   addDevice: '新增裝置',
   remoteNote: '連線沒有加密。離開區域網路使用時，經 HTTPS 反向代理或 Tailscale 這類工具連線。',
   createCode: '產生配對碼',
@@ -43,7 +43,7 @@ export const S: Partial<typeof en> = {
   removeDevice: '移除',
   removeDeviceTitle: (name: string) => `移除「${name}」？`,
   removeDeviceBody: (worlds: string) => worlds
-    ? `它的 World（${worlds}）會從這裡拿掉。這台裝置要重新配對才能再連線。`
+    ? `它的 World（${worlds}）會從清單移除。這台裝置要重新配對才能再連線。`
     : '這台裝置要重新配對才能再連線。',
   devicesLoadFailed: (msg: string) => `讀取裝置失敗：${msg}`,
   deviceActionFailed: (msg: string) => `操作失敗：${msg}`,

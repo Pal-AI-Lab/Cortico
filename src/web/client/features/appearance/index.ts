@@ -1,13 +1,13 @@
 /** 外观页读取 ThemeStudio 状态；调色草稿仅用于预览，卸载时撤销预览。 */
 
-import type { Disposable, WebUiIconName } from '../../../shared/client-panel.ts';
+import type { WebUiIconName } from '../../../shared/client-panel.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { colourPicker } from '../../ui/colour-picker.ts';
+import { actionProblem } from '../../ui/problem.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { labelled } from '../../ui/sheet.ts';
 import { dismissable, popupPlace } from '../../ui/popover.ts';
 import {
-  THEME_APPEARANCE_LABELS,
   THEME_MODES,
   THEME_MODE_LABELS,
   groupedThemeTokens,
@@ -16,10 +16,6 @@ import {
 } from '../../theme/registry.ts';
 import { getThemeStudio, type ThemeSaved, type ThemeSnapshot } from '../../theme/studio.ts';
 import { S } from './strings.ts';
-
-/** "再点一次确认删除"的解除武装时限。 */
-const DELETE_ARM_MS = 4000;
-const DELETE_LABEL = S.deleteScheme;
 
 function schemeIdAt(target: EventTarget | null, stop: HTMLElement): string | null {
   let node = target as HTMLElement | null;
@@ -38,6 +34,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   const doc = root.ownerDocument;
   const studio = getThemeStudio({ doc });
   const intro = pageIntro(ui, S.pageTitle);
+  const problem = actionProblem(ui, doc, signal);
 
   // 最先登记 = 最后释放:等订阅摘掉之后再撤预览,免得回调打在一个正在拆的页面上。
   ctx.lifecycle.add(() => studio.resetPreview());
@@ -49,32 +46,28 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   const names = new Map<string, string>();
   const draftKey = (snap: ThemeSnapshot = studio.snapshot()) => `${snap.scheme.id}:${snap.appearance}`;
   const bothKeys = (snap: ThemeSnapshot) => [`${snap.scheme.id}:light`, `${snap.scheme.id}:dark`];
-  /** Shows `done` now and why the save failed once it has. */
-  const outcome = (done: string): ThemeSaved => {
-    queueMicrotask(() => { if (!signal.aborted) setMsg(done, false, 'check'); });
-    return (error) => { if (error !== null && !signal.aborted) setMsg(S.saveFailed(error), true); };
+  /** Says at `find`'s control why a save failed; a success shows on the page by itself. */
+  const outcome = (find: () => Element | null | undefined): ThemeSaved => (error) => {
+    if (error !== null) problem(find(), S.saveFailed(error));
   };
   /**
    * As `outcome`, for a save that takes the scheme's name and the colours of `sides` out of the drafts: one that
    * failed puts them back under their own light or dark, apart from what was edited since.
    */
-  const draftOutcome = (done: string, sides: readonly string[]): ThemeSaved => {
+  const draftOutcome = (find: () => Element | null | undefined, sides: readonly string[]): ThemeSaved => {
     const { scheme: { id } } = studio.snapshot(), name = nameInput.value;
     const unsaved = [[draftKey(), { ...draft }] as const, ...sides.flatMap((key) => (key !== draftKey() && drafts.has(key) ? [[key, drafts.get(key)!] as const] : []))];
     for (const key of sides) drafts.delete(key);
     names.delete(id);
-    const settled = outcome(done);
     return (error) => {
       if (error !== null && !signal.aborted) {
         for (const [key, palette] of unsaved) if (!drafts.has(key)) drafts.set(key, palette);
         if (!names.has(id)) names.set(id, name);
         refresh();
       }
-      settled(error);
+      outcome(find)(error);
     };
   };
-  let deleteArmed = false;
-  let disarmTimer: Disposable | null = null;
 
   // ── 方案卡 ─────────────────────────────────────────────────────────
 
@@ -88,7 +81,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
       value: studio.mode,
       size: 'sm',
       onSelect: (value) => {
-        studio.setMode(value as ThemeMode, outcome(S.switchedMode(THEME_MODE_LABELS[value as ThemeMode])));
+        studio.setMode(value as ThemeMode, outcome(() => modes.el.querySelector('.seg.active')));
       },
     },
   );
@@ -99,8 +92,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     'click',
     (ev) => {
       const id = schemeIdAt(ev.target, schemesBox);
-      const picked = studio.snapshot().schemes.find((scheme) => scheme.id === id);
-      if (picked) studio.select(picked.id, outcome(S.switchedScheme(picked.name)));
+      if (id) studio.select(id, outcome(() => [...schemesBox.querySelectorAll<HTMLElement>('[data-scheme-id]')].find((card) => card.dataset.schemeId === id)));
     },
     { signal },
   );
@@ -111,14 +103,14 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   const paletteFold = ui.foldSheet('appearance-palette', {
     title: S.paletteSheetTitle,
     en: 'palette',
-    desc: S.paletteSheetDesc,
   });
   paletteFold.el.classList.add('fold-plain');
   const nameInput = ui.input({ cls: 'mono', placeholder: S.schemeName });
   nameInput.maxLength = 40;
   nameInput.addEventListener('input', () => {
-    const { scheme } = studio.snapshot();
-    if (nameInput.value === scheme.name) names.delete(scheme.id); else names.set(scheme.id, nameInput.value);
+    const snap = studio.snapshot();
+    if (nameInput.value === snap.scheme.name) names.delete(snap.scheme.id); else names.set(snap.scheme.id, nameInput.value);
+    showState(snap);
   }, { signal });
   const paletteBox = ui.h('div', 'theme-palette');
   /** Paints the cell of each colour. */
@@ -154,7 +146,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
             paint(value);
             drafts.set(draftKey(), draft);
             studio.preview(draft);
-            setMsg(S.previewing, false, 'eye');
+            labelled(state, S.previewing, 'eye');
           },
         }));
         doc.body.append(el);
@@ -170,39 +162,30 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     paletteBox.appendChild(section);
   }
 
-  const msg = ui.msgline('');
-  msg.className = 'msgline grow';
-  msg.setAttribute('aria-live', 'polite');
+  /** Whether the scheme can be saved as it is, or that a preview is not saved yet. */
+  const state = ui.msgline();
+  state.classList.add('grow');
+  state.setAttribute('role', 'status');
+  const showState = (snap: ThemeSnapshot): void => {
+    if (drafts.has(draftKey(snap)) || names.has(snap.scheme.id)) labelled(state, S.previewing, 'eye');
+    else labelled(state, snap.scheme.builtin ? S.builtinHint : S.customHint);
+  };
 
   const resetBtn = ui.button(S.resetPreview, {
     onClick: () => {
       drafts.delete(draftKey());
       names.delete(studio.snapshot().scheme.id);
       studio.resetPreview();
-      setMsg(S.previewReset);
     },
   });
-  const deleteBtn = ui.button(DELETE_LABEL, {
+  const deleteBtn = ui.button(S.deleteScheme, {
     variant: 'danger',
-    onClick: () => {
-      const snap = studio.snapshot();
-      if (!snap.scheme.custom) return;
-      if (!deleteArmed) {
-        deleteArmed = true;
-        deleteBtn.textContent = S.confirmDelete;
-        setMsg(S.aboutToDelete(snap.scheme.name), true);
-        disarmTimer?.dispose();
-        // 计时器走 lifecycle:离开这一页时自动取消,不会在一个已卸载的页面上回调。
-        disarmTimer = ctx.lifecycle.timeout(() => {
-          disarmDelete();
-          setMsg(S.deleteCancelled);
-        }, DELETE_ARM_MS);
-        return;
-      }
-      disarmDelete();
-      const failed: ThemeSaved = (error) => { if (error !== null && !signal.aborted) setMsg(S.saveFailed(error), true); };
-      studio.removeCurrent(failed);
-      setMsg(S.deleted(studio.snapshot().scheme.name));
+    onClick: async () => {
+      const { scheme } = studio.snapshot();
+      if (!scheme.custom || !await ui.confirm({ title: S.deleteTitle(scheme.name), body: S.deleteBody, danger: true })) return;
+      // another one may have been picked elsewhere while it asked
+      if (signal.aborted || studio.snapshot().scheme.id !== scheme.id) return;
+      studio.removeCurrent(outcome(() => deleteBtn));
     },
   });
   /** The colours edited in the half that is not shown, which a new scheme takes as well. */
@@ -212,7 +195,7 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
       const snap = studio.snapshot();
       const base = nameInput.value.trim() || snap.scheme.name;
       const other = otherDraft(snap);
-      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, draftOutcome(S.copied, bothKeys(snap)), other);
+      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, draftOutcome(() => copyBtn, bothKeys(snap)), other);
     },
   });
   const saveBtn = ui.button(S.saveScheme, {
@@ -221,17 +204,17 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
       const snap = studio.snapshot();
       const raw = nameInput.value.trim();
       if (snap.scheme.custom) {
-        studio.saveCurrent(raw || snap.scheme.name, draft, draftOutcome(S.savedVariant(THEME_APPEARANCE_LABELS[snap.appearance]), [draftKey(snap)]));
+        studio.saveCurrent(raw || snap.scheme.name, draft, draftOutcome(() => saveBtn, [draftKey(snap)]));
       } else {
         const other = otherDraft(snap);
-        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, draftOutcome(S.savedAsCustom, bothKeys(snap)), other);
+        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, draftOutcome(() => saveBtn, bothKeys(snap)), other);
       }
     },
   });
 
   const actions = ui.actions();
   actions.classList.add('theme-actions');
-  actions.append(msg, resetBtn, deleteBtn, copyBtn, saveBtn);
+  actions.append(state, resetBtn, deleteBtn, copyBtn, saveBtn);
   const colors = ui.h('div', 'theme-bench-colors');
   colors.append(ui.field(S.schemeName, nameInput), paletteBox);
   const bench = ui.h('div', 'theme-bench');
@@ -242,19 +225,6 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   root.append(schemeSheet.el);
 
   // ── 刷新 ───────────────────────────────────────────────────────────
-
-  function setMsg(text: string, bad = false, mark?: WebUiIconName): void {
-    msg.className = `msgline grow${bad ? ' bad' : ''}`;
-    labelled(msg, text, bad ? 'alert' : mark);
-  }
-
-  function disarmDelete(): void {
-    disarmTimer?.dispose();
-    disarmTimer = null;
-    if (!deleteArmed) return;
-    deleteArmed = false;
-    deleteBtn.textContent = DELETE_LABEL;
-  }
 
   function renderSchemes(snap: ThemeSnapshot): void {
     schemesBox.textContent = '';
@@ -284,7 +254,6 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
   }
 
   function refresh(): void {
-    disarmDelete();
     closePicker();
     const snap = studio.snapshot();
     draft = snap.palette;
@@ -295,9 +264,8 @@ export function mountAppearance(ctx: FeatureContext, opts: { embedded?: boolean 
     renderSchemes(snap);
     syncPalette(snap.palette);
     const kept = drafts.get(draftKey(snap));
+    showState(snap);
     if (kept) { draft = kept; syncPalette(kept); studio.preview(kept); }
-    if (kept || names.has(snap.scheme.id)) setMsg(S.previewing, false, 'eye');
-    else setMsg(snap.scheme.builtin ? S.builtinHint : S.customHint);
   }
 
   // 预览那一串变化不重画自己:值就是这一页刚写进去的,重画会关掉正开着的取色器。

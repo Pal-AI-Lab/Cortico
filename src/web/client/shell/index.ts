@@ -539,14 +539,12 @@ export function createShell(deps: ShellDeps): WebUiShell {
       if (!save || !next || next === shownName) return;
       const previous = shownName;
       setBrand(next);
-      void setConfig('core', { displayName: next }).then(
-        () => ui.toast(S.renameSaved),
-        (err) => {
-          if (shownName === next) setBrand(previous);
-          problem(botName, S.renameFailed(errText(err)));
-          onError(err);
-        },
-      );
+      botName.disabled = true;
+      void setConfig('core', { displayName: next }).catch((err) => {
+        if (shownName === next) setBrand(previous);
+        problem(botName, S.renameFailed(errText(err)));
+        onError(err);
+      }).finally(() => { botName.disabled = false; });
     };
     field.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') finish(true);

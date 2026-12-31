@@ -121,7 +121,7 @@ export function mountUsage(ctx: FeatureContext): void {
     title: S.liveRefreshTitle(LIVE_MS / 1000),
     onChange: (on) => setLive(on),
   });
-  const refreshBtn = ui.button(S.refresh, { size: 'sm', icon: 'refresh', onClick: () => void load() });
+  const refreshBtn = ui.button(S.refresh, { size: 'sm', onClick: () => void load() });
   const intro = pageIntro(ui, S.pageTitle, undefined, [liveBox.el, refreshBtn]);
 
   // ---- 时间范围：页头第二行，随页头吸顶 --------------------------------------
