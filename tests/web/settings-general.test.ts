@@ -31,18 +31,18 @@ it('lists every language by its own name, marks the current one, and keeps it on
     onError: (err) => { throw err; },
   };
   mountGeneral(ctx);
-  const buttons = [...root.querySelector('[role=group]')!.querySelectorAll('button')];
-  expect(buttons.map((button) => button.textContent)).toEqual(LANGUAGES.map((language) => LANGUAGE_NAMES[language]));
-  const current = buttons[LANGUAGES.indexOf('zh')];
-  expect(current.getAttribute('aria-pressed')).toBe('true');
-  expect(current.disabled).toBe(true);
-  buttons[LANGUAGES.indexOf('en')].click();
+  const select = root.querySelector('select')!;
+  expect([...select.options].map((option) => option.textContent)).toEqual(LANGUAGES.map((language) => LANGUAGE_NAMES[language]));
+  expect(select.value).toBe('zh');
+  select.value = 'en';
+  select.dispatchEvent(new Event('change'));
   await Promise.resolve();
   expect(document.body.textContent).toContain('未保存的编辑会丢失');
   const cancel = [...document.querySelectorAll('button')].find((button) => button.textContent === '取消');
   expect(cancel).toBeDefined();
   cancel!.click();
   await Promise.resolve();
+  await vi.waitFor(() => expect(select.value).toBe('zh'));
   expect(localStorage.length).toBe(0);
   expect(document.documentElement.lang).toBe('zh-CN');
 });

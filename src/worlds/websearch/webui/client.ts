@@ -4,6 +4,7 @@
  * 服务和地址写进配置组 `worlds.websearch`;密钥经 World 的 `setKey` 写进部署 .env,页面只拿得到打码后的样子。
  */
 import type { WebUiClientBundle, WebUiPanel, WebUiPanelContext } from '../../../web/shared/client-panel.ts';
+import { settingRow } from '../../../web/shared/setting-row.ts';
 import type { SearchProvider, WebSearchPanelState } from '../config.ts';
 import type { SearchOutcome } from '../search.ts';
 import { text } from '../strings.ts';
@@ -29,11 +30,10 @@ const setupPanel: WebUiPanel = {
     let state: WebSearchPanelState | null = null;
 
     // ------------------------------------------------------------ 服务
-    const service = ui.sheet({ title: t.providerTitle, desc: t.serviceDesc });
     const seg = ui.segmented(PROVIDERS.map((p) => ({ value: p, label: t.providerName[p] })), {
       onSelect: (v) => void selectProvider(v as SearchProvider),
     });
-    service.body.append(seg.el);
+    const service = settingRow(ui, t.providerTitle, [seg.el], [t.serviceDesc]);
 
     // ------------------------------------------------------------ 地址
     const address = ui.sheet({ title: t.baseUrl, desc: t.baseUrlDesc });
@@ -59,7 +59,7 @@ const setupPanel: WebUiPanel = {
     testOut.hidden = true;
     keys.body.append(status, editRow, testOut);
 
-    root.append(service.el, address.el, keys.el);
+    root.append(service.row, address.el, keys.el);
 
     function render(next: WebSearchPanelState): void {
       state = next;

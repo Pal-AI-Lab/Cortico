@@ -1,8 +1,7 @@
 /*
  * Minecraft 面板的专有样式。
  *
- * 只放 `ctx.ui` 没有对应原语的那几块:挂载行里状态词的三档配色、一行排开的
- * 表单块、保留换行的正文段、试跑用的图片预览。其余一律用原语
+ * 只放 `ctx.ui` 没有对应原语的那几块:挂载行里状态词的三档配色、保留换行的正文段、试跑用的图片预览。其余一律用原语
  * (sheet / foldSheet / rowbar / btn / pill / chip / kv / table / log / field /
  * checkbox / select / textarea / placeholder / drawer),那些 class 归 WebUI 管,
  * 这里一个字都不覆盖。
@@ -18,19 +17,6 @@
 .mountrow .mstate.mc-off { color: var(--danger); }
 .mountrow .mstate.mc-warn,
 .mountrow .mstate.mc-plain { color: var(--ink-soft); }
-
-/* ---- 一行排开的表单块(`ui.field` 缺省是整行块级,这里让它们并排) ---- */
-.mc-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  margin: 6px 0 2px;
-}
-
-.mc-form .fieldrow { margin: 0; }
-.mc-form .fieldrow > input.field { width: 7em; }
-.mc-form .fieldrow > select.field { min-width: 12em; }
 
 /* 抽屉里那张大的:占满抽屉宽度,不再可点 */
 .mc-shot-big {

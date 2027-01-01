@@ -6,6 +6,7 @@
  * x-options 动态获取候选；x-path 选择服务器本机路径；x-download 提供浏览器下载链接。
  */
 
+import { asSwitch, settingRow } from '../../../shared/setting-row.ts';
 import type { WebUi, WebUiIconName, Disposable } from '../../../shared/client-panel.ts';
 import { get, pickPath, post } from '../../core/api.ts';
 import { LANGUAGE } from '../../core/language.ts';
@@ -603,16 +604,19 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             continue;
           }
           const [path, prop] = entry;
-          const row = ui.h('div', 'setrow configrow');
-          const label = ui.h('div', prop['x-warning'] ? 'setlabel warning' : 'setlabel', prop.title || path);
-          const control = ui.h('div', 'setcontrol');
           const line = ui.h('div', 'configline');
-          control.appendChild(line);
+          const made = settingRow(ui, prop.title || path, [line], [prop.description ?? '']);
+          made.row.className += ' configrow';
+          if (prop['x-warning']) made.name.className += ' warning';
+          if (prop['x-hot'] === false) {
+            // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
+            line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
+          }
           let read: (() => ConfigValue) | null;
           let write: ((value: unknown) => void) | null;
           if (prop.type === 'boolean') {
             const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, box.el) });
-            box.input.setAttribute('aria-label', prop.title || path);
+            asSwitch(made, box.input);
             // switchbox 把勾选框画成开关
             line.classList.add('switchbox');
             line.appendChild(box.el);
@@ -627,13 +631,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             read = field.read;
             write = field.write;
           }
-          if (prop['x-hot'] === false) {
-            // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
-            line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
-          }
-          if (prop.description) control.appendChild(ui.h('p', 'setnote', prop.description));
-          row.append(label, control);
-          card.body.appendChild(row);
+          card.body.appendChild(made.row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }
         body.append(card.el, ...runs);

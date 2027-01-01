@@ -25,6 +25,7 @@ import {
   type MinecraftAccessMember,
   type MinecraftAccessState,
 } from './client.ts';
+import { settingRow, switchRow } from '../../../web/shared/setting-row.ts';
 import { text } from './strings.ts';
 
 export const accessPanel: WebUiPanel = {
@@ -51,9 +52,8 @@ export const accessPanel: WebUiPanel = {
 
     const addName = ui.input({ placeholder: A.gameName });
     const btnAdd = ui.button(A.grant, { size: 'sm' });
-    const addBar = ui.actions();
-    addBar.append(ui.field(A.grantAnother, addName), ui.h('span', 'grow'), btnAdd);
-    s.append(addBar);
+    addName.setAttribute('aria-label', A.grantAnother);
+    s.append(settingRow(ui, A.grantAnother, [addName, btnAdd]).row);
 
     // -----------------------------------------------------------------------
     // 卡二:服务器权限项(server.properties)
@@ -67,17 +67,23 @@ export const accessPanel: WebUiPanel = {
     root.appendChild(propCard.el);
 
     const levelSel = ui.select({ options: A.levels.map((label, i) => ({ value: String(i + 1), label })) });
-    const cmdBlockIn = ui.checkbox(A.commandBlock);
-    const flightIn = ui.checkbox(A.allowFlight);
-    const onlineIn = ui.checkbox(A.onlineMode);
-    const whiteIn = ui.checkbox(A.whiteList);
+    const cmdBlockIn = ui.checkbox('');
+    const flightIn = ui.checkbox('');
+    const onlineIn = ui.checkbox('');
+    const whiteIn = ui.checkbox('');
     const btnApply = ui.button(T.apply, { size: 'sm', variant: 'primary' });
-    const propForm = ui.h('div', 'mc-form');
-    propForm.append(ui.field(A.opLevel, levelSel));
+    levelSel.setAttribute('aria-label', A.opLevel);
     const propBar = ui.actions();
-    propBar.append(cmdBlockIn.el, flightIn.el, onlineIn.el, whiteIn.el, ui.h('span', 'grow'), btnApply);
-    const propNote = ui.h('div', 'pagedesc', A.propNote);
-    p.append(propForm, propBar, propNote);
+    propBar.append(ui.h('span', 'grow'), btnApply);
+    p.append(
+      settingRow(ui, A.opLevel, [levelSel]).row,
+      switchRow(ui, A.commandBlock, cmdBlockIn).row,
+      switchRow(ui, A.allowFlight, flightIn).row,
+      switchRow(ui, A.onlineMode, onlineIn).row,
+      switchRow(ui, A.whiteList, whiteIn).row,
+      ui.h('div', 'pagedesc', A.propNote),
+      propBar,
+    );
 
     // -----------------------------------------------------------------------
 

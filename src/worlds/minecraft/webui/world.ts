@@ -24,6 +24,7 @@ import {
   type MinecraftWorldInfo,
   type MinecraftWorldState,
 } from './client.ts';
+import { settingRow, switchRow, type SettingRow } from '../../../web/shared/setting-row.ts';
 import { text, type MinecraftPanelText } from './strings.ts';
 
 type Text = MinecraftPanelText['world'];
@@ -137,34 +138,41 @@ export const worldPanel: WebUiPanel = {
     // ---- 玩法 ----
     const gmSel = ui.select({ options: GAMEMODES.map((value, i) => ({ value, label: W.gamemodes[i]! })) });
     const diffSel = ui.select({ options: DIFFICULTIES.map((value, i) => ({ value, label: W.difficulties[i]! })) });
-    const hardcoreIn = ui.checkbox(W.hardcore);
-    const pvpIn = ui.checkbox('PVP');
-    const monstersIn = ui.checkbox(W.monsters);
+    const hardcoreIn = ui.checkbox('');
+    const pvpIn = ui.checkbox('');
+    const monstersIn = ui.checkbox('');
     const btnApply = ui.button(T.apply, { size: 'sm', variant: 'primary' });
-    const ruleForm = ui.h('div', 'mc-form');
-    ruleForm.append(ui.field(W.gamemode, gmSel), ui.field(W.difficulty, diffSel));
     const ruleBar = ui.actions();
-    ruleBar.append(hardcoreIn.el, pvpIn.el, monstersIn.el, ui.h('span', 'grow'), btnApply);
-    s.append(ui.section(W.gameplay), ruleForm, ruleBar);
+    ruleBar.append(ui.h('span', 'grow'), btnApply);
+    /** 名称在左、输入框靠右的一行;输入框自己也报这个名称。 */
+    const fieldRow = (name: string, input: HTMLElement): SettingRow => {
+      input.setAttribute('aria-label', name);
+      return settingRow(ui, name, [input]);
+    };
+    s.append(
+      ui.section(W.gameplay),
+      fieldRow(W.gamemode, gmSel).row,
+      fieldRow(W.difficulty, diffSel).row,
+      switchRow(ui, W.hardcore, hardcoreIn).row,
+      switchRow(ui, 'PVP', pvpIn).row,
+      switchRow(ui, W.monsters, monstersIn).row,
+    );
 
     // ---- 世界规则(收起来的那些) ----
-    const netherIn = ui.checkbox(W.allowNether);
+    const netherIn = ui.checkbox('');
     const spawnProtIn = ui.input({ type: 'number', value: '16' });
     const viewIn = ui.input({ type: 'number', value: '10' });
     const simIn = ui.input({ type: 'number', value: '10' });
     const borderIn = ui.input({ type: 'number', value: '29999984' });
-    const rulesForm = ui.h('div', 'mc-form');
-    rulesForm.append(
-      ui.field(W.spawnProtection, spawnProtIn),
-      ui.field(W.viewDistance, viewIn),
-      ui.field(W.simulationDistance, simIn),
-      ui.field(W.worldBorder, borderIn),
-    );
-    const rulesBar = ui.actions();
-    rulesBar.append(netherIn.el, ui.h('span', 'grow'));
     const moreRules = fold(ctx, W.moreRules, W.moreRulesNote);
-    moreRules.body.append(rulesForm, rulesBar);
-    s.append(moreRules.el);
+    moreRules.body.append(
+      fieldRow(W.spawnProtection, spawnProtIn).row,
+      fieldRow(W.viewDistance, viewIn).row,
+      fieldRow(W.simulationDistance, simIn).row,
+      fieldRow(W.worldBorder, borderIn).row,
+      switchRow(ui, W.allowNether, netherIn).row,
+    );
+    s.append(moreRules.el, ruleBar);
 
     // -----------------------------------------------------------------------
     // 卡二:开新存档
@@ -180,23 +188,23 @@ export const worldPanel: WebUiPanel = {
     const newName = ui.input({ placeholder: W.newName });
     const newSeed = ui.input({ placeholder: W.seedPlaceholder });
     const typeSel = ui.select();
-    const structIn = ui.checkbox(W.structures, { checked: true });
-    const typeNote = ui.h('div', 'pagedesc');
-    const newForm = ui.h('div', 'mc-form');
-    newForm.append(ui.field(W.saveName, newName), ui.field(W.seed, newSeed), ui.field(W.worldType, typeSel));
+    const structIn = ui.checkbox('', { checked: true });
+    const typeNote = ui.h('p', 'setnote');
+    const typeRow = fieldRow(W.worldType, typeSel);
+    typeRow.notes.append(typeNote);
 
     const presetSel = ui.select();
     const genText = ui.textarea({ placeholder: W.genPlaceholder, cls: 'mono' });
-    const presetNote = ui.h('div', 'pagedesc');
+    const presetNote = ui.h('p', 'setnote');
     const moreGen = fold(ctx, W.moreGen, W.moreGenNote);
-    const presetForm = ui.h('div', 'mc-form');
-    presetForm.append(ui.field(W.flatPreset, presetSel));
-    moreGen.body.append(presetForm, presetNote, ui.field(W.generatorSettings, genText));
+    const presetRow = fieldRow(W.flatPreset, presetSel);
+    presetRow.notes.append(presetNote);
+    moreGen.body.append(presetRow.row, ui.field(W.generatorSettings, genText));
 
     const btnCreate = ui.button(W.register, { size: 'sm', variant: 'primary' });
     const newBar = ui.actions();
-    newBar.append(structIn.el, ui.h('span', 'grow'), btnCreate);
-    n.append(newForm, typeNote, moreGen.el, newBar);
+    newBar.append(ui.h('span', 'grow'), btnCreate);
+    n.append(fieldRow(W.saveName, newName).row, fieldRow(W.seed, newSeed).row, typeRow.row, switchRow(ui, W.structures, structIn).row, moreGen.el, newBar);
 
     // -----------------------------------------------------------------------
 

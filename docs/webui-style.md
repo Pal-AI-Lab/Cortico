@@ -73,7 +73,7 @@ WebUI 的页面和扩展面板共用的设计规则，从上到下越来越具�
 
 **分组和边框**
 
-- 分隔线只画在两组之间，表格首尾不画。
+- 两组之间画整条线；设置行之间画淡线，两头不到内容区边缘。表格首尾不画线。
 - 普通按钮不加外框和底色，框里不再套框。不用左竖边装饰卡片和输入框；表示归属、层级或当前位置的竖线可以用。
 - 压在图片上的字和按钮，自带一层底或一圈边，放在最亮、最暗、最花的底上都看得清。
 - 能折叠的地方都用同一个箭头：收起时朝右，展开时朝下。
@@ -212,8 +212,8 @@ WebUI 的页面和扩展面板共用的设计规则，从上到下越来越具�
 | 位置 | 数值 |
 |---|---|
 | 标题栏或页签的横线到第一块内容 | 24px |
-| 设置行 | 左边名称宽 120px，上下各 12px |
-| 设置行的控件 | 输入框最宽 320px，配置表单里 280px；开关 34×20px |
+| 设置行 | 名称和说明在左，控件靠右边缘，上下各 12px；放不下时控件换到名称下面，开关仍在右边 |
+| 设置行的控件 | 输入框宽 280px；开关 34×20px |
 | 段落标题到第一项 | 12px，标题下有说明时 16px |
 | 控件到它的说明 | 6px |
 | 一段的最后一项到分隔线 | 24px |
@@ -267,7 +267,7 @@ WebUI 的页面和扩展面板共用的设计规则，从上到下越来越具�
 | 一行放不下时逐级让位 | `fitRow`，页签用 `pageTabs` 的 `giveWay` | `ui/fit-row.ts` |
 | 分段按钮 | `ui.segmented` | `ui/fields.ts`，样式 `.seg` |
 | 下拉框 | `ui.select`，展开的列表自动换成公用的 | `ui/fields.ts`、`ui/dropdown.ts` |
-| 设置行和开关 | 有配置 schema 的自动画好；自己排时用 `.setrow`、`.setlabel`、`.setcontrol`、`.setnote` | `features/config/view.ts`，样式表 |
+| 设置行和开关 | 有配置 schema 的自动画好；自己排时用 `settingRow`、`switchRow` | `src/web/shared/setting-row.ts` |
 | 选日期范围 | `dateRange` | `ui/date-range.ts` |
 | 选颜色 | `colourPicker`，颜色换算用 `colour.ts` | `ui/colour-picker.ts`、`ui/colour.ts` |
 | 搜索 | `foldText`、`searchTerms` | `features/extensions/search.ts` |

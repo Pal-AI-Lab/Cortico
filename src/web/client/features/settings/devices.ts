@@ -4,6 +4,7 @@ import { get, post } from '../../core/api.ts';
 import { errText } from '../../ui/errors.ts';
 import { deviceName, watchLink, type LinkHubView, type LinkStateView } from '../../core/link.ts';
 import { qrCode } from '../../ui/qr.ts';
+import { switchRow } from '../../../shared/setting-row.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 
@@ -18,15 +19,12 @@ export function mountDevices(ctx: FeatureContext, shown: () => boolean): void {
   const doc = root.ownerDocument;
 
   const toggle = ui.checkbox('', { onChange: (on) => void setEnabled(on) });
-  toggle.input.setAttribute('aria-label', S.allowDevices);
   toggle.input.disabled = true;
-  const access = ui.h('div', 'setrow');
-  const control = ui.h('div', 'setcontrol');
+  const access = switchRow(ui, S.allowDevices, toggle, [S.allowDevicesNote]);
   const problem = ui.msgline('', true);
   problem.setAttribute('role', 'alert');
   problem.hidden = true;
-  control.append(toggle.el, ui.h('p', 'setnote', S.allowDevicesNote), problem);
-  access.append(ui.h('div', 'setlabel', S.allowDevices), control);
+  access.notes.append(problem);
 
   const adding = ui.sheet({ title: S.addDevice, desc: S.remoteNote });
   const create = ui.button(S.createCode, { variant: 'primary', onClick: () => void createCode() });
@@ -46,7 +44,7 @@ export function mountDevices(ctx: FeatureContext, shown: () => boolean): void {
   const opened = ui.h('div');
   opened.hidden = true;
   opened.append(adding.el, paired.el);
-  root.append(access, opened);
+  root.append(access.row, opened);
 
   let state: LinkStateView | null = null;
   /** 显示着的配对码,以及生成它时已经配对过的设备。 */

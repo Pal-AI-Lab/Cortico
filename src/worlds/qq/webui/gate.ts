@@ -9,6 +9,7 @@ import type {
   WebUiPanelContext,
   WebUiPanel,
 } from '../../../web/shared/client-panel.ts';
+import { settingRow } from '../../../web/shared/setting-row.ts';
 import { autoload, errText, failed, type QQGateState } from './client.ts';
 import { qqPanelText } from './strings.ts';
 
@@ -24,7 +25,7 @@ export const gatePanel: WebUiPanel = {
       loading: T.gateLoading,
       failed: T.gateFailed,
       load: () => ctx.invoke<QQGateState>('state'),
-      render: (st) => [enableSheet(ctx, st, T), connSheet(ctx, st, T), endpointSheet(ctx, st, T)],
+      render: (st) => [enableRow(ctx, st, T), connSheet(ctx, st, T), endpointSheet(ctx, st, T)],
     });
   },
 };
@@ -33,33 +34,18 @@ export const gatePanel: WebUiPanel = {
 // 接入开关
 // ---------------------------------------------------------------------------
 
-function enableSheet(ctx: WebUiPanelContext, st: QQGateState, T: Text): HTMLElement {
+function enableRow(ctx: WebUiPanelContext, st: QQGateState, T: Text): HTMLElement {
   const { ui } = ctx;
-  const card = ui.sheet({
-    title: T.enableTitle,
-    en: 'enabled',
-    desc: T.enableDesc,
-  });
-
-  const status = ui.rowbar();
   const btn = ui.button(st.enabled ? T.turnOff : T.turnOn, {
     variant: st.enabled ? 'danger' : 'primary',
     onClick: () => { void toggleEnabled(ctx, st, btn, T); },
   });
-  status.append(
-    st.enabled
-      ? ui.pill(st.connected ? T.enabledConnected : T.enabledDisconnected, st.connected ? 'on' : 'off')
-      : ui.pill(T.notEnabled, 'plain'),
-    ui.h('span', 'grow'),
-  );
-  card.body.appendChild(status);
-  if (st.enabled && !st.connected) {
-    card.body.appendChild(ui.msgline(T.endpointDown, true));
-  }
-  const actions = ui.actions();
-  actions.append(ui.h('span', 'grow'), btn);
-  card.body.appendChild(actions);
-  return card.el;
+  const pill = st.enabled
+    ? ui.pill(st.connected ? T.enabledConnected : T.enabledDisconnected, st.connected ? 'on' : 'off')
+    : ui.pill(T.notEnabled, 'plain');
+  const { row, notes } = settingRow(ui, T.enableTitle, [pill, btn], [T.enableDesc]);
+  if (st.enabled && !st.connected) notes.appendChild(ui.msgline(T.endpointDown, true));
+  return row;
 }
 
 async function toggleEnabled(

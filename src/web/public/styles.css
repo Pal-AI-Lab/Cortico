@@ -482,11 +482,12 @@
 
   .configrow .ttag { font-size: 11px; line-height: 1.5; color: var(--warn); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 4px; }
   .sheet h3 .ttag { margin-left: 8px; font: 400 11px var(--sans); color: var(--ink-dim); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 4px; }
-  .configrow .tfield { display: flex; align-items: center; gap: 6px; max-width: 280px; min-width: 0; }
+  .configrow .tfield { display: flex; align-items: center; gap: 6px; width: 280px; max-width: 100%; min-width: 0; }
+  .configrow .tfield:has(> input[type=number], > .pairfield) { width: auto; }
+  .configrow .tfield > input[type=number].field, .configrow .pairfield > input.field { width: 96px; }
   .configrow .tfield input.field, .configrow .tfield select.field { width: 100%; min-width: 0; }
   .configrow .tunit { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
   .configrow .pairfield { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
-  .configrow .pairfield input.field { width: 100%; min-width: 0; }
   .configrow .pairsep { color: var(--ink-dim); }
   .pathfield { display: grid; gap: 6px; width: 100%; min-width: 0; }
   .pathfield-controls { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1412,8 +1413,7 @@
 .configview.has-restart > .actionbar > .msgline { flex: 1 1 auto; max-height: 30vh; overflow: auto; white-space: pre-wrap; }
 .configview.has-restart > .actionbar > .grow { display: none; }
 .config-restart-note { flex: none; font-size: 12px; color: var(--warn); }
-.configrow .configline { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.configrow .configline > .tfield { flex: 1 1 auto; }
+:where(.configrow) .configline { display: flex; flex-wrap: wrap; align-items: center; justify-content: inherit; gap: 8px 12px; min-width: 0; }
 .configrow .configline > .ttag { flex: none; }
 .coreview > .scroll { margin-inline: calc(-1 * var(--bar-room)); scrollbar-gutter: stable both-edges; }
 /* 页内第一节贴着面板槽的上内边距（与其他页面页头下 24px 一致），节可以包在一两层容器里 */
@@ -2318,15 +2318,33 @@ html.is-list-dragging,html.is-list-dragging *{cursor:none!important;user-select:
   .featureintro > .introacts { order: -1; flex: none; max-width: 100%; }
 }
 
-/* ---------- 设置行：左栏名称，右栏控件，说明以小字贴在控件下 ---------- */
-.setrow { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 12px 0; }
-/* 名称只在空格与标点处折行，一个词比栏宽还长时才任意断开 */
-.setlabel { font-size: 14px; line-height: 1.65; color: var(--ink-soft); word-break: keep-all; overflow-wrap: anywhere; }
+/* ---------- 设置行：名称和说明在左边，控件靠右边缘；行间一道不到两端的淡线 ---------- */
+.setrow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 32px; align-items: center; padding: 12px 0; }
+.setrow + .setrow::before {
+  content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; pointer-events: none; opacity: .7;
+  background: linear-gradient(90deg, transparent, var(--line) 48px calc(100% - 48px), transparent);
+}
+.setlabel { display: block; width: fit-content; font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.is-switch .setlabel { cursor: pointer; }
 .setlabel.warning { color: var(--warn); }
 .setnote { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
-.setcontrol > input { width: 100%; max-width: 320px; }
+.setnotes > * { margin: 2px 0 0; text-wrap: pretty; }
+.setcontrol { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+/* 开关的名称写在左边，勾选框自带的空文字不占位 */
+.is-switch .check > span:empty { display: none; }
+.setcontrol > input.field { width: 280px; max-width: 100%; }
+.setcontrol > input[type="number"].field { width: 120px; }
+/* 重启标签和输入框并排太宽时，标签到输入框上面 */
+@container (max-width: 960px) { .configrow .configline { max-width: 320px; } }
+/* 放不下两端时：开关仍在右边，别的控件换到名称下面 */
+@container (max-width: 560px) {
+  .setrow:not(.is-switch) { grid-template-columns: minmax(0, 1fr); }
+  .setrow:not(.is-switch) > .setcontrol { justify-content: flex-start; flex-wrap: wrap; }
+  /* 开关旁边的标签放到开关下面，把宽度让给说明 */
+  .configrow.is-switch .configline { flex-direction: column-reverse; align-items: flex-end; }
+  .configrow.is-switch .ttag { max-width: 104px; text-align: center; overflow-wrap: anywhere; }
+}
 /* 开关：一项设置的开与关；勾选框只用于多选 */
-.setcontrol > .check, .switchbox > .check { gap: 10px; font-size: 14px; }
 .setcontrol > .check > input, .switchbox > .check > input {
   appearance: none; flex: none; position: relative; width: 34px; height: 20px; margin: 0; border-radius: var(--radius-md);
   background: var(--line-2); cursor: pointer; transition: background var(--motion-fast);
@@ -2338,11 +2356,11 @@ html.is-list-dragging,html.is-list-dragging *{cursor:none!important;user-select:
 .setcontrol > .check > input:checked, .switchbox > .check > input:checked { background: var(--accent); }
 .setcontrol > .check > input:checked::after, .switchbox > .check > input:checked::after { transform: translateX(14px); }
 .setcontrol > .check > input:focus-visible, .switchbox > .check > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* 开关没有文字基线：这一行顶端对齐，开关与左栏名称同在第一行的中线上 */
-.setrow:has(> .setcontrol > .check:first-child),
-.setrow:has(> .setcontrol > .switchbox:first-child),
-.setrow:has(> .setcontrol > div:first-child > .check:first-child) { align-items: start; }
-@container (max-width: 560px) { .setrow { grid-template-columns: 1fr; gap: 4px; } }
+/* 系统高对比度会去掉区分开与关的颜色：换回浏览器自己的勾选框 */
+@media (forced-colors: active) {
+  .setcontrol > .check > input, .switchbox > .check > input { appearance: auto; width: 16px; height: 16px; }
+  .setcontrol > .check > input::after, .switchbox > .check > input::after { content: none; }
+}
 
 /* ---------- 图标：各尺寸同一线宽 ---------- */
 svg[viewBox="0 0 24 24"][stroke="currentColor"] { stroke-width: 1.6px; }
