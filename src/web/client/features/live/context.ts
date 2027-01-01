@@ -3,7 +3,7 @@
 import type { ContextRecord } from '../../../../protocol/open-responses/context.ts';
 import { itemText } from '../../../../protocol/open-responses/context.ts';
 import type { WebUi } from '../../../shared/client-panel.ts';
-import { estimateMessagesTokens, estimateTokens } from '../../../../protocol/open-responses/tokens.ts';
+import { encryptedOnlyReasoning, estimateMessagesTokens, estimateTokens } from '../../../../protocol/open-responses/tokens.ts';
 import {
   contextOf,
   loopOf,
@@ -86,6 +86,8 @@ export interface ContextBreakdown {
   keepOn: boolean;
   /** 摘除历史思维链省掉的量(只用于脚注) */
   strippedThinking: number;
+  /** 仅含加密块、占用未知的推理项数 */
+  unknownReasoning: number;
   /** 工具表里有几个工具(脚注里印) */
   toolCount: number;
 }
@@ -132,8 +134,10 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
   }
 
   // 合成开头单独计入估算，包含其中的 reasoning。
+  let unknownReasoning = 0;
   for (const m of input.head ?? []) {
     tok.head += estimateMessagesTokens([m]);
+    if (encryptedOnlyReasoning(m.item)) unknownReasoning++;
   }
 
   // 2) 工具表 schema:作为 tools 参数随每次调用发送,与消息分开计。
@@ -147,10 +151,14 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
   let strippedThinking = 0;
   for (const entry of rest) {
     const tokens = estimateMessagesTokens([entry]);
-    if (entry.context.head) tok.head += tokens;
-    else if (entry.item.type === 'reasoning') {
-      if (keepOn) tok.reasoning += tokens;
-      else strippedThinking += tokens;
+    if (entry.context.head) {
+      tok.head += tokens;
+      if (encryptedOnlyReasoning(entry.item)) unknownReasoning++;
+    } else if (entry.item.type === 'reasoning') {
+      if (keepOn) {
+        tok.reasoning += tokens;
+        if (encryptedOnlyReasoning(entry.item)) unknownReasoning++;
+      } else strippedThinking += tokens;
     } else if (entry.item.type === 'function_call' || entry.item.type === 'function_call_output') {
       tok.toolIO += tokens;
     } else tok.dialogue += tokens;
@@ -172,6 +180,7 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
     softTokens,
     keepOn,
     strippedThinking,
+    unknownReasoning,
     toolCount: input.toolSchemas.length,
   };
 }
@@ -237,8 +246,9 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
       const lbl = ui.h('span', 'cx-lbl', c.label);
       if (c.key === 'toolsSchema') lbl.appendChild(ui.h('span', 'cx-note', S.toolCount(d.toolCount)));
       row.appendChild(lbl);
+      const unknown = c.key === 'reasoning' && d.unknownReasoning > 0;
       row.appendChild(ui.h('span', 'cx-pctcol', ui.fmt.percent(c.tok / d.total)));
-      row.appendChild(ui.h('span', 'cx-val', ui.fmt.count(c.tok)));
+      row.appendChild(ui.h('span', 'cx-val', `${unknown ? '≥' : ''}${ui.fmt.count(c.tok)}`));
       box.appendChild(row);
     }
   }
@@ -253,6 +263,7 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
     ),
   );
   foot.appendChild(footLine(ui, [{ b: S.footSchemaB }, S.footSchemaPost]));
+  if (d.unknownReasoning > 0) foot.appendChild(footLine(ui, [S.footUnknownReasoning(d.unknownReasoning)]));
   if (!d.keepOn && d.strippedThinking > 0) {
     foot.appendChild(
       footLine(ui, [

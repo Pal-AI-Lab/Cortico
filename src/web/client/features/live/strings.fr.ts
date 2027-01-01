@@ -127,6 +127,7 @@ export const S: Partial<typeof en> = {
   footEstimated: "Pas encore de décompte amont ; tout le contexte est estimé par caractères (CJK ≈ 0,6, autres ≈ 0,3 token/caractère, +8 de surcoût structurel par élément) ; le décompte amont prend le relais après le prochain appel.",
   footSchemaB: 'Les schémas des outils',
   footSchemaPost: ' sont envoyés comme paramètre tools à chaque appel et comptés séparément des messages.',
+  footUnknownReasoning: (n: number) => `Éléments de raisonnement à bloc chiffré uniquement (occupation inconnue) : ${n}`,
   footStrippedPre: 'Environ ',
   footStrippedPost: ' tok de raisonnement passé sont exclus des requêtes.',
   footHardPre: 'Au-delà de ',

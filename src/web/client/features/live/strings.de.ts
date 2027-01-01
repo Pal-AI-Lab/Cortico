@@ -127,6 +127,7 @@ export const S: Partial<typeof en> = {
   footEstimated: 'Noch keine Upstream-Zählung; der ganze Kontext wird nach Zeichen geschätzt (CJK ≈ 0,6, andere ≈ 0,3 Token/Zeichen, +8 Strukturaufwand pro Eintrag); nach dem nächsten Aufruf gilt die Upstream-Zählung.',
   footSchemaB: 'Tool-Schemas',
   footSchemaPost: ' werden bei jedem Aufruf als tools-Parameter gesendet und getrennt von Nachrichten gezählt.',
+  footUnknownReasoning: (n: number) => `Nur verschlüsselte Denkprozess-Elemente (Anteil unbekannt): ${n}`,
   footStrippedPre: 'Etwa ',
   footStrippedPost: ' tok früherer Denkprozess sind von Anfragen ausgenommen.',
   footHardPre: 'Jenseits von ',

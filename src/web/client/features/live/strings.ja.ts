@@ -127,6 +127,7 @@ export const S: Partial<typeof en> = {
   footEstimated: '上流のカウントがまだないため、全体を文字数で推定しています（CJK ≈ 0.6、その他 ≈ 0.3 token/文字、項目ごとに構造分 +8）。次の呼び出しの後は上流のカウントに従います。',
   footSchemaB: 'ツールの schema',
   footSchemaPost: ' は tools パラメーターとして毎回の呼び出しで送信され、メッセージとは別に数えます。',
+  footUnknownReasoning: (n: number) => `暗号化ブロックだけを持つ推論項目（占有量不明）：${n} 件`,
   footStrippedPre: '過去の思考のうち約 ',
   footStrippedPost: ' tok は破棄済みで、送信されません。',
   footHardPre: '入力が ',

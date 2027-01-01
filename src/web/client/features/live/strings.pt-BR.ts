@@ -127,6 +127,7 @@ export const S: Partial<typeof en> = {
   footEstimated: 'Ainda não há contagem do upstream; todo o contexto é estimado por caracteres (CJK ≈ 0.6, outros ≈ 0.3 token/caractere, +8 de sobrecarga estrutural por item); após a próxima chamada vale a contagem do upstream.',
   footSchemaB: 'Os esquemas de ferramentas',
   footSchemaPost: ' são enviados como o parâmetro tools em cada chamada e contados separadamente das mensagens.',
+  footUnknownReasoning: (n: number) => `Itens de raciocínio apenas com bloco criptografado (ocupação desconhecida): ${n}`,
   footStrippedPre: 'Cerca de ',
   footStrippedPost: ' tok de raciocínio anterior ficam fora das requisições.',
   footHardPre: 'Acima de ',

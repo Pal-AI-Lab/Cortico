@@ -515,6 +515,30 @@ describe('上下文占用 · 纯计算', () => {
     expect(result.strippedThinking).toBe(estimateMessagesTokens([reasoning]));
     expect(result.cats.find((cat: Any) => cat.key === 'head').tok).toBe(estimateMessagesTokens([synthetic]));
   });
+
+  it('computeCtx:仅含加密块的推理项只计结构开销,占用未知并在面板标出', () => {
+    const entries = [
+      message('system', 'prefix'),
+      record({ type: 'reasoning', id: 'rs_1', summary: [], content: [], encrypted_content: 'A'.repeat(39820) } as never),
+      record({ type: 'reasoning', id: 'rs_2', summary: [], content: [], encrypted_content: 'A'.repeat(5176) } as never),
+      functionCall('c', 'inspect', '{}'),
+      functionResult('c', 'done'),
+    ];
+    const d = cx.computeCtx({ messages: entries, toolSchemas: [], status: { context: { keepPastThinking: true } } });
+    expect(d.total).toBe(estimateMessagesTokens(entries));
+    expect(d.cats.find((c: Any) => c.key === 'reasoning').tok).toBe(16);
+    expect(d.unknownReasoning).toBe(2);
+
+    const { ctx } = mkCtx({ debug: false, sessions: false });
+    const panel = cx.buildCtxPanel(ctx.ui, d);
+    expect(panel.textContent).toContain('另有 2 条仅含加密块的推理项');
+    const reasoningRow = panel.findAll('cx-row').find((row: Any) => row.textContent.includes('思维链'))!;
+    expect(reasoningRow.find('cx-val').textContent).toBe('≥16');
+
+    const dropped = cx.computeCtx({ messages: entries, toolSchemas: [], status: { context: { keepPastThinking: false } } });
+    expect(dropped.unknownReasoning).toBe(0);
+    expect(dropped.cats.find((c: Any) => c.key === 'reasoning').tok).toBe(0);
+  });
 });
 
 // ===========================================================================
