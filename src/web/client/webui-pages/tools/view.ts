@@ -149,7 +149,9 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   const rawText = JSON.stringify(schema, null, 2);
   const tools = ui.h('div', 'schema-raw-tools');
   tools.appendChild(ui.copyButton(() => rawText, { label: S.copySchema }));
-  raw.append(ui.h('summary', null, S.fullSchema), tools, ui.h('pre', 'mono', rawText));
+  const rawHead = ui.h('summary');
+  rawHead.append(ui.h('span', 'chev'), ui.h('span', null, S.fullSchema));
+  raw.append(rawHead, tools, ui.h('pre', 'mono', rawText));
   body.appendChild(raw);
   card.appendChild(body);
 

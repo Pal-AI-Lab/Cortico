@@ -2538,7 +2538,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       });
       installation.el.classList.add('world-catalog-installation');
       side.append(installation.el, tagBar);
-      const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); manualFold.append(ui.h('summary', '', S.manual), manual.body);
+      const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); const manualHead = ui.h('summary'); manualHead.append(ui.h('span', 'chev'), S.manual); manualFold.append(manualHead, manual.body);
       manualFold.open = manualOpen;
       scrollRoot.replaceChildren(activeBar, marketGrid, marketPager, manualFold);
       body.append(side, scrollRoot);

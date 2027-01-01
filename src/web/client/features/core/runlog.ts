@@ -221,7 +221,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
 
   /** 正文格:msg,折叠计数,`data` 摘要,err.message 走警示色;带 data 或 err 的行可展开看全文与堆栈。 */
   const bodyCell = (en: RunlogEntry): HTMLElement => {
-    const line = ui.h('span');
+    const line = ui.h('span', 'core-log-line');
     line.appendChild(ui.h('span', null, en.msg));
     if (en.repeat) line.appendChild(ui.h('span', 'data-extra', ` ×${en.repeat + 1}`));
     if (en.data !== undefined) {
@@ -237,7 +237,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
       else openRows.delete(key);
     }, { signal: deps.signal });
     const summary = ui.h('summary');
-    summary.appendChild(line);
+    summary.append(ui.h('span', 'chev'), line);
     const full = ui.h('pre', 'mono', JSON.stringify({ msg: en.msg, data: en.data, err: en.err }, null, 2));
     box.append(summary, full, ui.copyButton(() => JSON.stringify(en, null, 2), { label: S.copyEntry }));
     return box;

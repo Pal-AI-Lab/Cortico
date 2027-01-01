@@ -178,8 +178,12 @@
 
   .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 24px var(--page-gutter) 48px; scrollbar-gutter: stable both-edges; }
 
-  .logdetail > summary { cursor: pointer; }
-  .logdetail > pre { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .logdetail > summary { display: flex; align-items: flex-start; cursor: pointer; }
+  .logdetail > summary > .chev { margin: calc((1lh - 6px) / 2) 10px 0 0; }
+  .core-log-line { display: block; min-width: 0; }
+  /* a line that does not open lines up with those that do */
+  td > .core-log-line { padding-inline-start: 16px; }
+  .logdetail > pre.mono { margin: 6px 0 6px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .sheet.tabbed { position: relative; }
   .sheet h3 .en { font: 12px var(--sans); color: var(--ink-dim); margin-left: 8px; letter-spacing: .06em; }
   details.sheet.fold > summary {
@@ -461,7 +465,7 @@
   .schema-param-description { min-width: 220px; line-height: 1.5; }
   .schema-empty-params { margin-top: 10px; }
   .schema-raw { margin-top: 12px; border: 1px dashed var(--line-2); background: var(--sheet-2); }
-  .schema-raw > summary { cursor: pointer; padding: 10px 12px; color: var(--ink-soft); font: 11px var(--sans); }
+  .schema-raw > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 10px 12px; color: var(--ink-soft); font: 11px var(--sans); }
   .schema-raw-tools { display: flex; justify-content: flex-end; padding: 0 10px 8px; }
   .schema-raw pre { max-height: 460px; overflow: auto; margin: 0; padding: 12px; border-top: 1px solid var(--line); color: var(--ink); font-size: 12px; background: var(--sheet); }
 
@@ -2219,7 +2223,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-catalog>.extension-registry>.extension-toolbar .btn{font-size:12px}
 .world-catalog>.extension-registry>.msgline{flex:1 1 220px;margin:0;font-size:12px}
 .world-manual{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
-.world-manual>summary{font-size:12px;color:var(--ink-dim);cursor:pointer;margin-bottom:12px}
+.world-manual>summary{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-dim);cursor:pointer;margin-bottom:12px}
 .world-manual-source{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
 .world-manual-source>.extension-install-help{font-size:12px;color:var(--ink-dim)}
 /* Nothing matches: the Cortico mark, and the line beneath it in the same muted colour. */
