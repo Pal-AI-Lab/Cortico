@@ -190,9 +190,9 @@ const postText = (lang: 'zh' | 'en', extra: Record<string, unknown> = {}) => ({
 const FEED = {
   schema: 2,
   posts: [
-    { id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', coverColors: ['#111111', 'red'], cover: 'a/4444444444444444.webp',
+    { id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2099-01-01T00:00Z', coverColors: ['#111111', 'red'], cover: 'a/4444444444444444.webp',
       text: { zh: { title: '活动', summary: '正文', article: [{ kind: 'p', runs: [{ text: '段' }] }] }, en: { title: 'Event', summary: 'Body', article: [{ kind: 'p', runs: [{ text: 'Para' }] }] } } },
-    { id: 'hero-a', package: 'cortico-world-a', kind: 'story', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z', coverColors: ['#111111', '#222222', '#333333', '#444444'], cover: 'a/1111111111111111.webp', video: 'a/2222222222222222.webm', eyebrow: 'guide',
+    { id: 'hero-a', package: 'cortico-world-a', kind: 'story', starts: '2026-12-01T00:00Z', ends: '2099-06-01T00:00Z', coverColors: ['#111111', '#222222', '#333333', '#444444'], cover: 'a/1111111111111111.webp', video: 'a/2222222222222222.webm', eyebrow: 'guide',
       text: { zh: postText('zh'), en: postText('en') } },
   ],
   shelves: {
@@ -504,7 +504,7 @@ describe('编辑内容与媒体', () => {
     const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
     const file = (hash: string, ext = 'webp') => `/api/extensions/market-file?path=a%2F${hash}.${ext}`;
     expect(await market.feed('en')).toEqual({
-      heroes: [{ id: 'hero-a', package: 'cortico-world-a', kind: 'story', eyebrow: 'guide', title: 'A', subtitle: 'Reads A', starts: '2026-12-01T00:00Z', ends: '2027-06-01T00:00Z',
+      heroes: [{ id: 'hero-a', package: 'cortico-world-a', kind: 'story', eyebrow: 'guide', title: 'A', subtitle: 'Reads A', starts: '2026-12-01T00:00Z', ends: '2099-06-01T00:00Z',
         poster: file('1111111111111111'), posterColors: ['#111111', '#222222', '#333333', '#444444'], video: file('2222222222222222', 'webm'),
         article: [
           { kind: 'lede', runs: [{ text: 'Lede' }, { text: '1', note: 1 }, { text: 'x' },
@@ -514,7 +514,7 @@ describe('编辑内容与媒体', () => {
           { kind: 'table', head: [[{ text: 'Item' }], [{ text: 'Price' }]], align: [null, 'right'], rows: [[[{ text: 'A' }], [{ text: 'Free' }]]] },
           { kind: 'rule' }, { kind: 'math', tex: 'a', math: { t: 'math', a: { display: 'block' }, c: [{ t: 'mi', c: ['a'] }] } }, { kind: 'notes', items: [{ runs: [{ text: 'Note', href: 'https://example.com' }] }] },
         ] }],
-      stories: [{ id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2027-01-01T00:00Z', title: 'Event', body: 'Body', cover: file('4444444444444444'), article: [{ kind: 'p', runs: [{ text: 'Para' }] }] }],
+      stories: [{ id: 'event-a', package: 'cortico-world-a', kind: 'event', starts: '2026-12-10T00:00Z', ends: '2099-01-01T00:00Z', title: 'Event', body: 'Body', cover: file('4444444444444444'), article: [{ kind: 'p', runs: [{ text: 'Para' }] }] }],
       pages: {
         discover: [{ id: 'now', type: 'happening' }, { id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }, { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' }],
         'category:game': [{ id: 'set', type: 'collection', title: 'Set', subtitle: 'Sub', packages: ['cortico-world-a'], style: 'tiles' }],
@@ -574,7 +574,7 @@ describe('编辑内容与媒体', () => {
     const github = fakeGithub();
     publish(github.raw, GEN, LIST, {
       ...FEED,
-      posts: [FEED.posts[0], { ...FEED.posts[1], ends: '2027-01-15T08:30Z' }, { ...FEED.posts[0], id: 'later', starts: '2026-12-18T12:01Z' }],
+      posts: [{ ...FEED.posts[0], ends: '2027-01-01T00:00Z' }, { ...FEED.posts[1], ends: '2027-01-15T08:30Z' }, { ...FEED.posts[0], ends: '2027-01-01T00:00Z', id: 'later', starts: '2026-12-18T12:01Z' }],
     });
     const market = new ExtensionMarket({ dir, log: nullLogger(), fetch: github.fetch });
     const now = await market.feed('en', new Date('2026-12-18T12:00:00Z'));
