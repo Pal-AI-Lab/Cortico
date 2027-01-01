@@ -68,7 +68,8 @@ Core 记录并发数，WebUI「运行诊断 → 会话统计」显示各 session
 (`UsageSources`);`/api/usage` 的 `byWorld` 与 `unattributed` 据此把每次请求的 token 和费用分给各 World。
 
 `sources` 由主循环记下(`src/core/loop.ts` 的 `noteInput`、`outputSources`),数值是估算 token,口径与上下文
-计数相同:Provider 模块给了 `estimateTokens` 就用它，否则按字数比例估。
+计数相同:Provider 模块给了 `estimateTokens` 就用它，否则按字数比例估。推理项只计已记录的明文；
+只有加密块时密文长度不代表其解码出的推理 token，不计入估算，占用记为未知。
 
 - 输入：上次模型输出写进 session 之后新写进去的记录。投递的事件记给来源 World,一次投递写进的记录按各事件正文
   的估算 token 比例分;工具回执记给工具所属的 World,一轮几条回执各算各的;Persona 加的内容(内部事件、轮数提示)、

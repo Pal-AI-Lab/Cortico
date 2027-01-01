@@ -127,6 +127,7 @@ export const S: Partial<typeof en> = {
   footEstimated: '還沒有上游計數，整份依字數估算（中文≈0.6、其餘≈0.3 token/字，每條 +8 結構開銷）；下一次呼叫後以上游計數為準。',
   footSchemaB: '工具表 schema',
   footSchemaPost: ' 作為 tools 參數隨每次呼叫傳送，與訊息分開計算。',
+  footUnknownReasoning: (n: number) => `另有 ${n} 條僅含加密塊的推理項，佔用未知。`,
   footStrippedPre: '歷史思維鏈已捨棄約 ',
   footStrippedPost: ' tok，不傳送。',
   footHardPre: '越過 ',

@@ -127,6 +127,7 @@ export const S: Partial<typeof en> = {
   footEstimated: '아직 업스트림 집계가 없어 전체를 글자 수로 추정합니다(CJK ≈ 0.6, 그 외 ≈ 0.3 token/글자, 항목마다 구조 오버헤드 +8). 다음 호출 이후에는 업스트림 집계를 따릅니다.',
   footSchemaB: '도구 schema',
   footSchemaPost: '는 tools 매개변수로 매 호출마다 전송되며 메시지와 따로 집계됩니다.',
+  footUnknownReasoning: (n: number) => `암호화 블록만 있는 추론 항목(점유량 미상): ${n}개`,
   footStrippedPre: '이전 추론 약 ',
   footStrippedPost: ' tok은 버려져 요청에 포함되지 않습니다.',
   footHardPre: '입력이 ',
