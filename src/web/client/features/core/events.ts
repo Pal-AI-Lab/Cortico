@@ -14,6 +14,7 @@ import type { Lifecycle } from '../../core/lifecycle.ts';
 import { fadeIn } from '../../core/motion.ts';
 import { atWidth } from '../../ui/fit-row.ts';
 import { readFeedback } from '../../ui/problem.ts';
+import { selecting } from '../../ui/selecting.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
 
@@ -67,6 +68,8 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let earliest: number | null = null;
   /** 已经消费到的游标:之前的记录要么显示了,要么被当前过滤条件排除。 */
   let latest = 0;
+  /** 表里选着字时追到了新事件，取消选中再画。 */
+  let held = false;
   let inited = false;
   /** 查询代号。init 自增;回应到达时代号已变就丢弃。 */
   let generation = 0;
@@ -106,6 +109,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
     head: ['#', S.evHeadTime, S.evHeadSource, S.evHeadType, S.evHeadText],
   });
   table.el.classList.add('core-events');
+  table.el.ownerDocument.addEventListener('selectionchange', () => { if (held && !selecting(table.el)) paint(); }, { signal: deps.signal });
   // 窄的时候正文移到第二行(styles.css)
   atWidth(sheet.el, deps.signal, 760, () => fadeIn(table.el.querySelectorAll<HTMLElement>('td.txt')));
   const pager = createPager(ui, {
@@ -129,6 +133,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
 
   /** 画当前页:新的在前。 */
   function paint(): void {
+    held = false;
     if (pager.page === 0) shown = rows.length;
     pager.render(shown, hasEarlier());
     const [from, to] = pager.slice(shown);
@@ -208,7 +213,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
         paint();
       } catch (err) {
         // The rows on screen are of the query before.
-        if (mine === generation) { unread = true; shown = 0; table.clear(); }
+        if (mine === generation) { unread = true; held = false; shown = 0; table.clear(); }
         failed(err, mine);
       }
     },
@@ -233,7 +238,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
             rows = [...rows, ...events];
             if (earliest === null) earliest = events[0].cursor;
             noteSources(events);
-            paint();
+            if (selecting(table.el)) held = true; else paint();
           }
           // 还有下一页时只推进到本页末条;否则区间内剩下的都被过滤条件排除,推进到库尾。
           latest = d?.hasMore && events.length ? events[events.length - 1].cursor : Math.max(d?.latest ?? 0, latest);

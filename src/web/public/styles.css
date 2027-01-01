@@ -180,9 +180,11 @@
 
   .logdetail > summary { display: flex; align-items: flex-start; cursor: pointer; }
   .logdetail > summary > .chev { margin: calc((1lh - 6px) / 2) 10px 0 0; }
-  .core-log-line { display: block; min-width: 0; }
+  .core-log-line { display: block; flex: 1 1 auto; min-width: 0; user-select: text; }
   /* a line that does not open lines up with those that do */
   td > .core-log-line { padding-inline-start: 16px; }
+  .logdetail .extension-icon-button { flex: none; width: 32px; margin: -4px 0 -4px 8px; padding: 0; border-color: transparent; background: none; color: var(--ink-dim); }
+  .logdetail .extension-icon-button:hover { color: var(--ink); }
   .logdetail > pre.mono { margin: 6px 0 6px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .sheet.tabbed { position: relative; }
   .sheet h3 .en { font: 12px var(--sans); color: var(--ink-dim); margin-left: 8px; letter-spacing: .06em; }
@@ -1886,14 +1888,16 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .coreview .core-filters > .btn { flex: none; }
 .coreview .core-run > .core-summary { padding-bottom: 16px; }
 .coreview .core-run > .sheet { margin-top: 0; }
-/* 事件表：窄的时候正文移到第二行，用满整个宽度 */
+/* 事件表和运行日志：窄的时候正文移到第二行，用满整个宽度 */
 @container webui-content (max-width:760px){
-  .core-events table.data:has(td.txt),.core-events table.data:has(td.txt) :is(thead,tbody){display:block}
-  .core-events table.data:has(td.txt) tr{display:grid;grid-template-columns:64px 88px 130px minmax(0,1fr);border-bottom:1px solid var(--line)}
-  .core-events table.data:has(td.txt) :is(td,th){border:0}
-  .core-events table.data:has(td.txt) td:not(.txt){padding-bottom:2px}
-  .core-events table.data:has(td.txt) th:last-child{display:none}
-  .core-events table.data:has(td.txt) td.txt{grid-column:1/-1;padding-top:2px}
+  :is(.core-events,.core-log) table.data:has(td.txt),:is(.core-events,.core-log) table.data:has(td.txt) :is(thead,tbody){display:block}
+  :is(.core-events,.core-log) table.data:has(td.txt) tr{display:grid;border-bottom:1px solid var(--line)}
+  .core-events table.data:has(td.txt) tr{grid-template-columns:64px 88px 130px minmax(0,1fr)}
+  .core-log table.data:has(td.txt) tr{grid-template-columns:88px 64px minmax(0,1fr)}
+  :is(.core-events,.core-log) table.data:has(td.txt) :is(td,th){border:0}
+  :is(.core-events,.core-log) table.data:has(td.txt) td:not(.txt){padding-bottom:2px}
+  :is(.core-events,.core-log) table.data:has(td.txt) th:last-child{display:none}
+  :is(.core-events,.core-log) table.data:has(td.txt) td.txt{grid-column:1/-1;padding-top:2px}
 }
 /* The two page buttons around a page number (ui/page-step.ts). */
 .page-step{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}

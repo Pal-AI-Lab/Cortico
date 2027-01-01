@@ -217,6 +217,7 @@ class FakeDoc {
   constructor() {
     this.body = new FakeEl('body', this);
   }
+  getSelection(): null { return null; }
   createElement(tag: string): FakeEl {
     return new FakeEl(tag, this);
   }

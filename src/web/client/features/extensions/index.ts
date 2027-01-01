@@ -1,6 +1,7 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
 import { GAP, joined, listed as inList, named as labelled } from '../../core/punctuation.ts';
+import { copyIcon } from '../../ui/copy-icon.ts';
 import { S as COMMON } from '../../ui/strings.ts';
 import { errText } from '../../ui/errors.ts';
 import { pageStep } from '../../ui/page-step.ts';
@@ -1204,7 +1205,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const step = ui.h('p', 'extension-login-step'), at = S.githubStep.indexOf('GitHub');
         step.append(...at < 0 ? [S.githubStep, ' ', link] : [S.githubStep.slice(0, at), link, S.githubStep.slice(at + 'GitHub'.length)]);
         const row = ui.h('div', 'extension-login-code');
-        row.append(ui.h('code', '', code.userCode), copyIcon(code.userCode));
+        row.append(ui.h('code', '', code.userCode), copyIcon(ui, code.userCode));
         word.textContent = S.githubWaiting;
         box.prepend(step, row);
         const deadline = Date.now() + code.expiresIn * 1000;
@@ -1290,18 +1291,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const downloadsStat = (hit: SearchHitView) => stat('downloads', [icon(doc, 'download'), ui.fmt.count(hit.downloads.month)], S.fieldDownloads, downloadsText(hit));
   /** 最近更新:最新版本的发布时间,今年的只写月-日,悬停给完整日期。 */
   const dateStat = (date: string) => stat('date', [icon(doc, 'calendar'), date.slice(0, 4) === String(new Date().getFullYear()) ? date.slice(5, 10) : date.slice(0, 10)], S.updated, date.slice(0, 10));
-  function copyIcon(text: string) {
-    const button = ui.copyButton(text, { size: 'sm' });
-    button.replaceChildren(icon(doc, 'copy')); button.classList.add('extension-icon-button');
-    button.setAttribute('aria-label', COMMON.copy); attachHint(button, COMMON.copy);
-    return button;
-  }
   function commentBody(text: string) {
     const body = ui.h('div', 'extension-comment-body'); body.append(renderMarkdown(doc, text));
     for (const pre of body.querySelectorAll('pre')) {
       const block = ui.h('div', 'extension-codeblock'); pre.replaceWith(block);
       // An empty code block has nothing to copy.
-      block.append(pre, ...(pre.textContent?.trim() ? [copyIcon(pre.textContent)] : []));
+      block.append(pre, ...(pre.textContent?.trim() ? [copyIcon(ui, pre.textContent)] : []));
     }
     return body;
   }
