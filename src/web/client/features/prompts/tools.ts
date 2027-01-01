@@ -193,7 +193,7 @@ export function variablePopups(ui: WebUi, doc: Document, signal: AbortSignal): V
 
 export function variableTool(ui: WebUi, doc: Document, name: WebUiIconName, text: string, onClick: () => void): HTMLButtonElement {
   const button = ui.button('', { onClick });
-  button.classList.add('prompt-vars-tool');
+  button.classList.add('has-icon', 'prompt-vars-tool');
   button.title = text;
   button.setAttribute('aria-label', text);
   button.append(icon(doc, name));
@@ -201,7 +201,7 @@ export function variableTool(ui: WebUi, doc: Document, name: WebUiIconName, text
 }
 
 export interface VariableColumn {
-  /** Holds the heading, the help line, the list and the warning; empty of the first three without variables. */
+  /** Holds the heading, the list and the warning; empty of the first two without variables. */
   el: HTMLElement;
   /** Adds a button beside the heading, which shows for it even without variables. */
   addTool(tool: HTMLElement): void;
@@ -227,7 +227,7 @@ export function variableColumn(deps: {
   const el = ui.h('div', 'prefix-vars');
   const heading = ui.h('div', 'prompt-vars-heading');
   const title = ui.h('span', 'prompt-vars-title', S.variablesTitle);
-  title.title = S.variablesTitle;
+  if (source.vars?.length) title.title = S.insertHint;
   const tools = ui.h('span', 'prompt-vars-tools');
   heading.append(title, tools);
   const list = ui.h('div', 'prompt-variable-list');
@@ -271,7 +271,7 @@ export function variableColumn(deps: {
     preview.classList.add('prompt-preview-toggle');
     preview.setAttribute('aria-pressed', 'false');
     tools.append(preview);
-    el.append(heading, ui.h('p', 'prompt-help', S.insertHint), list);
+    el.append(heading, list);
   }
   for (const variable of source.vars ?? []) {
     /** Where the caret was before the first press of a double click moved the focus. */
