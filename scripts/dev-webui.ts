@@ -51,6 +51,7 @@ import { PREVIOUS_CONTRACT_VERSIONS } from '../src/extensions/previous-contract.
 import { COMMENTS_PAGE_SIZE } from '../src/extensions/market.ts';
 import { pageIdFor } from '../src/web/shared/webui-protocol.ts';
 import { deriveWebUiPageSources, ioPageContribution } from '../src/bot.ts';
+import { botText } from '../src/strings.ts';
 import { WorldAssembly } from '../src/world.ts';
 import { WebUiFixtureWorld } from '../src/worlds/webui-fixture/world.ts';
 import { CORE_CONFIG_GROUP } from '../src/core/config.ts';
@@ -302,17 +303,24 @@ const sessionsList: SessionStats[] = [
   { id: 'dream-1', role: 'dream', label: '梦', labels: perLanguage((l) => soulmateText(l).dreamSession), startedAt: '2026-07-19T04:00:00+08:00', endedAt: '2026-07-19T04:06:00+08:00', calls: 8, promptTokens: 61000, completionTokens: 3400, cacheHitTokens: 40000, cacheMissTokens: 21000, reasoningTokens: 1200, cacheHitRate: 40000 / 61000, messageCount: 18 } as SessionStats,
 ];
 
-const storage: OwnedStoragePart[] = [
-  { key: 'events', owner: 'core', label: '事件库(本次运行)', kind: 'disk', location: 'data/runs/r-dev/events.jsonl', danger: true, note: '清除本次运行的事件记录,保留此前记录;游标不回退', stat: () => `${store.latestCursor()}条 / 12.4KB`, clear: () => '(dev)不清除' },
-  { key: 'session', owner: 'core', label: '主session(当前对话上下文)', kind: 'disk', location: 'data/session-main.jsonl', danger: true, order: 10, note: '清除对话上下文并重新开场,保留 Memory 和事件库', stat: () => `${session.length}条 / ~90k tok`, clear: () => '(dev)不清除' },
-  { key: 'runlog', owner: 'core', label: '运行日志', kind: 'disk', location: 'data/runs/r-dev/log.jsonl', note: '运行日志不进入模型上下文', stat: () => '8.1KB', clear: () => '(dev)不清除' },
-  { key: 'state', owner: 'core', label: 'Core 状态', kind: 'disk', location: 'data/core-state.json', note: '清除 Persona 状态、交接时间和模型连续失败记录,保留投递游标与 World 可见性', stat: () => 'Persona 状态1项 / 上次交接刚刚', clear: () => '(dev)不清除' },
-  { key: 'wakes', owner: 'core', label: '定时唤醒', kind: 'disk', location: 'data/timers.json', note: '取消全部定时器,不产生通知', stat: () => '1个待触发', clear: () => '(dev)不清除' },
-  { key: 'tracker', owner: 'core', label: 'session统计(usage/缓存)', kind: 'memory', note: '清零统计,保留正在运行的 session 条目', stat: () => `${sessionsList.length}个session`, clear: () => '(dev)不清除' },
-  { key: 'pending', owner: 'core', label: '待投递事件', kind: 'memory', order: 9, note: '丢弃待投递的事件,保留事件库记录。延迟生成正文的队列项保留;已丢弃项不会在重启后补投', stat: () => '7条待投递', clear: () => '(dev)不清除' },
-
-  { key: 'minecraft-log', label: 'World 日志(本次运行)', kind: 'disk', owner: 'world:minecraft', location: 'data/runs/r-dev/log.jsonl', note: '清除本次运行的 World 日志,保留此前运行的日志', stat: () => '1594条 / 612.0KB', clear: () => '(dev)不清除' },
-];
+const storage = (language: Language): OwnedStoragePart[] => {
+  const t = botText(language), s = t.storage;
+  const clear = (): string => '(dev)不清除';
+  const sized = (stat: string, size: string): string => `${stat}${t.joint}${size}`;
+  return [
+    { key: 'events', owner: 'core', ...s.events, kind: 'disk', location: 'data/runs/r-dev/events.jsonl', danger: true, stat: () => sized(s.events.stat(store.latestCursor()), '12.4 KB'), clear },
+    { key: 'session', owner: 'core', ...s.session, kind: 'disk', location: 'data/session-main.jsonl', danger: true, order: 10, stat: () => sized(s.session.stat(session.length, 90), '35.7 KB'), clear },
+    { key: 'runlog', owner: 'core', ...s.runlog, kind: 'disk', location: 'data/runs/r-dev/log.jsonl', stat: () => '8.1 KB', clear },
+    { key: 'usage', owner: 'core', ...s.usage, kind: 'disk', location: 'data/usage.jsonl', stat: () => sized(s.usage.stat(14), '29.1 KB'), clear },
+    { key: 'toolcalls', owner: 'core', ...s.toolcalls, kind: 'disk', location: 'data/runs/r-dev/toolcalls.jsonl', stat: () => s.toolcalls.stat(0), clear },
+    { key: 'state', owner: 'core', ...s.state, kind: 'disk', location: 'data/core-state.json', stat: () => s.state.stat(1, '2026-07-19 08:30'), clear },
+    { key: 'wakes', owner: 'core', ...s.wakes, kind: 'disk', location: 'data/timers.json', stat: () => s.wakes.stat(1), clear },
+    { key: 'media', owner: 'core', ...s.media, kind: 'disk', location: 'data/media/', danger: true, stat: () => sized(s.media.stat(3), '412.0 KB'), clear },
+    { key: 'tracker', owner: 'core', ...s.tracker, kind: 'memory', stat: () => s.tracker.stat(sessionsList.length), clear },
+    { key: 'pending', owner: 'core', ...s.pending, kind: 'memory', order: 9, stat: () => s.pending.stat(7), clear },
+    { key: 'minecraft-log', label: 'World 日志（本次运行）', kind: 'disk', owner: 'world:minecraft', location: 'data/runs/r-dev/log.jsonl', note: '以前运行的日志会保留。', stat: () => '1594 条，612.0 KB', clear },
+  ];
+};
 
 let watched = {
   groups: [{ id: 424242, enabled: true }, { id: 998877, enabled: true }, { id: 112233, enabled: false }],
@@ -1223,7 +1231,7 @@ const devPersonaPageSources = deriveWebUiPageSources(
       remove: (name) => soulmateText(language).deleted(name),
     },
     status: () => persona.git.status(),
-    storage: () => storage,
+    storage: () => storage(language),
     reset: { run: async (name, parts) => ({ ok: false, persona: soulmateText(language).rolledBack(name), results: parts.map((p, i) => ({ key: p.key, ok: i !== 1, result: i !== 1 ? '(dev)' : 'EBUSY (dev)' })) }) },
     dream: { trigger: () => ({ ok: true, message: soulmateText(language).dreamStarted }) },
     dreamState: () => ({ dreaming: devDreaming }),
@@ -1500,7 +1508,7 @@ const app = new WebApp({
     startedAt: '2026-07-19T09:00:00+08:00',
   }),
   sessions: { list: () => sessionsList, messages: (id) => (id === 'main' ? session : sessionsList.some((s) => s.id === id) ? session.slice(0, 4) : null), onChange: () => {} },
-  storage: () => storage,
+  storage,
   usage: {
     aggregate: async (opts) => {
       const { rates, sources } = await devRates.resolve();

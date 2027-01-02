@@ -514,7 +514,7 @@ describe('core 子页签', () => {
     core.createCoreFeature({ env }).mount(ctx);
     await flush();
     expect(root.findAll('strow').map((r) => r.find('stlabel')!.textContent)).toEqual(['事件库']);
-    expect(root.textContent).toContain('一键清空服务端全部存储');
+    expect(root.textContent).toContain('清空全部数据');
 
     const config = mkCtx(ALL_CAPS, '#/core/config');
     core.createCoreFeature({ env }).mount(config.ctx);

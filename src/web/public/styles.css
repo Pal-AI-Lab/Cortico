@@ -1892,7 +1892,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 :is(.storageview, .device-list) .strow .stlabel { font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--ink); }
 :is(.storageview, .device-list) .strow .stloc { display: block; margin: 2px 0 0; font: 12px/1.5 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
 :is(.storageview, .device-list) .strow .stnote { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
-:is(.storageview, .device-list) .strow .ststat { font: 13px/1.5 var(--mono); color: var(--ink-soft); text-align: right; white-space: nowrap; }
+:is(.storageview, .device-list) .strow .ststat { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--ink-soft); text-align: right; white-space: nowrap; }
 .storageview > .actionbar { margin-top: 16px; padding-top: 0; border-top: 0; }
 @container (max-width: 560px) {
   :is(.storageview, .device-list) .strow { grid-template-columns: minmax(0, 1fr) auto; }

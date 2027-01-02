@@ -832,13 +832,13 @@ describe('存储页', () => {
     mountStorage(ctx, { filter: (p) => p.owner === 'world:sample' });
     await flush();
     expect(root.findAll('strow').map((r: Any) => r.find('stlabel')!.textContent)).toEqual(['World 落盘', 'World 内存']);
-    expect(root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘', '只在内存']);
-    expect(root.findButton('一键清空服务端全部存储')).toBeNull();
+    expect(root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘上', '只在内存里（重启后清空）']);
+    expect(root.findButton('清空全部数据')).toBeNull();
 
     const disk = await mkCtx({ storage: true });
     mountStorage(disk.ctx, { filter: (p) => p.key === 'events' });
     await flush();
-    expect(disk.root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘']);
+    expect(disk.root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘上']);
 
     const none = await mkCtx({ storage: true });
     mountStorage(none.ctx, { filter: () => false });
@@ -894,26 +894,26 @@ describe('存储页', () => {
     expect(calls.some((c) => c.url === '/api/storage')).toBe(true); // 清完重取
   });
 
-  it('一键清空：逐项结果里有失败就报出是哪几项', async () => {
-    stubFetch({ '/api/storage': { parts } });
+  it('清空全部：确认框给 World 的项带上名字，逐项结果里有失败就报出是哪几项', async () => {
+    stubFetch({ '/api/storage': { parts }, '/api/worlds': { worlds: [{ id: 'sample', label: '示例' }] } });
     const { ctx, root, doc } = await mkCtx({ storage: true });
     mountStorage(ctx);
     await flush();
     stubFetch({
       '/api/storage/clear-all': {
         ok: false,
-        results: [{ owner: 'core', key: 'events', ok: true }, { owner: 'world:a', key: 'cache', ok: false }],
+        results: [{ owner: 'core', key: 'events', ok: true }, { owner: 'world:sample', key: 'mod-mem', ok: false }, { owner: 'world:a', key: 'gone', ok: false }],
       },
       '/api/storage': { parts },
     });
 
-    root.findButton('一键清空服务端全部存储')!.dispatchEvent({ type: 'click' });
+    root.findButton('清空全部数据')!.dispatchEvent({ type: 'click' });
     const modal = doc.body.find('modal')!;
-    expect(modal.textContent).toContain('一键清空全部存储');
+    expect(modal.textContent).toContain('- 事件库\n- 缓存\n- World 落盘，示例\n- World 内存，示例');
     answerConfirm(doc, true);
     await flush();
     const msg = doc.body.find('toast')!;
-    expect(msg.textContent).toContain('部分失败：world:a cache');
+    expect(msg.textContent).toContain('部分失败：World 内存、world:a gone');
     expect(msg.classList.contains('bad')).toBe(true);
   });
 
