@@ -7,7 +7,7 @@
  * x-suffix：显示单位；x-hot=false：修改后需重启。
  * x-options：从 /api/config/options/:kind 获取当前选项，配置仍存字符串。
  * x-labels：选项值的显示名；x-multiple：从几个值里选多个，存成逗号分隔的字符串。
- * x-section：组内小标题。
+ * x-suggestions：候选值，也可以填别的；x-section：组内小标题。
  * x-path：选择本机路径；x-download：该路径对应的浏览器下载链接。
  * x-warning：打开或修改后会降低安全性的项，标题用警示色。
  */
@@ -38,10 +38,12 @@ export interface ConfigProperty {
   'x-warning'?: boolean;
   /** 动态下拉的选项源 id;WebUI 打开下拉前现探 */
   'x-options'?: string;
-  /** `enum` 或 `x-multiple` 各个值的显示名;没写到的值原样显示 */
+  /** `enum`、`x-multiple` 或 `x-suggestions` 各个值的显示名;没写到的值原样显示 */
   'x-labels'?: Record<string, string>;
   /** 从 `values` 里选多个,最多 `max` 个。类型是 string,值以逗号连接;不同时写 `enum` */
   'x-multiple'?: { values: string[]; max?: number };
+  /** 候选值:能选,也能填列表以外的。类型是 string,不校验取值;不同时写 `enum` */
+  'x-suggestions'?: string[];
   /** 组内小标题:从这一项起归到它下面,相邻的同名项写一次标题。没有小标题的项排在组的最前面 */
   'x-section'?: string;
   /** 字符串路径的本机选择器。推荐目录只作部署提示与对话框起始位置。 */

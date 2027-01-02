@@ -269,6 +269,35 @@ function multipleField(ui: WebUi, prop: ConfigProperty, onChange: () => void): C
   };
 }
 
+let suggestLists = 0;
+/**
+ * `x-suggestions`:能选也能填的输入框。显示候选值的名字,存的是值;填的是某个候选的名字或值就算选了它,其余原样存。
+ * 候选列表是 ui/dropdown.ts(`<input list>`),输入时按文字筛选。
+ */
+function suggestField(ui: WebUi, prop: ConfigProperty, onChange: () => void): ConfigField {
+  const items = prop['x-suggestions']!.map((value) => ({ value, name: prop['x-labels']?.[value] ?? value }));
+  const list = ui.h('datalist');
+  list.id = `config-suggestions-${++suggestLists}`;
+  list.append(...items.map(({ name }) => Object.assign(ui.h('option'), { value: name })));
+  const inp = ui.input({ type: 'text' });
+  inp.setAttribute('list', list.id);
+  let settled = '';
+  const read = (): string => {
+    const typed = inp.value.trim(), folded = typed.toLowerCase();
+    return (items.find(({ name }) => name.toLowerCase() === folded) ?? items.find(({ value }) => value.toLowerCase() === folded))?.value ?? typed;
+  };
+  const write = (value: unknown): void => {
+    const stored = value == null ? '' : String(value);
+    inp.value = settled = items.find((item) => item.value === stored)?.name ?? stored;
+  };
+  inp.addEventListener('change', () => { write(read()); onChange(); });
+  // 点进来时选中现有的文字,直接打字就是重新填
+  inp.addEventListener('click', () => { if (inp.value === settled) inp.select(); });
+  const node = ui.h('div', 'suggestfield');
+  node.append(inp, list);
+  return { node, read, write };
+}
+
 /** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。`page` 见 `ConfigViewDeps`。 */
 export function configField(
   ui: WebUi,
@@ -290,6 +319,11 @@ export function configField(
   if (prop.type === 'string') {
     if (prop['x-multiple']) {
       const field = multipleField(ui, prop, changed);
+      field.write!(val);
+      return field;
+    }
+    if (prop['x-suggestions']) {
+      const field = suggestField(ui, prop, changed);
       field.write!(val);
       return field;
     }

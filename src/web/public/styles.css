@@ -1456,6 +1456,7 @@
 .configrow.is-wide { grid-template-columns: minmax(0, 1fr); }
 .configrow.is-wide .setcontrol { justify-content: flex-start; }
 .configrow.is-wide .tfield { width: auto; }
+.suggestfield { flex: 1; min-width: 0; }
 .coreview > .scroll { margin-inline: calc(-1 * var(--bar-room)); scrollbar-gutter: stable both-edges; }
 /* 页内第一节贴着面板槽的上内边距（与其他页面页头下 24px 一致），节可以包在一两层容器里 */
 .panelslot > .sheet:first-child, .panelslot > :first-child > .sheet:first-child, .panelslot > :first-child > :first-child > .sheet:first-child,

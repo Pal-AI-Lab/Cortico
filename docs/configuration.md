@@ -55,8 +55,9 @@ WebUI 按 schema 渲染表单。owner 是 `core`、`persona`、`world:<id>` 或 
 | `x-hot` | `false`:改动要等所属实例重新构造才生效,前端标「重启生效」。省略或 `true`:读取方每次现读,保存后立即生效。Core 组每一项都是热改;World 的读法见 [worlds.md](worlds.md) |
 | `x-scale`、`x-suffix` | 显示倍率与单位 |
 | `x-options` | 下拉项 |
-| `x-labels` | `enum` 或 `x-multiple` 各个值的显示名,如 `{ dark: '深色' }`;存的仍是值 |
+| `x-labels` | `enum`、`x-multiple` 或 `x-suggestions` 各个值的显示名,如 `{ dark: '深色' }`;存的仍是值 |
 | `x-multiple` | `{ values, max? }`:从 `values` 里选多个,最多 `max` 个。类型是 string,存成逗号分隔的值;不同时写 `enum` |
+| `x-suggestions` | 候选值列表:能选,也能填列表以外的。类型是 string,不校验取值;不同时写 `enum` |
 | `x-section` | 组内小标题,相邻的同名项归在一起;没有小标题的项排在组的最前面 |
 | `x-path` | 用本机路径选择器填 |
 | `x-download` | 附下载动作 |
