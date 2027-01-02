@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   saveFailed: (err: string) => 'Non riuscito: ' + err,
   emptyDefault: 'Nessun campo di configurazione in questa pagina.',
   noSchema: 'Nessun campo di configurazione fornito.',
-  restartWorld: 'valido dopo il riavvio del World',
-  restartProcess: 'valido dopo il riavvio',
+  restartWorld: 'Valido dopo il riavvio del World',
+  restartProcess: 'Valido dopo il riavvio',
   loadFailed: (err: string) => 'Caricamento della configurazione non riuscito: ' + err,
 };

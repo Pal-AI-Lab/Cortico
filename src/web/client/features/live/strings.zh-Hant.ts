@@ -87,13 +87,10 @@ export const S: Partial<typeof en> = {
   // timeline.ts
   jumpBottom: '回到底部',
   foldHead: (n: number) => `${n} 字`,
-  ordinalTitle: (index: number) => `會話第 ${index} 條 Item`,
-  userGlyphTitle: 'user 訊息',
   empty: '（空）',
   visibleReasoning: (n: number) => `可見思考 ${n} 字`,
   encryptedReasoning: (n: number) => `加密思考 ${n} 字元`,
   summary: '摘要',
-  monologTitle: (phase: string) => `assistant 正文${phase ? `（${phase}）` : ''}`,
   refusal: '拒絕',
   synthetic: '合成',
   encryptedPayload: (n: number) => `加密酬載 ${n} 字元`,

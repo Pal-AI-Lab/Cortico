@@ -7,6 +7,7 @@ import { actionProblem } from '../../ui/problem.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { labelled } from '../../ui/sheet.ts';
 import { dismissable, popupPlace } from '../../ui/popover.ts';
+import { icon } from '../../ui/icons.ts';
 import {
   THEME_MODES,
   THEME_MODE_LABELS,
@@ -280,25 +281,25 @@ function specimen(ctx: FeatureContext): HTMLElement {
   const { ui } = ctx;
   const box = ui.h('div', 'theme-specimen');
 
-  // USER 组:内容列在前、记号栏在后(镜像)
+  // 内部系统文本:内容列在前、记号栏在后(镜像)
   const world = ui.h('div', 'grp r usergrp');
   const worldCol = ui.h('div', 'gcol r');
-  const worldHead = ui.h('div', 'ghead');
-  worldHead.append(ui.h('span', 'meta ordinal', '#1'), ui.h('span', 'badge', 'USER'));
   const worldBubble = ui.h('div', 'world');
   worldBubble.appendChild(ui.h('div', 'world-line', '[system] 2 new events arrived.'));
-  worldCol.append(worldHead, worldBubble);
+  worldCol.append(worldBubble);
+  const worldSide = ui.h('div', 'gside');
   const worldGutter = ui.h('div', 'gutter');
-  worldGutter.appendChild(ui.h('span', 'glyph', '>_'));
-  world.append(worldCol, worldGutter);
+  worldGutter.appendChild(icon(box.ownerDocument, 'console'));
+  worldSide.append(worldGutter, ui.h('span', 'meta ordinal', '#1'));
+  world.append(worldCol, worldSide);
 
-  // ASSISTANT 组:头像栏 + 内容列
+  // bot 的一组:头像栏 + 内容列
   const turn = ui.h('div', 'tcard turn grp');
+  const side = ui.h('div', 'gside');
   const avatar = ui.h('div', 'gutter avatar');
   avatar.appendChild(ui.h('span', 'avatar-fallback', 'B'));
   const turnCol = ui.h('div', 'gcol');
-  const turnHead = ui.h('div', 'ghead turnhead');
-  turnHead.append(ui.h('span', 'badge', 'ASSISTANT'), ui.h('span', 'meta ordinal', '#2'));
+  side.append(avatar, ui.h('span', 'meta ordinal', '#2'));
   const think = ui.h('div', 'think');
   think.append(
     ui.h('div', 'think-label', S.thinkLabel),
@@ -306,8 +307,8 @@ function specimen(ctx: FeatureContext): HTMLElement {
   );
   const monolog = ui.h('div', 'monolog');
   monolog.appendChild(ui.h('div', 'monolog-body', S.monologBody));
-  turnCol.append(turnHead, think, monolog);
-  turn.append(avatar, turnCol);
+  turnCol.append(think, monolog);
+  turn.append(side, turnCol);
 
   const chart = ui.h('div', 'theme-chart-preview');
   chart.setAttribute('aria-label', S.chartAria);

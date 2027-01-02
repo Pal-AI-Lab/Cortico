@@ -56,7 +56,7 @@ export const S: Partial<typeof en> = {
   warnUnknownVars: (list: string) => `${list} hat keinen bereitgestellten Wert; Platzhalter bleiben unverändert`,
   warnUnusedVars: (list: string) => `${list} deklariert, aber nicht verwendet`,
   varPanelTitle: 'Platzhalter in dieser Vorlage',
-  multiline: 'mehrzeilig',
+  multiline: 'Mehrzeilig',
   varUnreportedShort: 'Variable nicht bereitgestellt',
   varEmptyShort: '(gerade leer; fällt auf den Standardtext zurück)',
   leaveUnsavedNamed: (names: string) => `Die Änderungen an „${names}“ sind nicht gespeichert und gehen beim Verlassen verloren.`,

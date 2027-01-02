@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   saveFailed: (err: string) => 'Fehlgeschlagen: ' + err,
   emptyDefault: 'Keine Konfigurationsfelder auf dieser Seite.',
   noSchema: 'Keine Konfigurationsfelder angegeben.',
-  restartWorld: 'gilt nach World-Neustart',
-  restartProcess: 'gilt nach Neustart',
+  restartWorld: 'Gilt nach World-Neustart',
+  restartProcess: 'Gilt nach Neustart',
   loadFailed: (err: string) => 'Konfiguration konnte nicht geladen werden: ' + err,
 };

@@ -76,8 +76,8 @@ export const en: typeof zh = {
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sessions',
   sectionEvents: 'Events',
-  chipDelivered: 'delivered ',
-  chipRoundsPre: 'this batch ',
+  chipDelivered: 'Delivered ',
+  chipRoundsPre: 'This batch ',
   chipRoundsPost: ' rounds',
   subConfig: 'Config',
   configEmpty: 'Core has no tunable settings.',
@@ -115,8 +115,8 @@ export const en: typeof zh = {
   sesHeadOutput: 'Output tokens',
   sesHeadMsgs: 'Messages',
   noSessions: 'No sessions yet',
-  running: 'not ended',
-  ended: 'ended',
+  running: 'Not ended',
+  ended: 'Ended',
 };
 
 export const S = pick({

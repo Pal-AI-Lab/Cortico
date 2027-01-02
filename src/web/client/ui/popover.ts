@@ -16,7 +16,7 @@ export function placeNear(box: HTMLElement, anchor: Element, opts: PlaceOptions 
  * than a phone along the bottom edge at full width, over a shade that closes it. The press on the shade ends there; it
  * does not reach the page under it.
  */
-export function popupPlace(box: HTMLElement, anchor: Element, close: () => void): { place(): void; remove(): void } {
+export function popupPlace(box: HTMLElement, anchor: Element, close: () => void, opts?: PlaceOptions): { place(): void; remove(): void } {
   const doc = box.ownerDocument;
   const shade = doc.createElement('div');
   shade.className = SHADE;
@@ -28,7 +28,7 @@ export function popupPlace(box: HTMLElement, anchor: Element, close: () => void)
       if (sheet) {
         box.style.left = box.style.top = '';
         if (!shade.isConnected) box.before(shade);
-      } else { shade.remove(); placeNear(box, anchor); }
+      } else { shade.remove(); placeNear(box, anchor, opts); }
     },
     remove() { shade.remove(); box.remove(); },
   };

@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   saveFailed: (err: string) => 'Échec : ' + err,
   emptyDefault: 'Aucun champ de configuration sur cette page.',
   noSchema: 'Aucun champ de configuration fourni.',
-  restartWorld: 'appliqué au redémarrage du World',
-  restartProcess: 'appliqué au redémarrage',
+  restartWorld: 'Appliqué au redémarrage du World',
+  restartProcess: 'Appliqué au redémarrage',
   loadFailed: (err: string) => 'Échec du chargement de la configuration : ' + err,
 };

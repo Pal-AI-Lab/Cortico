@@ -138,6 +138,43 @@ it.each([{ top: 100, bottom: 122, above: false }, { top: 680, bottom: 702, above
 });
 
 
+it('spaces the tabs so that the longest label still has room beside it once it grows', () => {
+  const tabs = pageTabs(document, life.signal, ['a', 'b'].map((value) => ({ value, label: value })), { value: 'a' });
+  document.body.append(tabs.el);
+  const buttons = [...tabs.el.children] as Any[];
+  Object.defineProperty(tabs.el, 'clientWidth', { get: () => 600 });
+  // 100px plain; current, the first is 110px and the second 160px
+  buttons.forEach((button, index) => {
+    const label = button.firstElementChild;
+    Object.defineProperty(label, 'offsetWidth', { get: () => 100 });
+    Object.defineProperty(button, 'offsetWidth', { get: () => 108 });
+    label.getBoundingClientRect = () => ({ width: tabs.el.dataset.size === 'current' ? [110, 160][index] : 100 });
+  });
+  resize();
+  expect(buttons.map((button) => button.style.getPropertyValue('--grow'))).toEqual(['10px', '60px']);
+  const gap = tabs.el.style.getPropertyValue('--tab-gap');
+  expect(parseFloat(gap)).toBeGreaterThan(60 / 2);
+  tabs.setValue('b');
+  expect(tabs.el.style.getPropertyValue('--tab-gap')).toBe(gap);
+});
+
+it('changes the size of the two labels of a switch in place, and of no other', () => {
+  const tabs = pageTabs(document, life.signal, ['a', 'b', 'c'].map((value) => ({ value, label: value })), { value: 'a' });
+  document.body.append(tabs.el);
+  const zooms: Any[] = [];
+  const played = () => ({ cancel() {}, playState: 'finished' });
+  (tabs.el as Any).animate = played;
+  for (const button of [...tabs.el.children] as Any[]) {
+    const label = button.firstElementChild;
+    Object.defineProperty(label, 'offsetWidth', { get: () => 50 });
+    label.getBoundingClientRect = () => ({ left: 0, top: 0, height: 20, width: button.classList.contains('active') ? 100 : 50 });
+    button.animate = (frames: Any) => { zooms.push([label.textContent, frames[0].transform]); return played(); };
+  }
+  resize();
+  tabs.setValue('c');
+  expect(zooms).toEqual([['a', 'scale(2)'], ['c', 'scale(0.5)']]);
+});
+
 it('narrows the gap between tabs that do not fit before they wrap, down to a limit', () => {
   const tabs = pageTabs(document, life.signal, ['a', 'b', 'c'].map((value) => ({ value, label: value })), { value: 'a' });
   document.body.append(tabs.el);

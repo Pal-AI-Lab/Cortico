@@ -36,6 +36,8 @@ export const S: Partial<typeof en> = {
   testOk: (ms: number | null) => `연결 정상${ms !== null ? `, ${ms} ms` : ''}`,
   testFailed: (why: string) => `연결 실패${why && `: ${why}`}`,
   earliest: '처음부터',
+  jumpDate: '시간으로 이동',
+  jumpTime: '시간',
   prevMonth: '이전 달',
   nextMonth: '다음 달',
   prevYear: '이전 연도',

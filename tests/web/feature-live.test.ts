@@ -774,21 +774,20 @@ describe('live feature 挂载', () => {
     expect(root.find('evgrp')).toBeNull();
     expect(cards.map((c) => c.className.split(' ').includes('evframe'))).toEqual([false, false, true]);
     expect(cards[2].find('toolresult')!.textContent).toContain('看过 481');
-    // ASSISTANT 组:左栏头像(占位字取展示名首字)+ 组头 ASSISTANT №n;气泡不再各自带头像
+    // 左栏是头像(占位字取展示名首字),下面是序号;气泡不再各自带头像
     const turn = root.find('turn') as FakeEl;
-    expect(turn.children.map((c) => c.className)).toEqual(['gutter avatar', 'gcol']);
+    expect(turn.children.map((c) => c.className)).toEqual(['gside', 'gcol']);
+    expect(turn.find('gside')!.children.map((c) => c.className)).toEqual(['gutter avatar', 'meta ordinal']);
     expect(turn.find('avatar-fallback')!.textContent).toBe('Y');
-    expect(turn.find('turnhead')!.find('badge')!.textContent).toBe('ASSISTANT');
-    expect(turn.find('turnhead')!.find('ordinal')!.textContent).toBe('#1');
+    expect(turn.find('ordinal')!.textContent).toBe('#1');
     const mono = root.find('monolog') as FakeEl;
     expect(mono.find('monolog-avatar')).toBeNull();
     expect(mono.find('monolog-body')!.textContent).toBe('状态核对完成。');
-    // USER 组:靠右,组头是序号 + USER,记号栏在内容列之后
     const user = root.find('usergrp') as FakeEl;
     expect(user).toBeNull(); // 这份夹具没有 user 消息
   });
 
-  it('USER 组靠右带序号,合成首轮与 session 同画法、前后各一道分隔线', () => {
+  it('user 消息靠右带序号,合成首轮与 session 同画法、前后各一道分隔线', () => {
     const { env, sockets } = fakeEnv();
     const { ctx, root } = mkCtx({ debug: true });
     live.createLiveFeature({ env }).mount(ctx);
@@ -810,9 +809,9 @@ describe('live feature 挂载', () => {
     expect(ftTurn.find('ordinal')).toBeNull();
     expect(user.find('ordinal')!.textContent).toBe('#1');
     expect(turn.find('ordinal')!.textContent).toBe('#2');
-    // USER 组:内容列在前、记号栏在后;组头写 USER
-    expect(user.children.map((c) => c.className)).toEqual(['gcol r', 'gutter']);
-    expect(user.find('ghead')!.find('badge')!.textContent).toBe('USER');
+    // 内容列在前、记号栏在后,不写角色
+    expect(user.children.map((c) => c.className)).toEqual(['gcol r', 'gside']);
+    expect(user.find('badge')).toBeNull();
     expect(user.find('world')!.textContent).toBe('[system] 2 条新事件。');
     expect(user.getAttribute('data-item-type')).toBe('message');
   });
@@ -868,9 +867,9 @@ describe('live feature 挂载', () => {
     const answer = blocks.slice(6);
     expect(answer.map((b) => b.getAttribute('data-item-id'))).toEqual(['answer', 'answer', 'answer']);
     expect(answer.map((b) => b.find('monolog-body')!.textContent)).toEqual(['可以继续处理事件。', '该操作无法执行。', '其余结果保持有效。']);
-    // final_answer 的气泡不印标签;拒绝印「拒绝」;phase 只在 hover
+    // final_answer 的气泡不印标签;拒绝印「拒绝」;phase 不写
     expect(answer.map((b) => b.find('monolog-label')?.textContent ?? null)).toEqual([null, '拒绝', null]);
-    expect(answer[0].title).toBe('assistant 正文（final_answer）');
+    expect(answer[0].title).toBe('');
     // 回执按 call_id 对号,与到达顺序无关
     expect(blocks[1].find('toolresult')!.textContent).toContain('队列中有 2 条事件');
     expect(blocks[3].find('toolresult')!.textContent).toContain('已发送');
@@ -1037,6 +1036,9 @@ describe('导出诊断', () => {
   });
 });
 
+/** 时间线自己一直开着的定时器:过了零点重写日期。 */
+const CLOCK_TIMER = 1;
+
 describe('fork 视图', () => {
   const helloWithSessions = (ended: string | null) => ({
     t: 'hello',
@@ -1062,8 +1064,8 @@ describe('fork 视图', () => {
     expect(fetched).toEqual(['/api/sessions/messages?id=f1']);
     expect(root.find('forkbanner')).not.toBe(null);
     expect((root.find('forkbanner') as FakeEl).textContent).toContain('联想');
-    // 轮询是这一页唯一的定时器
-    expect(vi.getTimerCount()).toBe(1);
+    // 除了换日期的那个,只有轮询
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER + 1);
 
     // 再点一次同一张卡不重复切
     cards[1].dispatchEvent({ type: 'click' });
@@ -1179,7 +1181,7 @@ describe('fork 视图', () => {
     sockets[0].emit(helloWithSessions('2026-08-12T10:00:00Z'));
     (root.find('sesscards') as FakeEl).children[1].dispatchEvent({ type: 'click' });
     await flush();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER);
     expect((root.find('forkbanner') as FakeEl).textContent).toContain('已结束');
   });
 
@@ -1198,7 +1200,7 @@ describe('fork 视图', () => {
     sockets[0].emit({ t: 'sessions', sessions: helloWithSessions('2026-08-12T10:00:00Z').sessions });
     await flush();
     expect(fetched).toEqual(['/api/sessions/messages?id=f1']);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER);
     expect((root.find('tlinner') as FakeEl).textContent).toContain('最后一句');
   });
 
@@ -1211,12 +1213,12 @@ describe('fork 视图', () => {
     sockets[0].emit(helloWithSessions(null));
     (root.find('sesscards') as FakeEl).children[1].dispatchEvent({ type: 'click' });
     await flush();
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER + 1);
 
     const back = (root.find('forkbanner') as FakeEl).children[1];
     back.dispatchEvent({ type: 'click' });
     await flush();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER);
     expect(root.find('forkbanner')).toBe(null);
     expect((root.find('tlinner') as FakeEl).find('syscard')).not.toBe(null);
   });

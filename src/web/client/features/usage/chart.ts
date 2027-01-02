@@ -5,7 +5,7 @@
 
 import { GAP } from '../../core/punctuation.ts';
 import type { WebUi } from '../../../shared/client-panel.ts';
-import { addDays } from '../../ui/date-range.ts';
+import { addDays } from '../../ui/calendar.ts';
 import { webUiFormat } from '../../ui/format.ts';
 import { esc } from '../../ui/dom.ts';
 import { motionLevel, motionTiming } from '../../core/motion.ts';

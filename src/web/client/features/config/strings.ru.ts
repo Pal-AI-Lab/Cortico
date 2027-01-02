@@ -18,7 +18,7 @@ export const S: Partial<typeof en> = {
   saveFailed: (err: string) => 'Ошибка: ' + err,
   emptyDefault: 'На этой странице нет параметров.',
   noSchema: 'Параметры не заданы.',
-  restartWorld: 'вступит в силу после перезапуска World',
-  restartProcess: 'вступит в силу после перезапуска',
+  restartWorld: 'Вступит в силу после перезапуска World',
+  restartProcess: 'Вступит в силу после перезапуска',
   loadFailed: (err: string) => 'Не удалось загрузить конфигурацию: ' + err,
 };

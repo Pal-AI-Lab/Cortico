@@ -167,7 +167,7 @@ export const en: typeof zh = {
   warnUnknownVars: (list: string) => `${list} has no provided value; placeholders remain unchanged`,
   warnUnusedVars: (list: string) => `${list} declared but unused`,
   varPanelTitle: 'Placeholders in this template',
-  multiline: 'multi-line',
+  multiline: 'Multi-line',
   varUnreportedShort: "Variable not provided",
   varEmptyShort: '(empty right now; falls back to the default text)',
   leaveUnsavedNamed: (names: string) => `Changes to ${names} are not saved and will be lost if you leave.`,

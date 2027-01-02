@@ -87,13 +87,10 @@ export const S: Partial<typeof en> = {
   // timeline.ts
   jumpBottom: '一番下へ',
   foldHead: (n: number) => `${n} 文字`,
-  ordinalTitle: (index: number) => `セッションの ${index} 番目の Item`,
-  userGlyphTitle: 'user メッセージ',
   empty: '（空）',
   visibleReasoning: (n: number) => `表示される思考 ${n} 文字`,
   encryptedReasoning: (n: number) => `暗号化された思考 ${n} 文字`,
   summary: '要約',
-  monologTitle: (phase: string) => `assistant 本文${phase ? `（${phase}）` : ''}`,
   refusal: '拒否',
   synthetic: '合成',
   encryptedPayload: (n: number) => `暗号化されたペイロード ${n} 文字`,

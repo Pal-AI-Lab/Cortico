@@ -36,6 +36,8 @@ export const S: Partial<typeof en> = {
   testOk: (ms: number | null) => `Verbindung funktioniert${ms !== null ? `, ${ms} ms` : ''}`,
   testFailed: (why: string) => `Verbindung fehlgeschlagen${why && `: ${why}`}`,
   earliest: 'Anfang',
+  jumpDate: 'Zu einem Zeitpunkt',
+  jumpTime: 'Uhrzeit',
   prevMonth: 'Vorheriger Monat',
   nextMonth: 'Nächster Monat',
   prevYear: 'Vorheriges Jahr',

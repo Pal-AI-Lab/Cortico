@@ -63,7 +63,7 @@ import { aggregateUsage } from '../src/core/cost.ts';
 import { createUsageRates } from '../src/core/usage-rates.ts';
 import { priceUsage, unknownMeters } from '../src/core/generation.ts';
 import { snapshotPrice } from '../src/providers/pricebook.ts';
-import { nullLogger, readTextFile } from '../src/core/util.ts';
+import { nowIso, nullLogger, readTextFile } from '../src/core/util.ts';
 import type {
   World, WorldWebUiDecl, ToolSchema, ToolTag, UsageRecord,
 } from '../src/core/types.ts';
@@ -262,6 +262,12 @@ const session = [
   functionResult('c-shot', withBlobLines('截到了', [shotImage]), { blobs: [shotImage] }),
   ...responseTimelineFixture().session.slice(1),
 ];
+/** 间隔时长不等的时间,最后一条是一分钟前,跨到前几天。 */
+let sampleAt = Date.now() - 60_000;
+for (let i = session.length - 1; i >= 0; i--) {
+  session[i]!.context.ts ??= nowIso(cfg.timezone, new Date(sampleAt));
+  sampleAt -= i % 9 === 0 ? 11 * 3_600_000 : i % 4 === 0 ? 8 * 60_000 : 20_000;
+}
 
 
 const worldLabels: Record<string, string> = {

@@ -50,8 +50,8 @@ export const en: typeof zh = {
   saveFailed: (err: string) => 'Failed: ' + err,
   emptyDefault: "No configuration fields on this page.",
   noSchema: "No configuration fields provided.",
-  restartWorld: 'takes effect after World restart',
-  restartProcess: 'takes effect after restart',
+  restartWorld: 'Takes effect after World restart',
+  restartProcess: 'Takes effect after restart',
   loadFailed: (err: string) => 'Failed to load config: ' + err,
 };
 

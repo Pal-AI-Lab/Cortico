@@ -135,7 +135,7 @@ export const en: typeof zh = {
   refresh: 'Refresh',
   granularity: 'Granularity',
   autoCurrency: 'Auto currency',
-  rateBuiltin: (date: string) => `built-in ${date}`,
+  rateBuiltin: (date: string) => `Built-in ${date}`,
   basisMarginal: 'Actual spend',
   basisEquivalent: 'At API prices',
   ledger: 'Cost basis',
@@ -163,7 +163,7 @@ export const en: typeof zh = {
   unattributed: 'Unattributed',
   foldLabel: (n: number) => `${n} others`,
   cardKnownCost: 'Known cost subtotal',
-  unknown: 'unknown',
+  unknown: 'Unknown',
   cardCalls: 'Calls',
   cardAvgCost: 'Avg per successful call',
   partialMark: ' +unpriced',
@@ -199,7 +199,7 @@ export const en: typeof zh = {
   callsUnit: ' calls',
   restOmitted: '… rest omitted',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,
+    `Calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,
   tipUnpriced: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'} not fully priced; the cost bar holds the known part only`,
   noCalls: 'No calls recorded in this range',
 

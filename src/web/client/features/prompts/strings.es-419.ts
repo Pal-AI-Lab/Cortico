@@ -56,7 +56,7 @@ export const S: Partial<typeof en> = {
   warnUnknownVars: (list: string) => `${list} no tiene un valor proporcionado; los marcadores de posición quedan sin cambios`,
   warnUnusedVars: (list: string) => `${list} se declaró pero no se usa`,
   varPanelTitle: 'Marcadores de posición de esta plantilla',
-  multiline: 'multilínea',
+  multiline: 'Multilínea',
   varUnreportedShort: 'Variable no proporcionada',
   varEmptyShort: '(vacío en este momento; se usa el texto predeterminado)',
   leaveUnsavedNamed: (names: string) => `Los cambios en «${names}» no se guardaron y se perderán si sales.`,

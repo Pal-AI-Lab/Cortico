@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   refresh: 'Actualiser',
   granularity: 'Granularité',
   autoCurrency: 'Devise auto',
-  rateBuiltin: (date: string) => `intégré ${date}`,
+  rateBuiltin: (date: string) => `Intégré ${date}`,
   basisMarginal: 'Dépense réelle',
   basisEquivalent: 'Au prix de l’API',
   ledger: 'Base de coût',
@@ -53,7 +53,7 @@ export const S: Partial<typeof en> = {
   unattributed: 'Non attribué',
   foldLabel: (n: number) => `${n} autres`,
   cardKnownCost: 'Sous-total des coûts connus',
-  unknown: 'inconnu',
+  unknown: 'Inconnu',
   cardCalls: 'Appels',
   cardAvgCost: 'Moyenne par appel réussi',
   partialMark: ' +non tarifé',
@@ -89,7 +89,7 @@ export const S: Partial<typeof en> = {
   callsUnit: ' appels',
   restOmitted: '… le reste est omis',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `appels ${calls}, taux de succès ${hitRate}, raisonnement ${reasoning}`,
+    `Appels ${calls}, taux de succès ${hitRate}, raisonnement ${reasoning}`,
   tipUnpriced: (n: string) => `${n} appel${n !== '1' ? 's' : ''} non entièrement tarifé${n !== '1' ? 's' : ''} ; la barre de coût ne contient que la part connue`,
   noCalls: 'Aucun appel enregistré sur cette période',
 

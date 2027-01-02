@@ -87,13 +87,10 @@ export const S: Partial<typeof en> = {
   // timeline.ts
   jumpBottom: '맨 아래로',
   foldHead: (n: number) => `${n}자`,
-  ordinalTitle: (index: number) => `세션의 ${index}번째 Item`,
-  userGlyphTitle: 'user 메시지',
   empty: '(비어 있음)',
   visibleReasoning: (n: number) => `보이는 추론 ${n}자`,
   encryptedReasoning: (n: number) => `암호화된 추론 ${n}자`,
   summary: '요약',
-  monologTitle: (phase: string) => `assistant 본문${phase ? `(${phase})` : ''}`,
   refusal: '거부',
   synthetic: '합성',
   encryptedPayload: (n: number) => `암호화된 페이로드 ${n}자`,

@@ -56,7 +56,7 @@ export const S: Partial<typeof en> = {
   warnUnknownVars: (list: string) => `${list} não tem valor fornecido; os marcadores de posição ficam inalterados`,
   warnUnusedVars: (list: string) => `${list} declarado, mas não usado`,
   varPanelTitle: 'Marcadores de posição deste modelo',
-  multiline: 'várias linhas',
+  multiline: 'Várias linhas',
   varUnreportedShort: 'Variável não fornecida',
   varEmptyShort: '(vazio neste momento; usa o texto padrão)',
   leaveUnsavedNamed: (names: string) => `As alterações em "${names}" não foram salvas e serão perdidas se você sair.`,

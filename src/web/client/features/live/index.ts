@@ -238,7 +238,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
   exportButton.className = 'live-export';
   exportButton.append(icon(doc, 'download'), ui.h('span', null, S.exportDiagnostics));
-  sessions.appendChild(exportButton);
+  sessions.append(timeline.clock, exportButton);
 
   /** The last messages sent, for giving one back when the World refuses it. */
   const sent = new Map<number, { text: string; images: readonly WebUiImageAttachment[] }>();

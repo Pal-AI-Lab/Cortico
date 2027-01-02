@@ -56,7 +56,7 @@ export const S: Partial<typeof en> = {
   warnUnknownVars: (list: string) => `${list} n'a pas de valeur fournie ; les espaces réservés restent inchangés`,
   warnUnusedVars: (list: string) => `${list} déclaré mais inutilisé`,
   varPanelTitle: 'Espaces réservés de ce modèle',
-  multiline: 'multiligne',
+  multiline: 'Multiligne',
   varUnreportedShort: 'Variable non fournie',
   varEmptyShort: '(vide pour le moment ; utilise le texte par défaut)',
   leaveUnsavedNamed: (names: string) => `Les modifications de « ${names} » ne sont pas enregistrées et seront perdues si vous quittez.`,

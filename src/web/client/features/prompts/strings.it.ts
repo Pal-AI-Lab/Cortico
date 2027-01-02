@@ -56,7 +56,7 @@ export const S: Partial<typeof en> = {
   warnUnknownVars: (list: string) => `${list} non ha un valore fornito; i segnaposto restano invariati`,
   warnUnusedVars: (list: string) => `${list} dichiarato ma non usato`,
   varPanelTitle: 'Segnaposto in questo template',
-  multiline: 'multiriga',
+  multiline: 'Multiriga',
   varUnreportedShort: 'Variabile non fornita',
   varEmptyShort: '(vuoto in questo momento; ricade sul testo predefinito)',
   leaveUnsavedNamed: (names: string) => `Le modifiche a «${names}» non sono salvate e andranno perse se esci.`,

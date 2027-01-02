@@ -62,7 +62,7 @@ export const S: Partial<typeof en> = {
   warnUnknownVars: (list: string) => `Для ${list} не передано значение; заполнители остаются без изменений`,
   warnUnusedVars: (list: string) => `${list}: объявлено, но не используется`,
   varPanelTitle: 'Заполнители этого шаблона',
-  multiline: 'многострочный',
+  multiline: 'Многострочный',
   varUnreportedShort: 'Переменная не передана',
   varEmptyShort: '(сейчас пусто; используется текст по умолчанию)',
   leaveUnsavedNamed: (names: string) => `Изменения в «${names}» не сохранены и пропадут, если уйти.`,
