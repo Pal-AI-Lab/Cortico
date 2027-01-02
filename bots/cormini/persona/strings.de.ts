@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `${n} ${n === 1 ? 'Datei' : 'Dateien'} (außer der Verfassung)`,
   workspaceCleared: (n: number) => `${n} ${n === 1 ? 'Datei' : 'Dateien'} im Arbeitsbereich gelöscht; die Verfassung bleibt unberührt`,
   firstTurnUser: 'Erste Runde: Nutzereingabe',
-  firstTurnUserDesc: 'Die user-Nachricht der synthetischen ersten Runde. Ist sie oder die Antwort leer, wird die ganze Runde nicht eingefügt.',
+  firstTurnUserDesc: 'Was der Nutzer in der ersten Runde sagt. Ist dies oder die Antwort leer, entfällt die erste Runde.',
   firstTurnThinking: 'Erste Runde: Denkprozess',
   firstTurnThinkingDesc: 'Die Überlegung vor der Antwort des Assistenten in der synthetischen ersten Runde; leer lassen, um keine einzufügen. Modellanbieter mit dem Protokoll openai-responses-compat erhalten sie nicht.',
   firstTurnReply: 'Erste Runde: Antwort',
-  firstTurnReplyDesc: 'Der Antworttext des assistant in der synthetischen ersten Runde.',
+  firstTurnReplyDesc: 'Was der Bot in der ersten Runde antwortet.',
 };
 export const panelText: Partial<typeof panelEn> = {
   workspace: 'Arbeitsbereich',
@@ -52,9 +52,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Kontext und Übergabe',
-  description: 'Das Modellfenster und die Ausgabegrenze pro Antwort werden auf der Seite „Modellverbindungen“ festgelegt. Erreicht der Kontext die harte Grenze des Modells, erzwingt Core eine Übergabe.',
   maxTokens: 'Budget der Kontextphase',
-  maxTokensDesc: 'Überschreitet der Kontext den Anteil der weichen Schwelle an diesem Budget, folgt zuerst ein Hinweis. Liegt er am Ende des nächsten Stapels noch darüber, folgt die Übergabe.',
+  maxTokensDesc: 'Überschreitet der Kontext den Anteil der weichen Schwelle an diesem Budget, folgt zuerst ein Hinweis. Liegt er am Ende des nächsten Stapels noch darüber, folgt die Übergabe. An der Grenze des Modells selbst erfolgt die Übergabe sofort.',
   keepRatio: 'Anteil für die Übergabe',
   keepRatioDesc: 'Token-Budget der Übergabenotiz = Phasenbudget × dieser Anteil. Die Notiz behält die neuesten Inhalte; ältere Teile bleiben nur als Anzahl erhalten.',
   softRatio: 'Anteil der weichen Schwelle',

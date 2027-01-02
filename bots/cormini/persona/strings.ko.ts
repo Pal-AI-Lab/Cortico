@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `파일 ${n}개(헌법 제외)`,
   workspaceCleared: (n: number) => `작업 공간 파일 ${n}개를 삭제했습니다. 헌법은 건드리지 않았습니다`,
   firstTurnUser: '첫 턴: 사용자 입력',
-  firstTurnUserDesc: '합성한 첫 턴의 user 메시지입니다. 이것과 응답 중 하나라도 비어 있으면 턴 전체를 넣지 않습니다.',
+  firstTurnUserDesc: '첫 턴에서 사용자가 하는 말입니다. 이것이나 응답이 비어 있으면 첫 턴을 넣지 않습니다.',
   firstTurnThinking: '첫 턴: 추론',
   firstTurnThinkingDesc: '합성한 첫 대화에서 어시스턴트의 답변 앞에 들어가는 생각입니다. 비워 두면 넣지 않습니다. openai-responses-compat 프로토콜을 쓰는 모델 공급자에는 전송되지 않습니다.',
   firstTurnReply: '첫 턴: 응답',
-  firstTurnReplyDesc: '합성한 첫 턴의 assistant 응답 본문입니다.',
+  firstTurnReplyDesc: '첫 턴에서 bot이 하는 응답입니다.',
 };
 
 export const panelText: Partial<typeof panelEn> = {
@@ -53,9 +53,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: '컨텍스트와 인계',
-  description: '모델 창과 1회 출력 상한은 「모델 연결」 페이지에서 설정합니다. 컨텍스트가 모델의 하드 한도에 도달하면 Core가 인계를 강제합니다.',
   maxTokens: '컨텍스트 단계 예산',
-  maxTokensDesc: '컨텍스트가 이 예산의 소프트 임계값 비율을 넘으면 먼저 알립니다. 다음 배치가 끝날 때도 넘으면 인계합니다.',
+  maxTokensDesc: '컨텍스트가 이 예산의 소프트 임계값 비율을 넘으면 먼저 알립니다. 다음 배치가 끝날 때도 넘으면 인계합니다. 모델 자체의 한도에 도달하면 바로 인계합니다.',
   keepRatio: '인계 보존 비율',
   keepRatioDesc: '인계 노트의 토큰 예산 = 단계 예산 × 이 비율. 노트는 최근 내용을 남기고, 그 이전 부분은 개수만 남깁니다.',
   softRatio: '소프트 임계값 비율',

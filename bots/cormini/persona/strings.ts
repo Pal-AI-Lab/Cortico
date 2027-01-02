@@ -19,11 +19,11 @@ const webUiZh = {
   workspaceStat: (n: number) => `${n} 个文件（人设之外）`,
   workspaceCleared: (n: number) => `已删除 ${n} 个工作区文件；人设未动`,
   firstTurnUser: '首轮用户输入',
-  firstTurnUserDesc: '合成首轮对话的 user 消息。与回复任一为空则整轮不注入。',
+  firstTurnUserDesc: '首轮对话里用户说的话。这段或首轮回复为空时，整个首轮都不带。',
   firstTurnThinking: '首轮思维链',
   firstTurnThinkingDesc: '合成的首轮对话里，助手回复前的思考内容，留空则不加。使用 openai-responses-compat 协议的模型供应商收不到这段。',
   firstTurnReply: '首轮回复',
-  firstTurnReplyDesc: '合成首轮对话的 assistant 回复正文。',
+  firstTurnReplyDesc: '首轮对话里 bot 的回复。',
 };
 export const webUiEn: typeof webUiZh = {
   orientation: 'How the Persona exists and its metacognition notes.',
@@ -34,11 +34,11 @@ export const webUiEn: typeof webUiZh = {
   workspaceStat: (n: number) => `${n} file${n === 1 ? '' : 's'} (besides the constitution)`,
   workspaceCleared: (n: number) => `Deleted ${n} workspace file${n === 1 ? '' : 's'}; the constitution is untouched`,
   firstTurnUser: 'First turn: user input',
-  firstTurnUserDesc: 'The user message of the synthesized first turn. When either this or the reply is empty, the whole turn is not injected.',
+  firstTurnUserDesc: 'What the user says in the first turn. When this or the reply is empty, the first turn is left out.',
   firstTurnThinking: 'First turn: reasoning',
   firstTurnThinkingDesc: 'The thinking placed before the assistant’s reply in the synthesized first turn; leave empty for none. Model providers on the openai-responses-compat protocol never receive it.',
   firstTurnReply: 'First turn: reply',
-  firstTurnReplyDesc: 'The assistant reply text of the synthesized first turn.',
+  firstTurnReplyDesc: 'What the bot replies in the first turn.',
 };
 export const webUiText = (language: Language) => pick(language, {
   zh: webUiZh, en: webUiEn, 'zh-Hant': webUiZhHant, ja: webUiJa, ko: webUiKo,
@@ -49,9 +49,8 @@ export const webUiText = (language: Language) => pick(language, {
 /** config.ts 上下文阶段配置组的标题与说明。 */
 const configZh = {
   title: '上下文与交接',
-  description: '模型窗口与单次输出上限在“模型供应商”页配置。上下文达到模型硬限制时由 Core 强制交接。',
   maxTokens: '上下文阶段预算',
-  maxTokensDesc: '上下文超过这个预算的软阈值比例时先提醒，下一批结束时仍超出就交接。',
+  maxTokensDesc: '上下文超过这个预算的软阈值比例时先提醒，下一批结束时仍超出就交接。达到模型本身的上限时直接交接。',
   keepRatio: '交接保留比例',
   keepRatioDesc: '交接笔记的 token 预算 = 阶段预算 × 此比例。笔记保留最近内容，更早的部分只留计数。',
   softRatio: '软阈值比例',
@@ -61,9 +60,8 @@ const configZh = {
 };
 export const configEn: typeof configZh = {
   title: 'Context and handoff',
-  description: 'The model window and the output limit per response are set on the Model providers page. When the context reaches the model\'s hard limit, Core forces a handoff.',
   maxTokens: 'Context stage budget',
-  maxTokensDesc: 'A warning comes first when the context exceeds the soft threshold ratio of this budget. If it still does when the next batch ends, the handoff follows.',
+  maxTokensDesc: 'A warning comes first when the context exceeds the soft threshold ratio of this budget. If it still does when the next batch ends, the handoff follows. At the model\'s own limit the handoff happens right away.',
   keepRatio: 'Handoff keep ratio',
   keepRatioDesc: 'Token budget of the handoff note = stage budget × this ratio. The note keeps the most recent content; earlier parts are kept only as counts.',
   softRatio: 'Soft threshold ratio',

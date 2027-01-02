@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `${n} 個檔案（人設之外）`,
   workspaceCleared: (n: number) => `已刪除 ${n} 個工作區檔案；人設未動`,
   firstTurnUser: '首輪使用者輸入',
-  firstTurnUserDesc: '合成首輪對話的 user 訊息。與回覆任一為空則整輪不注入。',
+  firstTurnUserDesc: '首輪對話裡使用者說的話。這段或首輪回覆為空時，整個首輪都不帶。',
   firstTurnThinking: '首輪思維鏈',
   firstTurnThinkingDesc: '合成的首輪對話裡，助理回覆前的思考內容，留空則不加。使用 openai-responses-compat 協定的模型供應商收不到這段。',
   firstTurnReply: '首輪回覆',
-  firstTurnReplyDesc: '合成首輪對話的 assistant 回覆正文。',
+  firstTurnReplyDesc: '首輪對話裡 bot 的回覆。',
 };
 
 export const panelText: Partial<typeof panelEn> = {
@@ -53,9 +53,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: '上下文與交接',
-  description: '模型視窗與單次輸出上限在「模型供應商」頁設定。上下文達到模型硬限制時由 Core 強制交接。',
   maxTokens: '上下文階段預算',
-  maxTokensDesc: '上下文超過這個預算的軟閾值比例時先提醒，下一批結束時仍超出就交接。',
+  maxTokensDesc: '上下文超過這個預算的軟閾值比例時先提醒，下一批結束時仍超出就交接。達到模型本身的上限時直接交接。',
   keepRatio: '交接保留比例',
   keepRatioDesc: '交接筆記的 token 預算 = 階段預算 × 此比例。筆記保留最近內容，更早的部分只留計數。',
   softRatio: '軟閾值比例',

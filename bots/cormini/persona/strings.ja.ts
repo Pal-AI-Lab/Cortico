@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `${n} 個のファイル（憲法以外）`,
   workspaceCleared: (n: number) => `ワークスペースのファイルを ${n} 個削除しました。憲法は変更していません`,
   firstTurnUser: '最初のターン：ユーザー入力',
-  firstTurnUserDesc: '合成する最初のターンの user メッセージ。これと返答のどちらかが空の場合、ターン全体を注入しません。',
+  firstTurnUserDesc: '最初のターンでユーザーが話す内容。これか返答が空の場合、最初のターンは付けません。',
   firstTurnThinking: '最初のターン：思考',
   firstTurnThinkingDesc: '合成した最初のやり取りで、アシスタントの返答の前に置く思考です。空欄なら付けません。openai-responses-compat プロトコルのモデルプロバイダーには送られません。',
   firstTurnReply: '最初のターン：返答',
-  firstTurnReplyDesc: '合成する最初のターンの assistant の返答本文。',
+  firstTurnReplyDesc: '最初のターンでの bot の返答。',
 };
 
 export const panelText: Partial<typeof panelEn> = {
@@ -53,9 +53,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'コンテキストと引き継ぎ',
-  description: 'モデルのウィンドウと 1 回の出力上限は「モデル接続」ページで設定します。コンテキストがモデルのハード上限に達すると、Core が引き継ぎを強制します。',
   maxTokens: 'コンテキスト段階予算',
-  maxTokensDesc: 'コンテキストがこの予算のソフトしきい値比率を超えると、まず通知します。次のバッチの終了時にまだ超えていれば引き継ぎます。',
+  maxTokensDesc: 'コンテキストがこの予算のソフトしきい値比率を超えると、まず通知します。次のバッチの終了時にまだ超えていれば引き継ぎます。モデル自体の上限に達したときは、すぐに引き継ぎます。',
   keepRatio: '引き継ぎ保持比率',
   keepRatioDesc: '引き継ぎノートのトークン予算 = 段階予算 × この比率。ノートは最近の内容を残し、それより前の部分は件数だけを残します。',
   softRatio: 'ソフトしきい値比率',

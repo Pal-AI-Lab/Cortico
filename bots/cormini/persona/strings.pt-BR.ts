@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `${n} arquivo${n === 1 ? '' : 's'} (além da constituição)`,
   workspaceCleared: (n: number) => `${n} arquivo${n === 1 ? '' : 's'} do espaço de trabalho ${n === 1 ? 'excluído' : 'excluídos'}; a constituição não foi alterada`,
   firstTurnUser: 'Primeiro turno: entrada do usuário',
-  firstTurnUserDesc: 'A mensagem de usuário do primeiro turno sintetizado. Se ela ou a resposta estiver vazia, o turno inteiro não é injetado.',
+  firstTurnUserDesc: 'O que o usuário diz no primeiro turno. Se isto ou a resposta estiver vazio, o primeiro turno é omitido.',
   firstTurnThinking: 'Primeiro turno: raciocínio',
   firstTurnThinkingDesc: 'O raciocínio que vem antes da resposta do assistente no primeiro turno sintetizado; deixe vazio para não incluir. Provedores de modelos com o protocolo openai-responses-compat não o recebem.',
   firstTurnReply: 'Primeiro turno: resposta',
-  firstTurnReplyDesc: 'O texto de resposta do assistente no primeiro turno sintetizado.',
+  firstTurnReplyDesc: 'O que o bot responde no primeiro turno.',
 };
 export const panelText: Partial<typeof panelEn> = {
   workspace: 'Espaço de trabalho',
@@ -52,9 +52,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contexto e passagem',
-  description: 'A janela do modelo e o limite de saída por resposta são configurados na página Conexões de modelo. Quando o contexto atinge o limite rígido do modelo, o Core força a passagem.',
   maxTokens: 'Orçamento da etapa de contexto',
-  maxTokensDesc: 'Quando o contexto passa da proporção do limiar suave deste orçamento, primeiro vem um aviso. Se ainda passar ao fim do próximo lote, ocorre a passagem.',
+  maxTokensDesc: 'Quando o contexto passa da proporção do limiar suave deste orçamento, primeiro vem um aviso. Se ainda passar ao fim do próximo lote, ocorre a passagem. No limite do próprio modelo, a passagem ocorre de imediato.',
   keepRatio: 'Proporção mantida na passagem',
   keepRatioDesc: 'Orçamento de tokens da nota de passagem = orçamento da etapa × esta proporção. A nota mantém o conteúdo mais recente; partes anteriores ficam só como contagens.',
   softRatio: 'Proporção do limiar suave',

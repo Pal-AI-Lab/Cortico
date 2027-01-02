@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `${n} file (esclusa la costituzione)`,
   workspaceCleared: (n: number) => `${n} file dell'area di lavoro ${n === 1 ? 'eliminato' : 'eliminati'}; la costituzione resta invariata`,
   firstTurnUser: 'Primo turno: input utente',
-  firstTurnUserDesc: "Il messaggio user del primo turno sintetico. Se questo o la risposta è vuoto, l'intero turno non viene inserito.",
+  firstTurnUserDesc: 'Ciò che dice l’utente nel primo turno. Se questo testo o la risposta è vuoto, il primo turno viene omesso.',
   firstTurnThinking: 'Primo turno: ragionamento',
   firstTurnThinkingDesc: "Il ragionamento posto prima della risposta dell'assistente nel primo turno sintetico; lascia vuoto per non inserirlo. I provider di modelli con il protocollo openai-responses-compat non lo ricevono.",
   firstTurnReply: 'Primo turno: risposta',
-  firstTurnReplyDesc: 'Il testo della risposta assistant del primo turno sintetico.',
+  firstTurnReplyDesc: 'Ciò che risponde il bot nel primo turno.',
 };
 export const panelText: Partial<typeof panelEn> = {
   workspace: 'Area di lavoro',
@@ -52,9 +52,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contesto e passaggio di consegne',
-  description: 'La finestra del modello e il limite di output per risposta si impostano nella pagina Connessioni ai modelli. Quando il contesto raggiunge il limite rigido del modello, Core forza il passaggio di consegne.',
   maxTokens: 'Budget della fase di contesto',
-  maxTokensDesc: 'Quando il contesto supera il rapporto della soglia morbida di questo budget, prima arriva un avviso. Se alla fine del lotto successivo lo supera ancora, avviene il passaggio di consegne.',
+  maxTokensDesc: 'Quando il contesto supera il rapporto della soglia morbida di questo budget, prima arriva un avviso. Se alla fine del lotto successivo lo supera ancora, avviene il passaggio di consegne. Al limite del modello stesso il passaggio di consegne avviene subito.',
   keepRatio: 'Rapporto conservato nel passaggio',
   keepRatioDesc: 'Budget di token della nota di passaggio = budget della fase × questo rapporto. La nota conserva i contenuti più recenti; le parti precedenti restano solo come conteggi.',
   softRatio: 'Rapporto della soglia morbida',

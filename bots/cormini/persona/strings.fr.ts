@@ -9,11 +9,11 @@ export const webUiText: Partial<typeof webUiEn> = {
   workspaceStat: (n: number) => `${n} fichier${n <= 1 ? '' : 's'} (hors constitution)`,
   workspaceCleared: (n: number) => `${n} fichier${n <= 1 ? '' : 's'} de l'espace de travail supprimé${n <= 1 ? '' : 's'} ; la constitution est conservée`,
   firstTurnUser: 'Premier tour : saisie utilisateur',
-  firstTurnUserDesc: "Message user du premier tour synthétique. Si ce champ ou la réponse est vide, le tour entier n'est pas injecté.",
+  firstTurnUserDesc: 'Ce que dit l’utilisateur au premier tour. Si ce texte ou la réponse est vide, le premier tour est omis.',
   firstTurnThinking: 'Premier tour : raisonnement',
   firstTurnThinkingDesc: "La réflexion placée avant la réponse de l'assistant dans le premier échange synthétique ; laissez vide pour ne rien ajouter. Les fournisseurs de modèles au protocole openai-responses-compat ne la reçoivent pas.",
   firstTurnReply: 'Premier tour : réponse',
-  firstTurnReplyDesc: 'Texte de la réponse assistant du premier tour synthétique.',
+  firstTurnReplyDesc: 'Ce que répond le bot au premier tour.',
 };
 export const panelText: Partial<typeof panelEn> = {
   workspace: 'Espace de travail',
@@ -52,9 +52,8 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contexte et passation',
-  description: 'La fenêtre du modèle et la limite de sortie par réponse se règlent sur la page Connexions de modèles. Quand le contexte atteint la limite stricte du modèle, Core force la passation.',
   maxTokens: 'Budget de l’étape de contexte',
-  maxTokensDesc: 'Un avertissement vient d’abord quand le contexte dépasse le ratio du seuil souple de ce budget. S’il le dépasse encore à la fin du lot suivant, la passation a lieu.',
+  maxTokensDesc: 'Un avertissement vient d’abord quand le contexte dépasse le ratio du seuil souple de ce budget. S’il le dépasse encore à la fin du lot suivant, la passation a lieu. À la limite propre au modèle, la passation a lieu aussitôt.',
   keepRatio: 'Ratio conservé à la passation',
   keepRatioDesc: 'Budget en tokens de la note de passation = budget de l’étape × ce ratio. La note garde le contenu le plus récent ; les parties plus anciennes ne sont conservées que sous forme de décomptes.',
   softRatio: 'Ratio du seuil souple',

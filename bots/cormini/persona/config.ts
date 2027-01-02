@@ -17,7 +17,6 @@ export function contextStageConfigGroup(id: string, language: Language): ConfigG
     schema: {
       type: 'object',
       title: t.title,
-      description: t.description,
       properties: {
         'context.maxTokens': {
           type: 'integer',
