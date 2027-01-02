@@ -79,9 +79,6 @@ export const S: Partial<typeof en> = {
   less: '少',
   more: '多',
   stale: (err: string, at: string) => `重新整理失敗：${err}。下方是 ${at} 取回的結果。`,
-  billingHint: '依請求時的報價快照統計。' +
-    '總量包含失敗、搶占與診斷請求。幣別和費用口徑分別彙總。',
-  unknownUsage: (n: string) => ` ${n} 次請求的用量或快取分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 帳目儲存異常，${pending} 筆待寫入：${error}`,
   loadFailed: (msg: string) => '用量載入失敗：' + msg,
   loading: '載入中…',

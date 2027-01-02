@@ -79,9 +79,6 @@ export const S: Partial<typeof en> = {
   less: '少',
   more: '多',
   stale: (err: string, at: string) => `更新に失敗しました：${err}。以下は ${at} に取得した結果です。`,
-  billingHint: 'リクエスト時点の料金スナップショットで集計しています。' +
-    '合計には失敗、プリエンプト、診断のリクエストも含みます。通貨と費用の基準は別々に集計します。',
-  unknownUsage: (n: string) => ` ${n} 件のリクエストは使用量またはキャッシュの内訳が不完全です。`,
   ledgerError: (pending: number, error: string) => ` 台帳の保存でエラーが発生し、${pending} 件が書き込み待ちです：${error}`,
   loadFailed: (msg: string) => '使用量を読み込めませんでした：' + msg,
   loading: '読み込み中…',

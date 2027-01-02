@@ -79,9 +79,6 @@ export const S: Partial<typeof en> = {
   less: 'Meno',
   more: 'Più',
   stale: (err: string, at: string) => `Aggiornamento non riuscito: ${err}. I risultati qui sotto risalgono a ${at}.`,
-  billingHint: "Calcolato dall'istantanea dei prezzi al momento della richiesta. " +
-    'I totali includono richieste non riuscite, interrotte per prelazione e di diagnostica. Valute e basi di costo sono sommate separatamente.',
-  unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'richiesta ha' : 'richieste hanno'} una ripartizione di uso o cache incompleta.`,
   ledgerError: (pending: number, error: string) => ` Errore di archiviazione del registro, ${pending} ${pending === 1 ? 'voce' : 'voci'} in attesa: ${error}`,
   loadFailed: (msg: string) => "Caricamento dell'uso non riuscito: " + msg,
   loading: 'Caricamento…',

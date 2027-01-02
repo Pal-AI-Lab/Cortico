@@ -54,7 +54,6 @@
 .ucomp .compsw { width: 9px; height: 9px; border-radius: var(--radius-xs); }
 .ucomp .compamt { font-family: var(--mono); color: var(--ink); }
 .ucomp .comppct { font-family: var(--mono); }
-.ufoot { margin: 12px 0 0; color: var(--ink-dim); font-size: 12px; }
 
 /* Token 活跃度 */
 .uactivity { --cell: 12px; --gap: 3px; position: relative; display: grid; gap: 6px; }

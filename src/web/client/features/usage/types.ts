@@ -20,7 +20,6 @@ export interface UsageAccum {
   unclassifiedInputTokens?: number;
   pricedCalls?: number;
   unpricedCalls?: number;
-  unknownUsageCalls?: number;
 }
 
 /** 时间序列上的一个桶。三张子拆分表是"任意维度交叉堆叠"的寻址面。 */

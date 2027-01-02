@@ -79,9 +79,6 @@ export const S: Partial<typeof en> = {
   less: 'Moins',
   more: 'Plus',
   stale: (err: string, at: string) => `Échec de l'actualisation : ${err}. Les résultats ci-dessous datent de ${at}.`,
-  billingHint: "Calculé à partir de l'instantané des tarifs au moment de la requête. " +
-    'Les totaux incluent les requêtes échouées, préemptées et de diagnostic. Les devises et les bases de coût sont additionnées séparément.',
-  unknownUsage: (n: string) => ` ${n} requête${n !== '1' ? 's ont' : ' a'} une répartition d'utilisation ou de cache incomplète.`,
   ledgerError: (pending: number, error: string) => ` Erreur de stockage du registre, ${pending} entrée${pending > 1 ? 's' : ''} en attente : ${error}`,
   loadFailed: (msg: string) => "Échec du chargement de l'utilisation : " + msg,
   loading: 'Chargement…',

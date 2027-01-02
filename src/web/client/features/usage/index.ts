@@ -195,8 +195,7 @@ export function mountUsage(ctx: FeatureContext): void {
   fitRow(headActions(ui, overview, ledger), ctx.signal, { steps: 5, parts: 'h3, .urate > *, .uledger > .ulabel, .uledger > select' });
   const cards = ui.h('div', 'ukpis');
   const compBox = ui.h('div', 'ucomp');
-  const billingNote = ui.h('p', 'muted ufoot');
-  overview.body.append(cards, compBox, billingNote);
+  overview.body.append(cards, compBox);
 
   // ---- Token 活跃度 ---------------------------------------------------------
   const activity = ui.sheet({ title: S.sectionActivity });
@@ -497,8 +496,6 @@ export function mountUsage(ctx: FeatureContext): void {
       renderRateSource(d.rateSources?.[shown]);
     }
     foldTo(rateBox, rate !== undefined, { axis: 'x' });
-    billingNote.textContent = S.billingHint +
-      (d.totals?.unknownUsageCalls ? S.unknownUsage(webUiFormat.count(d.totals.unknownUsageCalls)) : '');
     renderRange(d);
     renderNotes();
     resize(overview.body, () => { renderCards(d); renderComposition(d); });

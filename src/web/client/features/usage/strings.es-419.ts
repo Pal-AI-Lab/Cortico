@@ -81,9 +81,6 @@ export const S: Partial<typeof en> = {
   less: 'Menos',
   more: 'Más',
   stale: (err: string, at: string) => `Falló la actualización: ${err}. Los resultados de abajo son de ${at}.`,
-  billingHint: 'Calculado con la instantánea de precios del momento de la solicitud. ' +
-    'Los totales incluyen solicitudes fallidas, interrumpidas y de diagnóstico. Las monedas y las bases de costo se suman por separado.',
-  unknownUsage: (n: string) => ` ${n} ${pl(n, 'solicitud tiene', 'solicitudes tienen')} un desglose de uso o de caché incompleto.`,
   ledgerError: (pending: number, error: string) => ` Error en el almacenamiento del libro, ${pending} ${pl(String(pending), 'entrada pendiente', 'entradas pendientes')}: ${error}`,
   loadFailed: (msg: string) => 'No se pudo cargar el uso: ' + msg,
   loading: 'Cargando…',

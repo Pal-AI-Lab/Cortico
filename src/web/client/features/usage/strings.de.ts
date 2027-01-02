@@ -79,9 +79,6 @@ export const S: Partial<typeof en> = {
   less: 'Weniger',
   more: 'Mehr',
   stale: (err: string, at: string) => `Aktualisierung fehlgeschlagen: ${err}. Die Ergebnisse unten stammen von ${at}.`,
-  billingHint: 'Berechnet aus dem Preis-Snapshot zum Anfragezeitpunkt. ' +
-    'Die Summen enthalten fehlgeschlagene, verdrängte und Diagnose-Anfragen. Währungen und Kostenbasen werden getrennt summiert.',
-  unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'Anfrage hat' : 'Anfragen haben'} eine unvollständige Verbrauchs- oder Cache-Aufschlüsselung.`,
   ledgerError: (pending: number, error: string) => ` Speicherfehler im Journal, ${pending} ${pending === 1 ? 'Eintrag' : 'Einträge'} ausstehend: ${error}`,
   loadFailed: (msg: string) => 'Verbrauch konnte nicht geladen werden: ' + msg,
   loading: 'Lädt…',

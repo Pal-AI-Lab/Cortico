@@ -89,9 +89,6 @@ const zh = {
   less: '少',
   more: '多',
   stale: (err: string, at: string) => `刷新失败：${err}。下方是 ${at} 取回的结果。`,
-  billingHint: '按请求时的报价快照统计。' +
-    '总量包含失败、抢占与诊断请求。币种和费用口径分别汇总。',
-  unknownUsage: (n: string) => ` ${n} 次请求的用量或缓存分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 账目存储异常，${pending} 条待写入：${error}`,
   loadFailed: (msg: string) => '用量加载失败：' + msg,
   loading: '加载中…',
@@ -192,9 +189,6 @@ export const en: typeof zh = {
   less: 'Less',
   more: 'More',
   stale: (err: string, at: string) => `Refresh failed: ${err}. Results below were fetched at ${at}.`,
-  billingHint: 'Computed from the price snapshot at request time. ' +
-    'Totals include failed, preempted and diagnostic requests. Currencies and cost bases are summed separately.',
-  unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'request has' : 'requests have'} an incomplete usage or cache breakdown.`,
   ledgerError: (pending: number, error: string) => ` Ledger storage error, ${pending} entries pending: ${error}`,
   loadFailed: (msg: string) => 'Failed to load usage: ' + msg,
   loading: 'Loading…',

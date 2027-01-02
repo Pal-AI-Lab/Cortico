@@ -79,9 +79,6 @@ export const S: Partial<typeof en> = {
   less: '적음',
   more: '많음',
   stale: (err: string, at: string) => `새로 고치지 못했습니다: ${err}. 아래는 ${at}에 가져온 결과입니다.`,
-  billingHint: '요청 시점의 가격 스냅숏으로 집계합니다. ' +
-    '합계에는 실패, 선점, 진단 요청이 포함되며 통화와 비용 기준은 따로 합산합니다.',
-  unknownUsage: (n: string) => ` 요청 ${n}건은 사용량 또는 캐시 구성이 불완전합니다.`,
   ledgerError: (pending: number, error: string) => ` 원장 저장 오류, ${pending}건 기록 대기: ${error}`,
   loadFailed: (msg: string) => '사용량을 불러오지 못했습니다: ' + msg,
   loading: '불러오는 중…',
