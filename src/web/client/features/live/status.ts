@@ -2,8 +2,10 @@
  * 控制台页只读状态条，使用 ui.chip 的统一 tone。控制动作归其他控制页；本 feature 仅更新 document.title，品牌名与面包屑由 host 根据状态渲染。
  */
 
-import type { WebUi } from '../../../shared/client-panel.ts';
+import { joined, named, withModel } from '../../core/punctuation.ts';
+import type { WebUi, WebUiIconName } from '../../../shared/client-panel.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
+import { labelled } from '../../ui/sheet.ts';
 import { S } from './strings.ts';
 
 /** 一枚 chip:纯文本片段与要加粗的读数交替。 */
@@ -28,6 +30,13 @@ export function applyDisplayName(doc: Document, name: string | undefined, curren
   return true;
 }
 
+/** 带图标的提醒 chip。 */
+function iconChip(ui: WebUi, name: WebUiIconName, text: string): HTMLElement {
+  const chip = ui.chip('', 'warn');
+  labelled(chip, text, name);
+  return chip;
+}
+
 /** 主循环运行阶段的一行说明;idle 或没有阶段时为 null。 */
 export function phaseLabel(ui: WebUi, phase: RunPhase | null): string | null {
   if (!phase) return null;
@@ -42,8 +51,8 @@ export function phaseLabel(ui: WebUi, phase: RunPhase | null): string | null {
   }
   const parts = [head];
   if (phase.round !== undefined) parts.push(S.phaseRound(phase.round));
-  if (phase.running.length > 0) parts.push(S.phaseRunning(phase.running.join(', ')));
-  return parts.join(' · ');
+  if (phase.running.length > 0) parts.push(S.phaseRunning(joined(...phase.running)));
+  return joined(...parts);
 }
 
 export interface ConnectionButton {
@@ -51,7 +60,7 @@ export interface ConnectionButton {
   render(st: StatusSnapshot | null): void;
 }
 
-/** 当前模型供应商:名字与模型,悬停看模块与地址;点击打开它在「模型供应商」里的设置,没有选中的就打开列表。 */
+/** 当前模型供应商:名字与模型,悬停看供应商类型;点击打开它在「模型供应商」里的设置,没有选中的就打开列表。 */
 export function createConnectionButton(ui: WebUi, open: (name: string | null) => void): ConnectionButton {
   let name: string | null = null;
   // ui.button 的点击监听随本页 signal 解除
@@ -64,8 +73,8 @@ export function createConnectionButton(ui: WebUi, open: (name: string | null) =>
     render(st) {
       const conn = st?.modelConnection;
       name = conn?.name ?? null;
-      value.textContent = conn ? `${conn.name} · ${conn.model ?? '-'}` : S.noProvider;
-      el.title = conn ? `${conn.moduleTitle} (${conn.module})\n${conn.baseUrl}` : S.noProvider;
+      value.replaceChildren(...conn ? withModel(el.ownerDocument, conn.name, conn.model) : [S.noProvider]);
+      el.title = conn ? conn.moduleTitle : S.noProvider;
     },
   };
 }
@@ -100,14 +109,14 @@ export function createStatusBand(ui: WebUi): StatusBand {
       }
       // 先列影响 bot 能否响应的状态,累计统计排在后面。
       const loop = loopOf(st);
-      if (loop.paused) el.appendChild(ui.chip(S.chipPaused, 'warn'));
-      else if (loop.scheduleBlocked) el.appendChild(ui.chip(S.chipScheduleBlocked, 'warn'));
+      if (loop.paused) el.appendChild(iconChip(ui, 'pause', S.chipPaused));
+      else if (loop.scheduleBlocked) el.appendChild(iconChip(ui, 'clock', S.chipScheduleBlocked));
       if (loop.truncating) el.appendChild(ui.chip(S.chipTruncating, 'accent'));
       if (loop.behind) el.appendChild(ui.chip(S.chipBehind(loop.behind), 'warn'));
       // 人格概念(「梦中」这类)由Persona自报文本,框架照画不解释。
       for (const chip of chipsOf(st)) el.appendChild(ui.chip(chip.label, chip.tone));
       // token 三项:下次提交的上下文估算，累计的输入与缓存命中率。看着 fork 时报它的，前面写它的名字。
-      const prefix = viewed ? `${viewed.label} · ` : '';
+      const prefix = viewed ? named(viewed.label, '') : '';
       const ended = viewed?.stat?.endedAt != null;
       const estTokens = viewed ? (ended ? null : viewed.estTokens) : loop.estTokens;
       if (estTokens != null) {

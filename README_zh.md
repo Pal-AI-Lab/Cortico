@@ -121,6 +121,7 @@ Cortico 采用严格解耦的四层架构设计：
 | [providers.md](docs/providers.md) | Provider 模块、模型目录、端点配置与计费策略 |
 | [runtimes.md](docs/runtimes.md) | `llamacpp` 本机运行时管理与模型文件配置 |
 | [webui.md](docs/webui.md) | WebUI 架构、运行时监控与各模块页面声明 |
+| [webui-style.md](docs/webui-style.md) | WebUI 的设计规则、档位数值与共用零件 |
 | [sessions.md](docs/sessions.md) | Session 生命周期、上下文容量调度与交接机制 |
 | [runs.md](docs/runs.md) | 运行记录目录、日志结构与 `pnpm logq` 检索工具 |
 | [personas.md](docs/personas.md) | Persona 生命周期钩子、Memory 架构与装配机制 |

@@ -1,10 +1,13 @@
 /**
  * 存储清单视图:列本页的项,落盘在内存前,每项可清除。清单由服务端声明,清除范围和结果由各项的实现决定;
- * `clearAll` 打开时多一颗一键清空,清的是服务端整张清单;确认框逐项列出受影响的存储项与归属。
+ * `clearAll` 打开时多一颗“清空全部数据”,清的是服务端整张清单;确认框逐项列出受影响的存储项，World 的带上名字。
  */
 
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get, post } from '../../core/api.ts';
+import { joined, listed } from '../../core/punctuation.ts';
+import { actionProblem, readFeedback } from '../../ui/problem.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { S } from './strings.ts';
 
 /** 一条可清除的存储部分。与 `src/core/types.ts` 的 `OwnedStoragePart` 同形(去掉两个函数)。 */
@@ -26,7 +29,7 @@ export interface StorageViewDeps {
   signal: AbortSignal;
   /** 这一处画哪些项。省略 = 全部。 */
   filter?(part: StoragePartView): boolean;
-  /** 画「一键清空全部」。 */
+  /** 画“清空全部数据”。 */
   clearAll?: boolean;
 }
 
@@ -36,30 +39,23 @@ export interface StorageView {
   load(): Promise<void>;
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
-
 export function createStorageView(deps: StorageViewDeps): StorageView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'storageview');
+  const problem = actionProblem(ui, el.ownerDocument, signal);
   const body = ui.h('div');
+  const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
-  const msg = ui.msgline();
-  bar.append(msg, ui.h('span', 'grow'));
-  const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', onClick: () => void nuke() }) : null;
+  bar.append(ui.h('span', 'grow'));
+  const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', icon: 'trash', onClick: () => void nuke() }) : null;
   if (nukeBtn) bar.appendChild(nukeBtn);
-  el.append(body, bar);
+  el.append(reading.el, body, bar);
+  // Shown once there is something to clear.
+  bar.classList.add('hidden');
 
-  function setMsg(text: string, bad?: boolean): void {
-    msg.textContent = text;
-    msg.className = 'msgline' + (bad ? ' bad' : '');
-  }
-
+  const partKey = (p: StoragePartView): string => `${p.owner}\u0000${p.key}`;
+  /** Each part's button as the list was last drawn. */
+  const rows = new Map<string, HTMLButtonElement>();
   function row(p: StoragePartView): HTMLDivElement {
     const item = ui.h('div', 'strow');
     const info = ui.h('div', 'stinfo');
@@ -72,6 +68,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       variant: p.danger ? 'danger' : 'plain',
       onClick: () => void clearOne(p, btn),
     });
+    rows.set(partKey(p), btn);
     item.append(info, stat, btn);
     return item;
   }
@@ -91,23 +88,31 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         { signal },
       );
       if (signal.aborted) return;
-      setMsg('✓ ' + (out.result || S.cleared));
       await load();
+      // The list is drawn anew, so the button that was pressed is another one now.
+      const again = rows.get(partKey(p));
+      problem(again ?? btn, out.result || S.cleared, 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      setMsg(S.clearFailed(errText(err)), true);
+      problem(btn, S.clearFailed(errText(err)));
     } finally {
       lock.dispose();
     }
   }
 
-  /** 最近一次取回的整张清单,确认框按它列出一键清空的范围。 */
+  /** 最近一次取回的整张清单,确认框按它列出清空的范围。 */
   let everything: StoragePartView[] = [];
+  /** World id 到显示名，读不到时写 id。 */
+  let worldLabels = new Map<string, string>();
+  const withWorld = (p: StoragePartView): string => {
+    const world = /^world:(.+)$/.exec(p.owner)?.[1];
+    return joined(p.label, world && (worldLabels.get(world) ?? world));
+  };
 
   async function nuke(): Promise<void> {
     if (!nukeBtn) return;
-    const list = everything.map((p) => `· ${p.label} (${p.owner})`).join('\n');
-    const ok = await ui.confirm({ title: S.nukeTitle, body: `${S.nukeBody}\n\n${list}`, danger: true });
+    const list = everything.map((p) => `- ${withWorld(p)}`).join('\n');
+    const ok = await ui.confirm({ title: S.nukeAll, body: `${S.nukeBody}\n\n${list}`, danger: true });
     if (!ok || signal.aborted) return;
     const lock = ui.disable(nukeBtn);
     try {
@@ -119,23 +124,31 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       if (signal.aborted) return;
       const results = out.results || [];
       const bad = results.filter((x) => !x.ok);
-      setMsg(bad.length ? S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')) : S.nukedAll(results.length), bad.length > 0);
       await load();
+      if (bad.length) problem(nukeBtn, S.partialFailed(listed(...bad.map((x) => everything.find((p) => p.owner === x.owner && p.key === x.key)?.label ?? `${x.owner} ${x.key}`))));
+      else problem(nukeBtn, S.nukedAll(results.length), 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      setMsg(S.nukeFailed(errText(err)), true);
+      problem(nukeBtn, S.nukeFailed(errText(err)));
     } finally {
       lock.dispose();
     }
   }
 
+  if (nukeBtn) void get<{ worlds?: Array<{ id: string; label?: string }> }>('/api/worlds', { signal }).then((data) => {
+    worldLabels = new Map((data.worlds ?? []).flatMap((world) => (world.label ? [[world.id, world.label] as const] : [])));
+  }, () => {});
+
   async function load(): Promise<void> {
     try {
       const data = await get<{ parts?: StoragePartView[] }>('/api/storage', { signal });
       if (signal.aborted) return;
+      reading.ok();
       const all = data.parts || [];
       everything = all;
       const parts = deps.filter ? all.filter((p) => deps.filter!(p)) : all;
+      bar.classList.toggle('hidden', !nukeBtn || !all.length);
+      rows.clear();
       body.replaceChildren();
       if (!parts.length) {
         body.appendChild(ui.placeholder(all.length ? S.empty : S.noList));
@@ -149,8 +162,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         body.appendChild(card.el);
       }
     } catch (err) {
-      if (isAbort(err) || signal.aborted) return;
-      body.replaceChildren(ui.placeholder(S.loadFailed(errText(err))));
+      reading.failed(err);
     }
   }
 

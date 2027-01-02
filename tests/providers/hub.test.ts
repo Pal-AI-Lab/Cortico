@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { LLMProviderEntry } from '../../src/core/types.ts';
 import { makeCfg, makeTmpDir } from '../core/helpers.ts';
 import { nullLogger } from '../../src/core/util.ts';
 import { ProviderRegistry, providerModule, providerModules, registerProviderModules, removeProviderModule } from '../../src/providers/registry.ts';
@@ -136,7 +139,7 @@ it('saves a connection without a model as needing setup', () => {
   const { hub, root } = fixture();
   expect(hub.list('en').providers).toEqual([]);
   hub.save(null, { name: 'Draft', entry: { ...entry, spec: { model: '', thinking: false } }, secretValue: 'test-key' }, 'en');
-  expect(hub.list('en').providers[0].readiness).toEqual({ state: 'needs-setup', reason: 'Model is required.' });
+  expect(hub.list('en').providers[0].readiness).toEqual({ state: 'needs-setup', reason: 'Model is required' });
   expect(() => hub.activate('Draft', 'en')).toThrow();
   hub.save(null, { name: 'Connection', entry, secretValue: 'test-key' }, 'en');
   expect(readFileSync(join(root, 'Connection', '.env'), 'utf8')).toContain('CORTICO_KEY_CONNECTION=test-key');
@@ -226,6 +229,38 @@ it('copies saved credentials only on final creation, without exposing them in de
   expect(existsSync(join(root, 'Copy'))).toBe(false);
   hub.save(null, { name: 'Copy', entry: source.entry, copyFrom: { name: source.name, revision: source.revision } }, 'en');
   expect(readFileSync(join(root, 'Copy', '.env'), 'utf8')).toContain('test-secret');
+});
+
+it('an unsaved copy is probed with the key of its source, on the address that key was saved for only', async () => {
+  const { hub } = fixture();
+  const keys: Array<string | undefined> = [];
+  const server = createServer((req, res) => { keys.push(req.headers.authorization); res.writeHead(401).end('{}'); });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  try {
+    const entry: LLMProviderEntry = { kind: 'openai-responses-compat', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, spec: { model: 'm', thinking: true } };
+    const saved = hub.save(null, { name: 'Source', entry, secretValue: 'stored-key' }, 'en');
+    const copyFrom = { name: 'Source', revision: saved.revision! };
+    await hub.action('Copy', 'test', 'en', { entry: saved.entry, copyFrom });
+    expect(keys).toEqual(['Bearer stored-key']);
+    await expect(hub.action('Copy', 'test', 'en', { entry: { ...saved.entry, baseUrl: 'http://127.0.0.1:9' }, copyFrom })).rejects.toMatchObject({ status: 409 });
+    expect(keys).toHaveLength(1);
+  } finally { await new Promise(done => server.close(done)); }
+});
+it('a module panel tests with the typed key, saved or not, and leaves the stored one alone', async () => {
+  const { hub, root } = fixture();
+  const keys: Array<string | undefined> = [];
+  const server = createServer((req, res) => { keys.push(req.headers.authorization); res.writeHead(401).end('{}'); });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  try {
+    const draft: LLMProviderEntry = { kind: 'openai-responses-compat', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, spec: { model: 'm', thinking: true } };
+    const detect = (entry: LLMProviderEntry, secretValue?: string) => hub.preview('Connection', entry, 'reasoning', 'detect', [{ name: 'Connection' }], 'en', { secretValue });
+    expect((await detect(draft, 'typed-key')).entry).toEqual(draft);
+    const saved = hub.save(null, { name: 'Connection', entry: draft, secretValue: 'stored-key' }, 'en');
+    await detect(saved.entry);
+    await detect(saved.entry, 'typed-key');
+    expect(keys).toEqual(['Bearer typed-key', 'Bearer stored-key', 'Bearer typed-key']);
+    expect(readFileSync(join(root, 'Connection', '.env'), 'utf8')).toContain('stored-key');
+  } finally { server.close(); }
 });
 
 it('an endpoint without a key variable keeps its .env out of a copy', () => {
@@ -380,7 +415,7 @@ it('module list carries the editor sections of each module in its declared order
     const declared = settings.sources().find(source => source.id === `llm:${module.id}`)!.contribute('en')!.panels!;
     expect(module.sections.map(section => section.defaultOpen)).toEqual(declared.map(panel => panel.defaultOpen));
   }
-  expect(hub.moduleList('en').every(module => module.layout === undefined)).toBe(true);
+  expect(hub.moduleList('en').filter(module => module.layout).map(module => module.id)).toEqual(['openai-responses-compat']);
 });
 it('module list carries a module layout in its own order, leaving out entries it cannot place', () => {
   const layout = [

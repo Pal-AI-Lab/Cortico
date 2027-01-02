@@ -44,3 +44,36 @@ it('配置项与面板选路径时都带上所在的页:World 装在别的设备
   expect(picked).toEqual([{ kind: 'file', page: 'world:a' }, { kind: 'directory', title: '目录', page: 'world:a' }]);
   host.unmount();
 });
+
+it('World 页标题旁的按钮打开它自己的扩展详情，换页签时收起', async () => {
+  const extension = { name: 'cortico-world-a', label: 'A', kind: 'world', version: '1.2.0', spec: '1.2.0', state: 'loaded', loaded: true, builtin: true, worldId: 'a', metadata: { displayName: 'A 扩展' } };
+  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(
+    url === '/api/extensions' ? { dir: '', platform: 'win32', extensions: [extension] }
+      : url.startsWith('/api/extensions/search') ? { hits: [], index: { tags: {} } } : {})));
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  const router = new Router({ win: window, confirmLeave: async () => true });
+  router.start();
+  const page = (id: string) => ({ id, kind: 'world' as const, label: 'A', availability: 'active' as const, panels: [] });
+  const host = new WebUiPageHost({
+    doc: document, root, overlayHost: document.body, router,
+    loader: new WebUiPageLoader({ importModule: async () => ({}), fetchText: async () => '', createStyle: () => ({ attach() {}, detach() {} }) }),
+    fetchManifest: async () => ({ protocolVersion: WEBUI_PROTOCOL_VERSION, framework: { capabilities: { extensions: true } }, providers: [page('world:a'), page('world:b')] }) as never,
+    memo: { get: (_key, fallback) => fallback, set: () => {} },
+    createSocket: () => { throw new Error('这一页不开推送通道'); }, wsUrl: (path) => path,
+    onError: (err) => { throw err; },
+  });
+  await host.load();
+  await host.show('world:a');
+  const open = () => root.querySelector<HTMLButtonElement>('.pagetitle-identity .iobtn')!.click();
+  open();
+  expect(root.hasAttribute('data-extension-detail')).toBe(true);
+  await vi.waitFor(() => expect(root.querySelector('.world-page-detail')?.textContent).toContain('A 扩展'));
+  root.querySelector<HTMLButtonElement>('.world-page-detail .back-button')!.click();
+  await vi.waitFor(() => expect(root.hasAttribute('data-extension-detail')).toBe(false));
+  await host.show('world:b');
+  open();
+  await vi.waitFor(() => expect(root.querySelector('.world-page-detail')?.textContent).toContain('未安装'));
+  host.unmount();
+  expect(root.hasAttribute('data-extension-detail')).toBe(false);
+});

@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const ptBR: Partial<typeof en> = {
+  templateBlank: 'Em branco',
+  templateNote: 'Nota',
+  templateViewer: 'Ficha de pessoa',
+  loading: 'Lendo o resumo da memória…',
+  failed: (err) => `Resumo da memória indisponível: ${err}`,
+  workspaceTitle: 'Espaço de trabalho',
+  workspaceDesc: 'Arquivos de memória que o próprio bot escreveu. As fichas de pessoas ficam em viewers/, uma pasta por origem; a constituição contém os princípios de longo prazo.',
+  files: 'Arquivos',
+  filesUnit: '',
+  archives: 'Fichas de pessoas',
+  archivesUnit: '',
+  constitution: 'Constituição',
+  charsUnit: 'caracteres',
+  empty: 'workspace/ está vazio.',
+  viewersDesc: 'A primeira linha é um resumo de uma frase, lembrado automaticamente na primeira vez que a pessoa aparece na session. Em Espaço de trabalho dá para editar qualquer uma.',
+  noArchives: 'Ainda não há fichas de pessoas.',
+  colArchive: 'Ficha',
+  colSummary: 'Resumo da primeira linha',
+  emptySummary: '(vazio)',
+  truncated: (n) => `Só as primeiras ${n} são listadas; todas estão no espaço de trabalho.`,
+  noteTitle: 'Convenções de memória',
+  noteDesc: 'O trecho do prefixo que explica como a memória funciona. Não é uma lista de pessoas.',
+};

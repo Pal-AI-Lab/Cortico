@@ -120,10 +120,15 @@ class FakeEl {
     this.children.push(node);
     return node;
   }
-  append(...nodes: FakeEl[]): void {
-    for (const n of nodes) this.appendChild(n);
+  append(...nodes: (FakeEl | string)[]): void {
+    for (const n of nodes) {
+      if (typeof n !== 'string') { this.appendChild(n); continue; }
+      const text = new FakeEl('#text', this.ownerDocument);
+      text.textContent = n;
+      this.appendChild(text);
+    }
   }
-  replaceChildren(...nodes: FakeEl[]): void {
+  replaceChildren(...nodes: (FakeEl | string)[]): void {
     for (const child of this.children) child.parent = null;
     this.children = [];
     this.ownText = '';
@@ -315,6 +320,8 @@ function fakeEnv() {
 const fetched: string[] = [];
 /** 每次挂载把输入器的提交回调记在这里,用例直接按它模拟操作员发话。 */
 const submitted: Array<(text: string, images: unknown[]) => boolean> = [];
+/** 放回输入框的消息:正文与图片数。 */
+const restored: Array<[string, number]> = [];
 
 function stubFetch(reply: (url: string) => unknown): void {
   vi.stubGlobal('fetch', (url: unknown) => {
@@ -372,6 +379,7 @@ function mkCtx(capabilities: Record<string, boolean>, hash = '#/live'): Ctx {
       focus: (): void => {},
       setDisabled: (): void => {},
       setPlaceholder: (): void => {},
+      restore: (text: string, images: Any[]): void => { restored.push([text, images.length]); },
     };
   };
   const router = new Router({ win: fakeWin(hash), confirmLeave: async () => true });
@@ -600,7 +608,7 @@ describe('live feature 挂载', () => {
 
     expect((root.find('sesscards') as FakeEl).children.length).toBe(2);
     // 展示名来自部署配置,只落在标题上(品牌名归外壳)
-    expect(doc.title).toBe('WebUI · 某某');
+    expect(doc.title).toBe('WebUI：某某');
   });
 
   it('时间线下方那行只按 core 的运行阶段显示:追加 user 消息不显示,phase 帧给出轮次与工具名,idle 收起', () => {
@@ -616,7 +624,7 @@ describe('live feature 挂载', () => {
 
     sockets[0].emit({ t: 'phase', phase: { state: 'tools', round: 2, running: ['walk'], enteredAt: '2026-10-05T10:00:01+08:00' } });
     expect(line.className).not.toContain('hidden');
-    expect(line.textContent).toBe('执行工具 · 第 2 轮 · 运行中：walk');
+    expect(line.textContent).toBe('执行工具，第 2 轮，运行中：walk');
 
     sockets[0].emit({ t: 'phase', phase: idle });
     expect(line.className).toContain('hidden');
@@ -766,21 +774,20 @@ describe('live feature 挂载', () => {
     expect(root.find('evgrp')).toBeNull();
     expect(cards.map((c) => c.className.split(' ').includes('evframe'))).toEqual([false, false, true]);
     expect(cards[2].find('toolresult')!.textContent).toContain('看过 481');
-    // ASSISTANT 组:左栏头像(占位字取展示名首字)+ 组头 ASSISTANT №n;气泡不再各自带头像
+    // 左栏是头像(占位字取展示名首字),下面是序号;气泡不再各自带头像
     const turn = root.find('turn') as FakeEl;
-    expect(turn.children.map((c) => c.className)).toEqual(['gutter avatar', 'gcol']);
+    expect(turn.children.map((c) => c.className)).toEqual(['gside', 'gcol']);
+    expect(turn.find('gside')!.children.map((c) => c.className)).toEqual(['gutter avatar', 'meta ordinal']);
     expect(turn.find('avatar-fallback')!.textContent).toBe('Y');
-    expect(turn.find('turnhead')!.find('badge')!.textContent).toBe('ASSISTANT');
-    expect(turn.find('turnhead')!.find('ordinal')!.textContent).toBe('#1');
+    expect(turn.find('ordinal')!.textContent).toBe('#1');
     const mono = root.find('monolog') as FakeEl;
     expect(mono.find('monolog-avatar')).toBeNull();
     expect(mono.find('monolog-body')!.textContent).toBe('状态核对完成。');
-    // USER 组:靠右,组头是序号 + USER,记号栏在内容列之后
     const user = root.find('usergrp') as FakeEl;
     expect(user).toBeNull(); // 这份夹具没有 user 消息
   });
 
-  it('USER 组靠右带序号,合成首轮与 session 同画法、前后各一道分隔线', () => {
+  it('user 消息靠右带序号,合成首轮与 session 同画法、前后各一道分隔线', () => {
     const { env, sockets } = fakeEnv();
     const { ctx, root } = mkCtx({ debug: true });
     live.createLiveFeature({ env }).mount(ctx);
@@ -802,9 +809,9 @@ describe('live feature 挂载', () => {
     expect(ftTurn.find('ordinal')).toBeNull();
     expect(user.find('ordinal')!.textContent).toBe('#1');
     expect(turn.find('ordinal')!.textContent).toBe('#2');
-    // USER 组:内容列在前、记号栏在后;组头写 USER
-    expect(user.children.map((c) => c.className)).toEqual(['gcol r', 'gutter']);
-    expect(user.find('ghead')!.find('badge')!.textContent).toBe('USER');
+    // 内容列在前、记号栏在后,不写角色
+    expect(user.children.map((c) => c.className)).toEqual(['gcol r', 'gside']);
+    expect(user.find('badge')).toBeNull();
     expect(user.find('world')!.textContent).toBe('[system] 2 条新事件。');
     expect(user.getAttribute('data-item-type')).toBe('message');
   });
@@ -860,9 +867,9 @@ describe('live feature 挂载', () => {
     const answer = blocks.slice(6);
     expect(answer.map((b) => b.getAttribute('data-item-id'))).toEqual(['answer', 'answer', 'answer']);
     expect(answer.map((b) => b.find('monolog-body')!.textContent)).toEqual(['可以继续处理事件。', '该操作无法执行。', '其余结果保持有效。']);
-    // final_answer 的气泡不印标签;拒绝印「拒绝」;phase 只在 hover
+    // final_answer 的气泡不印标签;拒绝印「拒绝」;phase 不写
     expect(answer.map((b) => b.find('monolog-label')?.textContent ?? null)).toEqual([null, '拒绝', null]);
-    expect(answer[0].title).toBe('assistant 正文 · final_answer');
+    expect(answer[0].title).toBe('');
     // 回执按 call_id 对号,与到达顺序无关
     expect(blocks[1].find('toolresult')!.textContent).toContain('队列中有 2 条事件');
     expect(blocks[3].find('toolresult')!.textContent).toContain('已发送');
@@ -967,6 +974,7 @@ describe('live feature 挂载', () => {
     chat.emitRaw(JSON.stringify({ type: 'sys', text: '你好,WebUI。' }));
     expect(doc.body.findAll('toast')).toHaveLength(0);
     chat.emitRaw(JSON.stringify({ type: 'sys', kind: 'rejected', text: 'bot尚未连接,消息未送达' }));
+    // 假 DOM 里发送键不在画面内，说明改用短提示
     const toasts = doc.body.findAll('toast');
     expect(toasts).toHaveLength(1);
     expect(toasts[0].textContent).toBe('bot尚未连接,消息未送达');
@@ -1028,6 +1036,9 @@ describe('导出诊断', () => {
   });
 });
 
+/** 时间线自己一直开着的定时器:过了零点重写日期。 */
+const CLOCK_TIMER = 1;
+
 describe('fork 视图', () => {
   const helloWithSessions = (ended: string | null) => ({
     t: 'hello',
@@ -1053,8 +1064,8 @@ describe('fork 视图', () => {
     expect(fetched).toEqual(['/api/sessions/messages?id=f1']);
     expect(root.find('forkbanner')).not.toBe(null);
     expect((root.find('forkbanner') as FakeEl).textContent).toContain('联想');
-    // 轮询是这一页唯一的定时器
-    expect(vi.getTimerCount()).toBe(1);
+    // 除了换日期的那个,只有轮询
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER + 1);
 
     // 再点一次同一张卡不重复切
     cards[1].dispatchEvent({ type: 'click' });
@@ -1083,13 +1094,13 @@ describe('fork 视图', () => {
     expect(band()).toContain('下次提交 12.3k tok');
     expect(band()).toContain('累计输入 50.0k tok');
     // 会话卡写缓存与累计输入
-    expect((root.find('sesscards') as FakeEl).children[1].textContent).toContain('缓存 66% · 累计 1500');
+    expect((root.find('sesscards') as FakeEl).children[1].textContent).toContain('缓存 66%，累计 1500');
 
     (root.find('sesscards') as FakeEl).children[1].dispatchEvent({ type: 'click' });
     await flush();
-    expect(band()).toContain('梦 · 下次提交 4200 tok');
-    expect(band()).toContain('梦 · 累计输入 1500 tok');
-    expect(band()).toContain('梦 · 缓存 66%');
+    expect(band()).toContain('梦：下次提交 4200 tok');
+    expect(band()).toContain('梦：累计输入 1500 tok');
+    expect(band()).toContain('梦：缓存 66%');
     expect(band()).not.toContain('12.3k');
     // 运行状态各项仍是整个 bot 的
     expect(band()).toContain('暂停');
@@ -1097,7 +1108,7 @@ describe('fork 视图', () => {
     (root.find('forkbanner') as FakeEl).findAll('btn')[0].dispatchEvent({ type: 'click' });
     await flush();
     expect(band()).toContain('下次提交 12.3k tok');
-    expect(band()).not.toContain('梦 ·');
+    expect(band()).not.toContain('梦：');
     lifecycle.dispose();
   });
 
@@ -1170,7 +1181,7 @@ describe('fork 视图', () => {
     sockets[0].emit(helloWithSessions('2026-08-12T10:00:00Z'));
     (root.find('sesscards') as FakeEl).children[1].dispatchEvent({ type: 'click' });
     await flush();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER);
     expect((root.find('forkbanner') as FakeEl).textContent).toContain('已结束');
   });
 
@@ -1189,7 +1200,7 @@ describe('fork 视图', () => {
     sockets[0].emit({ t: 'sessions', sessions: helloWithSessions('2026-08-12T10:00:00Z').sessions });
     await flush();
     expect(fetched).toEqual(['/api/sessions/messages?id=f1']);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER);
     expect((root.find('tlinner') as FakeEl).textContent).toContain('最后一句');
   });
 
@@ -1202,12 +1213,12 @@ describe('fork 视图', () => {
     sockets[0].emit(helloWithSessions(null));
     (root.find('sesscards') as FakeEl).children[1].dispatchEvent({ type: 'click' });
     await flush();
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER + 1);
 
     const back = (root.find('forkbanner') as FakeEl).children[1];
     back.dispatchEvent({ type: 'click' });
     await flush();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(CLOCK_TIMER);
     expect(root.find('forkbanner')).toBe(null);
     expect((root.find('tlinner') as FakeEl).find('syscard')).not.toBe(null);
   });
@@ -1291,19 +1302,20 @@ describe('开场引导', () => {
     expect(root.find('live-connection-value')!.textContent).toBe('未选择模型供应商');
     const modelConnection = { name: 'Alpha', model: 'test-model', module: 'fixture', moduleTitle: 'Fixture', baseUrl: 'https://example.invalid', ready: true };
     sockets[0].emit({ t: 'status', status: { modelConnection, onboardingPending: true } });
-    expect(root.find('live-connection-value')!.textContent).toBe('Alpha · test-model');
-    expect(root.find('live-connection')!.title).toContain('https://example.invalid');
+    expect(root.find('live-connection-value')!.textContent).toBe('Alpha test-model');
+    expect(root.find('live-connection')!.title).toBe('Fixture');
     expect(root.findAll('ob-acts').at(-1)!.children[0].disabled).toBe(false);
     sockets[0].emit({ t: 'status', status: { modelConnection: { ...modelConnection, name: 'Beta', model: 'other-model' } } });
-    expect(root.find('live-connection-value')!.textContent).toBe('Beta · other-model');
+    expect(root.find('live-connection-value')!.textContent).toBe('Beta other-model');
     expect(fetched).not.toContain('/api/providers');
   });
 
   it('引导在场时不画系统前缀那张卡,收起后回来', () => {
     stubFetch(() => ({}));
-    const { root } = mountWith(fresh);
+    const { root, sockets } = mountWith(fresh);
     expect(root.find('syscard')).toBe(null);
 
+    sockets[1].up();
     submitted[0]?.('在吗', []);
     expect(root.find('syscard')).not.toBe(null);
   });
@@ -1314,11 +1326,37 @@ describe('开场引导', () => {
     expect(root.find('onboarding')).toBe(null);
   });
 
+  it('控制台通道断开时不收下消息,内容留在输入框里', () => {
+    const { sockets } = mountWith(fresh);
+    const sent: string[] = [];
+    sockets[1].send = (raw: string): void => { sent.push(raw); };
+    expect(submitted[0]('在吗', [])).toBe(false);
+    sockets[1].up();
+    expect(sent.filter((raw) => raw.includes('在吗'))).toEqual([]);
+    expect(submitted[0]('在吗', [])).toBe(true);
+    expect(sent.filter((raw) => raw.includes('在吗'))).toHaveLength(1);
+  });
+
+  it('被拒收的消息放回输入框,原因说出来', () => {
+    const { root, sockets } = mountWith(fresh);
+    const sent: Any[] = [];
+    sockets[1].send = (raw: string): void => { sent.push(JSON.parse(raw)); };
+    sockets[1].up();
+    restored.length = 0;
+    submitted[0]('第一条', []);
+    submitted[0]('第二条', [{ mime: 'image/png', base64: '', name: 'a' }]);
+    const second = sent.find((f) => f.text === '第二条');
+    sockets[1].emitRaw(JSON.stringify({ type: 'sys', kind: 'rejected', id: second.id, text: '图片不支持' }));
+    expect(restored).toEqual([['第二条', 1]]);
+    expect(root.ownerDocument.body.find('toast')!.textContent).toBe('图片不支持');
+  });
+
   it('操作员自己发话就收起,并销掉标记', async () => {
     stubFetch(() => ({}));
-    const { root } = mountWith(fresh);
+    const { root, sockets } = mountWith(fresh);
     expect(root.find('onboarding')).not.toBe(null);
 
+    sockets[1].up();
     submitted[0]?.('在吗', []);
     await flush();
 
@@ -1347,6 +1385,7 @@ describe('开场引导', () => {
   it('状态帧还报着 pending 也不会再冒出来', () => {
     stubFetch(() => ({}));
     const { root, sockets } = mountWith(fresh);
+    sockets[1].up();
     submitted[0]?.('在吗', []);
     expect(root.find('onboarding')).toBe(null);
 

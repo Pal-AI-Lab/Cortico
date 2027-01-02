@@ -1,6 +1,7 @@
 /**
  * 调试帧与 /api/status 的前端读取形状。服务端 contribution 可提供可选字段，视图按字段是否存在决定展示；保留服务端键名，集中读取当前状态字段。
  */
+import { labelOf, type Language } from '../../core/language.ts';
 
 export interface ToolOwner {
   kind?: string;
@@ -21,6 +22,8 @@ export interface ToolSchemaDoc {
 export interface SessionStat {
   id: string;
   label: string;
+  /** 各界面语言的名称,`sessionsOf` 已据此换好 `label`。 */
+  labels?: Partial<Record<Language, string>>;
   role: string;
   calls: number;
   promptTokens: number;
@@ -127,11 +130,17 @@ export function arr<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
 }
 
+/** 帧或回应里的会话清单,名称换成界面语言。 */
+export function sessionsOf(v: unknown): SessionStat[] {
+  return arr<SessionStat>(v).map((s) => ({ ...s, label: labelOf(s) ?? s.id }));
+}
+
 /** Persona自报的状态筹码;形状不对的条目丢掉,坏数据不该让状态条整条消失。 */
 export function chipsOf(st: StatusSnapshot | null): StatusChip[] {
   return arr<unknown>(st?.chips).flatMap((c) => {
     if (!c || typeof c !== 'object') return [];
-    const { label, tone } = c as { label?: unknown; tone?: unknown };
+    const { tone, ...named } = c as { label?: string; labels?: Record<string, string>; tone?: unknown };
+    const label = labelOf(named);
     if (typeof label !== 'string' || !label) return [];
     return [{ label, ...(tone === 'warn' || tone === 'accent' ? { tone } : {}) }];
   });

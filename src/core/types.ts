@@ -463,6 +463,8 @@ export interface SessionDecl {
   id: string;
   /** WebUI 与日志中的显示名。 */
   label: string;
+  /** 各界面语言的显示名，WebUI 优先于 `label`；没有的语言显示 `label`。 */
+  labels?: Partial<Record<Language, string>>;
   rounds: () => RoundCaps;
   /** 是否持久化；false 用于临时 fork。 */
   persistent: boolean;

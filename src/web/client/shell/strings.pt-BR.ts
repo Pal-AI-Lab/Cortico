@@ -17,8 +17,8 @@ export const S: Partial<typeof en> = {
   finishing: 'Desligando…',
   shutdownTitle: 'Desligar',
   shutdownBody: 'O processo será encerrado e a WebUI será desconectada.',
-  confirmShutdownTitle: '⚠ Desligar',
-  confirmShutdownAgainTitle: '⚠⚠ Confirmar desligamento?',
+  confirmShutdownTitle: 'Desligar',
+  confirmShutdownAgainTitle: 'Confirmar desligamento?',
   confirmShutdownAgainBody: 'Parar a execução e encerrar o processo?',
   finishingToast: 'Desligando…',
   stepIncomplete: 'não concluída',
@@ -28,10 +28,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Etapas de desligamento executadas; estado não verificado',
   resultDefault: 'Etapas de desligamento executadas.',
   noReceipt: (msg: string) =>
-    `Nenhum resultado de desligamento recebido (${msg}); o processo pode ter sido encerrado. Veja os registros de shutdown em data/runs/<run>/log.jsonl da execução atual.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
-  renameTitle: 'Clique para renomear',
-  renameSaved: 'Nome de exibição salvo',
+    `Nenhum resultado de desligamento recebido (${msg}). O processo pode ter sido encerrado. Veja os registros de shutdown em data/runs/<run>/log.jsonl da execução atual.`,
+  docTitle: (name: string) => `WebUI: ${name}`,
+  renameTitle: 'Renomear',
   renameFailed: (msg: string) => `Nome de exibição não salvo: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} lançado (em execução: ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: 'Prévia do recorte do avatar',
   zoomAria: 'Zoom do avatar',
   zoom: 'Zoom',
-  note: 'Arraste a imagem para reposicioná-la; use a roda do mouse ou o controle deslizante para dar zoom. Salvar grava avatar.png no diretório raiz do bot.',
+  note: "Arraste para mover; use a roda ou o controle para ampliar.",
   cancel: 'Cancelar',
   save: 'Salvar avatar',
   cropTitle: 'Recortar avatar',
   noCanvas: 'O navegador não conseguiu criar um canvas de imagem',
-  saved: 'Avatar salvo',
   // ../main.ts
   featureLoadFailed: (label: string) => `Não foi possível carregar “${label}”`,
 };

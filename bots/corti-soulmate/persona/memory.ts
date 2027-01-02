@@ -4,26 +4,31 @@
  */
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Language } from 'cortico/core/language.ts';
 import type { MemoryAssemblyContext, PromptVarDecl } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';
 import type { GitWorkspaceMemory } from '../../cormini/persona/memory.ts';
 import { MemoTiers } from './memoTiers.ts';
 import { buildRoster } from './roster.ts';
+import { soulmateText } from './strings.ts';
 
 /** WebUI 展示的模板变量说明。 */
-export const MEMORY_VAR_DECLS: readonly PromptVarDecl[] = [
-  { name: 'memory.tree', description: 'persona/ 最外层目录清单(只一层,目录带 /)。', multiline: true },
-  { name: 'memory.playbooks', description: 'note/playbook/ 下的手册名,每行一条。', multiline: true },
-  { name: 'memory.images', description: '表情包库里最近改动的 5 个文件名。', multiline: true },
-  { name: 'memory.worldview', description: 'WORLDVIEW.md 全文(她的梦写的那份)。', multiline: true },
-  { name: 'memory.roster', description: '人物花名册:每行「名字 — 档案第一行」。', multiline: true },
-  { name: 'memory.memoResident', description: '常驻 memo 的全文,含 ── memo/x ── 分隔行。', multiline: true },
-  { name: 'memory.memoActive', description: 'active/ 里的文件名(只列名不列正文)。' },
-  { name: 'memory.memoArchivedCount', description: 'memo/archived/ 里的归档条数。' },
-  { name: 'memory.emergences', description: '近期梦的浮现,每行一条。', multiline: true },
-  { name: 'memory.now', description: '前缀组装那一刻的时间。**在两次前缀重建之间是冻结的**。' },
-  { name: 'memory.timezone', description: '时区名。' },
-];
+export function memoryVarDecls(language: Language): PromptVarDecl[] {
+  const t = soulmateText(language);
+  return [
+    { name: 'memory.tree', description: t.varTree, multiline: true },
+    { name: 'memory.playbooks', description: t.varPlaybooks, multiline: true },
+    { name: 'memory.images', description: t.varImages, multiline: true },
+    { name: 'memory.worldview', description: t.varWorldview, multiline: true },
+    { name: 'memory.roster', description: t.varRoster, multiline: true },
+    { name: 'memory.memoResident', description: t.varMemoResident, multiline: true },
+    { name: 'memory.memoActive', description: t.varMemoActive },
+    { name: 'memory.memoArchivedCount', description: t.varMemoArchived },
+    { name: 'memory.emergences', description: t.varEmergences, multiline: true },
+    { name: 'memory.now', description: t.varNow },
+    { name: 'memory.timezone', description: t.varTimezone },
+  ];
+}
 
 /** external/qq/images/ 里最近的文件名,按mtime倒序取前n个(表情包库最近摘要用) */
 function recentImageNames(memoryDir: string, n = 5): string[] {

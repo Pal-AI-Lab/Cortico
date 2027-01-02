@@ -1,5 +1,6 @@
-/** 渲染贡献方自报的四态灯；导航、World 总览与页头共用非重叠轮询，隐藏页面跳过取数。 */
+/** 渲染贡献方自报的四态灯；导航、World 页与页头共用非重叠轮询，隐藏页面跳过取数。 */
 
+import { named } from '../core/punctuation.ts';
 import { get } from '../core/api.ts';
 import { toDisposable, type Disposable } from '../../shared/client-panel.ts';
 import {
@@ -37,7 +38,7 @@ const LAMP_WORD: Record<WebUiLamp['state'], string> = {
  */
 function lampTitle(lamp: WebUiLamp): string {
   const head = `${lamp.label} ${LAMP_WORD[lamp.state]}`;
-  return lamp.hint ? `${head} · ${lamp.hint}` : head;
+  return lamp.hint ? named(head, lamp.hint) : head;
 }
 
 function paintDot(el: HTMLElement, lamp: WebUiLamp): void {

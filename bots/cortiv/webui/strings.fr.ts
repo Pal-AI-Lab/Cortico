@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const fr: Partial<typeof en> = {
+  templateBlank: 'Vide',
+  templateNote: 'Note',
+  templateViewer: 'Fiche de personne',
+  loading: 'Lecture de la vue d’ensemble de la mémoire…',
+  failed: (err) => `Vue d’ensemble de la mémoire indisponible : ${err}`,
+  workspaceTitle: 'Espace de travail',
+  workspaceDesc: 'Fichiers de mémoire écrits par le bot lui-même. Les fiches de personnes sont dans viewers/, un dossier par source ; la constitution contient les principes à long terme.',
+  files: 'Fichiers',
+  filesUnit: '',
+  archives: 'Fiches de personnes',
+  archivesUnit: '',
+  constitution: 'Constitution',
+  charsUnit: 'caractères',
+  empty: 'workspace/ est vide.',
+  viewersDesc: 'La première ligne est un résumé en une phrase, rappelé automatiquement à la première apparition dans la session. Toutes se modifient dans Espace de travail.',
+  noArchives: 'Il n’y a pas encore de fiche de personne.',
+  colArchive: 'Fiche',
+  colSummary: 'Résumé en première ligne',
+  emptySummary: '(vide)',
+  truncated: (n) => `Seules les ${n} premières sont affichées ; toutes sont dans l’espace de travail.`,
+  noteTitle: 'Conventions de mémoire',
+  noteDesc: 'Le passage du préfixe qui explique le fonctionnement de la mémoire. Ce n’est pas une liste de personnes.',
+};

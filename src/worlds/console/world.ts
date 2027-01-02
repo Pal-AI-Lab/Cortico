@@ -32,12 +32,12 @@
  *
  * 聊天协议(JSON行):
  *   客户端→ {type:'hello', name}                报名字(必须先于msg)
- *          {type:'msg', text, images?}         发消息;images 为 [{mime, base64, name?}],
- *                                              text 与 images 至少一样非空
+ *          {type:'msg', text, images?, id?}    发消息;images 为 [{mime, base64, name?}],
+ *                                              text 与 images 至少一样非空;id 由客户端自定
  *          {type:'greet', label}               按下控制台页那颗按钮;label 是按钮上当时显示的字
  *   服务端→ {type:'msg', from, text, ts, images?}  广播(用户消息回显+bot消息);
  *                                              images 为 [{ref, mime, name?}](ref 是附件句柄)
- *          {type:'sys', text, kind?}           系统提示;kind 'rejected' = 这一帧没有被接收,
+ *          {type:'sys', text, kind?, id?}      系统提示;kind 'rejected' = 这一帧没有被接收(id 是那条消息的),
  *                                              'warning' = 已接收但有附带说明
  *
  * 图片进媒体库(core data/media/),事件只带引用;正文末尾标注张数,模型不接受
@@ -399,9 +399,9 @@ export class ConsoleWorld implements World {
     this.broadcastSys((t) => t.left(name), null);
   }
 
-  /** 这一帧没有被接收,原因写在 text 里。 */
-  private reject(client: ChatClient, reason: string): void {
-    this.sendJson(client.peer, { type: 'sys', kind: 'rejected', text: reason });
+  /** 这一帧没有被接收,原因写在 text 里;`id` 是客户端给这条消息的编号,原样带回。 */
+  private reject(client: ChatClient, reason: string, id?: unknown): void {
+    this.sendJson(client.peer, { type: 'sys', kind: 'rejected', text: reason, ...(typeof id === 'number' ? { id } : {}) });
   }
 
   /** 给在场的每条流一句系统提示,各按自己的语言;`except` 那条不发。 */
@@ -450,18 +450,18 @@ export class ConsoleWorld implements World {
 
     if (msg.type === 'msg') {
       if (client.name === null) {
-        this.reject(client, t.helloFirst);
+        this.reject(client, t.helloFirst, msg.id);
         return;
       }
       const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, TEXT_MAX) : '';
       const parsed = parseImages(msg.images, t);
       if (!parsed.ok) {
-        this.reject(client, t.imagesRejected(parsed.reason));
+        this.reject(client, t.imagesRejected(parsed.reason), msg.id);
         return;
       }
       if (!text && parsed.images.length === 0) return; // 空消息静默忽略
       if (!this.host) {
-        this.reject(client, t.botNotConnected);
+        this.reject(client, t.botNotConnected, msg.id);
         return;
       }
       // 图片随事件落库:core 分配句柄并把每张的文本形态接在正文后;回显与回放只带句柄。
@@ -503,7 +503,7 @@ export class ConsoleWorld implements World {
         });
       }).catch((e) => {
         host.log.warn('消息事件投递失败', { err: String(e) });
-        this.reject(client, t.deliveryFailed(String(e)));
+        this.reject(client, t.deliveryFailed(String(e)), msg.id);
       });
       if (total > 0 && !visible) {
         this.sendJson(client.peer, { type: 'sys', kind: 'warning', text: t.modelBlind(host.modelFacts.model()) });

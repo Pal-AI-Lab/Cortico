@@ -8,25 +8,21 @@ import type {
 } from 'cortico/web/shared/client-panel.ts';
 import { autoload, dimLine } from '../../cormini/webui/shared.ts';
 import type { FileOp, MemoryState } from './client.ts';
+import { opsText, type Text } from './strings.ts';
 
-const ROLE_LABELS: Record<string, string> = {
-  main: '主意识 main',
-  dream: '梦 dream',
-};
+const roleLabel = (T: Text, role: string): string =>
+  role === 'main' ? T.roleMain : role === 'dream' ? T.roleDream : role;
 
-const OP_LABELS: Record<FileOp, string> = {
-  read: '读',
-  write: '写',
-  append: '追加',
-  rename: '改名',
-  delete: '删除',
-};
+const opLabels = (T: Text): Record<FileOp, string> => ({
+  read: T.opRead, write: T.opWrite, append: T.opAppend, rename: T.opRename, delete: T.opDelete,
+});
 
 export const memoryPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
+    const T = opsText(ctx.language);
     autoload<MemoryState>(ctx, {
-      loading: '读取记忆分层…',
-      failed: 'Memory 视图不可用',
+      loading: T.memoryLoading,
+      failed: T.memoryFailed,
       load: () => ctx.invoke<MemoryState>('state'),
       render: (st) => [tiersCard(ctx, st), memoCard(ctx, st), matrixCard(ctx, st)],
     });
@@ -37,14 +33,15 @@ export const memoryPanel: WebUiPanel = {
 
 function tiersCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const card = ui.sheet({
-    title: 'MEMORY 分层',
+    title: T.tiersTitle,
     en: 'MEMORY 0–4',
   });
-  const table = ui.table({ head: ['层', '装的是什么', '此刻'] });
+  const table = ui.table({ head: [T.tierLevel, T.tierHolds, T.tierNow] });
   for (const t of st.tiers) {
     table.addRow([
-      { text: `${t.id}·${t.title}`, cls: 'mono' },
+      { text: `${t.id} ${t.title}`, cls: 'mono' },
       { text: t.detail, cls: 'txt' },
       { text: t.live, cls: 'mono' },
     ]);
@@ -55,36 +52,32 @@ function tiersCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
 
 function memoCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const { memo } = st;
   const card = ui.sheet({
-    title: 'memo 三级',
+    title: T.memoTitle,
     en: 'resident / active / archived',
-    desc: '前缀包含常驻区全文、active 文件名和 archived 文件数。容量已满时工具拒绝新增文件。',
+    desc: T.memoDesc,
   });
 
   card.body.appendChild(ui.statgrid([
-    { k: '常驻 memo/', v: memo.resident.length, unit: `/ ${memo.residentCap}`, accent: true },
+    { k: T.memoResident, v: memo.resident.length, unit: `/ ${memo.residentCap}`, accent: true },
     { k: 'active/', v: memo.active.length, unit: `/ ${memo.activeCap}` },
-    { k: 'archived/', v: memo.archived, unit: '条' },
+    { k: 'archived/', v: memo.archived, unit: T.memoArchivedUnit },
   ]));
 
-  card.body.appendChild(ui.section('常驻区(全文进前缀,时间序:最旧在前)'));
-  card.body.appendChild(fileList(ctx, memo.resident, '常驻区是空的'));
-  card.body.appendChild(ui.section('active/(前缀里只出现文件名)'));
-  card.body.appendChild(fileList(ctx, memo.active, 'active/ 目前是空的'));
-  card.body.appendChild(dimLine(
-    ctx,
-    memo.archived > 0
-      ? `archived/ 里还有 ${memo.archived} 条归档,前缀里只报数量,正文由 agent 主动翻。`
-      : 'archived/ 目前是空的。',
-  ));
+  card.body.appendChild(ui.section(T.residentSection));
+  card.body.appendChild(fileList(ctx, memo.resident, T.residentEmpty));
+  card.body.appendChild(ui.section(T.activeSection));
+  card.body.appendChild(fileList(ctx, memo.active, T.activeEmpty));
+  card.body.appendChild(dimLine(ctx, T.archivedNote(memo.archived)));
   return card.el;
 }
 
 function fileList(ctx: WebUiPanelContext, names: string[], empty: string): HTMLElement {
   const { ui } = ctx;
   if (!names.length) return ui.placeholder(empty);
-  const box = ui.h('div', 'ct-chips');
+  const box = ui.h('div', 'chips ct-chips');
   for (const n of names) box.appendChild(ui.chip(n));
   return box;
 }
@@ -93,15 +86,16 @@ function fileList(ctx: WebUiPanelContext, names: string[], empty: string): HTMLE
 
 function matrixCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const { matrix } = st;
   const card = ui.sheet({
-    title: '写权限矩阵',
+    title: T.matrixTitle,
     en: 'permissions',
-    desc: '工具拒绝超出权限的操作并返回原因。所有角色均可读取这些区域。',
+    desc: T.matrixDesc,
   });
 
   const table = ui.table({
-    head: ['区域', ...matrix.roles.map((r) => ROLE_LABELS[r] ?? r)],
+    head: [T.zone, ...matrix.roles.map((r) => roleLabel(T, r))],
   });
   for (const row of matrix.rows) {
     table.addRow([
@@ -116,15 +110,16 @@ function matrixCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
 /** 悬停说明使用工具返回的拒绝原因。 */
 function cellNode(ctx: WebUiPanelContext, cell: { allowed: FileOp[]; denied: Array<{ op: FileOp; reason: string }> }): HTMLElement {
   const { ui } = ctx;
-  const box = ui.h('div', 'ct-cellops');
+  const T = opsText(ctx.language);
+  const box = ui.h('div', 'chips');
   const writable = cell.allowed.filter((op) => op !== 'read');
   if (!writable.length) {
-    box.appendChild(ui.pill('只读', 'off'));
+    box.appendChild(ui.pill(T.readOnly, 'off'));
   } else {
-    for (const op of writable) box.appendChild(ui.pill(OP_LABELS[op], 'on'));
+    for (const op of writable) box.appendChild(ui.pill(opLabels(T)[op], 'on'));
   }
   if (cell.denied.length) {
-    box.title = cell.denied.map((d) => `${OP_LABELS[d.op]}:${d.reason}`).join('\n');
+    box.title = cell.denied.map((d) => T.deniedReason(opLabels(T)[d.op], d.reason)).join('\n');
   }
   return box;
 }

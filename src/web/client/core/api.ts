@@ -19,6 +19,7 @@ import {
   type PathPickerResponse,
 } from '../../shared/path-picker.ts';
 import { languageHeaders } from './language.ts';
+import { named } from './punctuation.ts';
 import { S } from './strings.ts';
 
 /** 所有请求都接受一个取消信号；面板一律传 `ctx.signal`。 */
@@ -82,7 +83,7 @@ async function throwHttpError(res: Response): Promise<never> {
     const err = parsed?.error;
     if (typeof err === 'string' && err !== '') message = err;
   } catch {
-    if (text.trim() !== '') message = S.httpStatus(res.status, snippet(text));
+    if (text.trim() !== '') message = named(`HTTP ${res.status}`, snippet(text));
   }
   throw new WebUiInvokeError(message, res.status);
 }

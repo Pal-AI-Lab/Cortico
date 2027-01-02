@@ -3,9 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 const UI = '../../src/web/client/ui/index.ts';
 const LIFE = '../../src/web/client/core/lifecycle.ts';
 const FEATURE = '../../src/web/client/features/providers/index.ts';
+const PROBLEM = '../../src/web/client/ui/problem.ts';
 const { createWebUi } = await import(UI);
 const { Lifecycle } = await import(LIFE);
 const { mountProviders, providersFeature } = await import(FEATURE);
+const { DONE_MS, problemPopover } = await import(PROBLEM);
 const lifecycles: any[] = [];
 /** 等页面处理完已发出的请求：Response 正文在有的 Node 版本里跨宏任务才读完，只排微任务不够。 */
 const flush = async () => {
@@ -20,7 +22,8 @@ const DEFAULT_SECTIONS = [BLOCKS.endpoint, BLOCKS.model, BLOCKS.pricing, BLOCKS.
 interface FixtureOptions { sections?: typeof DEFAULT_SECTIONS; config?: unknown[]; models?: unknown[]; usage?: Array<{ name: string; running: boolean }>; readiness?: { state: string; reason?: string }; secretConfigured?: string }
 async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sections = DEFAULT_SECTIONS, config = [], models = [], usage = [], readiness = { state: 'ready' }, secretConfigured = 'none' }: FixtureOptions = {}) {
   const calls: Array<{ path: string; body: any }> = [];
-  const detail = (name: string) => ({ name, entry: structuredClone(entry), revision: 'r1', secretConfigured, readiness, config: [], references: [] });
+  const stored = new Map<string, unknown>();
+  const detail = (name: string) => ({ name, entry: structuredClone(stored.get(name) ?? entry), revision: 'r1', secretConfigured, readiness, config: [], references: [] });
   vi.stubGlobal('fetch', async (path: string, init: any) => {
     calls.push({ path, body: init.body ? JSON.parse(init.body) : null });
     let result: unknown = {};
@@ -30,6 +33,7 @@ async function fixture(names = ['Alpha', 'Beta'], active = names[0] ?? '', { sec
     else if (path === '/api/provider-modules/prices') result = { prices: [] };
     else if (/\/activate$/.test(path)) active = decodeURIComponent(path.split('/')[3]);
     else if (/\/delete$/.test(path)) names = names.filter(name => name !== decodeURIComponent(path.split('/')[3]));
+    else if (/\/save$/.test(path)) { const body = JSON.parse(init.body); stored.set(body.name, body.entry); result = detail(body.name); }
     else if (/\/models$/.test(path)) result = { models };
     else if (/\/test$/.test(path)) result = { ok: true, status: 200, elapsedMs: 1234, model: 'probe-model', usage: { input: 10, cachedInput: 0, output: 5, reasoning: 0 }, encryptedReasoning: false, charges: [] };
     else if (/^\/api\/providers\/[^/]+$/.test(path)) result = detail(decodeURIComponent(path.split('/')[3]));
@@ -133,13 +137,36 @@ it('uses the shared page heading and never persists API Keys in browser drafts',
 it('a new draft keeps its card when the operator switches away', async () => {
   const { root } = await fixture();
   (root.querySelector('.connection-create > button') as HTMLButtonElement).click(); await flush();
-  expect(root.querySelector('.connection-card .connection-name')?.textContent).toBe('未命名实例');
+  expect(root.querySelector('.connection-card .connection-name')?.textContent).toBe('未命名供应商');
   const input = root.querySelector('[aria-label="供应商名称"]') as HTMLInputElement;
   input.value = 'Unsaved'; input.dispatchEvent(new Event('input')); await flush();
   (root.querySelector('[data-provider="Alpha"]') as HTMLElement).click(); await flush();
   expect(root.querySelectorAll('.connection-card')).toHaveLength(3);
   expect(root.querySelector('.connection-card .connection-name')?.textContent).toBe('Unsaved');
   expect(root.querySelector('.is-selected')?.getAttribute('data-provider')).toBe('Alpha');
+});
+
+it('each copy is a new card on top, kept for the next visit', async () => {
+  const { root, ctx } = await fixture();
+  const names = (page: Element) => [...page.querySelectorAll('.connection-cards .connection-name')].map(node => node.textContent);
+  const copy = () => (root.querySelector('[data-provider="Alpha"] .connection-copy') as HTMLButtonElement).click();
+  copy(); await flush(); copy(); await flush();
+  const expected = ['Alpha-Copy-2', 'Alpha-Copy', 'Alpha', 'Beta'];
+  expect(names(root)).toEqual(expected);
+  ctx.lifecycle.dispose(); root.remove();
+  expect(names((await fixture()).root)).toEqual(expected);
+});
+
+it('New opens the card nothing was entered in, and makes another beside one with a name', async () => {
+  const { root } = await fixture();
+  const create = () => (root.querySelector('.connection-create > button') as HTMLButtonElement).click();
+  const fresh = () => [...root.querySelectorAll<HTMLElement>('.connection-card')].map(card => card.dataset.provider!).filter(id => id.startsWith('/new'));
+  create(); await flush(); create(); await flush();
+  expect(fresh()).toEqual(['/new']);
+  const input = root.querySelector('[aria-label="供应商名称"]') as HTMLInputElement;
+  input.value = 'Mine'; input.dispatchEvent(new Event('input'));
+  create(); await flush();
+  expect(fresh()).toEqual(['/new-2', '/new']);
 });
 
 it('ordinary connection names do not inherit phantom browser drafts', async () => {
@@ -171,8 +198,37 @@ it('cards carry no probe; the saved connection is tested from its detail form', 
   expect(root.querySelector('.connection-card button:not(.connection-state):not(.connection-tool)')).toBeNull();
   ([...root.querySelectorAll('button')].find(button => button.textContent === '测试连接') as HTMLButtonElement).click(); await flush();
   expect(calls.some(call => call.path === '/api/providers/Alpha/test')).toBe(true);
-  // the result is a toast
-  expect(document.querySelector('.toast')?.textContent).toMatch(/HTTP 200.*probe-model/);
+  expect(root.querySelector('.connection-actions .connection-test')?.textContent).toMatch(/HTTP 200.*probe-model/);
+});
+
+it('an edit takes back a test result, and one still running is not shown', async () => {
+  const { root } = await fixture();
+  const button = [...root.querySelectorAll('button')].find(el => el.textContent === '测试连接') as HTMLButtonElement;
+  const said = () => root.querySelector('.connection-test')!.textContent;
+  const type = (value: string) => { const url = root.querySelector('[aria-label="API 地址"]') as HTMLInputElement; url.value = value; url.dispatchEvent(new Event('input')); };
+  button.click(); await flush();
+  expect(said()).toContain('200');
+  type('https://wrong.test');
+  expect(said()).toBe('');
+  button.click(); type('https://other.test'); await flush();
+  expect(said()).toBe('');
+  expect(button.disabled).toBe(false);
+});
+
+it('a success shows beside its control and goes by itself; an error that replaces it stays', () => {
+  vi.useFakeTimers();
+  const life = new AbortController();
+  try {
+    const button = document.createElement('button'); document.body.append(button);
+    const popup = problemPopover(document, life.signal);
+    const shown = () => document.querySelector('.extension-problem:not(.hidden)');
+    popup.show(button, 'Works', 'ok');
+    expect(shown()?.getAttribute('role')).toBe('status');
+    vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
+    popup.show(button, 'Works', 'ok'); popup.show(button, 'Failed');
+    vi.advanceTimersByTime(DONE_MS);
+    expect(shown()?.getAttribute('role')).toBe('alert');
+  } finally { life.abort(); vi.useRealTimers(); }
 });
 
 it('the editor probes and lists models on the unsaved form, key included, without saving', async () => {
@@ -208,6 +264,25 @@ it('fetched models become the model field\'s suggestions; picking one fills the 
   expect(root.textContent).not.toContain('8000');
 });
 
+it('keeps what was typed while a save was on its way as a draft of the saved connection', async () => {
+  const { root, calls } = await fixture(['Alpha'], 'Alpha', { config: [] });
+  const base = globalThis.fetch;
+  let release = () => {};
+  vi.stubGlobal('fetch', async (path: string, init: any) => {
+    if (!path.endsWith('/save')) return base(path, init);
+    calls.push({ path, body: JSON.parse(init.body) });
+    await new Promise<void>(done => { release = done; });
+    return new Response(JSON.stringify({ name: 'Alpha', entry: JSON.parse(init.body).entry, revision: 'r2', secretConfigured: 'none', readiness: { state: 'ready' }, config: [], references: [] }), { status: 200 });
+  });
+  const address = () => root.querySelector('[aria-label="API 地址"]') as HTMLInputElement;
+  const type = (value: string) => { address().value = value; address().dispatchEvent(new Event('input')); };
+  type('https://model.test/one');
+  ([...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement).click(); await flush();
+  type('https://model.test/two');
+  release(); await flush();
+  expect(address().value).toBe('https://model.test/two');
+  expect(root.querySelector('.connection-state')?.getAttribute('data-mode')).toBe('draft');
+});
 it('a saved connection offers discard only while the form differs from what is saved', async () => {
   const { root } = await fixture();
   const cancel = () => [...root.querySelectorAll('button')].find(button => button.textContent === '放弃更改') as HTMLButtonElement;
@@ -259,7 +334,7 @@ it('a new connection uses the declared initial section states and marks required
 
 it('marks a card with one sign: a problem with its reason, another running bot among them; a stopped bot is not judged', async () => {
   const unavailable = await fixture(['Alpha'], '', { readiness: { state: 'needs-setup', reason: '缺少 API Key。' } });
-  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置 · 缺少 API Key。' });
+  expect(mark(unavailable.root, 'Alpha')).toEqual({ mode: 'problem', label: '需要完善配置，缺少 API Key。' });
   // the editor states it too
   expect(unavailable.root.querySelector('.connection-actions')!.textContent).toContain('缺少 API Key。');
   unavailable.ctx.lifecycle.dispose(); unavailable.root.remove();
@@ -315,11 +390,30 @@ it('the protocol section edits maxRetryAfterMs in seconds; a blank field leaves 
   const connection = { id: 'llm.sample.Alpha.connection', owner: 'provider:sample', schema: { type: 'object', title: 'Alpha', properties: {
     'providers.Alpha.maxRetryAfterMs': { type: 'integer', nullable: true, title: '重试等待上限', 'x-scale': 1000, 'x-suffix': 's' } } } };
   const { root, calls } = await fixture(['Alpha'], 'Alpha', { config: [connection] });
-  const input = root.querySelector('[aria-label="重试等待上限"]') as HTMLInputElement;
-  const save = [...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement;
+  const input = () => root.querySelector('[aria-label="重试等待上限"]') as HTMLInputElement;
+  const save = (value: string) => { input().value = value; input().dispatchEvent(new Event('change')); ([...root.querySelectorAll('button')].find(button => button.textContent === '保存') as HTMLButtonElement).click(); };
   const saves = () => calls.filter(call => call.path.endsWith('/save')).map(call => call.body.entry);
-  input.value = '90'; input.dispatchEvent(new Event('change')); save.click(); await flush();
+  save('90'); await flush();
   expect(saves().at(-1)).toMatchObject({ maxRetryAfterMs: 90_000 });
-  input.value = ''; input.dispatchEvent(new Event('change')); save.click(); await flush();
+  save(''); await flush();
   expect(saves().at(-1)).not.toHaveProperty('maxRetryAfterMs');
 });
+
+it('a reading of the list that answers after a newer one is dropped', async () => {
+  const { root } = await fixture();
+  const answer = globalThis.fetch;
+  let release: (() => void) | undefined;
+  // the periodic reading is held back and carries the list as it was; removing a card reads the list again meanwhile
+  vi.stubGlobal('fetch', async (path: string, init: any) => {
+    const response = await answer(path, init);
+    if (path === '/api/providers' && !release) await new Promise<void>((done) => { release = done; });
+    return response;
+  });
+  await vi.waitFor(() => expect(release).toBeDefined(), { timeout: 8000 });
+  const beta = () => root.querySelector('[data-provider="Beta"]');
+  (beta()!.querySelector('.connection-erase') as HTMLButtonElement).click(); await flush();
+  (document.querySelector('.modal .btn.danger, .modal .btn.primary') as HTMLButtonElement).click(); await flush();
+  expect(beta()).toBeNull();
+  release!(); await flush();
+  expect(beta()).toBeNull();
+}, 15000);

@@ -1,43 +1,35 @@
 /** Both World views keep the same avatar nodes and row geometry. */
+import { named } from '../../core/punctuation.ts';
 import { pageIdFor } from '../../../shared/webui-protocol.ts';
 import type { WebUiBadge, WebUiLamp, WebUiLink } from '../../../shared/webui-protocol.ts';
 import { get, post } from '../../core/api.ts';
 import { deviceName, linkIconUrl, remoteWorlds, watchLink, type RemoteWorldView } from '../../core/link.ts';
 import { PROVIDER_ROUTE } from '../../webui-pages/host.ts';
 import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../core/world-nav.ts';
-import { problemPopover } from '../../ui/problem.ts';
+import { actionProblem, problemPopover, readFeedback } from '../../ui/problem.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
 import { brandMark, icon, type WebUiIconName } from '../../ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../ui/lamp.ts';
+import { fitColumn } from '../../ui/fit-column.ts';
+import { atWidth } from '../../ui/fit-row.ts';
+import { placeBox } from '../../ui/place.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { pageSheet } from '../../ui/page-sheet.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { mountExtensionContent, iconUrl, type ExtensionView, type ExtensionController } from '../extensions/index.ts';
 import { S as E } from '../extensions/strings.ts';
+import { pendingCart, type PendingCart } from './cart.ts';
 import { worldLibrary, needsRestart, updatePending, type WorldLibraryItem } from './library.ts';
-import { addGroup, arrangeLayout, forgetItem, groupToken, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
+import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
 import { downloadJson } from '../../core/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../ui/strings.ts';
-import { measureReflow, prefersStill } from '../../core/motion.ts';
+import { fadeIn, measureReflow, motionLevel, motionTiming, slideFrom } from '../../core/motion.ts';
 import { dragList, moveGap, settledBox } from '../../core/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
-/** The view switch's duration and curve, as `--world-duration` and `--world-easing` in styles.css. */
-const VIEW_MS = 290;
-const viewEasing = cubicBezier(.32, .72, 0, 1);
-/** A CSS cubic-bezier timing function, solved for x by Newton's method with a bisection fallback. */
-function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
-  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-  const slope = (a: number, b: number, s: number) => 3 * a * (1 - s) ** 2 + 6 * (b - a) * s * (1 - s) + 3 * (1 - b) * s * s;
-  return (x: number) => {
-    if (x <= 0 || x >= 1) return x <= 0 ? 0 : 1;
-    let s = x;
-    for (let i = 0; i < 8; i++) { const d = slope(x1, x2, s); if (Math.abs(d) < 1e-6) break; s -= (at(x1, x2, s) - x) / d; }
-    if (s < 0 || s > 1 || Math.abs(at(x1, x2, s) - x) > 1e-4) { let lo = 0, hi = 1; s = x; for (let i = 0; i < 30; i++) { if (at(x1, x2, s) < x) lo = s; else hi = s; s = (lo + hi) / 2; } }
-    return at(y1, y2, s);
-  };
-}
 /** Row controls, left to right. */
 const ACTION_SLOTS = ['sidebar', 'remove', 'visibility', 'power'] as const;
 type ActionSlot = typeof ACTION_SLOTS[number];
@@ -62,14 +54,9 @@ export interface WorldView {
   links?: WebUiLink[];
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
 
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
-
+/** Sent on the window when an uninstall ends after its page was left; an open World page takes it by cancelling it. */
+const REMOVED_EVENT = 'cortico:world-extension-removed';
 
 export function mountWorlds(ctx: FeatureContext): void {
   const { ui, root, signal, lifecycle, router } = ctx;
@@ -82,14 +69,15 @@ export function mountWorlds(ctx: FeatureContext): void {
   let selected = '', current = '', generation = 0, focusRequested = false;
   let market: ExtensionController | undefined;
   const recent: string[] = [];
-  /** The package just installed from the market, landing in the rail on its next render. */
-  let arrival: { key: string; from?: DOMRect } | undefined;
+  /** The package just installed from the market, which pops into the list on its next render. */
+  let arrival: { key: string } | undefined;
+  let worldsRead = false;
   let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse, layoutReady = false, linkReady = !canLink;
   /** Worlds that other devices bring in over Cortico Link, by World id. */
   let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
   const remoteOf = (item: WorldLibraryItem) => item.extension || !item.world ? undefined : remote.get(item.world.id);
   const library = () => worldLibrary(worlds, extensions, recent);
-  /** The extension list arrived, so a World without a package is built in. */
+  /** The extension list arrived; until then an export would leave packages out. */
   let extensionsListed = false;
   /** Installed packages with an update, by name, as the market last reported them. */
   let updatable: ReadonlyMap<string, { installedVersion: string; latestVersion: string }> = new Map();
@@ -123,13 +111,15 @@ export function mountWorlds(ctx: FeatureContext): void {
   const restartRoot = ui.h('div', 'world-restart-footer');
   const readyList = ui.h('div', 'world-ready-list');
   const readyGroup = ui.h('div', 'world-ready-group');
-  const restartRow = ui.h('div', 'world-restart-row'); restartRow.append(restartRoot, ui.h('span', 'world-restart-note', S.pendingNote));
+  const restartStatus = ui.h('span', 'world-restart-status');
+  const restartRow = ui.h('div', 'world-restart-row'); restartRow.append(restartRoot, ui.h('span', 'world-restart-note', S.pendingNote), restartStatus);
   pendingGroup.append(ui.h('h2', 'world-library-heading', E.statePendingRestart), pendingList, restartRow); pendingGroup.hidden = true;
   const readyHeading = ui.h('h2', 'world-library-heading', S.extensionList);
   readyGroup.append(readyHeading, readyList);
   railList.append(pendingGroup, readyGroup);
-  // My World's filter row and groups. Filtering, collapsing and dragging apply to the rows view;
-  // the market view's rail shows every avatar in the user's order.
+  // narrow, what a World says about itself goes under its name (styles.css)
+  atWidth(workspace, signal, 760, () => fadeIn(railList.querySelectorAll<HTMLElement>('.world-blade-signals')));
+  // My World's filter row and groups: filtering, collapsing and dragging.
   let layout: WorldLayout | undefined;
   /** The serialized layout that needs no save: the one the deployment last stored, or the default order while it has none. `undefined` while saving is off. */
   let savedText: string | undefined;
@@ -141,7 +131,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   search.setAttribute('aria-label', S.filterByName);
   const stateFilter = ui.select({ value: 'all', options: [
     { value: 'all', label: S.allStates }, { value: 'attached', label: S.modeAttached }, { value: 'running', label: S.modeRunning },
-    { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
+    { value: 'offline', label: S.stateOffline }, { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
   ], onChange: value => { filterState = value; applyFilter(true); } });
   const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
   newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
@@ -162,11 +152,11 @@ export function mountWorlds(ctx: FeatureContext): void {
   groupMenu.append(exportItem, menuItem('folder-open', S.importGroups, () => picker.click()));
   doc.body.append(groupMenu); lifecycle.add(() => groupMenu.remove());
   function openGroupMenu() {
-    // A layout that could not be read has nothing to export; importing one replaces it.
-    exportItem.disabled = savedText === undefined;
+    // A layout that could not be read has nothing to export; importing one replaces it. Without both
+    // lists, what is installed is unknown.
+    exportItem.disabled = savedText === undefined || !worldsReady || (canBrowse && !extensionsListed);
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
-    const at = menuButton.getBoundingClientRect();
-    groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
+    placeBox(groupMenu, menuButton, { align: 'end' });
     groupMenu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }
   function closeGroupMenu(refocus = false) {
@@ -188,93 +178,64 @@ export function mountWorlds(ctx: FeatureContext): void {
   }, { signal });
   const noMatches = ui.h('p', 'world-no-matches', S.noMatches); noMatches.hidden = true; readyGroup.append(noMatches);
   const groupNodes = new Map<string, { el: HTMLElement; head: HTMLElement; name: HTMLElement; count: HTMLElement; list: HTMLElement }>();
-  const status = ui.h('div', 'world-workspace-status');
   const catalog = ui.h('div', 'world-pane world-market');
   const msg = ui.msgline(); msg.setAttribute('role', 'status');
   rail.append(railList);
-  const feedback = ui.h('div', 'world-feedback'); feedback.append(msg);
-  workspace.append(rail, catalog); root.append(intro, status, feedback, workspace);
-  /** Name tag beside a rail avatar in the market view, where the rail shows avatars alone. */
-  const dockTip = ui.h('div', 'u-tip world-dock-tip hidden'); dockTip.setAttribute('role', 'tooltip');
-  doc.body.append(dockTip); lifecycle.add(() => dockTip.remove());
-  const hideTip = () => dockTip.classList.add('hidden');
-  function showTip(node: HTMLElement, item: WorldLibraryItem) {
-    if (current !== 'market') return;
-    dockTip.dataset.state = node.parentElement?.dataset.state ?? '';
-    dockTip.replaceChildren(ui.h('b', '', item.label), ui.h('span', '', node.parentElement?.querySelector('.world-state')?.textContent ?? ''));
-    dockTip.classList.remove('hidden');
-    const target = node.querySelector('.world-avatar')!.getBoundingClientRect(), tip = dockTip.getBoundingClientRect();
-    dockTip.style.left = `${target.right + 16}px`;
-    dockTip.style.top = `${Math.max(8, Math.min(target.top + target.height / 2 - tip.height / 2, doc.documentElement.clientHeight - tip.height - 8))}px`;
-  }
-  doc.addEventListener('scroll', hideTip, { capture: true, passive: true, signal });
-  const reduceMotion = () => prefersStill(win);
-  let transition: Animation | undefined;
-  let viewGeneration = 0;
-  lifecycle.add(() => transition?.cancel());
+  const feedback = ui.h('div', 'world-feedback');
+  const readingWorlds = readFeedback(doc, { signal, words: S.listLoadFailed, retry: () => load() });
+  const readingLayout = readFeedback(doc, { signal, words: S.layoutLoadFailed, retry: () => loadLayout() });
+  // The market says itself when the extension list could not be read; this is for My World's rows.
+  const readingExtensions = readFeedback(doc, { signal, retry: async () => { await market?.refresh(); } });
+  feedback.append(msg, readingWorlds.el, readingLayout.el, readingExtensions.el);
+  workspace.append(rail, catalog); root.append(intro, feedback, workspace);
+  const reduceMotion = () => motionLevel(win) === 'low';
+  /** The market's cart at the tabs' right end (made below, once the market is). */
+  let cart: PendingCart | undefined;
   const show = () => {
     if (signal.aborted || router.route.segments[0] !== 'world') return;
     const next = canBrowse && router.route.query.view === 'market' ? 'market' : 'mine';
     if (next === current) return;
-    const generation = ++viewGeneration;
-    const previous = current; current = next;
-    transition?.cancel();
-    // Going to the market the rows shrink into the dock. Its scroll moves, on the rows' own curve, to
-    // where the first row in view will sit, so a scrolled rail glides instead of snapping when it
-    // gets shorter than its scroll position. Going back the rail only grows and needs no help.
-    const listTop = railList.getBoundingClientRect().top;
-    const anchor = previous && next === 'market' && !reduceMotion() ? [...railList.querySelectorAll<HTMLElement>('.world-library-entry:not(.motion-ghost)')].find(entry => entry.offsetParent && entry.getBoundingClientRect().bottom > listTop + 4) : undefined;
-    const glideFrom = railList.scrollTop, anchorAt = anchor ? anchor.getBoundingClientRect().top - listTop : 0;
-    workspace.dataset.view = next; hideTip();
-    if (anchor) {
-      const dock = dockLayout();
-      const to = Math.max(0, Math.min((dock.tops.get(anchor) ?? 0) - anchorAt, dock.height - railList.clientHeight));
-      // The scroll follows the anchor row's own height transition, which starts a frame or two after
-      // the switch; the clock is the fallback when the row's height does not change.
-      let start: number | undefined, seen = false;
-      const glide = (now: number) => {
-        if (signal.aborted || generation !== viewGeneration) return;
-        start ??= now;
-        const own = anchor.getAnimations?.().find(animation => (animation as CSSTransition).transitionProperty === 'height');
-        if (own) seen = true;
-        // Waiting for the transition to start holds still; once it has run and gone, the glide ends.
-        const waited = now - start, clock = Math.min(1, Math.max(0, waited - 80) / VIEW_MS);
-        const progress = own ? own.effect?.getComputedTiming().progress ?? 0 : seen ? 1 : viewEasing(clock);
-        const done = !own && (seen || clock >= 1);
-        railList.scrollTop = glideFrom + (to - glideFrom) * (done ? 1 : progress);
-        if (!done) win.requestAnimationFrame(glide);
-      };
-      if (to !== glideFrom) win.requestAnimationFrame(glide);
-    }
+    current = next;
+    // The market covers the rail and puts it out of reach; the rows keep My World's layout behind it, so going back
+    // shows them as they were.
+    workspace.dataset.view = next;
     tabs.setValue(next);
-    catalog.inert = next !== 'market';
-    for (const row of railList.querySelectorAll<HTMLElement>('.world-blade')) row.inert = next === 'market';
-    tools.inert = next === 'market'; syncDraggable();
-    for (const id of groupNodes.keys()) { const group = layout?.groups[id]; if (group) paintGroup(group); }
+    rail.inert = next === 'market'; syncDraggable();
     if (next === 'mine' && catalog.contains(doc.activeElement)) tabs.el.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
     if (next === 'mine' && focusRequested) focusSelected();
-    // Entering, the market slides in over the rows shrinking into the dock. Leaving, it goes at once: the
-    // rows take My World's layout straight away, and a market still sliding out behind them showed
-    // through, for longer whenever the page was busy (a filter's reflow still running, say).
     catalog.hidden = next !== 'market';
-    if (next === 'market' && previous && !reduceMotion() && catalog.animate)
-      transition = catalog.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], { duration: 290, easing: 'cubic-bezier(.32,.72,0,1)' });
-    if (next === 'market') market?.activate(transition?.playState === 'running' ? transition.finished : undefined);
+    readingExtensions.el.hidden = next === 'market';
+    // The cart belongs to the market: My World lists the downloads waiting for a restart itself.
+    cart?.showIn(next === 'market');
+    if (next === 'market') market?.activate();
   };
   lifecycle.own(router.onChange(show)); show();
-  if (canBrowse) market = mountExtensionContent({ ...ctx, root: catalog }, 'world', {
-    statusRoot: status, restartRoot,
+  // A package's information opens as a page over the workspace (both views); any change of route closes it.
+  const detailSheet = canBrowse ? pageSheet(doc, signal, workspace, 'world-detail-page') : undefined;
+  if (detailSheet) lifecycle.own(router.onChange(() => detailSheet.close()));
+  if (detailSheet) market = mountExtensionContent({ ...ctx, root: catalog }, 'world', detailSheet.page, {
+    restartRoot, restartStatus,
     beforeReload: () => {
       try { win.sessionStorage.setItem(layoutKey, JSON.stringify({ positions: [...railNodes].filter(([, node]) => node.parentElement!.dataset.state === 'pending').map(([key, node]) => [key, node.parentElement!.getBoundingClientRect().top]), scroll: railList.scrollTop, at: Date.now() })); } catch { /* Storage may be unavailable. */ }
     },
-    onChange: items => { extensions = items; extensionsReady = true; extensionsListed = true; void load(); },
-    onLoadError: () => { extensionsReady = true; render(); },
+    onChange: items => { extensions = items; extensionsReady = true; extensionsListed = true; readingExtensions.ok(); void load(); },
+    onLoadError: text => { extensionsReady = true; readingExtensions.say(text); render(); },
     onUpdates: next => { updatable = next; render(); },
     reveal: name => { const item = library().find(entry => entry.key === name); if (item) reveal(item); },
-    onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
-    onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
+    onRemoved: name => {
+      if (!signal.aborted) forget(name);
+      else if (win.dispatchEvent(new CustomEvent(REMOVED_EVENT, { detail: name, cancelable: true }))) void forgetStored(name);
+    },
+    onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
   });
-  else status.hidden = true;
+  // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
+  if (market) {
+    const owner = market;
+    cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
+    cart.showIn(current === 'market');
+    tabs.el.append(cart.el);
+    tabs.giveWay(2, '.world-cart');
+  }
   if (canLink) void watchLink(doc, lifecycle, {
     onState: state => {
       const next = new Map(remoteWorlds(state).map(world => [world.id, world]));
@@ -298,18 +259,22 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (!signal.aborted) await load();
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
-      const control = controlOf(id, 'visibility');
-      if (control) problems.show(control, S.prefixReloadFailed(errText(err))); else setMsg(S.prefixReloadFailed(errText(err)), true);
+      worldProblem(id, 'visibility', S.prefixReloadFailed(errText(err)));
     }
   }
 
   const problems = problemPopover(doc, signal);
+  /** At the control the action on World `id` started from, found again after each redraw; at the row's name when it is gone. */
+  function worldProblem(id: string, action: ActionSlot, text: string): void {
+    problems.show(() => controlOf(id, action) ?? railList.querySelector(`.world-blade[data-world="${CSS.escape(id)}"] .world-name`), text);
+  }
+  const importResult = actionProblem(ui, doc, signal);
   /** The row control an action on World `id` started from, as it is after the row re-renders. */
   const controlOf = (id: string, slotName: ActionSlot) => railList.querySelector(`.world-blade[data-world="${CSS.escape(id)}"] [data-slot="${slotName}"]`);
   const changingWorlds = new Set<string>();
   async function changeWorld(m: WorldView, action: 'activation' | 'visibility', value: boolean): Promise<void> {
     if (changingWorlds.has(m.id)) return;
-    changingWorlds.add(m.id); setMsg(''); render();
+    changingWorlds.add(m.id); setMsg(''); problems.hide(); render();
     let drifted = false, problem: string | undefined;
     try {
       if (action === 'activation' && !value && (!await ui.confirm({ title: S.deactivateTitle(m.label || m.id), body: S.deactivateBody, danger: true }) || signal.aborted)) return;
@@ -324,8 +289,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       changingWorlds.delete(m.id);
       if (!signal.aborted) await load();
     }
-    const control = problem === undefined ? null : controlOf(m.id, action === 'activation' ? 'power' : 'visibility');
-    if (problem !== undefined) { if (control) problems.show(control, problem); else setMsg(problem, true); return; }
+    if (problem !== undefined) { worldProblem(m.id, action === 'activation' ? 'power' : 'visibility', problem); return; }
     // The confirmation said the current conversation takes the change at once.
     if (drifted && !signal.aborted) await reloadPrefix(m.id);
   }
@@ -340,9 +304,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     finally { changingWorlds.delete(world.id); }
     void ctx.refreshNav?.().catch(ctx.onError);
     await load();
-    if (problem === undefined) return;
-    const control = controlOf(world.id, 'remove');
-    if (control) problems.show(control, problem); else setMsg(problem, true);
+    if (problem !== undefined) worldProblem(world.id, 'remove', problem);
   }
 
   const slot = (name: ActionSlot, button: HTMLButtonElement) => { button.dataset.slot = name; return button; };
@@ -370,33 +332,23 @@ export function mountWorlds(ctx: FeatureContext): void {
   /** Packages without an icon, or whose icon fails to load, show the Cortico mark. */
   function avatar(src: string): HTMLElement {
     const box = ui.h('span', 'world-avatar'); box.dataset.src = src;
-    const fallback = () => { box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
+    const fallback = () => { delete box.dataset.state; box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
     if (src) {
       const img = ui.h('img'); img.alt = ''; img.draggable = false; img.src = src;
+      if (!(img.complete && img.naturalWidth)) box.dataset.state = 'loading';
+      img.addEventListener('load', () => { delete box.dataset.state; }, { once: true, signal });
       img.addEventListener('error', fallback, { once: true, signal }); box.append(img);
     } else fallback();
     return box;
   }
-  /** The new avatar flies from the market card into its rail slot, or pops in when it has no origin. */
-  function land(node: HTMLElement, from?: DOMRect) {
+  /** The new avatar pops in where it lands. */
+  function land(node: HTMLElement) {
     const entry = node.parentElement!, face = node.querySelector<HTMLElement>('.world-avatar')!;
     const height = entry.getBoundingClientRect().height;
-    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
-    const pop = () => face.animate?.([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }], { duration: 270, easing: 'cubic-bezier(.32,.72,0,1)' });
-    if (!from || current !== 'market' || !face.animate) { pop(); return; }
-    const to = face.getBoundingClientRect();
-    const ghost = face.cloneNode(true) as HTMLElement; ghost.classList.add('world-avatar-ghost');
-    Object.assign(ghost.style, { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px` });
-    doc.body.append(ghost); face.style.opacity = '0';
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2), scale = from.width / to.width;
-    const flight = ghost.animate([
-      { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 1 },
-      { transform: `translate(${dx * .45}px, ${dy * .45 - 48}px) scale(${(scale + 1) / 2 * 1.08})`, offset: .45 },
-      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-    ], { duration: 450, easing: 'cubic-bezier(.45,.05,.25,1)' });
-    const finish = () => { ghost.remove(); face.style.opacity = ''; if (!signal.aborted) face.animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' }); };
-    void flight.finished.then(finish, finish);
-    lifecycle.add(() => ghost.remove());
+    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], motionTiming(entry, 'fast'));
+    // past its full size at full motion only
+    const past = motionLevel(win) === 'high' ? [{ transform: 'scale(1.12)', opacity: 1, offset: .6 }] : [];
+    face.animate?.([{ transform: 'scale(.6)', opacity: 0 }, ...past, { transform: 'scale(1)', opacity: 1 }], motionTiming(face, 'slow'));
   }
   /** An avatar opens its package's extension info, as the name beside it does; a World with no package shows its row. */
   function select(item: WorldLibraryItem) {
@@ -412,24 +364,6 @@ export function mountWorlds(ctx: FeatureContext): void {
     focusRequested = false;
     const row = Array.from(railList.querySelectorAll<HTMLElement>('.world-blade')).find(row => row.dataset.key === selected);
     if (row) { row.scrollIntoView?.({ block: 'nearest', behavior: reduceMotion() ? 'instant' : 'smooth' }); row.focus({ preventScroll: true }); }
-  }
-  /**
-   * Where each row's tile sits in the market view's dock, and the dock's height, from the dock's fixed
-   * sizes in styles.css: 74px tiles, the pending group's 10px padding, 1px rule and 12px margin, a
-   * group's 1px bottom border and the list's 24px bottom padding. Headings, filters and group headers
-   * fold to nothing there.
-   */
-  function dockLayout(): { tops: Map<HTMLElement, number>; height: number } {
-    const TILE = 74, PENDING_TAIL = 23, GROUP_TAIL = 1, LIST_TAIL = 24;
-    const tops = new Map<HTMLElement, number>(); let y = 0;
-    const place = (entry: HTMLElement) => { tops.set(entry, y); y += TILE; };
-    if (!pendingGroup.hidden) { for (const entry of pendingList.querySelectorAll<HTMLElement>(':scope > .world-library-entry:not(.motion-ghost)')) place(entry); y += PENDING_TAIL; }
-    if (!readyGroup.hidden) for (const child of readyList.children) {
-      if (child.classList.contains('motion-ghost')) continue;
-      if (child.classList.contains('world-library-entry')) place(child as HTMLElement);
-      else if (child.classList.contains('world-group')) { for (const entry of child.querySelectorAll<HTMLElement>('.world-group-list > .world-library-entry:not(.motion-ghost)')) place(entry); y += GROUP_TAIL; }
-    }
-    return { tops, height: y + LIST_TAIL };
   }
   /** Orders `container`'s children as `nodes`, moving only what is out of place. */
   function placeChildren(container: HTMLElement, nodes: readonly HTMLElement[]) {
@@ -462,7 +396,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   function paintGroup(group: WorldGroup) {
     const node = groupNode(group);
     node.name.textContent = group.name; node.count.textContent = String(node.list.childElementCount);
-    node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed && current === 'mine';
+    node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed;
     node.head.querySelector('.world-group-toggle')!.setAttribute('aria-expanded', String(!group.collapsed));
   }
   /** Places the ready rows and the groups by the saved layout, recording every row it places. */
@@ -495,12 +429,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     const tracked = [...readyList.querySelectorAll<HTMLElement>('.world-library-entry:not(.motion-ghost), .world-group-head:not(.motion-ghost)')];
     const before = new Map(tracked.map(el => [el, from?.get(el) ?? el.getBoundingClientRect().top]));
     render();
-    if (reduceMotion()) return;
-    for (const [el, top] of before) {
-      if (!el.isConnected) continue;
-      const delta = top - el.getBoundingClientRect().top;
-      if (delta) el.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
-    }
+    slideFrom([...before].filter(([el]) => el.isConnected).map(([el, top]) => [el, 0, top - el.getBoundingClientRect().top] as const), { axis: 'y', ...motionTiming(readyList) });
   }
   function createGroup() {
     if (!layout) return;
@@ -508,6 +437,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     addGroup(layout, S.groupDefaultName, id); void saveLayout();
     reorder(); renameGroup(id);
   }
+  /** Takes a change out of a layout, and says why it was not saved. */
+  interface LayoutUndo { takeBack(layout: WorldLayout): void; say(why: string): void }
+  /** Changes to take back if the next save fails. */
+  let undos: LayoutUndo[] = [];
   function renameGroup(id: string) {
     const group = layout?.groups[id], node = groupNodes.get(id);
     if (!group || !node) return;
@@ -518,8 +451,17 @@ export function mountWorlds(ctx: FeatureContext): void {
       const name = input.value.trim();
       // A render while the name was being typed replaces the layout with a copy.
       const live = layout?.groups[id] ?? group;
-      if (commit && name) { live.name = name; void saveLayout(); }
+      const was = live.name;
+      if (commit && name) live.name = name;
       input.replaceWith(node.name); paintGroup(live);
+      if (commit && name && name !== was) void saveLayout({
+        // back to the name the deployment has: the one shown before may not have been saved either
+        takeBack: (from) => {
+          const own = from.groups[id];
+          if (own?.name === name) own.name = (savedText ? JSON.parse(savedText) as WorldLayout : null)?.groups[id]?.name ?? was;
+        },
+        say: (why) => { const own = layout?.groups[id]; if (own) paintGroup(own); problems.show(() => groupNodes.get(id)?.name, why); },
+      });
     };
     input.addEventListener('keydown', event => { if (event.key === 'Enter') finish(true); else if (event.key === 'Escape') finish(false); event.stopPropagation(); }, { signal });
     input.addEventListener('blur', () => finish(true), { signal });
@@ -558,7 +500,12 @@ export function mountWorlds(ctx: FeatureContext): void {
   let dropAt: { group: string | null; before: string | null; head?: HTMLElement } | undefined;
   let gap: HTMLElement | undefined;
   const tokenOf = (el: Element | null): string | null => !el ? null : el.classList.contains('world-group') ? groupToken((el as HTMLElement).dataset.group!) : (el as HTMLElement).dataset.key ?? null;
-  const nextToken = (el: Element) => tokenOf(el.nextElementSibling);
+  /** The row or group after `el`, past the dragged element's own empty place and any ghost or placeholder. */
+  const nextToken = (el: Element) => {
+    let next = el.nextElementSibling;
+    while (next && (next.classList.contains('is-dragging') || next.classList.contains('motion-ghost') || next.classList.contains('placeholder'))) next = next.nextElementSibling;
+    return tokenOf(next);
+  };
   const elementOf = (token: string): HTMLElement | undefined => token.startsWith('group:') ? groupNodes.get(token.slice('group:'.length))?.el : railNodes.get(token)?.parentElement ?? undefined;
   function clearDrop() {
     dropAt = undefined;
@@ -567,6 +514,9 @@ export function mountWorlds(ctx: FeatureContext): void {
   /** Where a drop at `y` would land; the empty place moves there. */
   function locateDrop(y: number) {
     if (!dragging) return;
+    // Over its own empty place the target stays where the last one put it: read again from the rows beside
+    // the place, it would flip between a row and a group while the pointer stays still.
+    if (gap?.offsetParent && dropAt) { const r = settledBox(gap); if (y >= r.top && y <= r.bottom) return; }
     clearDrop();
     const shown = (el: Element): el is HTMLElement => (el as HTMLElement).offsetParent !== null && !el.classList.contains('is-dragging');
     if (dragging.kind === 'item') {
@@ -576,8 +526,24 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (!head && first && y < settledBox(first).top) { dropAt = { group: null, before: tokenOf(first) }; placeGap(); return; }
       if (head) { const group = layout?.groups[head.dataset.group!]; dropAt = { group: head.dataset.group!, before: group?.items.find(key => key !== (dragging as { key: string }).key) ?? null, head }; head.classList.add('is-drop-target'); placeGap(); return; }
       const rows = [...readyList.querySelectorAll<HTMLElement>('.world-library-entry:not(.motion-ghost)')].filter(el => shown(el) && !el.closest('.world-group.is-collapsed'));
-      const over = rows.find(el => { const r = settledBox(el); return y >= r.top && y <= r.bottom; }) ?? rows.find(el => settledBox(el).top > y);
-      if (!over) { dropAt = { group: null, before: null }; placeGap(); return; }
+      let over = rows.find(el => { const r = settledBox(el); return y >= r.top && y <= r.bottom; });
+      if (!over) {
+        // In an open group's own padding (under its header, under its last row) the row joins that group,
+        // before the next row of it or at its end.
+        const inside = [...groupNodes.values()].find(node => !node.el.classList.contains('is-collapsed') && shown(node.el) && (r => y >= r.top && y <= r.bottom)(settledBox(node.el)));
+        if (inside) {
+          const next = rows.find(el => inside.list.contains(el) && settledBox(el).top > y);
+          dropAt = { group: inside.el.dataset.group!, before: next?.dataset.key ?? null, head: inside.head };
+          inside.head.classList.add('is-drop-target'); placeGap(); return;
+        }
+        // Between boxes the row lands before whatever comes next, a group's header included, so the margin
+        // above a group puts it before that group.
+        const heads = [...groupNodes.values()].map(node => node.head).filter(shown);
+        const next = [...rows, ...heads].map(el => ({ el, top: settledBox(el).top })).filter(c => c.top > y).sort((a, b) => a.top - b.top)[0]?.el;
+        if (!next) { dropAt = { group: null, before: null }; placeGap(); return; }
+        if (next.classList.contains('world-group-head')) { dropAt = { group: null, before: groupToken(next.dataset.group!) }; placeGap(); return; }
+        over = next;
+      }
       const r = settledBox(over), after = y > r.top + r.height / 2 && y <= r.bottom;
       const groupEl = over.parentElement!.classList.contains('world-group-list') ? over.parentElement!.parentElement as HTMLElement : null;
       dropAt = { group: groupEl?.dataset.group ?? null, before: after ? nextToken(over) : over.dataset.key! };
@@ -608,8 +574,11 @@ export function mountWorlds(ctx: FeatureContext): void {
       return head ? head.parentElement : target.closest<HTMLElement>('.world-library-entry');
     },
     lifted(el) {
-      gap = el; hideTip();
+      gap = el;
       dragging = el.classList.contains('world-group') ? { kind: 'group', id: el.dataset.group! } : { kind: 'item', key: el.dataset.key! };
+      // Until the pointer leaves its place, the element would land where it was.
+      const list = el.parentElement!;
+      dropAt = { group: list.classList.contains('world-group-list') ? (list.parentElement as HTMLElement).dataset.group! : null, before: nextToken(el) };
     },
     locate: locateDrop,
     drop(el, copyTop) {
@@ -639,18 +608,15 @@ export function mountWorlds(ctx: FeatureContext): void {
       let node = railNodes.get(item.key);
       if (!node) {
         node = ui.h('button', 'world-library-item'); node.type = 'button';
-        node.append(avatar(avatarSrc(item)), ui.h('span', 'world-library-label'));
+        node.append(avatar(avatarSrc(item)));
         const own = node;
-        node.addEventListener('click', () => { hideTip(); const current = library().find(entry => entry.key === own.dataset.key); if (current) select(current); }, { signal });
-        for (const event of ['pointerenter', 'focus']) node.addEventListener(event, () => showTip(own, library().find(entry => entry.key === own.dataset.key) ?? item), { signal });
-        for (const event of ['pointerleave', 'blur']) node.addEventListener(event, hideTip, { signal });
+        node.addEventListener('click', () => { const current = library().find(entry => entry.key === own.dataset.key); if (current) select(current); }, { signal });
         node.dataset.key = item.key; railNodes.set(item.key, node);
       }
       const face = node.querySelector<HTMLElement>('.world-avatar')!, src = avatarSrc(item);
       if (face.dataset.src !== src) face.replaceWith(avatar(src));
-      node.querySelector('.world-library-label')!.textContent = item.label.replace(/^cortico-world-/, '');
       node.setAttribute('aria-label', item.label); node.setAttribute('aria-current', item.key === selected ? 'true' : 'false');
-      const row = worldRow(item); row.inert = current === 'market';
+      const row = worldRow(item);
       let entry = node.parentElement;
       if (!entry) { entry = ui.h('div', 'world-library-entry'); entry.append(node, row); }
       else entry.querySelector('.world-blade')!.replaceWith(row);
@@ -664,11 +630,11 @@ export function mountWorlds(ctx: FeatureContext): void {
     placeReady(items.filter(item => !needsRestart(item)));
     if (restored) railList.scrollTop = restored.scroll;
     const landing = arrival && railNodes.get(arrival.key);
-    if (landing && arrival) { const { from } = arrival; arrival = undefined; if (!reduceMotion()) land(landing, from); }
+    if (landing) { arrival = undefined; if (!reduceMotion()) land(landing); }
     for (const [key, node] of railNodes) {
       const before = positions.get(key), delta = before === undefined ? 0 : before - node.parentElement!.getBoundingClientRect().top;
-      if (delta && node.parentElement!.dataset.state !== 'pending' && node.parentElement!.dataset.state !== 'failed' && !reduceMotion()) {
-        const animation = node.parentElement!.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration: 340, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      if (delta && node.parentElement!.dataset.state !== 'pending' && node.parentElement!.dataset.state !== 'failed') {
+        const [animation] = slideFrom([[node.parentElement!, 0, delta]], { axis: 'y', medium: 'jump', ...motionTiming(node, 'slow') });
         if (animation) { movements.add(animation); void animation.finished.then(() => movements.delete(animation), () => movements.delete(animation)); }
       }
     }
@@ -680,7 +646,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     host.dataset.lamps = signature;
     host.replaceChildren(...lamps.map(lamp => {
       const reading = ui.h('span', 'world-signal');
-      const text = `${lamp.label} · ${lamp.hint || UI.lamp[lamp.state]}`;
+      const text = named(lamp.label, lamp.hint || UI.lamp[lamp.state]);
       reading.title = text; reading.append(lampRow(doc, [lamp]), ui.h('span', '', text)); return reading;
     }));
     host.hidden = !lamps.length;
@@ -690,13 +656,19 @@ export function mountWorlds(ctx: FeatureContext): void {
     const { world: m, extension: pack } = item, elsewhere = remoteOf(item), device = elsewhere && deviceName(elsewhere.hub);
     const pending = needsRestart(item);
     const failed = pack?.state === 'failed' || m?.status === 'missing';
-    row.dataset.state = pending ? 'pending' : failed ? 'failed' : m?.status === 'active' ? m.visible === false ? 'running' : 'attached' : 'inactive';
+    const offline = !pending && !failed && !!elsewhere && !elsewhere.connected;
+    row.dataset.state = pending ? 'pending' : failed ? 'failed' : offline ? 'offline' : m?.status === 'active' ? m.visible === false ? 'running' : 'attached' : 'inactive';
     const identity = ui.h('div', 'world-blade-identity');
     const heading = ui.h('h3');
     if (pack && market) {
       const owner = market, details = ui.h('button', 'world-name', item.label) as HTMLButtonElement; details.type = 'button';
       details.addEventListener('click', () => owner.details(pack.name), { signal }); heading.append(details);
     } else heading.append(ui.h('span', 'world-name', item.label));
+    if (elsewhere) {
+      const place = ui.h('span', 'world-place'); place.title = S.onDevice(device!); place.tabIndex = 0;
+      place.setAttribute('role', 'img'); place.setAttribute('aria-label', place.title);
+      place.append(icon(doc, 'monitor')); heading.append(place);
+    }
     if (pack && market && updatePending(item)) {
       const owner = market;
       heading.append(iconButton('refresh', S.updatePendingRestart(pack.version ?? '?', pack.installedVersion ?? '?'), 'world-name-update world-name-pending', () => void owner.restart()));
@@ -705,13 +677,10 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (update) heading.append(iconButton('update', S.updateAvailable(update.installedVersion, update.latestVersion), 'world-name-update', () => owner.details(pack.name)));
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.name ?? item.key));
-    if (elsewhere) {
-      const place = ui.h('span', 'world-place', `${S.onDevice(device!)} · ${elsewhere.connected ? S.linkOnline : S.linkOffline}`);
-      place.prepend(icon(doc, 'monitor')); place.classList.toggle('is-offline', !elsewhere.connected); identity.append(place);
-    }
     const signals = ui.h('div', 'world-blade-signals');
-    const state = pending ? E.statePendingRestart : failed ? E.stateFailed : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : S.modeOff;
-    if (m?.status === 'active') {
+    const state = pending ? E.statePendingRestart : failed ? E.stateFailed : offline ? S.stateOffline : m?.status === 'active' ? m.visible === false ? S.modeRunning : S.modeAttached : m ? S.modeOff : '';
+    // While its device is away, the state says so and no reading is current.
+    if (m?.status === 'active' && !offline) {
       const lamps = ui.h('span', 'world-signals'); paintSignals(lamps, m.lamps ?? []); signals.append(lamps); lampNodes.set(worldPageId(m.id), lamps);
     }
     if (m?.prefixDrifted) signals.append(ui.pill(S.prefixPending));
@@ -729,21 +698,13 @@ export function mountWorlds(ctx: FeatureContext): void {
       const owner = market, key = item.key;
       const reason = elsewhere ? S.uninstallOnDevice(device!) : !pack || pack.builtin ? E.builtinNote : pack.enabled ? E.removeInUse : !owner ? E.remove : '';
       const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));
-      if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', `${E.remove}: ${reason}`); }
+      if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', named(E.remove, reason)); }
       actions.append(remove);
     }
     const configure = (id: string) => { markReturn(win, worldPageId(id)); router.navigate([PROVIDER_ROUTE, worldPageId(id)]); };
     if (m && !pending && !failed) {
       const runtime: HTMLButtonElement[] = [];
-      // Built-in Worlds stay on and visible; their off switches are greyed with the reason.
-      const builtin = pack ? !!pack.builtin : extensionsListed && !elsewhere;
-      const locked = (button: HTMLButtonElement) => { button.setAttribute('aria-disabled', 'true'); button.title = S.builtinAlwaysOn; button.setAttribute('aria-label', `${button.getAttribute('aria-label')}: ${S.builtinAlwaysOn}`); return button; };
-      if (m.status === 'active' && builtin) {
-        if (canToggleVisibility) runtime.push(m.visible === false
-          ? slot('visibility', iconButton('eye-off', S.showToAgent, '', () => void changeWorld(m, 'visibility', true)))
-          : slot('visibility', locked(iconButton('eye', S.hideFromAgent, 'iobtn-visible', () => {}))));
-        if (canActivate) runtime.push(slot('power', locked(iconButton('power', S.deactivateWorld, 'iobtn-power is-on', () => {}))));
-      } else if (m.status === 'active') {
+      if (m.status === 'active') {
         if (canToggleVisibility) runtime.push(slot('visibility', iconButton(m.visible === false ? 'eye-off' : 'eye', m.visible === false ? S.showToAgent : S.hideFromAgent, m.visible === false ? '' : 'iobtn-visible', () => void changeWorld(m, 'visibility', m.visible === false))));
         if (canActivate) runtime.push(slot('power', iconButton('power', S.deactivateWorld, 'iobtn-power is-on', () => void changeWorld(m, 'activation', false))));
       } else if (canActivate) runtime.push(slot('power', iconButton('power', S.activateWorld, 'iobtn-power', () => void changeWorld(m, 'activation', true))));
@@ -757,22 +718,29 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (m) {
       row.classList.add('is-configurable');
       row.dataset.world = m.id;
-      row.addEventListener('click', event => { if (!(event.target as Element).closest('button, a')) configure(m.id); }, { signal });
+      row.addEventListener('click', event => { const target = event.target as Element;
+        // A state or device mark that has a hint is only read.
+        if (target.closest('button, a, .world-state[tabindex], .world-place')) return;
+        configure(m.id); }, { signal });
     }
-    // A load failure reads as its state; the reason opens in the error popover beside it.
-    let stateNode: HTMLElement = ui.h('span', 'world-state', state);
-    if (failed) {
-      const reason = m?.reason || pack?.reason || S.missingReasonDefault;
-      const button = ui.h('button', 'world-state world-state-problem') as HTMLButtonElement; button.type = 'button';
-      button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', `${state}: ${reason}`);
-      button.addEventListener('click', event => { event.stopPropagation(); problems.show(button, reason); }, { signal });
-      stateNode = button;
-    }
+    // The reason for a failed load, or for a World whose device is away, is the hint on its state.
+    const why = failed ? m?.reason || pack?.reason || S.missingReasonDefault : offline ? S.offlineNote(device!) : '';
+    const stateNode = ui.h('span', 'world-state', state);
+    if (why) { stateNode.title = why; stateNode.tabIndex = 0; stateNode.setAttribute('role', 'note'); stateNode.setAttribute('aria-label', named(state, why)); }
     row.append(identity, stateNode, signals, actions);
     if (!failed && m?.status === 'inactive' && !canActivate) row.append(ui.h('p', 'world-blade-note', S.inactiveNoteManual(m.id)));
-    else if (!failed && !m && !pending) row.append(ui.h('p', 'world-blade-note', E.worldNotLoaded));
-    if (elsewhere && !elsewhere.connected) row.append(ui.h('p', 'world-blade-note', S.offlineNote(device!)));
     return row;
+  }
+  /** The state column fits the widest state shown, so every row keeps the same columns. */
+  let fitStates: (() => void) | undefined;
+  function fitStateColumn(): void {
+    if (fitStates) { fitStates(); return; }
+    if (!workspace.isConnected) return;
+    fitStates = fitColumn(workspace, '--world-state-width', () => {
+      const shown = new Map<string, HTMLElement>();
+      for (const node of railList.querySelectorAll<HTMLElement>('.world-blade .world-state')) if (!shown.has(node.textContent ?? '')) shown.set(node.textContent ?? '', node.cloneNode(true) as HTMLElement);
+      return [...shown.values()];
+    });
   }
   /**
    * Reads the deployment's layout, or this window's older record when the deployment has none.
@@ -781,35 +749,66 @@ export function mountWorlds(ctx: FeatureContext): void {
   async function loadLayout(): Promise<void> {
     try {
       const read = await get<{ layout: WorldLayout | null }>('/api/worlds/layout', { signal });
+      readingLayout.ok();
       layout = read.layout ?? readLegacyLayout(win.localStorage); savedText = read.layout ? JSON.stringify(read.layout) : '';
     } catch (error) {
-      if (signal.aborted) return;
-      setMsg(S.layoutLoadFailed(errText(error)), true);
+      if (!readingLayout.failed(error)) return;
     }
     layoutReady = true; render();
   }
   /**
    * Sends the layout when it differs from what the deployment holds, one request at a time. A save
-   * outlives the page, so a drop just before leaving still lands.
+   * outlives the page, so a drop just before leaving still lands. `undo` takes back the change this save is for and
+   * says why, when it fails; without one a line above the list says it.
    */
-  async function saveLayout(): Promise<void> {
+  async function saveLayout(undo?: LayoutUndo): Promise<void> {
+    if (undo) undos.push(undo);
     if (saving || !layout || savedText === undefined) return;
     const text = JSON.stringify(layout);
+    const mine = undos;
+    undos = [];
     if (text === savedText) return;
     saving = true;
+    let kept = text;
     try {
       await post('/api/worlds/layout', layout);
     } catch (error) {
-      if (!signal.aborted) setMsg(S.layoutSaveFailed(errText(error)), true);
+      if (!signal.aborted) {
+        const why = S.layoutSaveFailed(errText(error));
+        if (mine.length) {
+          // what changed since this was sent is still to be saved
+          const sent = JSON.parse(text) as WorldLayout;
+          for (const { takeBack, say } of mine) { takeBack(sent); if (layout) takeBack(layout); say(why); }
+          kept = JSON.stringify(sent);
+        } else setMsg(why, true);
+      }
     } finally {
       // A failed save is not retried until the layout changes again.
-      savedText = text; saving = false;
+      savedText = kept; saving = false;
     }
     void saveLayout();
   }
-  /** Downloads the layout as the deployment stores it. */
+  function forget(name: string): void {
+    const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1);
+    if (layout) { forgetItem(layout, name); void saveLayout(); }
+  }
+  win.addEventListener(REMOVED_EVENT, event => { event.preventDefault(); forget((event as CustomEvent<string>).detail); void market?.refresh(); }, { signal });
+  /**
+   * Takes an item out of the deployment's layout once this page is gone. The layout is read again:
+   * another page may have changed it since. A failure leaves the item in, with no page to report it on.
+   */
+  async function forgetStored(name: string): Promise<void> {
+    try {
+      const { layout: stored } = await get<{ layout: WorldLayout | null }>('/api/worlds/layout');
+      if (!stored || !layoutKeys(stored).includes(name)) return;
+      forgetItem(stored, name);
+      await post('/api/worlds/layout', stored);
+    } catch { /* No page is left to show it. */ }
+  }
+  const installedKeys = () => new Set(library().filter(item => item.extension?.state !== 'removed').map(item => item.key));
+  /** Downloads the layout, with the installed extensions only. */
   function exportGroups() {
-    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layout });
+    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layoutOf(layout, installedKeys()) });
   }
   /**
    * Replaces the deployment's layout with the file's, once confirmed. Keys of extensions not installed
@@ -817,18 +816,18 @@ export function mountWorlds(ctx: FeatureContext): void {
    */
   async function importGroups(file: File) {
     let value: unknown;
-    try { value = JSON.parse(await file.text()); } catch { ui.toast(S.importNotJson, 'bad'); return; }
+    try { value = JSON.parse(await file.text()); } catch { importResult(menuButton, S.importNotJson); return; }
     if (signal.aborted || !await ui.confirm({ title: S.importTitle, body: S.importBody }) || signal.aborted) return;
     try {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
       if (signal.aborted) return;
       layout = out.layout; savedText = JSON.stringify(out.layout);
-      const installed = new Set(library().map(item => item.key));
-      const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
+      const installed = installedKeys();
+      const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();
-      ui.toast(missing ? S.importedMissing(missing) : S.imported, 'ok');
+      importResult(menuButton, missing ? S.importedMissing(missing) : S.imported, 'ok');
     } catch (error) {
-      if (!isAbort(error) && !signal.aborted) ui.toast(S.importFailed(errText(error)), 'bad');
+      if (!isAbort(error) && !signal.aborted) importResult(menuButton, S.importFailed(errText(error)));
     }
   }
   function render(): void {
@@ -837,19 +836,33 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (readyList.querySelector('.is-dragging')) return;
     const items = library();
     readyList.querySelector('.placeholder')?.remove();
-    lampNodes.clear(); renderRail(items);
-    if (!items.length) readyList.replaceChildren(ui.placeholder(S.noWorlds));
+    // The rows are made anew: focus in one goes to the same control of the new one.
+    const focused = doc.activeElement?.closest<HTMLElement>('.world-blade[data-key]') && doc.activeElement as HTMLElement;
+    const at = focused && { row: focused.closest<HTMLElement>('.world-blade')!.dataset.key!, control: focused.dataset.slot ? `[data-slot="${focused.dataset.slot}"]` : ['world-name', 'world-place', 'world-state'].filter(name => focused.classList.contains(name)).map(name => `.${name}`)[0] };
+    lampNodes.clear(); renderRail(items); fitStateColumn();
+    if (at && !focused?.isConnected) {
+      const row = railList.querySelector<HTMLElement>(`.world-blade[data-key="${CSS.escape(at.row)}"]`);
+      ((at.control ? row?.querySelector<HTMLElement>(at.control) : null) ?? row)?.focus({ preventScroll: true });
+    }
+    cart?.update(items.filter(item => item.extension && needsRestart(item) && !remoteOf(item) && item.extension.state !== 'removed').map(item => ({
+      name: item.extension!.name, label: item.label,
+      description: item.extension!.metadata?.description ?? item.extension!.description ?? '',
+      avatar: () => avatar(avatarSrc(item)),
+    })));
+    // An empty list is one that was read; a failed reading says so above.
+    if (!items.length && worldsRead) readyList.replaceChildren(ui.placeholder(S.noWorlds));
     readyGroup.hidden = !!items.length && !items.some(item => !needsRestart(item));
   }
   async function load(): Promise<void> {
-    if (!ctx.capabilities.worlds) { render(); return; }
+    if (!ctx.capabilities.worlds) { worldsRead = true; render(); return; }
     const own = ++generation;
     try {
       const data = await get<{ worlds: WorldView[] }>('/api/worlds', { signal });
       if (signal.aborted || own !== generation) return;
+      readingWorlds.ok(); worldsRead = true;
       worlds = data.worlds; worldsReady = true; render();
     } catch (error) {
-      if (!signal.aborted && own === generation) { worldsReady = true; setMsg(S.listLoadFailed(errText(error)), true); render(); }
+      if (own === generation && readingWorlds.failed(error)) { worldsReady = true; render(); }
     }
   }
   readyList.append(ui.placeholder(S.loading));

@@ -1,3 +1,5 @@
+import { errText } from '../ui/errors.ts';
+import { actionProblem } from '../ui/problem.ts';
 import type { WebUi } from '../../shared/client-panel.ts';
 import { postBlob } from '../core/api.ts';
 import { icon } from '../ui/icons.ts';
@@ -39,6 +41,7 @@ export function createAvatarControl(opts: {
   image.addEventListener('load', () => showImage(true), { signal });
   image.addEventListener('error', () => showImage(false), { signal });
 
+  const problem = actionProblem(ui, doc, signal);
   const picker = ui.h('input');
   picker.type = 'file';
   picker.accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
@@ -61,7 +64,7 @@ export function createAvatarControl(opts: {
     };
     source.onerror = () => {
       URL.revokeObjectURL(sourceUrl);
-      ui.toast(S.unreadable, 'bad');
+      problem(button, S.unreadable);
     };
     source.src = sourceUrl;
   }
@@ -92,7 +95,7 @@ export function createAvatarControl(opts: {
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       drawer.dispose();
-      ui.toast(S.noCanvas, 'bad');
+      problem(button, S.noCanvas);
       return;
     }
     const cover = Math.max(EDITOR_SIZE / source.naturalWidth, EDITOR_SIZE / source.naturalHeight);
@@ -181,12 +184,11 @@ export function createAvatarControl(opts: {
             image.src = `/api/avatar?v=${Date.now()}`;
             showImage(true);
             drawer.dispose();
-            ui.toast(S.saved);
           },
           (err) => {
             if ((err as { name?: string } | null)?.name === 'AbortError') return;
             opts.onError(err);
-            ui.toast(err instanceof Error ? err.message : String(err), 'bad');
+            problem(save, errText(err));
           },
         ).finally(() => lock.dispose());
       }, 'image/png');

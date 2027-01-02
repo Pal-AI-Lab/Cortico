@@ -131,8 +131,8 @@ export interface WebUiContribution {
   configOptions?(kind: string, language: Language): Array<{ value: string; label: string }>;
   /** 合并进状态快照的实现特有字段(框架给的基础字段在前,这里覆盖) */
   status?(): Record<string, unknown>;
-  /** 以 persona 作用域展示的提示词文件，框架负责读写。 */
-  promptDocs?: PromptDocDecl[];
+  /** 以 persona 作用域展示的提示词文件，框架负责读写。给函数时按请求语言生成标题与说明，各语言的 key 与路径须相同。 */
+  promptDocs?: PromptDocDecl[] | ((language: Language) => PromptDocDecl[]);
   /**
    * 非主循环 session 的额外工具 schema。
    * 每个 session 的声明方负责在此补充其工具。
@@ -200,19 +200,29 @@ const SHUTDOWN_BUDGET_MS = {
 /** 全部关机步骤的上限之和。 */
 export const SHUTDOWN_TOTAL_MS = Object.values(SHUTDOWN_BUDGET_MS).reduce((sum, ms) => sum + ms, 0);
 
-const fileSize = (dir: string, rel: string, noFile: string): string => {
+const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`;
+
+/** null 表示文件不存在。 */
+const fileSize = (dir: string, rel: string): string | null => {
   const p = join(dir, rel);
-  if (!existsSync(p)) return noFile;
+  if (!existsSync(p)) return null;
   try {
-    return `${(statSync(p).size / 1024).toFixed(1)}KB`;
+    return kb(statSync(p).size);
   } catch {
     return '?';
   }
 };
 
+/** 本机时间，到分钟。 */
+const localMinute = (iso: string): string => {
+  const d = new Date(iso);
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
 function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, language: Language): StoragePart[] {
   const t = botText(language);
-  const size = (dir: string, rel: string): string => fileSize(dir, rel, t.noFile);
+  const sized = (stat: string, size: string | null): string => (size === null ? stat : `${stat}${t.joint}${size}`);
   const s = t.storage;
   return [
     {
@@ -222,7 +232,7 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       location: `data/runs/${core.run.id}/events.jsonl`,
       danger: true,
       note: s.events.note,
-      stat: () => s.events.stat(core.store.currentCount(), core.store.latestCursor(), size(core.run.dir, 'events.jsonl')),
+      stat: () => sized(s.events.stat(core.store.currentCount()), fileSize(core.run.dir, 'events.jsonl')),
       clear: () => s.events.cleared(core.store.clear()),
     },
     {
@@ -235,7 +245,7 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       order: 10,
       note: s.session.note,
       stat: () =>
-        s.session.stat(core.session.records.length, Math.round(core.session.estTokens() / 1000), size(dataDir, 'session-main.jsonl')),
+        sized(s.session.stat(core.session.records.length, Math.round(core.session.estTokens() / 1000)), fileSize(dataDir, 'session-main.jsonl')),
       clear: async () => {
         await core.loop.clearSession();
         return s.session.cleared;
@@ -247,7 +257,7 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       kind: 'disk',
       location: `data/runs/${core.run.id}/log.jsonl`,
       note: s.runlog.note,
-      stat: () => size(core.run.dir, 'log.jsonl'),
+      stat: () => fileSize(core.run.dir, 'log.jsonl') ?? t.noFile,
       clear: () => {
         core.runlog.clear();
         return s.runlog.cleared;
@@ -261,8 +271,8 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       note: s.usage.note,
       stat: () => {
         const count = core.usageLog.count();
-        const bytes = size(dataDir, 'usage.jsonl');
-        return count === null ? bytes : s.usage.stat(count, bytes);
+        const size = fileSize(dataDir, 'usage.jsonl');
+        return count === null ? size ?? t.noFile : sized(s.usage.stat(count), size);
       },
       clear: async () => s.usage.cleared(await core.usageLog.clear()),
     },
@@ -272,7 +282,10 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       kind: 'disk',
       location: `data/runs/${core.run.id}/toolcalls.jsonl`,
       note: s.toolcalls.note,
-      stat: () => core.toolLog.stat(),
+      stat: () => {
+        const bytes = core.toolLog.bytes();
+        return sized(s.toolcalls.stat(core.toolLog.count()), bytes === null ? null : kb(bytes));
+      },
       clear: () => {
         core.toolLog.clear();
         return s.toolcalls.cleared;
@@ -284,8 +297,10 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       kind: 'disk',
       location: 'data/core-state.json',
       note: s.state.note,
-      stat: () =>
-        s.state.stat(Object.keys(core.state.data.persona).length, core.state.data.lastTruncateAt ?? s.state.never),
+      stat: () => {
+        const last = core.state.data.lastTruncateAt;
+        return s.state.stat(Object.keys(core.state.data.persona).length, last && localMinute(last));
+      },
       clear: () => {
         core.state.clear();
         return s.state.cleared;
@@ -332,7 +347,7 @@ function deriveStorage<C extends CoreConfig>(core: Core<C>, dataDir: string, lan
       note: s.media.note,
       stat: () => {
         const { count, bytes } = core.logBlobs.stat();
-        return s.media.stat(count, `${(bytes / 1024).toFixed(1)}KB`);
+        return sized(s.media.stat(count), count ? kb(bytes) : null);
       },
       clear: () => s.media.cleared(core.logBlobs.clear()),
     },
@@ -348,6 +363,10 @@ function ownedByDeployment(loaded: LoadedConfig<CoreConfig>): (path: string) => 
   const packageDir = loaded.packageDir ?? loaded.rootDir;
   return (path) => under(loaded.memoryDir, path) || (under(loaded.rootDir, path) && !under(packageDir, path));
 }
+
+/** `WebUiContribution.promptDocs` 在一种语言里的那份。 */
+const docsIn = (docs: WebUiContribution['promptDocs'], language: Language): PromptDocDecl[] =>
+  (typeof docs === 'function' ? docs(language) : docs ?? []);
 
 /**
  * 环境提示词按 World、bot 包、部署的顺序覆盖，WebUI 只写部署覆盖文件。
@@ -367,7 +386,7 @@ function derivePrompts<C extends CoreConfig>(
   const docsOf = (language: Language) => {
     const seen = new Set<string>();
     return [
-      ...(contribution.promptDocs ?? []).map((d) => ({ ...d, scope: 'persona' as const })),
+      ...docsIn(contribution.promptDocs, language).map((d) => ({ ...d, scope: 'persona' as const })),
       ...(parts.persona.webUi?.(language)?.promptDocs ?? []).map((d) => ({ ...d, scope: 'persona' as const })),
 
       ...assembly.instances()
@@ -560,8 +579,8 @@ export async function deriveWorldInfo(
   }));
 }
 
-/** 内建条目的作者:框架维护者。 */
-const BUILTIN_AUTHOR = 'phantivia';
+/** 内建条目的作者,与 package.json 的 author 相同。 */
+const BUILTIN_AUTHOR = 'Pal AI Lab';
 
 /**
  * 随框架提供的 World 与 provider 在扩展页的条目:装配里不来自扩展的 World 定义与预建实例,
@@ -1119,7 +1138,13 @@ export function createBot<C extends CoreConfig>(
           const records = opts.days === 1 && opts.dailyTokenDays === undefined
             ? await core.usageLog.readRange(usageRecordRange(options))
             : await core.usageLog.readAll(usageRecordFilter(options));
-          return { ...aggregateUsage(records, options), rateSources: sources };
+          const usage = aggregateUsage(records, options);
+          const labels = new Map(parts.persona.declareSessions().map((decl) => [decl.id, decl.labels]));
+          return {
+            ...usage,
+            byRole: usage.byRole.map((group) => (labels.get(group.key) ? { ...group, labels: labels.get(group.key) } : group)),
+            rateSources: sources,
+          };
         },
         status: () => core.usageLog.status(),
       },

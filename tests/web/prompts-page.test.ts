@@ -89,7 +89,7 @@ async function mount() {
   await mountPrompts({ root, ui, router, route: router.route, signal: life.signal, lifecycle: life, capabilities: { prompts: true, storage: true, sessionControl: true }, onError: (error: Any) => { throw error; } });
   await vi.waitFor(() => expect($(`[data-source="${worldKey}"]`, root).textContent).toContain('Fixture World'));
   const view = EditorView.findFromDOM($('.cm-editor', root))!;
-  const button = (label: Any) => $$('.prompt-actions button', root).find((el: Any) => el.textContent === label);
+  const button = (label: Any) => $$('.prompt-actions button', root).find((el: Any) => (el.getAttribute('aria-label') ?? el.textContent) === label);
   const edit = (text: Any) => view.dispatch({ changes: { from: 0, insert: text }, userEvent: 'input.type' });
   return { root, life, router, view, button, edit };
 }
@@ -250,7 +250,7 @@ it('keeps a failed source dirty after a partial save and retries only that sourc
   const from = view.state.doc.toString().indexOf('Environment');
   view.dispatch({ changes: { from, insert: 'New ' } });
   failures.add(worldKey); button(S.reloadSession).click();
-  await vi.waitFor(() => expect($('[role=status]', root).textContent).toContain('Revision conflict'));
+  await vi.waitFor(() => expect($('.toast')?.textContent).toContain('Revision conflict'));
   expect(sessionWrites).toHaveLength(0);
   expect($('[data-source="constitution"] .is-dirty', root)).toBeNull();
   expect($(`[data-source="${worldKey}"] .is-dirty`, root)).not.toBeNull();
@@ -301,4 +301,21 @@ it('labels each section with its key and whether it is editable, and lists its t
   expect($('[data-source="WORKSPACE"] .prefix-flag-meta', root).textContent).toBe(`WORKSPACE${S.readOnly}`);
   expect($$('.varchip', label).map((chip: Any) => chip.textContent)).toEqual(['fixture.name']);
   expect($('.prompt-vars-heading .prompt-preview-toggle', label).getAttribute('aria-label')).toBe(S.previewVariables);
+});
+
+it('asks before replacing a template changed elsewhere since the page opened, and keeps the edit when declined', async () => {
+  const { button, edit } = await mount();
+  sources[0].content = 'Changed elsewhere'; sources[0].revision = '2';
+  edit('Mine ');
+  const answer = async (label: string) => {
+    button(S.saveToFile).click();
+    await vi.waitFor(() => expect($('.confirm-card')).not.toBe(null));
+    expect($('.confirm-card').textContent).toContain(S.conflictBody);
+    $$('.confirm-card button').find((el: Any) => (el.getAttribute('aria-label') ?? el.textContent) === label).click();
+  };
+  await answer('取消');
+  await vi.waitFor(() => expect(button(S.saveToFile).disabled).toBe(false));
+  expect(sources[0].content).toBe('Changed elsewhere');
+  await answer('确认');
+  await vi.waitFor(() => expect(sources[0].content).toBe('Mine Hello {{fixture.name}}'));
 });

@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: '結果の件数が必要です',
   repoRequired: 'リポジトリ名が必要です',
   bodyRequired: 'リクエストボディが必要です',
-  serverUnreachable: 'llama-server に接続できません。エンドポイントのアドレスとサーバーの状態を確認してください。',
+  serverUnreachable: 'llama-server に接続できません。エンドポイントのアドレスとサーバーの状態を確認してください',
   externalServer: 'エンドポイントでは既にサーバーが動作しています（外部で起動）。引き継ぎません',
   starting: 'llama-server 起動中',
   spawnFailed: (message: string) => `プロセスを起動できませんでした：${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `プロセスが終了しました code=${code}。stderr の末尾：${tail}`,
   badBaseUrl: (baseUrl: string) => `baseUrl から host/port を取得できません：${baseUrl}`,
   missingBinary: (exe: string) => `ランタイムのディレクトリに ${exe} がありません`,
-  healthTimeout: '/health のチェックがタイムアウトしました。エンドポイントのアドレスとサーバーの状態を確認してください。',
+  healthTimeout: '/health のチェックがタイムアウトしました。エンドポイントのアドレスとサーバーの状態を確認してください',
   downloadFailed: (file: string, message: string) => `${file} のダウンロードに失敗しました：${message}`,
   extractFailed: (file: string, message: string) => `${file} の展開に失敗しました：${message}`,
   installBusy: '別のランタイムをインストール中です',
   description: 'ローカルの llama.cpp モデルに接続するか、管理します。',
-  saveBeforeRuntime: 'ランタイムを操作する前に設定を保存してください。',
-  saveBeforeModels: 'モデルを操作する前に設定を保存してください。',
+  saveBeforeRuntime: 'ランタイムを操作する前に設定を保存してください',
+  saveBeforeModels: 'モデルを操作する前に設定を保存してください',
 };
 
 export const panel: Partial<typeof panelEn> = {
@@ -134,5 +134,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: '読み込み失敗',
     unknown: 'オンライン',
   },
-  serverDown: 'llama-server に接続できません。エンドポイントのアドレスとサーバーの状態を確認してください。',
+  serverDown: 'llama-server に接続できません。エンドポイントのアドレスとサーバーの状態を確認してください',
 };

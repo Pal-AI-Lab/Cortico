@@ -92,6 +92,13 @@ export interface WebUiPanelContext {
   saveConnection?(): Promise<boolean>;
 
   /**
+   * 把一次操作的结果弹在发起它的控件旁，和端点编辑页自己的“测试连接”一样。
+   * `tone` 缺省 `bad`，留到操作员关掉；`ok` 过几秒自己消失。新的一条顶掉前一条；
+   * 控件不在画面里时改用短提示。0.3.0 以前的宿主没有，没有时用 `ui.toast`。
+   */
+  notice?(anchor: Element, text: string, tone?: 'ok' | 'bad'): void;
+
+  /**
    * 本面板的推送通道对应服务端 WebUiPageContribution.stream。连接中断后退避重连，unmount 同时终止连接与重连；已有推送的数据不另行轮询。
    */
   stream(handlers: WebUiStreamHandlers): WebUiStreamHandle;
@@ -183,6 +190,98 @@ export interface WebUiMemo {
 }
 
 // ---------------------------------------------------------------------------
+// 图标
+// ---------------------------------------------------------------------------
+
+/** 公用图标的名字，图形在 `src/web/client/ui/icons.ts`。同一个意思只用一个。 */
+export type WebUiIconName =
+  | 'console'
+  | 'info'
+  | 'message'
+  | 'activity'
+  | 'chart'
+  | 'boxes'
+  | 'bot'
+  | 'settings'
+  | 'play'
+  | 'pause'
+  | 'power'
+  | 'image'
+  | 'shirt'
+  | 'folder-open'
+  | 'download'
+  | 'cpu'
+  | 'text'
+  | 'eye'
+  | 'eye-off'
+  | 'pencil'
+  | 'refresh'
+  | 'trash'
+  | 'vote-up'
+  | 'vote-down'
+  | 'close'
+  | 'calendar'
+  | 'wrench'
+  | 'zap'
+  | 'package'
+  | 'code'
+  | 'home'
+  | 'alert'
+  | 'monitor'
+  | 'monitor-check'
+  | 'cortico'
+  | 'square-code'
+  | 'copy'
+  | 'reply'
+  | 'shield-check'
+  | 'sparkles'
+  | 'github'
+  | 'sliders'
+  | 'globe'
+  | 'check'
+  | 'sidebar'
+  | 'update'
+  | 'warning'
+  | 'arrow-left'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'radio-on'
+  | 'radio-off'
+  | 'help'
+  | 'plus'
+  | 'more'
+  | 'undo'
+  | 'undo-all'
+  | 'reset'
+  | 'save'
+  | 'expand-all'
+  | 'collapse-all'
+  | 'arrow-up'
+  | 'arrow-down'
+  | 'replace'
+  | 'replace-all'
+  | 'case-sensitive'
+  | 'whole-word'
+  | 'regex'
+  | 'list'
+  | 'gamepad'
+  | 'heart'
+  | 'mic'
+  | 'palette'
+  | 'windows'
+  | 'apple'
+  | 'linux'
+  | 'swap'
+  | 'external'
+  | 'cart'
+  | 'sun'
+  | 'moon'
+  | 'clock'
+  | 'search'
+  | 'redo'
+  | 'file-plus';
+
+// ---------------------------------------------------------------------------
 // UI 原语
 // ---------------------------------------------------------------------------
 
@@ -219,14 +318,24 @@ export interface WebUi {
   /** 卡片动作行。 */
   actions(): HTMLDivElement;
 
-  /** 按钮（`.btn` / `.btn.sm` / `.btn.primary` / `.btn.danger`）。 */
+  /**
+   * 公用图标，颜色随文字。读屏软件跳过它，所以只有图标的按钮还要给 `aria-label` 和悬停提示。
+   * 0.3.0 以前的宿主没有。
+   */
+  icon(name: WebUiIconName, cls?: string): SVGSVGElement;
+
+  /** 按钮（`.btn` / `.btn.sm` / `.btn.primary` / `.btn.danger`）。`icon` 是文字前的图标；文字为空时按钮只有图标。 */
   button(label: string, opts?: {
     variant?: 'plain' | 'primary' | 'danger';
     size?: 'sm' | 'md';
+    icon?: WebUiIconName;
     onClick?: (ev: MouseEvent) => void;
   }): HTMLButtonElement;
 
-  /** 点击时读取函数形式的文本。Clipboard API 失败后尝试 execCommand；均失败则显示错误和含原文的抽屉。 */
+  /**
+   * 点击时读取函数形式的文本。复制成功后按钮自己变成 `okText`（带图标的按钮变成对勾），1.6 秒后复原。
+   * Clipboard API 失败后尝试 execCommand；均失败则打开含原文的抽屉，里面写明复制失败。
+   */
   copyButton(text: string | (() => string), opts?: WebUiCopyOptions): HTMLButtonElement;
 
   /** 状态标签；on、off 分别使用启用和关闭色，plain 使用中性色。 */
@@ -268,9 +377,9 @@ export interface WebUi {
   /** 将标签与任意控件包在 label 中；返回包装节点，控件句柄由调用方保留。 */
   field(label: string, control: HTMLElement): HTMLLabelElement;
 
-  /** 分段选择器；点击已选项和 setValue 均不触发用户回调，重复 value 的选项一同更新。 */
+  /** 分段选择器；点击已选项和 setValue 均不触发用户回调，重复 value 的选项一同更新。`icon` 画在选项的文字前。 */
   segmented(
-    items: readonly (string | { value: string; label?: string })[],
+    items: readonly (string | { value: string; label?: string; icon?: WebUiIconName })[],
     opts?: WebUiSegmentedOptions,
   ): WebUiSegmented;
 
@@ -606,7 +715,7 @@ export interface WebUiCopyOptions {
   /** 缺省 `sm`：这颗几乎总是跟在别的东西后面，不该抢主按钮的份量 */
   size?: 'sm' | 'md';
   variant?: 'plain' | 'primary';
-  /** 成功那条 toast 的措辞，缺省「已复制」 */
+  /** 成功后按钮上的字，缺省「已复制」；按钮里有图标时换成对勾，不用它 */
   okText?: string;
 }
 
@@ -614,7 +723,7 @@ export interface WebUiCopyOptions {
 export type WebUiDisablable = { disabled: boolean } | null | undefined;
 
 export interface WebUiFormat {
-  /** 12345 → `12.3k` */
+  /** 小于 10000 原样显示；更大的数使用 k、M、B。 */
   count(n: number | null | undefined): string;
   /** 1536 → `1.5K` */
   bytes(n: number | null | undefined): string;

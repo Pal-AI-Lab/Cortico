@@ -7,6 +7,7 @@ import type { ContextRecord } from '../../../../protocol/open-responses/context.
 import type {
   WebUiStreamHandle,
   Disposable,
+  WebUiImageAttachment,
 } from '../../../shared/client-panel.ts';
 import { panelStreamRoute } from '../../../shared/webui-protocol.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
@@ -21,12 +22,16 @@ import {
   loopOf,
   str,
   type RunPhase,
+  sessionsOf,
   type SessionStat,
   type StatusSnapshot,
   type ToolSchemaDoc,
 } from './protocol.ts';
+import { fitRow } from '../../ui/fit-row.ts';
 import { icon } from '../../ui/icons.ts';
 import { pageIntro } from '../../ui/page.ts';
+import { errText, isAbort } from '../../ui/errors.ts';
+import { actionProblem } from '../../ui/problem.ts';
 import { promptInput } from '../../ui/prompt-input.tsx';
 import { createOnboarding, type OnboardingView } from './onboarding.ts';
 import { createSessionBand } from './sessions.ts';
@@ -38,7 +43,9 @@ import type { UsageAggregate } from '../usage/types.ts';
 const DEBUG_WS_PATH = '/ws/debug';
 const SESSIONS_WS_PATH = '/ws/sessions';
 
-/** 测试注入点:不传就是真浏览器那一套。 */
+/** How many sent messages are kept in case one is refused. */
+const SENT_KEPT = 8;
+
 export interface LiveFeatureOptions {
   env?: SocketEnv;
 }
@@ -201,26 +208,42 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   ctx.signal.addEventListener('abort', () => clearTimeout(costSoon), { once: true });
   if (usageOn) void loadCost();
 
-  // 右边三项是一组:放不下时整组换行
   const right = ui.h('div', 'live-summary-right');
   right.append(connection.el, cost, netEl);
   summary.append(status.el, right);
   const sessions = ui.h('div', 'live-sessions');
   sessions.append(ui.h('span', 'live-sessions-label', S.sessionsLabel), sessionBand.el);
   band.append(summary, sessions);
+  // 放不下时先藏「当前模型供应商」几个字，再从最后一项起藏统计；到最后供应商的名字自己截短
+  const shownChips = () => [...status.el.querySelectorAll<HTMLElement>(':scope > :not(.motion-ghost)')];
+  const fitSummary = fitRow(summary, ctx.signal, {
+    steps: () => Math.max(shownChips().length, 1) + 1,
+    parts: '.chip, .live-connection-label, .live-connection-value, .live-cost, .pill',
+    apply: (step) => {
+      const chips = shownChips();
+      summary.classList.toggle('is-brief', step > 0);
+      summary.classList.toggle('is-tight', step > Math.max(chips.length, 1));
+      chips.forEach((chip, i) => { chip.hidden = i > 0 && i > chips.length - step; });
+    },
+  });
 
-  const exportButton = ui.button('', {
+  const problem = actionProblem(ui, doc, ctx.signal);
+  const exportButton: HTMLButtonElement = ui.button('', {
     onClick: () => {
       void exportDiagnostics({ ui, doc, signal: ctx.signal }).catch((err: unknown) => {
-        ui.toast(S.exportFailed, 'bad');
+        problem(exportButton, S.exportFailed);
         ctx.onError(err);
       });
     },
   });
   exportButton.className = 'live-export';
   exportButton.append(icon(doc, 'download'), ui.h('span', null, S.exportDiagnostics));
-  sessions.appendChild(exportButton);
+  sessions.append(timeline.clock, exportButton);
 
+  /** The last messages sent, for giving one back when the World refuses it. */
+  const sent = new Map<number, { text: string; images: readonly WebUiImageAttachment[] }>();
+  let sentId = 0;
+  const sendButton = (): Element | null => composer.el.querySelector('button[type="submit"]');
   const composer = promptInput(doc, ctx.signal, {
     label: S.composerLabel,
     draftKey: 'cortico.console.draft.live',
@@ -228,14 +251,21 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     tools: ctxAnchor,
     images: { max: 8 },
     onSubmit: (text, images) => {
-      if (!chatStream?.open) ui.toast(S.composerQueued);
+      // A frame queued while the stream is down is lost when the page is reloaded.
+      if (!chatStream?.open) {
+        problem(sendButton(), S.sendDisconnected);
+        return false;
+      }
       // 首启时运行是停着的（见 launcher）；发话与按下那颗按钮同样是让它开始跑。
       if (onboarding) {
-        void resumeRun();
+        void resumeRun().catch((err: unknown) => { if (!isAbort(err)) problem(sendButton(), errText(err)); });
         dismissOnboarding();
       }
       const attached = images.map((i) => ({ mime: i.mime, base64: i.base64, name: i.name }));
-      chatStream?.send(JSON.stringify({ type: 'msg', text, ...(attached.length ? { images: attached } : {}) }));
+      const id = ++sentId;
+      sent.set(id, { text, images });
+      if (sent.size > SENT_KEPT) sent.delete(sent.keys().next().value!);
+      chatStream.send(JSON.stringify({ type: 'msg', id, text, ...(attached.length ? { images: attached } : {}) }));
       return true;
     },
   });
@@ -339,12 +369,13 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   const viewed = (): ViewedSession | null => fork.isMain()
     ? null
     : { label: fork.label, stat: state.sessions.find((s) => s.id === fork.id) ?? null, estTokens: fork.estTokens };
-  const renderStatus = (): void => status.render(state.status, mainStat(), viewed());
+  const renderStatus = (): void => { status.render(state.status, mainStat(), viewed()); fitSummary(); };
 
   const setStatus = (st: StatusSnapshot | null): void => {
     state.status = st;
     renderStatus();
     connection.render(st);
+    fitSummary();
     providerReady = st?.modelConnection?.ready === true;
     syncPlaceholder();
     onboarding?.setProvider(providerReady);
@@ -378,7 +409,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         // 先记说话人再铺时间线:头像占位圆的首字在画气泡时就定了。
         setStatus((f.status as StatusSnapshot | null) ?? null);
         timeline.rebuild(state.messages, { head: state.head });
-        setSessions(arr<SessionStat>(f.sessions));
+        setSessions(sessionsOf(f.sessions));
         state.phase = loopOf(state.status).phase ?? null;
         syncActivity();
         break;
@@ -417,7 +448,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         syncActivity();
         break;
       case 'sessions':
-        setSessions(arr<SessionStat>(f.sessions));
+        setSessions(sessionsOf(f.sessions));
         break;
       case 'sys':
         // 服务端明说通道不可用:别再画"连接中",也别让 fork 轮询留着。
@@ -467,7 +498,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         lifecycle: ctx.lifecycle,
         env,
         onFrame: (f) => {
-          if (f.t === 'sessions') setSessions(arr<SessionStat>(f.sessions));
+          if (f.t === 'sessions') setSessions(sessionsOf(f.sessions));
         },
         onNet: setNet,
         onError: (err) => ctx.onError(err),
@@ -491,9 +522,14 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         } catch {
           return;
         }
-        const { type, kind, text } = (frame ?? {}) as { type?: unknown; kind?: unknown; text?: unknown };
+        const { type, kind, text, id } = (frame ?? {}) as { type?: unknown; kind?: unknown; text?: unknown; id?: unknown };
         if (type !== 'sys' || typeof text !== 'string') return;
-        if (kind === 'rejected') ui.toast(text, 'bad');
+        if (kind === 'rejected') {
+          const mine = sent.get(id as number);
+          sent.delete(id as number);
+          if (mine) composer.restore(mine.text, mine.images);
+          problem(sendButton(), text);
+        }
         else if (kind === 'warning') ui.toast(text);
       },
       close: (willRetry) => {

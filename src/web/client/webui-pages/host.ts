@@ -2,6 +2,7 @@
  * WebUI Page Host 根据 manifest 渲染导航与面板，并管理挂载和卸载；不依赖具体页的名称。扩展加载、mount 或面板解析失败仅将对应面板替换为错误卡，不影响其他页与框架。
  */
 
+import { joined } from '../core/punctuation.ts';
 import { WEBUI_PROTOCOL_VERSION } from '../../shared/webui-protocol.ts';
 import type { WebUiManifest, WebUiPageManifest, WebUiStorageRef, WebUiPanelManifest } from '../../shared/webui-protocol.ts';
 import type { WebUiMemo, WebUiPanelContext, Disposable } from '../../shared/client-panel.ts';
@@ -26,8 +27,12 @@ import { WebUiPageLoader } from './loader.ts';
 import { S } from './strings.ts';
 import { S as WORLD } from '../features/worlds/strings.ts';
 import { S as EXTENSIONS } from '../features/extensions/strings.ts';
+import { mountWorldExtensionDetails } from '../features/extensions/index.ts';
+import { pageSheet } from '../ui/page-sheet.ts';
 import { takeReturn } from '../core/world-nav.ts';
 import { icon } from '../ui/icons.ts';
+import { errText } from '../ui/errors.ts';
+import { actionProblem, readFeedback } from '../ui/problem.ts';
 
 /** WebUI 页路由的首段，与框架页路由分开。 */
 export const PROVIDER_ROUTE = 'provider';
@@ -104,7 +109,7 @@ export class WebUiPageHost {
    * 免得把一个已经不该存在的面板贴进 DOM。
    */
   private generation = 0;
-  private chromeStop: AbortController | null = null;
+  private chromeLife: Lifecycle | null = null;
   /** 当前页的样式，到离开这一页为止。 */
   private style: Disposable | null = null;
   /** 当前页的页头插槽，到离开这一页为止；重画页头时把同一个容器放回去。 */
@@ -165,7 +170,7 @@ export class WebUiPageHost {
       }
     } catch (error) {
       root.removeAttribute(EXTENSION_PAGE_ATTR);
-      root.textContent = String(error);
+      root.textContent = errText(error);
     }
     return lifecycle;
   }
@@ -207,8 +212,8 @@ export class WebUiPageHost {
     this.backFor = null;
     this.mounted = null;
     this.panes = null;
-    this.chromeStop?.abort();
-    this.chromeStop = null;
+    this.chromeLife?.dispose();
+    this.chromeLife = null;
     this.chrome = null;
     this.generation++;
     if (cur) cur.lifecycle.dispose();
@@ -252,7 +257,7 @@ export class WebUiPageHost {
     } catch (err) {
       this.deps.onError(err);
       try {
-        this.renderError(S.pageFailed(pageId), err instanceof Error ? err.message : String(err));
+        this.renderError(S.pageFailed(pageId), errText(err));
       } catch { /* 连错误卡都画不出来:那是 ui 层的事,不再往上抛 */ }
     }
   }
@@ -344,7 +349,7 @@ export class WebUiPageHost {
       this.renderErrorInto(
         slot,
         S.panelFailed(panel.title),
-        err instanceof Error ? err.message : String(err),
+        errText(err),
       );
     }
   }
@@ -416,7 +421,7 @@ export class WebUiPageHost {
         this.renderErrorInto(
           box,
           S.panelFailed(decl.title),
-          err instanceof Error ? err.message : String(err),
+          errText(err),
         );
       }
     }
@@ -469,16 +474,18 @@ export class WebUiPageHost {
     });
     const view = createToolsView(ui);
     slot.appendChild(view.el);
-    try {
-      const out = await get<{ tools?: ToolSchemaDoc[] }>('/api/tool-schemas', { signal: lifecycle.signal });
-      view.render(out?.tools ?? []);
-    } catch (err) {
-      if ((err as { name?: string } | null)?.name !== 'AbortError') {
-        this.deps.onError(err);
-        view.render([]);
-        view.note(TOOLS.loadFailed(err instanceof Error ? err.message : String(err)));
+    const read = async (): Promise<void> => {
+      try {
+        const out = await get<{ tools?: ToolSchemaDoc[] }>('/api/tool-schemas', { signal: lifecycle.signal });
+        reading.ok();
+        view.render(out?.tools ?? []);
+      } catch (err) {
+        if (reading.failed(err)) this.deps.onError(err);
       }
-    }
+    };
+    const reading = readFeedback(this.deps.doc, { signal: lifecycle.signal, words: TOOLS.loadFailed, retry: read });
+    view.feedback.append(reading.el);
+    await read();
     if (gen !== this.generation) lifecycle.dispose();
   }
 
@@ -564,6 +571,7 @@ export class WebUiPageHost {
         addLeaveGuard: (fn) => this.deps.router.addLeaveGuard(fn),
         onError: this.deps.onError,
         keys,
+        capabilities: this.snapshot?.framework?.capabilities,
         ...(configured ? { openConfig: () => this.deps.router.navigate(this.routeOf(pageId, PROVIDER_CONFIG_ROUTE)) } : {}),
       });
       slot.appendChild(view.el);
@@ -623,8 +631,8 @@ export class WebUiPageHost {
     const { chrome } = this.ensurePanes();
     if (!page) {
       chrome.replaceChildren();
-      this.chromeStop?.abort();
-      this.chromeStop = null;
+      this.chromeLife?.dispose();
+      this.chromeLife = null;
       this.chrome = null;
       return;
     }
@@ -634,8 +642,10 @@ export class WebUiPageHost {
     // The visit that came from the World list keeps its way back while it stays on this page.
     if (this.backFor !== pageId) this.backFor = page.kind === 'world' && takeReturn(this.deps.doc.defaultView!, pageId) ? pageId : null;
     const back = this.backFor === pageId;
+    const capabilities = this.snapshot?.framework?.capabilities ?? {};
+    const extensionDetails = page.kind === 'world' && capabilities.extensions === true;
     const badges = asArray(page.badges);
-    const key = JSON.stringify([items, page.label, page.kind, page.availability, badges.length > 0, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back]);
+    const key = JSON.stringify([items, page.label, page.kind, page.availability, badges.length > 0, page.agentVisible, page.prefixDrifted, page.reason, page.links, page.undeclared, back, extensionDetails]);
     const badgesKey = JSON.stringify(badges);
     if (this.chrome && this.chrome.pageId === pageId && this.chrome.key === key) {
       this.chrome.activePanel = activePanel;
@@ -647,8 +657,9 @@ export class WebUiPageHost {
       return;
     }
     chrome.replaceChildren();
-    this.chromeStop?.abort();
-    const chromeStop = this.chromeStop = new AbortController();
+    this.chromeLife?.dispose();
+    const lifecycle = this.chromeLife = new Lifecycle(this.deps.onError);
+    const { signal } = lifecycle;
     this.chrome = null;
     const ui = this.ui();
     const head = ui.h('header', 'featureintro providerintro');
@@ -662,10 +673,32 @@ export class WebUiPageHost {
     if (back) {
       const button = ui.h('button', 'pagetitle-back') as HTMLButtonElement; button.type = 'button';
       button.title = S.backToWorlds; button.setAttribute('aria-label', S.backToWorlds); button.append(icon(this.deps.doc, 'arrow-left'));
-      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal: chromeStop.signal });
+      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal: signal });
       row.appendChild(button);
     }
-    row.appendChild(title);
+    if (extensionDetails) {
+      const identity = ui.h('div', 'pagetitle-identity');
+      const button = ui.h('button', 'iobtn') as HTMLButtonElement;
+      button.type = 'button';
+      button.title = EXTENSIONS.detailInfoTab;
+      button.setAttribute('aria-label', EXTENSIONS.detailInfoTab);
+      button.append(icon(this.deps.doc, 'info'));
+      let showDetails: ReturnType<typeof mountWorldExtensionDetails> | undefined;
+      button.addEventListener('click', () => {
+        // The details take the panels' place under the title and the tabs; the back button there, or any route
+        // change (a tab included), brings the panels back.
+        if (!showDetails) {
+          const root = this.deps.root;
+          const sheet = pageSheet(this.deps.doc, signal, root, 'world-page-detail', { onToggle: (open) => root.toggleAttribute('data-extension-detail', open) });
+          signal.addEventListener('abort', () => root.removeAttribute('data-extension-detail'), { once: true });
+          lifecycle.own(this.deps.router.onChange(() => sheet.close()));
+          showDetails = mountWorldExtensionDetails({ ui, doc: this.deps.doc, lifecycle, capabilities }, sheet.page);
+        }
+        void showDetails(pageId.slice('world:'.length)).catch(this.deps.onError);
+      }, { signal });
+      identity.append(title, button);
+      row.appendChild(identity);
+    } else row.appendChild(title);
 
     // A World page's badges take their own line below the title; the other pages' sit beside it.
     const pills = this.badgePills(ui, page);
@@ -673,13 +706,13 @@ export class WebUiPageHost {
     if (pills.length && page.kind !== 'world') { beside.append(...pills); row.appendChild(beside); }
 
     const actions = ui.h('div', 'pagetitle-actions');
-    const textButton = (label: string, onClick: () => void): HTMLButtonElement => {
+    const textButton = (label: string, onClick: (button: HTMLButtonElement) => void): HTMLButtonElement => {
       const button = ui.h('button', 'pagetitle-link', label);
       button.type = 'button';
-      button.addEventListener('click', onClick);
+      button.addEventListener('click', () => onClick(button));
       return button;
     };
-    if (page.prefixDrifted) actions.appendChild(textButton(S.reloadPrefix, () => { void this.reloadPrefix(ui); }));
+    if (page.prefixDrifted) actions.appendChild(textButton(S.reloadPrefix, (button) => { void this.reloadPrefix(ui, button, signal); }));
     for (const link of asArray(page.links)) {
       actions.appendChild(textButton(link.label || S.open, () => {
         this.deps.doc.defaultView?.open(resolveWebUiLinkHref(this.deps.doc, link), '_blank', 'noopener');
@@ -689,7 +722,7 @@ export class WebUiPageHost {
     const slot = this.headerSlot(page);
     if (slot) row.appendChild(slot);
     head.appendChild(row);
-    const below = page.kind === 'world' && pills.length ? pageBadges(this.deps.doc, this.deps.overlayHost, chromeStop.signal, pills) : null;
+    const below = page.kind === 'world' && pills.length ? pageBadges(this.deps.doc, this.deps.overlayHost, signal, pills) : null;
     if (below) head.append(below.el);
     // 有没有徽标算在 key 里：调到这里时换前换后都有徽标。
     const setBadges = (next: WebUiPageManifest): void => {
@@ -697,12 +730,11 @@ export class WebUiPageHost {
       if (below) below.update(now);
       else beside.replaceChildren(...now);
     };
-    if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', S.memoryDesc));
     chrome.append(head);
 
     let bar: PageTabs | undefined;
     if (items.length > 1) {
-      bar = pageTabs(this.deps.doc, chromeStop.signal, items, {
+      bar = pageTabs(this.deps.doc, signal, items, {
         value: activePanel ?? '',
         onSelect: (panelId) => this.deps.router.navigate(this.routeOf(page.id, panelId)),
       });
@@ -712,10 +744,10 @@ export class WebUiPageHost {
     this.chrome = { pageId, activePanel, key, badgesKey, setBadges, ...(bar ? { tabs: bar } : {}) };
     if (page.reason) chrome.appendChild(ui.msgline(page.reason, true));
     const undeclared = [
-      page.undeclared?.tools.length ? S.undeclaredTools(page.undeclared.tools.join(', ')) : '',
-      page.undeclared?.events.length ? S.undeclaredEvents(page.undeclared.events.join(', ')) : '',
+      page.undeclared?.tools.length ? S.undeclaredTools(joined(...page.undeclared.tools)) : '',
+      page.undeclared?.events.length ? S.undeclaredEvents(joined(...page.undeclared.events)) : '',
     ].filter(Boolean);
-    if (undeclared.length) chrome.appendChild(ui.msgline(undeclared.join(' · ')));
+    if (undeclared.length) chrome.appendChild(ui.msgline(joined(...undeclared)));
   }
 
   /** 标题行里的扩展区域，第一次画页头时挂上声明到 `header` 的面板。 */
@@ -732,19 +764,20 @@ export class WebUiPageHost {
   }
 
   /** 重载前缀后重新读取 manifest 中的漂移状态。 */
-  private async reloadPrefix(ui: ReturnType<typeof createWebUi>): Promise<void> {
+  private async reloadPrefix(ui: ReturnType<typeof createWebUi>, button: HTMLButtonElement, signal: AbortSignal): Promise<void> {
     const ok = await ui.confirm({
       title: S.reloadTitle,
       body: S.reloadBody,
     });
-    if (!ok) return;
+    if (!ok || button.disabled || signal.aborted) return;
+    button.disabled = true;
     try {
       const out = await post<{ result?: string }>('/api/session/reload-prefix');
-      ui.toast(out?.result || S.prefixReloaded, 'ok');
+      button.textContent = out?.result || S.prefixReloaded;
       await this.refresh();
     } catch (err) {
-      ui.toast(err instanceof Error ? err.message : String(err), 'bad');
-    }
+      actionProblem(ui, this.deps.doc, signal)(button, errText(err));
+    } finally { button.disabled = false; }
   }
 
   private appendNote(text: string): void {

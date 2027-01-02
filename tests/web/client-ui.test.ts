@@ -197,6 +197,9 @@ class FakeDoc {
   createElement(tag: string): FakeEl {
     return new FakeEl(tag, this);
   }
+  createElementNS(_ns: string, tag: string): FakeEl {
+    return this.createElement(tag);
+  }
   addEventListener(type: string, fn: Listener, opts?: ListenOptions): void {
     this.listeners.add(type, fn, opts);
   }
@@ -257,6 +260,32 @@ describe('WebUiFormat', () => {
     expect(fmt.count(10000)).toBe('10.0k');
     expect(fmt.count(12345)).toBe('12.3k');
   });
+
+  it('count：百万和十亿使用 M、B，进位后不显示 1000k 或 1000M', async () => {
+    const fmt = await load();
+    expect(fmt.count(999949)).toBe('999.9k');
+    expect(fmt.count(999950)).toBe('1M');
+    expect(fmt.count(1000000)).toBe('1M');
+    expect(fmt.count(12300000)).toBe('12.3M');
+    expect(fmt.count(1234567)).toBe('1.23M');
+    expect(fmt.count(999990000)).toBe('999.99M');
+    expect(fmt.count(999999999)).toBe('1B');
+    expect(fmt.count(1000000000)).toBe('1B');
+    expect(fmt.count(1230000000)).toBe('1.23B');
+  });
+
+  it('count：M 和 B 的中点按半入舍入', async () => {
+    const fmt = await load();
+    expect(fmt.count(1004999)).toBe('1M');
+    expect(fmt.count(1005000)).toBe('1.01M');
+    expect(fmt.count(1005001)).toBe('1.01M');
+    expect(fmt.count(999994999)).toBe('999.99M');
+    expect(fmt.count(999995000)).toBe('1B');
+    expect(fmt.count(1004999999)).toBe('1B');
+    expect(fmt.count(1005000000)).toBe('1.01B');
+    expect(fmt.count(1005000001)).toBe('1.01B');
+  });
+
 
   it('bytes：空值给空串，1024 进制', async () => {
     const fmt = await load();
@@ -1022,7 +1051,17 @@ describe('toast', () => {
       expect(host.children).toHaveLength(1);
       expect(host.children[0].className).toBe('toast bad');
 
+      // an error stays longer, waits while the pointer is on it, and closes on its ×
       vi.advanceTimersByTime(2100);
+      expect(host.children).toHaveLength(1);
+      host.children[0].dispatchEvent({ type: 'pointerenter' });
+      vi.advanceTimersByTime(10_000);
+      expect(host.children).toHaveLength(1);
+      host.children[0].find('extension-problem-close')!.dispatchEvent({ type: 'click' });
+      expect(host.children).toHaveLength(0);
+
+      ui.toast('又出错了', 'bad');
+      vi.advanceTimersByTime(6100);
       expect(host.children).toHaveLength(0);
     } finally {
       vi.useRealTimers();
@@ -1115,7 +1154,8 @@ describe('浮层层级', () => {
   it('弹窗压在窄屏顶栏之上,toast 与提示压在弹窗之上', () => {
     const css = readFileSync(new URL('../../src/web/public/styles.css', import.meta.url), 'utf8');
     // 选择器开头、规则体里写的 z-index;同一选择器在各个媒体查询里的值都收
-    const z = (selector: string): number[] => [...css.matchAll(new RegExp(`(?:^|\\s)${selector} \\{[^}]*?z-index: (\\d+)`, 'gm'))].map((m) => Number(m[1]));
+    const level = (name: string) => Number(new RegExp(`${name}: (\\d+)`).exec(css)?.[1]);
+    const z = (selector: string): number[] => [...css.matchAll(new RegExp(`(?:^|\\s)${selector} \\{[^}]*?z-index: var\\((--z-\\w+)\\)`, 'gm'))].map((m) => level(m[1]!));
     const [modal] = z('\\.modal');
     expect(Math.max(...z('#rail'))).toBeLessThan(modal!);
     expect(Math.min(...z('\\.toast'), ...z('\\.u-tip'))).toBeGreaterThan(modal!);
@@ -1600,134 +1640,6 @@ describe('disable', () => {
     expect(c.input.disabled).toBe(true);
     off.dispose();
     expect(c.input.disabled).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// copyButton —— 复制 + 回执
-// ---------------------------------------------------------------------------
-
-/** 等一轮宏任务：把点击里挂起的那串微任务全冲干净。 */
-const flush = (): Promise<void> => new Promise<void>((r) => setTimeout(r, 0));
-
-/** 给桩文档接一个剪贴板。返回收到的文本列表。 */
-function stubClipboard(doc: Any, impl: (text: string) => Promise<void>): string[] {
-  const seen: string[] = [];
-  doc.defaultView = {
-    navigator: {
-      clipboard: {
-        writeText(text: string): Promise<void> {
-          seen.push(text);
-          return impl(text);
-        },
-      },
-    },
-  };
-  return seen;
-}
-
-describe('copyButton', () => {
-  it('就是一颗 .btn.sm，标签缺省「复制」', async () => {
-    const { ui } = await mkUi();
-    expect(ui.copyButton('x').className).toBe('btn sm');
-    expect(ui.copyButton('x').textContent).toBe('复制');
-    expect(ui.copyButton('x').type).toBe('button');
-    expect(ui.copyButton('x', { label: '复制坐标' }).textContent).toBe('复制坐标');
-    expect(ui.copyButton('x', { size: 'md', variant: 'primary' }).className).toBe('btn primary');
-  });
-
-  it('走剪贴板，成功出一条 ok toast', async () => {
-    const { ui, doc, host } = await mkUi();
-    const seen = stubClipboard(doc, () => Promise.resolve());
-    const b = ui.copyButton('-113 64 208', { okText: '坐标已复制' });
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-    expect(seen).toEqual(['-113 64 208']);
-    expect(host.children).toHaveLength(1);
-    expect(host.children[0].className).toBe('toast');
-    expect(host.children[0].textContent).toBe('坐标已复制');
-  });
-
-  it('文本给函数就点的时候才算（渲染时抓的快照到手就过期了）', async () => {
-    const { ui, doc } = await mkUi();
-    const seen = stubClipboard(doc, () => Promise.resolve());
-    let live = '第一版';
-    const b = ui.copyButton(() => live);
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-    live = '第二版';
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-    expect(seen).toEqual(['第一版', '第二版']);
-  });
-
-  it('clipboard 抛错 → 降级 execCommand，仍算成功', async () => {
-    const { ui, doc, host } = await mkUi();
-    stubClipboard(doc, () => Promise.reject(new Error('NotAllowedError')));
-    // 降级时那段文本必须真的在 DOM 里、且已经选中，否则 execCommand 复制的是空
-    let snapshot: { text: string; selected: boolean } | null = null;
-    doc.execCommand = (cmd: string): boolean => {
-      const ta = host.children.find((c: FakeEl) => c.tagName === 'textarea');
-      snapshot = ta ? { text: ta.value, selected: ta.selected } : null;
-      return cmd === 'copy';
-    };
-
-    const b = ui.copyButton('降级也要能用');
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-    expect(snapshot).toEqual({ text: '降级也要能用', selected: true });
-    // 那个离屏 textarea 用完即摘，只剩一条 toast
-    expect(host.children).toHaveLength(1);
-    expect(host.children[0].className).toBe('toast');
-    expect(host.children[0].textContent).toBe('已复制');
-  });
-
-  it('两条路都不通 → bad toast，并把文本摊进抽屉让用户自己选', async () => {
-    const { ui, doc, host } = await mkUi();
-    stubClipboard(doc, () => Promise.reject(new Error('NotAllowedError')));
-    // 没有 execCommand：降级那条路也没了
-    const b = ui.copyButton('捞不回来的一段文本', { label: '复制日志' });
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-
-    expect((host.children[0] as FakeEl).className).toBe('toast bad');
-    const modal = host.children[1] as FakeEl;
-    expect(modal.className).toBe('modal');
-    expect((modal.find('modaltitle') as FakeEl).textContent).toBe('复制日志');
-    expect((modal.findTag('pre') as FakeEl).textContent).toBe('捞不回来的一段文本');
-  });
-
-  it('压根没有 navigator.clipboard 时直接走降级（非安全上下文）', async () => {
-    const { ui, doc, host } = await mkUi();
-    doc.defaultView = { navigator: {} };
-    doc.execCommand = (): boolean => true;
-    ui.copyButton('x').dispatchEvent({ type: 'click' });
-    await flush();
-    expect(host.children).toHaveLength(1);
-    expect(host.children[0].className).toBe('toast');
-  });
-
-  it('惰性取值自己炸了也要出声，不静默', async () => {
-    const { ui, doc, host } = await mkUi();
-    stubClipboard(doc, () => Promise.resolve());
-    const b = ui.copyButton(() => {
-      throw new Error('那串值背后的对象已经没了');
-    });
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-    expect((host.children[0] as FakeEl).className).toBe('toast bad');
-  });
-
-  it('点击监听随面板 abort 摘掉', async () => {
-    const { ui, doc, host, ac } = await mkUi();
-    const seen = stubClipboard(doc, () => Promise.resolve());
-    const b = ui.copyButton('x');
-    ac.abort();
-    b.dispatchEvent({ type: 'click' });
-    await flush();
-    expect(seen).toEqual([]);
-    expect(b.countListeners('click')).toBe(0);
-    expect(host.children).toHaveLength(0);
   });
 });
 

@@ -10,11 +10,11 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 
 const zh = {
-  modeLight: '☀ 浅色',
-  modeDark: '◐ 黑夜',
-  modeSystem: '◒ 跟随系统',
+  modeLight: '浅色',
+  modeDark: '深色',
+  modeSystem: '跟随系统',
   appearanceLight: '浅色',
-  appearanceDark: '黑夜',
+  appearanceDark: '深色',
   groupPaper: "背景层级",
   groupInk: '文字与边界',
   groupState: '交互与状态',
@@ -70,9 +70,9 @@ const zh = {
 };
 
 export const en: typeof zh = {
-  modeLight: '☀ Light',
-  modeDark: '◐ Dark',
-  modeSystem: '◒ System',
+  modeLight: 'Light',
+  modeDark: 'Dark',
+  modeSystem: 'System',
   appearanceLight: 'Light',
   appearanceDark: 'Dark',
   groupPaper: "Background layers",

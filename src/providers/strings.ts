@@ -20,7 +20,7 @@ const zh = {
   temperatureRange: 'temperature 必须在 0–2 之间',
   positiveInteger: (field: string) => `${field} 必须为正整数`,
   contextWindowAboveOutput: (window: number, output: number) =>
-    `contextWindow 必须大于 maxTokens(当前 ${window} ≤ ${output})`,
+    `contextWindow 必须大于 maxTokens（当前 ${window} ≤ ${output}）`,
   optionsObject: '原生参数必须是对象',
   kindChange: '实例不能改变 Provider 模块类型',
   baseUrlFormat: '供应地址需要不含凭据的 HTTP(S) URL',

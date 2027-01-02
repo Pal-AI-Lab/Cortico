@@ -3,6 +3,7 @@
 import type { Disposable, WebUiDialog, WebUiDialogOptions } from '../../shared/client-panel.ts';
 import { EXTENSION_PAGE_ATTR } from '../core/scope-css.ts';
 import { h } from './dom.ts';
+import { icon } from './icons.ts';
 import { button, rowbar } from './sheet.ts';
 import { S } from './strings.ts';
 
@@ -91,11 +92,14 @@ function openModal(env: OverlayEnv, onClose: () => void, locked: () => boolean =
   return layer;
 }
 
-/** toast 停留多久（与 `@keyframes toast` 的 1.9s 对齐，留一点余量再摘节点）。 */
+/** toast 停留多久。 */
 const TOAST_MS = 2000;
+/** How long an error toast stays; hovering or focusing it pauses the countdown. */
+export const ERROR_TOAST_MS = 6000;
 
 /**
- * 瞬时提示。`prev` 是上一条 toast(同一个 ui 实例只留一条，后来的顶掉前面的)。返回新的一层，面板 abort 后返回 `null`。
+ * 底部通知自动消失。每个 ui 实例只保留最新一条；面板 abort 后不显示。
+ * 焦点在错误通知里时，Esc 只关闭这条通知，不传给下面的弹窗。
  */
 export function toast(
   env: OverlayEnv,
@@ -105,12 +109,54 @@ export function toast(
 ): Overlay | null {
   prev?.close();
   if (env.signal.aborted) return null;
-  const el = h(env.doc, 'div', tone === 'bad' ? 'toast bad' : 'toast', text);
+  const el = h(env.doc, 'div', tone === 'bad' ? 'toast bad' : 'toast');
+  el.setAttribute('role', tone === 'bad' ? 'alert' : 'status');
+  el.append(h(env.doc, 'span', 'toast-text', text));
   const layer = openLayer(env, el);
-  const timer = setTimeout(() => layer.close(), TOAST_MS);
+  const duration = tone === 'bad' ? ERROR_TOAST_MS : TOAST_MS;
+  el.style.setProperty('--toast-duration', `${duration}ms`);
+  if (tone === 'bad') {
+    const close = button(env.doc, layer.signal, '', { size: 'sm', onClick: () => layer.close() });
+    close.className = 'extension-problem-close';
+    close.setAttribute('aria-label', S.close);
+    close.append(icon(env.doc, 'close'));
+    el.append(close);
+    el.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      layer.close();
+    }, { signal: layer.signal });
+  }
+  let timer = setTimeout(() => layer.close(), duration);
+  let remaining = duration, started = Date.now(), paused = false;
+  const pause = () => {
+    if (paused) return;
+    paused = true; remaining -= Date.now() - started;
+    clearTimeout(timer); el.style.animationPlayState = 'paused';
+  };
+  const resume = () => {
+    if (!paused || el.matches(':hover') || el.contains(env.doc.activeElement)) return;
+    paused = false; started = Date.now();
+    el.style.animationPlayState = 'running';
+    clearTimeout(timer); timer = setTimeout(() => layer.close(), remaining);
+  };
+  el.addEventListener('pointerenter', pause, { signal: layer.signal });
+  el.addEventListener('pointerleave', resume, { signal: layer.signal });
+  el.addEventListener('focusin', pause, { signal: layer.signal });
+  el.addEventListener('focusout', resume, { signal: layer.signal });
   // 提前关掉(被下一条顶掉、或面板卸载)时把定时器也撤了,免得留一个空转的回调
   layer.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   return layer;
+}
+
+/** The × in a dialog's head. */
+function closeButton(doc: Document, modal: Overlay): HTMLButtonElement {
+  const close = button(doc, modal.signal, '', { size: 'sm', onClick: () => modal.close() });
+  close.className += ' extension-icon-button';
+  close.title = S.close;
+  close.setAttribute('aria-label', S.close);
+  close.append(icon(doc, 'close'));
+  return close;
 }
 
 /**
@@ -127,16 +173,18 @@ export function confirm(
     // 默认答案就是 false,所以**任何**关闭路径(取消键 / Esc / 点遮罩 / 面板 abort)
     // 都会 resolve false,不必各自记得去 settle。
     let answer = false;
-    const modal = openModal(env, () => resolve(answer));
+    const giveBack = heldFocus(env.doc);
+    const modal = openModal(env, () => { giveBack(); resolve(answer); });
+    modal.el.setAttribute('aria-label', opts.title);
     const settle = (v: boolean): void => {
       answer = v;
       modal.close();
     };
 
     const doc = env.doc;
-    const card = h(doc, 'div', 'modalcard confirm-card');
-    card.setAttribute('style', 'width:min(460px,92vw)');
+    const card = h(doc, 'div', 'modalcard is-narrow confirm-card');
     const head = h(doc, 'div', 'modalhead');
+    if (opts.danger) head.appendChild(icon(doc, 'warning', 'icon modal-warning'));
     head.appendChild(h(doc, 'span', 'modaltitle', opts.title));
     const body = h(doc, 'div', 'modalbody');
     if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', null, opts.body));
@@ -157,6 +205,7 @@ export function confirm(
 
     card.append(head, body);
     modal.el.appendChild(card);
+    keepTab(modal, card);
     ok.focus?.();
   });
 }
@@ -174,9 +223,9 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-busy', 'true');
+  el.setAttribute('aria-label', title);
   const layer = openLayer(env, el);
-  const card = h(doc, 'div', 'modalcard');
-  card.setAttribute('style', 'width:min(460px,92vw)');
+  const card = h(doc, 'div', 'modalcard is-narrow');
   const head = h(doc, 'div', 'modalhead');
   head.appendChild(h(doc, 'span', 'modaltitle', title));
   const body = h(doc, 'div', 'modalbody');
@@ -188,15 +237,38 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
+/** `from` 里 Tab 停得到的元素。 */
+const stops = (from: HTMLElement): HTMLElement[] =>
+  [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
+
+/** Tab 只在 `card` 里转。 */
+function keepTab(modal: Overlay, card: HTMLElement): void {
+  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key !== 'Tab') return;
+    const all = stops(card), active = card.ownerDocument.activeElement;
+    const edge = ev.shiftKey ? all[0] : all.at(-1);
+    if (all.length && active !== edge && active !== card) return;
+    ev.preventDefault();
+    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
+  }, { signal: modal.signal });
+}
+
+/** 记下现在的焦点，返回的函数把它还回去；焦点已经在别处(上面又开了一层)时不抢。 */
+function heldFocus(doc: Document): () => void {
+  const opener = doc.activeElement as HTMLElement | null;
+  return () => {
+    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+  };
+}
+
 /** 居中弹窗，见 `WebUi.dialog`。 */
 export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   if (env.signal.aborted) return { ...noopDisposable, setLocked() {} };
   const doc = env.doc;
-  const opener = doc.activeElement as HTMLElement | null;
+  const giveBack = heldFocus(doc);
   let locked = false;
   const modal = openModal(env, () => {
-    // 焦点已经在别处(上面又开了一层)时不抢回来。
-    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+    giveBack();
     opts.onClose?.();
   }, () => locked);
   modal.el.setAttribute('aria-label', opts.title);
@@ -204,7 +276,7 @@ export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   const card = h(doc, 'div', 'modalcard dialog-card');
   card.tabIndex = -1;
   const head = h(doc, 'div', 'modalhead');
-  const close = button(doc, modal.signal, S.close, { size: 'sm', onClick: () => modal.close() });
+  const close = closeButton(doc, modal);
   head.append(h(doc, 'span', 'modaltitle', opts.title), close);
   const body = h(doc, 'div', 'modalbody');
   body.appendChild(opts.body);
@@ -217,17 +289,8 @@ export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   }
   modal.el.appendChild(card);
 
-  const stops = (from: HTMLElement): HTMLElement[] =>
-    [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
   (stops(body)[0] ?? card).focus({ preventScroll: true });
-  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
-    if (ev.key !== 'Tab') return;
-    const all = stops(card);
-    const edge = ev.shiftKey ? all[0] : all.at(-1);
-    if (all.length && doc.activeElement !== edge && doc.activeElement !== card) return;
-    ev.preventDefault();
-    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
-  }, { signal: modal.signal });
+  keepTab(modal, card);
 
   return {
     dispose: () => modal.close(),
@@ -256,11 +319,12 @@ export function drawer(env: OverlayEnv, title: string, body: string | HTMLElemen
   if (env.signal.aborted) return noopDisposable;
   const doc = env.doc;
   const modal = openModal(env, () => {});
+  modal.el.setAttribute('aria-label', title);
   const card = h(doc, 'div', 'modalcard');
   const head = h(doc, 'div', 'modalhead');
   head.append(
     h(doc, 'span', 'modaltitle', title),
-    button(doc, modal.signal, S.close, { size: 'sm', onClick: () => modal.close() }),
+    closeButton(doc, modal),
   );
   const bodyEl = h(doc, 'div', 'modalbody');
   // 字符串走 pre.mono 保持现状观感;节点直接进,抽屉不必知道里面是什么

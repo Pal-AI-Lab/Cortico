@@ -1,7 +1,9 @@
 /** Persona 的服务端 Memory 分层面板与人格文本声明。工作区与版本历史两块在 bots/cormini/persona/webUiSurface.ts;浏览器实现位于 webui/;部署级操作由 webui-page.ts 提供。 */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MEMORY_VAR_DECLS } from './memory.ts';
+import { memoryVarDecls } from './memory.ts';
+import { panelText } from '../../cormini/persona/strings.ts';
+import { soulmateText, type SoulmateText } from './strings.ts';
 
 /** 前缀与记忆模板由软件包提供。 */
 const CORE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -24,13 +26,8 @@ import {
 // 面板声明
 // ---------------------------------------------------------------------------
 
-export const MEMORY_PANEL: WorldPanelDecl = {
-  id: 'memory',
-  title: 'Memory 分层',
-};
-
 export function personaPanels(language: Language = 'zh'): WorldPanelDecl[] {
-  return [workspacePanelDecl(language), MEMORY_PANEL, historyPanelDecl(language)];
+  return [workspacePanelDecl(language), { id: 'memory', title: soulmateText(language).memoryTitle }, historyPanelDecl(language)];
 }
 
 /** 一格权限:允许哪些操作,拒绝的各给一句理由(理由就是 agent 会看到的那句)。 */
@@ -77,20 +74,20 @@ export interface MemoryState {
 /**
  * 每个区域取一个代表路径，逐角色和操作调用 checkAccess 生成权限矩阵。
  */
-const ZONE_SAMPLES: Array<{ zone: Zone; label: string; path: string }> = [
-  { zone: 'note', label: 'note/(笔记与手册)', path: 'note/sample.md' },
-  { zone: 'memo', label: 'memo/(时间性备忘)', path: 'memo/sample.md' },
-  { zone: 'people', label: 'people/(人)', path: 'people/sample.md' },
-  { zone: 'worldview', label: 'WORLDVIEW.md(综合认知)', path: 'WORLDVIEW.md' },
-  { zone: 'constitution', label: 'CONSTITUTION.md(宪法)', path: 'CONSTITUTION.md' },
-  { zone: 'external', label: 'external/(World 自己的抽屉)', path: 'external/qq/sample.md' },
-  { zone: 'other', label: '其它(自建目录)', path: 'sample.md' },
+const zoneSamples = (t: SoulmateText): Array<{ zone: Zone; label: string; path: string }> => [
+  { zone: 'note', label: t.zoneNote, path: 'note/sample.md' },
+  { zone: 'memo', label: t.zoneMemo, path: 'memo/sample.md' },
+  { zone: 'people', label: t.zonePeople, path: 'people/sample.md' },
+  { zone: 'worldview', label: t.zoneWorldview, path: 'WORLDVIEW.md' },
+  { zone: 'constitution', label: t.zoneConstitution, path: 'CONSTITUTION.md' },
+  { zone: 'external', label: t.zoneExternal, path: 'external/qq/sample.md' },
+  { zone: 'other', label: t.zoneOther, path: 'sample.md' },
 ];
 
 const FILE_OPS: FileOp[] = ['read', 'write', 'append', 'rename', 'delete'];
 
-function permissionMatrix(): MemoryState['matrix'] {
-  const rows: PermissionRow[] = ZONE_SAMPLES.map((z) => ({
+function permissionMatrix(t: SoulmateText): MemoryState['matrix'] {
+  const rows: PermissionRow[] = zoneSamples(t).map((z) => ({
     zone: z.zone,
     label: z.label,
     cells: PERSONA_ROLES.map((role) => {
@@ -125,7 +122,7 @@ export interface PersonaWebUiDeps {
   texts?: { path(name: string): string; writePath(name: string): string };
 }
 
-function memoryState(deps: PersonaWebUiDeps): MemoryState {
+function memoryState(deps: PersonaWebUiDeps, t: SoulmateText): MemoryState {
   const { memory: ws, memo } = deps;
   const resident = memo.residentFiles();
   const active = memo.activeFiles();
@@ -147,33 +144,33 @@ function memoryState(deps: PersonaWebUiDeps): MemoryState {
     tiers: [
       {
         id: 'MEMORY 0',
-        title: '地图',
-        detail: 'persona/ 最外层目录 + note/playbook/ 一级条目 + external/qq/images 最近 5 个。地图不是答案,往里翻要用工具。',
-        live: `${topLevel} 个顶层条目`,
+        title: t.tier0,
+        detail: t.tier0Holds,
+        live: t.tier0Now(topLevel),
       },
       {
         id: 'MEMORY 1',
-        title: '认知',
-        detail: 'WORLDVIEW.md 全文(由梦维护)+ people/ 花名册。',
-        live: worldview.trim() ? `WORLDVIEW.md ${worldview.length} 字` : '(还没有 WORLDVIEW.md)',
+        title: t.tier1,
+        detail: t.tier1Holds,
+        live: worldview.trim() ? t.tier1Now(worldview.length) : t.tier1None,
       },
       {
         id: 'MEMORY 2',
-        title: '备忘',
-        detail: '常驻 memo/ 全文进前缀;active/ 只列文件名;archived/ 只报数量,正文自己翻。容量由下面两个上限硬拦。',
-        live: `常驻 ${resident.length}/${memo.caps.residentCap} · active ${active.length}/${memo.caps.activeCap} · archived ${archived}`,
+        title: t.tier2,
+        detail: t.tier2Holds,
+        live: t.tier2Now(`${resident.length}/${memo.caps.residentCap}`, `${active.length}/${memo.caps.activeCap}`, archived),
       },
       {
         id: 'MEMORY 3',
-        title: '反射',
-        detail: '最近几场梦的浮现。存在人格状态袋里,最多留三缕。',
-        live: emergences.length ? `${emergences.length} 缕` : '(此刻没有)',
+        title: t.tier3,
+        detail: t.tier3Holds,
+        live: emergences.length ? t.tier3Now(emergences.length) : t.tier3None,
       },
       {
         id: 'MEMORY 4',
-        title: '当下',
-        detail: '当前时间与时区。纯机械,每次拼前缀现算。',
-        live: '每次组装现算',
+        title: t.tier4,
+        detail: t.tier4Holds,
+        live: t.tier4Now,
       },
     ],
     memo: {
@@ -183,7 +180,7 @@ function memoryState(deps: PersonaWebUiDeps): MemoryState {
       active,
       archived,
     },
-    matrix: permissionMatrix(),
+    matrix: permissionMatrix(t),
   };
 }
 
@@ -199,6 +196,7 @@ export function personaWebUiDecl(
 ): PersonaWebUiDecl {
   const ws = deps.memory;
   const workspace = workspaceInvoke(ws, language);
+  const t = soulmateText(language);
   const text = (name: string): { path: string; deploymentPath?: string } => deps.texts
     ? { path: deps.texts.path(name), deploymentPath: deps.texts.writePath(name) }
     : { path: join(CORE_DIR, name) };
@@ -206,42 +204,42 @@ export function personaWebUiDecl(
     panels: personaPanels(language),
     promptDocs: [{
       key: 'constitution',
-      title: '宪法',
-      description: 'Persona的长期原则；重载系统前缀后对当前 session 生效。',
+      title: t.constitution,
+      description: t.constitutionDesc,
       path: ws.resolveSafe('CONSTITUTION.md'),
     }, {
       key: 'persona.prefix',
-      title: '前缀装配',
-      description: '整份 system 前缀由哪几段、按什么顺序、用什么分隔线拼成。删掉一个占位符，那一段就不进前缀。',
+      title: t.prefix,
+      description: t.prefixDesc,
       ...text('PREFIX.md'),
       role: 'prefix',
       vars: [
-        { name: 'persona.orientation', description: 'ORIENTATION.md 全文。', multiline: true },
-        { name: 'persona.constitution', description: 'CONSTITUTION.md 全文。', multiline: true },
-        { name: 'worlds.envPrompts', description: '各 World 的环境提示词,按 World id 序,每段套「World 段」那份模板。', multiline: true },
-        { name: 'persona.toolUsage', description: '工具用法段。**来自代码**(Persona原语的用法),改不了。 World 工具的说明不在这一段——见各 World 自己的环境提示词。', multiline: true },
-        { name: 'memory.all', description: 'MEMORY 0~4 整块,内容见「记忆」那份模板。', multiline: true },
+        { name: 'persona.orientation', description: t.varOrientation, multiline: true },
+        { name: 'persona.constitution', description: t.varConstitution, multiline: true },
+        { name: 'worlds.envPrompts', description: t.varEnvPrompts, multiline: true },
+        { name: 'persona.toolUsage', description: t.varToolUsage, multiline: true },
+        { name: 'memory.all', description: t.varMemory, multiline: true },
       ],
     }, {
       key: 'persona.envSection',
-      title: 'World 段',
-      description: '每个 World 那一节的外壳（标题与分隔线）。样式归Persona，所以同一个 World 能装在排版不同的人格上。',
+      title: t.envSection,
+      description: t.envSectionDesc,
       ...text('ENV_SECTION.md'),
       vars: [
-        { name: 'world.id', description: 'World id。' },
-        { name: 'world.envPrompt', description: '该 World 渲染好的环境提示词。', multiline: true },
+        { name: 'world.id', description: t.varWorldId },
+        { name: 'world.envPrompt', description: t.varWorldPrompt, multiline: true },
       ],
     }, {
       key: 'persona.memory',
-      title: '记忆',
-      description: 'MEMORY 0~4 的骨架:五层的引导语、小标题与空态措辞。',
+      title: t.memory,
+      description: t.memoryDesc,
       ...text('MEMORY.md'),
-      vars: [...MEMORY_VAR_DECLS],
+      vars: memoryVarDecls(language),
     }, ...(deps.firstTurnDocs ?? [])],
     invoke: async (panel: string, method: string, args: unknown[]): Promise<unknown> => {
       if (panel === 'memory') {
-        if (method === 'state') return memoryState(deps);
-        throw new Error(`未知面板方法: ${panel}.${method}`);
+        if (method === 'state') return memoryState(deps, t);
+        throw new Error(panelText(language).unknownMethod(panel, method));
       }
       return workspace(panel, method, args);
     },

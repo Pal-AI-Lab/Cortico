@@ -18,12 +18,16 @@ export function updatePending(item: WorldLibraryItem): boolean {
   return item.extension?.state === 'pending-restart' && item.extension.loaded && !!item.world;
 }
 
+export function extensionForWorld(id: string, extensions: readonly ExtensionView[]): ExtensionView | undefined {
+  return extensions.find(item => (item.kind === 'world' || !item.kind) && item.worldId === id);
+}
+
 /** Pending downloads lead the list; every other item retains the server's assembly order. An uninstalled package is not in it. */
 export function worldLibrary(worlds: readonly WorldView[], extensions: readonly ExtensionView[], recent: readonly string[] = []): WorldLibraryItem[] {
   const available = extensions.filter(item => item.kind === 'world' || !item.kind);
   const used = new Set<string>();
   const items: WorldLibraryItem[] = worlds.flatMap(world => {
-    const extension = available.find(item => item.worldId === world.id);
+    const extension = extensionForWorld(world.id, available);
     // The World list may have been read before the package was uninstalled.
     if (extension?.state === 'removed') return [];
     if (extension) used.add(extension.name);

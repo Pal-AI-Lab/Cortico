@@ -8,7 +8,7 @@ import type {
   WebUiSheet,
 } from 'cortico/web/shared/client-panel.ts';
 import {
-  autoload, colorDiff, dimLine, errText, gitLine, stamp,
+  autoload, colorDiff, errText, gitLine, stamp,
   type Commit, type MediumStatus,
 } from './shared.ts';
 import { workspaceText } from './strings.ts';
@@ -71,7 +71,6 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
   const { ui } = ctx;
   const title = ui.h('h3', 'ct-logtitle', T.logTitle);
   title.appendChild(ui.h('span', 'en', 'git log'));
-  const desc = ui.h('div', 'sh-desc', T.logDesc);
 
   let commits = st.commits;
   let path = st.path;
@@ -112,7 +111,7 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
       render();
     } catch (err) {
       if (ctx.signal.aborted) return;
-      list.replaceChildren(ui.placeholder(`${T.historyFailed}: ${errText(err)}`));
+      list.replaceChildren(ui.placeholder(T.historyFailed(errText(err))));
       pager.replaceChildren();
     }
   }
@@ -131,15 +130,17 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
 
     pager.append(ui.h('span', 'ct-dim', T.shown(from + 1, from + shown.length, commits.length)), ui.h('span', 'grow'));
     if (pages > 1) {
-      const prev = ui.button(T.prevPage, { size: 'sm', onClick: () => { page -= 1; render(); } });
+      const prev = ui.button(T.prevPage, { size: 'sm', icon: 'chevron-left', onClick: () => { page -= 1; render(); } });
       const next = ui.button(T.nextPage, { size: 'sm', onClick: () => { page += 1; render(); } });
+      next.classList.add('has-icon');
+      next.append(ui.icon('chevron-right'));
       prev.disabled = page === 0;
       next.disabled = page === pages - 1;
-      pager.append(prev, ui.h('span', 'ct-pageof', T.pageOf(page + 1, pages)), next);
+      pager.append(prev, ui.h('span', 'page-of', T.pageOf(page + 1, pages)), next);
     }
   }
   render();
-  return [title, desc, top, list, pager, dimLine(ctx, T.fullTextHint)];
+  return [title, top, list, pager];
 }
 
 /** 一条提交和它下面展开 diff 的位置。 */

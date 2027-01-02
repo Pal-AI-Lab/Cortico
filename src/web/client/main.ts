@@ -1,5 +1,6 @@
 /** WebUI 入口：贡献页路由交给 WebUiPageHost，框架路由交给对应 feature；空路由默认打开控制台。 */
 
+import { errText } from './ui/errors.ts';
 import { createMemo } from './core/memo.ts';
 import { fetchManifest, get } from './core/api.ts';
 import { withLanguage } from './core/language.ts';
@@ -10,10 +11,14 @@ import { wsUrlOf } from './core/websocket.ts';
 import { WebUiPageHost, PROVIDER_ROUTE } from './webui-pages/host.ts';
 import { WebUiPageLoader } from './webui-pages/loader.ts';
 import { createWebUi } from './ui/index.ts';
+import { confirm } from './ui/overlay.ts';
+import { S as UI } from './ui/strings.ts';
 import { mountHoverHints } from './ui/hover-hint.ts';
 import { mountDropdowns } from './ui/dropdown.ts';
 import { subscribeLamps } from './ui/lamp.ts';
 import { applyStoredTheme } from './theme/studio.ts';
+import { watchMotion } from './core/motion-level.ts';
+import { mountScrollbarHover } from './ui/scrollbars.ts';
 import { createShell } from './shell/index.ts';
 import { S as SHELL } from './shell/strings.ts';
 import { featureAvailable, type FeatureContext, type FrameworkFeature } from './features/feature.ts';
@@ -45,6 +50,8 @@ export function boot(doc: Document = document): { dispose(): void } {
   try {
     applyStoredTheme(doc);
   } catch { /* 主题读坏了不该拦住整个 WebUI */ }
+
+  watchMotion(doc.defaultView!);
 
   // 首屏提示已经完成使命——内核跑起来了。摘不掉它才说明脚本没起来。
   doc.getElementById('boot-note')?.remove();
@@ -86,7 +93,7 @@ export function boot(doc: Document = document): { dispose(): void } {
 
   const router = new Router({
     win: window,
-    confirmLeave: async (message) => window.confirm(message),
+    confirmLeave: (message) => confirm({ doc, host: doc.body, signal: new AbortController().signal }, { title: UI.unsavedTitle, body: message, danger: true, ok: UI.leave }),
     onError,
   });
 
@@ -116,6 +123,7 @@ export function boot(doc: Document = document): { dispose(): void } {
   // 整页的 title 改由自己的提示框显示，下拉框与带候选的输入框打开同一种列表。
   mountHoverHints(doc, shellLife.signal);
   mountDropdowns(doc, shellLife.signal);
+  mountScrollbarHover(doc, shellLife.signal);
   const shell = createShell({
     doc,
     ui: createWebUi({ memo, overlayHost: doc.body, signal: shellLife.signal, doc }),
@@ -183,7 +191,7 @@ export function boot(doc: Document = document): { dispose(): void } {
         lifecycle.dispose();
         slot.replaceChildren();
         const card = ui.sheet({ title: SHELL.featureLoadFailed(feature.label), en: 'feature error' });
-        card.body.appendChild(ui.msgline(err instanceof Error ? err.message : String(err), true));
+        card.body.appendChild(ui.msgline(errText(err), true));
         slot.appendChild(card.el);
       }
     })();

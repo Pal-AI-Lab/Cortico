@@ -84,14 +84,16 @@ beforeAll(async () => {
     worlds: [...(definition.worlds ?? []), dormant],
     build: (l, worlds) => {
       const parts = definition.build(l, worlds);
+      const declared = parts.persona.declareSessions.bind(parts.persona);
+      parts.persona.declareSessions = () => declared().map((decl) => (decl.id === 'main' ? { ...decl, labels: { en: 'Main talk' } } : decl));
       return {
         ...parts,
         llm: new FakeLLM(),
         webUi: {
           ...parts.webUi,
-          promptDocs: [{
+          promptDocs: (language) => [{
             key: 'orientation',
-            title: 'ORIENTATION',
+            title: language === 'en' ? 'Orientation' : 'ORIENTATION',
             description: 'Persona的存在方式与元认知说明。',
             path: orientationFile,
           }],
@@ -162,6 +164,16 @@ describe('统一入口:框架派生的 WebUI', () => {
     expect(keys.filter((k) => !slotKeys.has(k)).sort()).toEqual(['events', 'media', 'pending', 'runlog', 'session', 'state', 'toolcalls', 'tracker', 'usage', 'wakes', 'workspace']);
   });
 
+  it('工具调用记录的规模按请求语言写', async () => {
+    const stat = async (language: string) => {
+      const r = await fetch(`http://127.0.0.1:${port}/api/storage`, { headers: { 'x-cortico-language': language } });
+      const { parts } = (await r.json()) as { parts: Array<{ key: string; stat?: string }> };
+      return parts.find((p) => p.key === 'toolcalls')?.stat;
+    };
+    expect(await stat('zh')).toBe('0 条');
+    expect(await stat('en')).toBe('0 records');
+  });
+
   it('工作区可清:她写的文件删掉,宪法留下', async () => {
     const core = bot.parts.persona as unknown as { memoryDir: string };
     writeFileSync(join(core.memoryDir, 'session_log.md'), '旧场次日志\n', 'utf8');
@@ -222,6 +234,24 @@ describe('bot 声明的固定提示词源文件', () => {
     expect(prompts.find((p) => p.key === 'worlds.console.envPrompt')?.scope).toBe('world');
     // 只上 WebUI 的实例也算:未激活的 World,环境提示词照样能改
     expect(prompts.find((p) => p.key === 'worlds.dormant.envPrompt')?.content).toContain('未激活 World 的环境提示词');
+  });
+
+  it('提示词文档给函数时,标题按请求语言取', async () => {
+    const title = async (language: string) => {
+      const r = await fetch(`http://127.0.0.1:${port}/api/prompts`, { headers: { 'x-cortico-language': language } });
+      return ((await r.json()) as { prompts: Array<{ key: string; title: string }> }).prompts.find((p) => p.key === 'orientation')?.title;
+    };
+    expect([await title('zh'), await title('en')]).toEqual(['ORIENTATION', 'Orientation']);
+  });
+
+  it('用量的角色分组带上 session 各语言的名称', async () => {
+    bot.core.usageLog.append({
+      ts: new Date().toISOString(), sessionId: 'main', role: 'main', label: 'main', model: 'fake',
+      promptTokens: 1, completionTokens: 1, cacheHitTokens: 0, cacheMissTokens: 1, reasoningTokens: 0,
+    } as Parameters<typeof bot.core.usageLog.append>[0]);
+    const { body } = await getJ('/api/usage?days=2');
+    const groups = body.byRole as Array<{ key: string; labels?: Record<string, string> }>;
+    expect(groups.find((group) => group.key === 'main')?.labels).toEqual({ en: 'Main talk' });
   });
 
   it('保存写回源文件;revision 不匹配报冲突', async () => {

@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: 'Требуется количество результатов',
   repoRequired: 'Требуется репозиторий',
   bodyRequired: 'Требуется тело запроса',
-  serverUnreachable: 'llama-server недоступен; проверьте URL эндпоинта и состояние сервера.',
+  serverUnreachable: 'llama-server недоступен; проверьте URL эндпоинта и состояние сервера',
   externalServer: 'На эндпоинте уже работает сервер (запущен извне); управление не перехватывается',
   starting: 'llama-server запускается',
   spawnFailed: (message: string) => `Не удалось запустить процесс: ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `Процесс завершился с code=${code}; конец stderr: ${tail}`,
   badBaseUrl: (baseUrl: string) => `Не удаётся получить host/port из baseUrl: ${baseUrl}`,
   missingBinary: (exe: string) => `В папке среды выполнения нет ${exe}`,
-  healthTimeout: 'Истекло время проверки /health; проверьте URL эндпоинта и состояние сервера.',
+  healthTimeout: 'Истекло время проверки /health; проверьте URL эндпоинта и состояние сервера',
   downloadFailed: (file: string, message: string) => `Не удалось скачать ${file}: ${message}`,
   extractFailed: (file: string, message: string) => `Не удалось распаковать ${file}: ${message}`,
   installBusy: 'Сейчас устанавливается другая среда выполнения',
   description: 'Подключение к локальным моделям llama.cpp или управление ими.',
-  saveBeforeRuntime: 'Сохраните конфигурацию перед операциями со средой выполнения.',
-  saveBeforeModels: 'Сохраните конфигурацию перед операциями с моделями.',
+  saveBeforeRuntime: 'Сохраните конфигурацию перед операциями со средой выполнения',
+  saveBeforeModels: 'Сохраните конфигурацию перед операциями с моделями',
 };
 
 export const panel: Partial<typeof panelEn> = {
@@ -134,5 +134,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: 'ошибка загрузки',
     unknown: 'в сети',
   },
-  serverDown: 'llama-server недоступен; проверьте URL эндпоинта и состояние сервера.',
+  serverDown: 'llama-server недоступен; проверьте URL эндпоинта и состояние сервера',
 };

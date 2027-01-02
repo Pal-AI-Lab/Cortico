@@ -17,8 +17,8 @@ export const S: Partial<typeof en> = {
   finishing: 'Arresto in corso…',
   shutdownTitle: 'Arresta',
   shutdownBody: 'Il processo terminerà e la WebUI verrà disconnessa.',
-  confirmShutdownTitle: '⚠ Arresta',
-  confirmShutdownAgainTitle: "⚠⚠ Confermare l'arresto?",
+  confirmShutdownTitle: 'Arresta',
+  confirmShutdownAgainTitle: "Confermare l'arresto?",
   confirmShutdownAgainBody: "Fermare l'esecuzione e uscire dal processo?",
   finishingToast: 'Arresto in corso…',
   stepIncomplete: 'incompleto',
@@ -28,10 +28,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Passaggi di arresto eseguiti; stato non verificato',
   resultDefault: 'Passaggi di arresto eseguiti.',
   noReceipt: (msg: string) =>
-    `Nessun risultato di arresto ricevuto (${msg}); il processo potrebbe essere terminato. Vedi le voci shutdown in data/runs/<run>/log.jsonl dell'esecuzione corrente.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
-  renameTitle: 'Clicca per rinominare',
-  renameSaved: 'Nome visualizzato salvato',
+    `Nessun risultato di arresto ricevuto (${msg}). Il processo potrebbe essere terminato. Vedi le voci shutdown in data/runs/<run>/log.jsonl dell'esecuzione corrente.`,
+  docTitle: (name: string) => `WebUI: ${name}`,
+  renameTitle: 'Rinomina',
   renameFailed: (msg: string) => `Nome visualizzato non salvato: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} rilasciato (in uso ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: "Anteprima del ritaglio dell'avatar",
   zoomAria: "Zoom dell'avatar",
   zoom: 'Zoom',
-  note: "Trascina l'immagine per riposizionarla; usa la rotella del mouse o il cursore per lo zoom. Il salvataggio scrive avatar.png nella directory principale del bot.",
+  note: "Trascina per spostare; usa la rotella o il cursore per lo zoom.",
   cancel: 'Annulla',
   save: 'Salva avatar',
   cropTitle: 'Ritaglia avatar',
   noCanvas: 'Il browser non è riuscito a creare un canvas per immagini',
-  saved: 'Avatar salvato',
   // ../main.ts
   featureLoadFailed: (label: string) => `Caricamento di «${label}» non riuscito`,
 };

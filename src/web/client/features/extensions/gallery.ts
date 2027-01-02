@@ -4,7 +4,7 @@
  * 图片来自市场条目的 screenshots,以及简介里的 Markdown 图片(只认 https)。
  */
 import { icon, type WebUiIconName } from '../../ui/icons.ts';
-import { prefersStill } from '../../core/motion.ts';
+import { strip } from '../../ui/strip.ts';
 import { S } from './strings.ts';
 
 export interface GalleryImage { src: string; alt: string }
@@ -34,15 +34,12 @@ function picture(doc: Document, image: GalleryImage): HTMLImageElement {
 }
 
 /**
- * The 图片 section: its heading and the row of pictures, following the page's signal. A picture that
+ * The row of pictures, following the page's signal. A picture that
  * fails to load leaves the row (and the lightbox); when none is left the section goes too.
  */
 export function gallery(doc: Document, images: readonly GalleryImage[], signal: AbortSignal): HTMLElement {
-  const win = doc.defaultView;
   const section = doc.createElement('div');
   section.className = 'extension-gallery-section';
-  const heading = doc.createElement('h4');
-  heading.textContent = S.gallery;
   const el = doc.createElement('div');
   el.className = 'extension-gallery';
   const track = doc.createElement('div');
@@ -59,25 +56,14 @@ export function gallery(doc: Document, images: readonly GalleryImage[], signal: 
     shot.addEventListener('click', () => { const live = shown(); openLightbox(doc, live, live.indexOf(image), signal); }, { signal });
     track.append(shot);
   });
-  const page = (direction: -1 | 1) => () => track.scrollBy({ left: direction * track.clientWidth * 0.8, behavior: prefersStill(win) ? 'auto' : 'smooth' });
-  const prev = roundButton(doc, 'extension-gallery-nav is-prev', 'chevron-left', S.galleryPrev, page(-1), signal);
-  const next = roundButton(doc, 'extension-gallery-nav is-next', 'chevron-right', S.galleryNext, page(1), signal);
   // The buttons show only while there is more to one side.
-  const update = () => {
-    const max = track.scrollWidth - track.clientWidth;
-    prev.disabled = track.scrollLeft <= 1;
-    next.disabled = track.scrollLeft >= max - 1;
-  };
-  track.addEventListener('scroll', update, { passive: true, signal });
+  const { paint: update, turn } = strip(track, { signal, ends: (back, forward) => { prev.disabled = !back; next.disabled = !forward; } });
+  const prev = roundButton(doc, 'extension-gallery-nav is-prev', 'chevron-left', S.galleryPrev, () => turn(-1), signal);
+  const next = roundButton(doc, 'extension-gallery-nav is-next', 'chevron-right', S.galleryNext, () => turn(1), signal);
   for (const img of track.querySelectorAll('img')) img.addEventListener('load', update, { signal });
-  if (typeof win?.ResizeObserver === 'function') {
-    const observer = new win.ResizeObserver(update);
-    observer.observe(track);
-    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
-  }
   update();
   el.append(track, prev, next);
-  section.append(heading, el);
+  section.append(el);
   return section;
 }
 
@@ -110,8 +96,8 @@ function openLightbox(doc: Document, images: readonly GalleryImage[], start: num
     event.preventDefault(); event.stopPropagation();
     show(index + (event.key === 'ArrowLeft' ? -1 : 1));
   });
-  // A click on the dark around the picture closes it.
-  dialog.addEventListener('click', (event) => { if (event.target === dialog || event.target === figure) dialog.close(); });
+  // A click on the dark around the picture closes it, and one on the only picture too.
+  dialog.addEventListener('click', (event) => { if (event.target === dialog || event.target === figure || (images.length === 1 && event.target === img)) dialog.close(); });
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   signal.addEventListener('abort', () => dialog.close(), { once: true });
   doc.body.append(dialog);

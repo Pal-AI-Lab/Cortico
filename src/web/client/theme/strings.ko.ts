@@ -1,9 +1,9 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  modeLight: '☀ 라이트',
-  modeDark: '◐ 다크',
-  modeSystem: '◒ 시스템 설정',
+  modeLight: '라이트',
+  modeDark: '다크',
+  modeSystem: '시스템 설정',
   appearanceLight: '라이트',
   appearanceDark: '다크',
   groupPaper: '배경 계층',

@@ -18,6 +18,7 @@ const GROUP: ConfigGroup = {
       'a.on': { type: 'boolean', title: '开关' },
       'a.mode': { type: 'string', title: '模式', enum: ['off', 'moderate', 'strict'] },
       'a.name': { type: 'string', title: '名字' },
+      'a.picks': { type: 'string', title: '按钮', 'x-multiple': { values: ['chat', 'voice', 'hide'], max: 2 } },
       'a.range': { type: 'array', title: '区间', items: { type: 'integer', minimum: 1 }, minItems: 2, maxItems: 2 },
       'a.cap': { type: 'integer', title: '上限', minimum: 0, nullable: true },
       'a.weird': { type: 'object' as never, title: '不认识的类型' },
@@ -36,7 +37,7 @@ describe('coerceGroupValues', () => {
   it('含未声明的键时整体拒绝，末段唯一命中声明键时附上该键', () => {
     const r = coerce({ 'a.count': 3, count: 4, 'api.key': 'stolen' });
     expect(r).toEqual({
-      error: `配置组 test 没有声明 count(是否指 a.count), api.key;可写的键: ${Object.keys(GROUP.schema.properties).join(', ')}`,
+      error: `配置组 test 没有声明 count（是否指 a.count）, api.key；可写的键：${Object.keys(GROUP.schema.properties).join(', ')}`,
     });
   });
 
@@ -58,6 +59,13 @@ describe('coerceGroupValues', () => {
     expect(coerce({ 'a.mode': 'strict' })).toEqual({ values: { 'a.mode': 'strict' } });
     expect(coerce({ 'a.mode': 'nope' })).toEqual({ error: '模式 只能是 off / moderate / strict' });
     expect(coerce({ 'a.name': 'text' })).toEqual({ values: { 'a.name': 'text' } });
+  });
+
+  it('多选:去掉空白、空项和重复;声明之外的值和超出个数的被拒', () => {
+    expect(coerce({ 'a.picks': ' voice, chat,,voice ' })).toEqual({ values: { 'a.picks': 'voice,chat' } });
+    expect(coerce({ 'a.picks': '' })).toEqual({ values: { 'a.picks': '' } });
+    expect(coerce({ 'a.picks': 'chat,nope' })).toEqual({ error: '按钮 只能是 chat / voice / hide' });
+    expect(coerce({ 'a.picks': 'chat,voice,hide' })).toEqual({ error: '按钮 最多选 2 个' });
   });
 
   it('2 元数组:长度、元素范围、first<=second 三道都查', () => {

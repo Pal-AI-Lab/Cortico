@@ -3,11 +3,15 @@
  * log.jsonl 尾部查满 limit 条；run 默认当前运行，清单取自 /api/runs。
  * 文本输入去抖 300 ms，Enter 立即查询。
  * 实时日志帧只在查看当前 run 时触发重查；重查在途时到达的帧合并成结束后的一次。
- * 表格分页、新的在前；换筛选条件回到第一页。不在第一页时不跟实时日志，当前页内容不动，回到第一页再重查。
+ * 表格分页、新的在前；换筛选条件回到第一页。不在第一页或表里选着字时不跟实时日志，当前页内容不动，回到第一页、取消选中再重查。
  */
 
+import { noted } from '../../core/punctuation.ts';
 import type { WebUi } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
+import { copyIcon } from '../../ui/copy-icon.ts';
+import { readFeedback } from '../../ui/problem.ts';
+import { selecting } from '../../ui/selecting.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
 
@@ -46,7 +50,6 @@ function truncate(s: string, n: number): string {
 export interface RunlogViewDeps {
   ui: WebUi;
   signal: AbortSignal;
-  onNet(online: boolean): void;
   onError(err: unknown): void;
 }
 
@@ -66,7 +69,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
   let generation = 0;
   let busy = false;
   let liveAgain = false;
-  /** 不在第一页时漏掉了实时日志。 */
+  /** 不在第一页或选着字时漏掉了实时日志。 */
   let missed = false;
   let debounce: ReturnType<typeof setTimeout> | null = null;
 
@@ -158,6 +161,12 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
   const table = ui.table({
     head: [S.logHeadTime, S.logHeadLevel, S.logHeadArea, S.logHeadMsg],
   });
+  table.el.classList.add('core-log');
+  table.el.ownerDocument.addEventListener('selectionchange', () => {
+    if (!missed || pager.page > 0 || selecting(table.el)) return;
+    missed = false;
+    void load(true);
+  }, { signal: deps.signal });
   /** 最近一次取回的日志,旧的在前。 */
   let rows: RunlogEntry[] = [];
   const pager = createPager(ui, {
@@ -170,7 +179,8 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     },
   });
   const el = ui.h('div');
-  el.append(bar, table.el, pager.el);
+  const reading = readFeedback(el.ownerDocument, { signal: deps.signal, retry: () => view.refresh() });
+  el.append(bar, reading.el, table.el, pager.el);
 
   /** 画当前页:新的在前。 */
   function paint(): void {
@@ -201,7 +211,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     const d = await get<RunsReply>('/api/runs', { signal: deps.signal });
     const runs = [...(d?.runs ?? [])].reverse();
     const options = runs.map((r) => {
-      const op = ui.h('option', null, r.startedAt ? `${r.run} · ${r.startedAt}` : r.run);
+      const op = ui.h('option', null, noted(r.run, r.startedAt));
       op.value = r.run;
       return op;
     });
@@ -219,13 +229,13 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
 
   /** 正文格:msg,折叠计数,`data` 摘要,err.message 走警示色;带 data 或 err 的行可展开看全文与堆栈。 */
   const bodyCell = (en: RunlogEntry): HTMLElement => {
-    const line = ui.h('span');
+    const line = ui.h('span', 'core-log-line');
     line.appendChild(ui.h('span', null, en.msg));
     if (en.repeat) line.appendChild(ui.h('span', 'data-extra', ` ×${en.repeat + 1}`));
     if (en.data !== undefined) {
       line.appendChild(ui.h('span', 'data-extra', ` ${truncate(JSON.stringify(en.data), DATA_MAX)}`));
     }
-    if (en.err) line.appendChild(ui.h('span', 'lv-error', ` ${en.err.message}`));
+    if (en.err && en.err.message.trim() !== en.msg.trim()) line.appendChild(ui.h('span', 'lv-error', ` ${en.err.message}`));
     if (en.data === undefined && !en.err) return line;
     const box = ui.h('details', 'logdetail');
     const key = rowKey(en);
@@ -235,47 +245,50 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
       else openRows.delete(key);
     }, { signal: deps.signal });
     const summary = ui.h('summary');
-    summary.appendChild(line);
+    summary.append(ui.h('span', 'chev'), line, copyIcon(ui, () => JSON.stringify(en, null, 2), S.copyEntry));
+    // 在这一行拖选文字，松开时不算点击
+    summary.addEventListener('click', (event) => { if (selecting(line)) event.preventDefault(); });
     const full = ui.h('pre', 'mono', JSON.stringify({ msg: en.msg, data: en.data, err: en.err }, null, 2));
-    box.append(summary, full, ui.copyButton(() => JSON.stringify(en, null, 2), { label: S.copyEntry }));
+    box.append(summary, full);
     return box;
+  };
+
+  /** 重查；`live` 是跟随新日志的，不打断正在选中的文字。 */
+  const load = async (live: boolean): Promise<void> => {
+    const mine = ++generation;
+    busy = true;
+    try {
+      if (!runsLoaded) await loadRuns();
+      const entries = await get<RunlogEntry[]>(query(), { signal: deps.signal });
+      if (mine !== generation) return;
+      // 换筛选条件与刷新键都先回到第一页；此刻不在第一页(重查途中翻了页，或带着原来的页码回到本页)就不画
+      if (pager.page > 0 || (live && selecting(table.el))) {
+        missed = true;
+      } else {
+        missed = false;
+        rows = Array.isArray(entries) ? entries : [];
+        paint();
+      }
+      reading.ok();
+    } catch (err) {
+      if (mine === generation && reading.failed(err)) deps.onError(err);
+    } finally {
+      if (mine === generation) {
+        busy = false;
+        if (liveAgain) {
+          liveAgain = false;
+          void load(true);
+        }
+      }
+    }
   };
 
   const view: RunlogView = {
     el,
-    async refresh() {
-      const mine = ++generation;
-      busy = true;
-      try {
-        if (!runsLoaded) await loadRuns();
-        const entries = await get<RunlogEntry[]>(query(), { signal: deps.signal });
-        if (mine !== generation) return;
-        // 换筛选条件与刷新键都先回到第一页；此刻不在第一页(重查途中翻了页，或带着原来的页码回到本页)就不画
-        if (pager.page > 0) {
-          missed = true;
-        } else {
-          missed = false;
-          rows = Array.isArray(entries) ? entries : [];
-          paint();
-        }
-        deps.onNet(true);
-      } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
-        deps.onNet(false);
-        deps.onError(err);
-      } finally {
-        if (mine === generation) {
-          busy = false;
-          if (liveAgain) {
-            liveAgain = false;
-            void view.refresh();
-          }
-        }
-      }
-    },
+    refresh: () => load(false),
     noteLive() {
       if (!runsLoaded || (q.run !== '' && q.run !== currentRun)) return;
-      if (pager.page > 0) {
+      if (pager.page > 0 || selecting(table.el)) {
         missed = true;
         return;
       }
@@ -283,7 +296,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
         liveAgain = true;
         return;
       }
-      void view.refresh();
+      void load(true);
     },
   };
   return view;

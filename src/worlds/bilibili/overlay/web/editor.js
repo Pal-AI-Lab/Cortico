@@ -27,7 +27,7 @@
       redoTitle: '重做 (Ctrl+Shift+Z)',
       demoEvents: '试显事件',
       demo: '试显',
-      obsPage: 'OBS 页面 ↗',
+      obsPage: 'OBS 页面',
       connecting: '正在连接',
       adoptRemote: '采用远端',
       workspaces: '编辑器工作区',
@@ -51,7 +51,7 @@
       interactionLayer: '布局交互层',
       loading: '正在装入编辑器',
       selectObject: '请选择一个对象',
-      shortcutHint: '拖动移动 · 八向缩放 · 方向键 1px · Shift 10px · Delete 删除',
+      shortcutHint: '拖动移动，八向缩放，方向键 1px，Shift 10px，Delete 删除',
       stylesEditor: '样式编辑器',
       componentsEditor: '组件编辑器',
       layoutEditor: '布局编辑器',
@@ -314,7 +314,7 @@
       editComponent: (name) => `编辑组件：${name}`,
       editStyle: (name) => `编辑样式：${name}`,
       draftPreview: '草稿预览',
-      lockedSuffix: ' · 已锁定',
+      lockedSuffix: '（已锁定）',
       selectPlacement: '请选择一个布局项',
       cancel: '取消',
       helpTitle: '编辑器使用说明',
@@ -338,7 +338,7 @@
       redoTitle: 'Redo (Ctrl+Shift+Z)',
       demoEvents: 'Test events',
       demo: 'Test',
-      obsPage: 'OBS page ↗',
+      obsPage: 'OBS page',
       connecting: 'Connecting',
       adoptRemote: 'Use server copy',
       workspaces: 'Editor workspaces',
@@ -362,7 +362,7 @@
       interactionLayer: 'Layout interaction layer',
       loading: 'Loading editor',
       selectObject: 'Select an object',
-      shortcutHint: 'Drag to move · resize from 8 handles · arrow keys 1px · Shift 10px · Delete removes',
+      shortcutHint: 'Drag to move, resize from 8 handles, arrow keys 1px, Shift 10px, Delete removes',
       stylesEditor: 'Style editor',
       componentsEditor: 'Component editor',
       layoutEditor: 'Layout editor',
@@ -625,7 +625,7 @@
       editComponent: (name) => `Edit component: ${name}`,
       editStyle: (name) => `Edit style: ${name}`,
       draftPreview: 'Draft preview',
-      lockedSuffix: ' · locked',
+      lockedSuffix: ' (locked)',
       selectPlacement: 'Select a layout item',
       cancel: 'Cancel',
       helpTitle: 'Editor help',
@@ -1148,6 +1148,8 @@
     if (text !== undefined) element.textContent = text;
     return element;
   }
+  /** The `close` shape of the console's icons.ts; this page is served without the bundle. */
+  const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   function button(label, onClick, className = 'small-button') {
     const element = h('button', className, label);
     element.type = 'button';
@@ -1602,8 +1604,10 @@
           };
         }, { render: true });
       });
-      const remove = button('×', () => void deleteAsset(asset.id), 'asset-remove');
+      const remove = button('', () => void deleteAsset(asset.id), 'asset-remove');
       remove.title = T.deleteAsset;
+      remove.setAttribute('aria-label', T.deleteAsset);
+      remove.innerHTML = CLOSE_ICON;
       cell.append(card, remove);
       gallery.append(cell);
     }
@@ -2197,8 +2201,10 @@
       image.alt = '';
       card.append(image, h('span', null, asset.id.slice(0, 10)));
       card.addEventListener('click', () => mutate(() => { component.assetId = asset.id; }, { render: true }));
-      const remove = button('×', () => void deleteAsset(asset.id), 'asset-remove');
+      const remove = button('', () => void deleteAsset(asset.id), 'asset-remove');
       remove.title = T.deleteAsset;
+      remove.setAttribute('aria-label', T.deleteAsset);
+      remove.innerHTML = CLOSE_ICON;
       cell.append(card, remove);
       gallery.append(cell);
     }
@@ -2367,7 +2373,7 @@
       row.type = 'button';
       const icon = h('span', 'resource-icon', componentKinds[component?.kind]?.[1] || '?');
       const copy = h('span', 'resource-copy');
-      copy.append(h('strong', null, component?.name || T.missingComponent), h('span', null, `${Math.round(placement.x)}, ${Math.round(placement.y)} · ${Math.round(placement.width)} × ${Math.round(placement.height)}`));
+      copy.append(h('strong', null, component?.name || T.missingComponent), h('span', null, `${Math.round(placement.x)}, ${Math.round(placement.y)}, ${Math.round(placement.width)} × ${Math.round(placement.height)}`));
       const label = !placement.visible ? T.hidden : placement.locked ? T.locked : `z ${placement.z}`;
       row.append(icon, copy, h('span', `row-badge${placement.visible ? '' : ' hidden-badge'}`, label));
       row.addEventListener('click', () => selectPlacement(placement.id));
@@ -2524,7 +2530,7 @@
     const selected = editor.design.placements.find((item) => item.id === editor.selectedPlacement);
     const component = selected ? componentById(selected.componentId) : null;
     refs.selectionStatus.textContent = selected
-      ? `${component?.name || selected.componentId} · X ${Math.round(selected.x)} · Y ${Math.round(selected.y)} · ${Math.round(selected.width)} × ${Math.round(selected.height)}`
+      ? `${component?.name || selected.componentId}, X ${Math.round(selected.x)}, Y ${Math.round(selected.y)}, ${Math.round(selected.width)} × ${Math.round(selected.height)}`
       : T.selectPlacement;
   }
 
@@ -2548,7 +2554,7 @@
       Object.assign(box.style, {
         left: `${placement.x}px`, top: `${placement.y}px`, width: `${placement.width}px`, height: `${placement.height}px`,
       });
-      refs.selectionStatus.textContent = `${componentById(placement.componentId)?.name || placement.componentId} · X ${Math.round(placement.x)} · Y ${Math.round(placement.y)} · ${Math.round(placement.width)} × ${Math.round(placement.height)}`;
+      refs.selectionStatus.textContent = `${componentById(placement.componentId)?.name || placement.componentId}, X ${Math.round(placement.x)}, Y ${Math.round(placement.y)}, ${Math.round(placement.width)} × ${Math.round(placement.height)}`;
       markChanged({ render: false, interaction: false, checkpoint: false });
     };
     const finish = (cancel = false) => {

@@ -57,14 +57,21 @@ export function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function setMsg(el: HTMLElement, text: string, bad = false): void {
-  el.textContent = text;
+/** `icon` 画在文字前,由 `mark` 给。 */
+export function setMsg(el: HTMLElement, text: string, bad = false, icon?: SVGSVGElement): void {
+  el.replaceChildren(...(icon ? [icon] : []), text);
   el.classList.toggle('bad', bad);
+  el.classList.toggle('has-icon', !!icon);
+}
+
+/** 做成了的勾,没做成的感叹号。 */
+export function mark(ctx: WebUiPanelContext, ok: boolean): SVGSVGElement {
+  return ctx.ui.icon(ok ? 'check' : 'alert');
 }
 
 export interface AutoloadOptions<T> {
   loading: string;
-  failed: string;
+  failed: (err: string) => string;
   load(): Promise<T>;
   /** reload 重新加载数据并渲染。 */
   render(data: T, reload: () => void): Node[];
@@ -87,7 +94,7 @@ export function autoload<T>(ctx: WebUiPanelContext, opts: AutoloadOptions<T>): v
       },
       (err: unknown) => {
         if (gen !== generation || ctx.signal.aborted) return;
-        root.replaceChildren(ui.placeholder(`${opts.failed}: ${errText(err)}`));
+        root.replaceChildren(ui.placeholder(opts.failed(errText(err))));
       },
     );
   };

@@ -21,6 +21,7 @@ import {
 } from './registry.ts';
 import { applyPalette } from './palette.ts';
 import { readInjectedTheme, readLegacyLocalTheme, saveDeploymentTheme } from './storage.ts';
+import { errText } from '../ui/errors.ts';
 import { S } from './strings.ts';
 
 /** 方案的元信息（不含调色板本身）。 */
@@ -47,8 +48,6 @@ export interface ThemeSnapshot {
   schemes: ThemeSchemeCard[];
   /** 当前生效的调色板；预览期间是那份草稿。 */
   palette: ThemePalette;
-  /** 最近一次回写部署的失败原因；成功后为 null。当前选择在本页仍然生效。 */
-  saveError: string | null;
 }
 
 export interface ThemeChange {
@@ -57,6 +56,8 @@ export interface ThemeChange {
   readonly preview: boolean;
 }
 
+/** Hears once a save has ended: null, or why it failed. */
+export type ThemeSaved = (error: string | null) => void;
 export type ThemeChangeListener = (change: ThemeChange) => void;
 
 /** `matchMedia('(prefers-color-scheme: dark)')` 的最小面。 */
@@ -98,8 +99,11 @@ export class ThemeStudio {
   private readonly defaultSchemeId: string;
   private readonly listeners = new Set<ThemeChangeListener>();
   private state: StoredTheme;
+  /** What the deployment holds, as far as this page knows. */
+  private saved: StoredTheme;
   private previewPalette: ThemePalette | null = null;
-  private saveError: string | null = null;
+  /** The saves under way: one ends before the next is sent, so the deployment keeps the last choice. */
+  private saves: Promise<void> | null = null;
   private closed = false;
 
   /** 系统挡位下跟着系统走。方法引用存下来，`dispose()` 才摘得掉。 */
@@ -114,13 +118,14 @@ export class ThemeStudio {
     this.onError = deps.onError ?? ((): void => {});
     const injected = deps.injected ?? readInjectedTheme(deps.doc);
     this.defaultSchemeId = resolveDefaultSchemeId(injected.defaultScheme);
+    this.saved = copyOf(injected.theme ?? { ...defaultStoredTheme(), selectedId: this.defaultSchemeId });
     if (injected.theme) {
       this.state = injected.theme;
     } else {
       // 部署还没有记录:把这台机器上的旧记录交上去,此后它归部署。
       const legacy = deps.legacy === undefined ? readLegacyLocalTheme(deps.doc) : deps.legacy;
       this.state = legacy ?? { ...defaultStoredTheme(), selectedId: this.defaultSchemeId };
-      if (legacy) this.persist();
+      if (legacy) this.persist(undefined, false);
     }
     this.media?.addEventListener('change', this.onMediaChange);
   }
@@ -159,7 +164,6 @@ export class ThemeStudio {
       scheme: info(scheme),
       schemes: this.schemes().map((item) => ({ ...info(item), swatches: schemeSwatches(item, appearance) })),
       palette: clonePalette(this.previewPalette ?? scheme.palettes[appearance]),
-      saveError: this.saveError,
     };
   }
 
@@ -172,7 +176,7 @@ export class ThemeStudio {
     // 选中的方案没了（记录里指向一个已删的自定义方案）→ 把纠正结果落回部署
     if (scheme.id !== this.state.selectedId) {
       this.state.selectedId = scheme.id;
-      this.persist();
+      this.persist(undefined, false);
     }
     const appearance = this.appearance;
     applyPalette(
@@ -183,18 +187,18 @@ export class ThemeStudio {
     if (notify) this.emit(false);
   }
 
-  select(id: string): boolean {
+  select(id: string, onSaved?: ThemeSaved): boolean {
     if (!this.schemes().some((s) => s.id === id)) return false;
     this.state.selectedId = id;
-    this.persist();
+    this.persist(onSaved);
     this.apply();
     return true;
   }
 
-  setMode(mode: ThemeMode): boolean {
+  setMode(mode: ThemeMode, onSaved?: ThemeSaved): boolean {
     if (!THEME_MODES.includes(mode)) return false;
     this.state.mode = mode;
-    this.persist();
+    this.persist(onSaved);
     this.apply();
     return true;
   }
@@ -215,10 +219,9 @@ export class ThemeStudio {
   /**
    * 另存为新的自定义方案并切过去。
    *
-   * **只覆盖当前明暗变体**，另一半从源方案原样拷过来：用户在浅色下调完色，黑夜
-   * 变体不该跟着变成一份浅色配色的暗抄本。
+   * `palette` 只写当前明暗变体；另一半用 `other`（用户也调过的那份），没有就从源方案原样拷过来。
    */
-  saveAs(name: string | null | undefined, palette: ThemePalette): string {
+  saveAs(name: string | null | undefined, palette: ThemePalette, onSaved?: ThemeSaved, other?: ThemePalette): string {
     const source = this.currentScheme();
     const appearance = this.appearance;
     const copy: ThemeScheme = {
@@ -229,32 +232,34 @@ export class ThemeStudio {
       custom: true,
     };
     copy.palettes[appearance] = normalizePalette(palette, source.palettes[appearance]);
+    const rest = appearance === 'dark' ? 'light' : 'dark';
+    if (other) copy.palettes[rest] = normalizePalette(other, source.palettes[rest]);
     this.state.custom.push(copy);
     this.state.selectedId = copy.id;
-    this.persist();
+    this.persist(onSaved);
     this.apply();
     return copy.id;
   }
 
   /** 覆盖当前自定义方案。选中的是内置方案时返回 `false`（内置不可写）。 */
-  saveCurrent(name: string | null | undefined, palette: ThemePalette): boolean {
+  saveCurrent(name: string | null | undefined, palette: ThemePalette, onSaved?: ThemeSaved): boolean {
     const scheme = this.state.custom.find((s) => s.id === this.state.selectedId);
     if (!scheme) return false;
     const appearance = this.appearance;
     scheme.name = String(name ?? '').trim().slice(0, 40) || scheme.name;
     scheme.palettes[appearance] = normalizePalette(palette, scheme.palettes[appearance]);
-    this.persist();
+    this.persist(onSaved);
     this.apply();
     return true;
   }
 
   /** 删掉当前自定义方案并切回默认方案。选中内置方案时返回 `false`。 */
-  removeCurrent(): boolean {
+  removeCurrent(onSaved?: ThemeSaved): boolean {
     const before = this.state.custom.length;
     this.state.custom = this.state.custom.filter((s) => s.id !== this.state.selectedId);
     if (this.state.custom.length === before) return false;
     this.state.selectedId = this.defaultSchemeId;
-    this.persist();
+    this.persist(onSaved);
     this.apply();
     return true;
   }
@@ -282,20 +287,18 @@ export class ThemeStudio {
     this.listeners.clear();
   }
 
-  /** 回写部署。失败记在快照里,由外观页呈现;当前选择在本页仍然生效。 */
-  private persist(): void {
-    const sending = JSON.parse(JSON.stringify(this.state)) as StoredTheme;
-    void this.save(sending).then(
-      () => {
-        if (this.saveError === null) return;
-        this.saveError = null;
-        this.emit(false);
-      },
-      (err: unknown) => {
-        this.saveError = err instanceof Error ? err.message : String(err);
-        this.emit(false);
-      },
-    );
+  /** Saves the choice and tells `onSaved` how it went. One that could not be saved goes back to what is, unless it was changed again meanwhile. */
+  private persist(onSaved?: ThemeSaved, goBack = true): void {
+    const sending = copyOf(this.state);
+    const send = (): Promise<void> => this.save(sending).then(() => { this.saved = sending; onSaved?.(null); }, (err: unknown) => {
+      if (goBack && !this.closed && JSON.stringify(this.state) === JSON.stringify(sending)) {
+        this.state = copyOf(this.saved);
+        this.apply();
+      }
+      onSaved?.(errText(err));
+    }).catch(this.onError);
+    const last = this.saves = this.saves ? this.saves.then(send) : send();
+    void last.then(() => { if (this.saves === last) this.saves = null; });
   }
 
   /** 逐个通知订阅者；单个回调失败不阻止其他回调。 */
@@ -311,6 +314,8 @@ export class ThemeStudio {
     }
   }
 }
+
+const copyOf = (state: StoredTheme): StoredTheme => JSON.parse(JSON.stringify(state)) as StoredTheme;
 
 function info(scheme: ThemeScheme): ThemeSchemeInfo {
   const text = schemeText(scheme);

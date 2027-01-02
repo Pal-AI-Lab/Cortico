@@ -101,7 +101,11 @@ describe('工作区:目录树与读取', () => {
   });
 
   it('路径逃逸被工作区层拦下', async () => {
-    await expect(call('workspace', 'read', ['../outside.md'])).rejects.toThrow('不允许离开');
+    await expect(call('workspace', 'read', ['../outside.md'])).rejects.toThrow('不能使用这个路径');
+  });
+
+  it('以点开头的路径不让写,并说出原因', async () => {
+    await expect(call('workspace', 'write', ['.git/config', 'x', null])).rejects.toThrow('以点开头');
   });
 });
 
@@ -158,7 +162,7 @@ describe('工作区:保存的冲突检测', () => {
   it('超过 1MB / 含 NUL 的正文拒绝保存', async () => {
     await expect(
       call('workspace', 'write', ['note/big.md', 'x'.repeat(1024 * 1024 + 1), null]),
-    ).rejects.toThrow('文件超过1MB');
+    ).rejects.toThrow('文件超过 1 MB');
     await expect(
       call('workspace', 'write', ['note/nul.md', 'a\0b', null]),
     ).rejects.toThrow('NUL');
@@ -184,7 +188,7 @@ describe.skipIf(!gitAvailable)('工作区:写路径带提交', () => {
     );
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.result).toMatch(/已保存并提交\(/);
+    expect(out.result).toMatch(/已保存并提交（/);
     const last = git.log({ limit: 1 })[0];
     expect(last.author).toBe('operator');
     expect(last.message).toBe('WebUI 编辑 note/a.md');

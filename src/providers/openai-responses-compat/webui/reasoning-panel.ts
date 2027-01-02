@@ -1,105 +1,89 @@
 /**
- * Reasoning section of one endpoint: the replay form, written on change, and the probe that
- * determines it. The endpoint comes from `ctx.scope.instance`.
+ * Reasoning group of one endpoint: the replay form with the probe that determines it, and, for
+ * plaintext replay only, the synthetic reasoning. Edits go to the endpoint being edited; the endpoint
+ * comes from `ctx.scope.instance`.
  */
 import type { WebUiPanel, WebUiPanelContext } from '../../../web/shared/client-panel.ts';
-import { configField } from '../../../web/client/features/config/view.ts';
 import type { DetectResult, ProbeOutcome, ReasoningPanelState } from './server.ts';
 import { pick } from '../../../core/language.ts';
 import { panel } from '../strings.ts';
+
+const errText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export const reasoningPanel: WebUiPanel = {
   mount: async (ctx: WebUiPanelContext) => {
     const { ui, root } = ctx;
     const S = pick(ctx.language, panel);
     const name = ctx.scope.instance;
-    const path = `providers.${name}.options.reasoningReplay`;
-    const sendPath = `providers.${name}.options.sendSyntheticReasoning`;
-    const textPath = `providers.${name}.options.syntheticReasoningText`;
+    const option = (key: string) => `providers.${name}.options.${key}`;
     const labels: Record<string, string> = { encrypted: S.encrypted, plaintext: S.plaintext };
-    const card = ui.sheet({ title: S.title });
-    const message = ui.msgline();
-    root.append(card.el, message);
+    const notice = (anchor: Element, text: string, tone: 'ok' | 'bad' = 'bad'): void => {
+      if (ctx.notice) ctx.notice(anchor, text, tone); else ui.toast(text, tone);
+    };
 
     const outcome = (probe: ProbeOutcome | undefined): string =>
       !probe ? S.skipped : probe.ok ? S.accepted : S.rejected(probe.status, probe.error);
-    const describe = (result: DetectResult): string =>
-      S.detected(
-        S.outcome(outcome(result.bare), outcome(result.withReasoning)),
-        result.verdict ? S.applied(labels[result.verdict]) : S.undetermined,
-      );
 
-    async function save(groupId: string, key: string, value: string | boolean): Promise<void> {
-      message.classList.remove('bad');
-      try {
-        await ctx.setConfig(groupId, { [key]: value });
-        message.textContent = S.saved;
-      } catch (error) {
-        message.textContent = String(error);
-        message.classList.add('bad');
-      }
-    }
+    const state = await ctx.invoke<ReasoningPanelState>('state', [{ name }]);
+    if (ctx.signal.aborted) return;
+    const { group, values } = state.config[0];
+    const save = (control: Element, key: string, value: string | boolean): void => {
+      void ctx.setConfig(group.id, { [option(key)]: value }).catch((error: unknown) => notice(control, errText(error)));
+    };
+    /** A field with the title and help its declaration gives. */
+    const field = (key: string, control: HTMLElement, beside?: HTMLElement): HTMLElement => {
+      const property = group.schema.properties[option(key)];
+      control.setAttribute('aria-label', property.title);
+      const box = ui.h('div');
+      const row = ui.field(property.title, control);
+      if (beside) {
+        const line = ui.h('div', 'connection-model-row');
+        line.append(row, beside);
+        box.append(line);
+      } else box.append(row);
+      if (property.description) box.append(ui.h('p', 'tdesc', property.description));
+      return box;
+    };
 
-    async function detect(button: HTMLButtonElement): Promise<void> {
-      const release = ui.disable(button);
-      message.textContent = S.detecting;
-      message.classList.remove('bad');
-      try {
-        const result = await ctx.invoke<DetectResult>('detect', [{ name }]);
-        message.textContent = describe(result);
-        message.classList.toggle('bad', !result.verdict);
-      } catch (error) {
-        message.textContent = String(error);
-        message.classList.add('bad');
-      } finally {
-        release.dispose();
-      }
-      await load();
-    }
-
-    async function load(): Promise<void> {
-      let state: ReasoningPanelState;
-      try {
-        state = await ctx.invoke<ReasoningPanelState>('state', [{ name }]);
-      } catch (error) {
-        root.append(message);
-        message.textContent = String(error);
-        message.classList.add('bad');
-        return;
-      }
-      if (ctx.signal.aborted) return;
-      const { group, values } = state.config[0];
-      const property = group.schema.properties[path];
-      const current = values[path];
-      const select = ui.select({
-        value: typeof current === 'string' && current ? current : 'encrypted',
-        options: Object.entries(labels).map(([value, label]) => ({ value, label })),
-        onChange: (value) => void save(group.id, path, value),
-      });
-      select.setAttribute('aria-label', property.title);
-      const button = ui.button(S.detect, { onClick: () => void detect(button) });
-      const row = ui.rowbar();
-      row.append(select, button, message);
-      card.body.replaceChildren(ui.field(property.title, row));
-      if (property.description) card.body.append(ui.msgline(property.description));
-
-      const sendProperty = group.schema.properties[sendPath];
-      const send = configField(ui, sendProperty, values[sendPath] !== false, () => {
-        if (send.read) void save(group.id, sendPath, send.read() === true);
-      }, ctx.signal);
-      send.node.setAttribute('aria-label', sendProperty.title);
-      card.body.append(ui.field(sendProperty.title, send.node));
-      if (sendProperty.description) card.body.append(ui.msgline(sendProperty.description));
-
-      const textProperty = group.schema.properties[textPath];
-      const text = configField(ui, textProperty, values[textPath], () => {
-        if (text.read) void save(group.id, textPath, String(text.read()).trim());
-      }, ctx.signal);
-      text.node.setAttribute('aria-label', textProperty.title);
-      card.body.append(ui.field(textProperty.title, text.node));
-      if (textProperty.description) card.body.append(ui.msgline(textProperty.description));
-    }
-
-    await load();
+    const replay = ui.select({
+      value: values[option('reasoningReplay')] === 'plaintext' ? 'plaintext' : 'encrypted',
+      options: Object.entries(labels).map(([value, label]) => ({ value, label })),
+      onChange: (value) => { save(replay, 'reasoningReplay', value); show(); },
+    });
+    const test = ui.button(S.detect, { onClick: () => void detect() });
+    /** Written here, not by the probe: the operator may have changed other fields while it ran. */
+    const run = async (): Promise<{ text: string; tone: 'ok' | 'bad' }> => {
+      const { verdict, bare, withReasoning } = await ctx.invoke<DetectResult>('detect', [{ name }]);
+      ctx.signal.throwIfAborted();
+      if (!verdict) return { text: S.undetermined(outcome(bare), outcome(withReasoning)), tone: 'bad' };
+      await ctx.setConfig(group.id, { [option('reasoningReplay')]: verdict });
+      replay.value = verdict;
+      show();
+      return { text: S.applied(labels[verdict]), tone: 'ok' };
+    };
+    const detect = async (): Promise<void> => {
+      const release = ui.disable(test);
+      const said = await run().catch((error: unknown) => ({ text: errText(error), tone: 'bad' as const }));
+      release.dispose();
+      if (!ctx.signal.aborted) notice(test, said.text, said.tone);
+    };
+    const send = ui.select({
+      value: String(values[option('sendSyntheticReasoning')] !== false),
+      options: [{ value: 'true', label: S.on }, { value: 'false', label: S.off }],
+      onChange: (value) => { save(send, 'sendSyntheticReasoning', value === 'true'); show(); },
+    });
+    const text = ui.input({
+      value: String(values[option('syntheticReasoningText')] ?? ''),
+      onInput: (value) => save(text, 'syntheticReasoningText', value.trim()),
+    });
+    const sendField = field('sendSyntheticReasoning', send);
+    const textField = field('syntheticReasoningText', text);
+    /** Encrypted replay sends no synthetic reasoning; without any there is no text to write. */
+    const show = (): void => {
+      sendField.hidden = replay.value !== 'plaintext';
+      textField.hidden = sendField.hidden || send.value !== 'true';
+    };
+    show();
+    root.replaceChildren(field('reasoningReplay', replay, test), sendField, textField);
   },
 };

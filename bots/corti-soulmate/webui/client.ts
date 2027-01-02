@@ -13,6 +13,7 @@ import { memoryPanel } from './memory.ts';
 import { checkpointsPanel } from './checkpoints.ts';
 import { resetPanel } from './reset.ts';
 import { dreamPanel } from './dream.ts';
+import { opsText } from './strings.ts';
 
 // ---------------------------------------------------------------------------
 // `bots/corti-soulmate/persona/webUiSurface.ts` 与 `bots/corti-soulmate/webui-page.ts`
@@ -112,16 +113,16 @@ export interface DreamTriggered {
 const bundle: WebUiClientBundle = {
   panels: {
     workspace: createWorkspacePanel({
-      templates: [
-        { value: 'blank', label: '空白' },
-        { value: 'note', label: '笔记', body: (title) => `# ${title}\n\n` },
-        {
-          value: 'person',
-          label: '人',
-          body: (title) => `# ${title}\n\n## 关系\n\n## 已知事实\n\n## 待确认\n`,
-        },
-        { value: 'memo', label: '备忘', body: (title) => `# ${title}\n\n- 状态：active\n- 记录：\n` },
-      ],
+      templates: (language) => {
+        const T = opsText(language);
+        const under = (body: string) => (title: string) => `# ${title}\n\n${body}`;
+        return [
+          { value: 'blank', label: T.templateBlank },
+          { value: 'note', label: T.templateNote, body: under('') },
+          { value: 'person', label: T.templatePerson, body: under(T.templatePersonBody) },
+          { value: 'memo', label: T.templateMemo, body: under(T.templateMemoBody) },
+        ];
+      },
       defaultDir: 'note',
     }),
     memory: memoryPanel,

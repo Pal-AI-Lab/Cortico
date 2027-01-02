@@ -1,14 +1,16 @@
 /** 其他设备:允许别的设备经 Cortico Link 连接的开关、配对码与已配对的设备。 */
+import { joined } from '../../core/punctuation.ts';
 import { get, post } from '../../core/api.ts';
+import { errText } from '../../ui/errors.ts';
 import { deviceName, watchLink, type LinkHubView, type LinkStateView } from '../../core/link.ts';
 import { qrCode } from '../../ui/qr.ts';
+import { switchRow } from '../../../shared/setting-row.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 
 /** `POST /api/link/code` 的回应;没有可填的地址时 `uri` 为 null。 */
 interface PairingCodeView { code: string; expiresAt: string; addresses: string[]; uri: string | null }
 
-const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const nameOf = (hub: LinkHubView): string => deviceName({ id: hub.id, device: hub.device, app: hub.app.name });
 
 /** `shown`:这一分区现在显示着;不显示时不轮询。 */
@@ -17,15 +19,12 @@ export function mountDevices(ctx: FeatureContext, shown: () => boolean): void {
   const doc = root.ownerDocument;
 
   const toggle = ui.checkbox('', { onChange: (on) => void setEnabled(on) });
-  toggle.input.setAttribute('aria-label', S.allowDevices);
   toggle.input.disabled = true;
-  const access = ui.h('div', 'setrow');
-  const control = ui.h('div', 'setcontrol');
+  const access = switchRow(ui, S.allowDevices, toggle, [S.allowDevicesNote]);
   const problem = ui.msgline('', true);
   problem.setAttribute('role', 'alert');
   problem.hidden = true;
-  control.append(toggle.el, ui.h('p', 'setnote', S.allowDevicesNote), problem);
-  access.append(ui.h('div', 'setlabel', S.allowDevices), control);
+  access.notes.append(problem);
 
   const adding = ui.sheet({ title: S.addDevice, desc: S.remoteNote });
   const create = ui.button(S.createCode, { variant: 'primary', onClick: () => void createCode() });
@@ -45,7 +44,7 @@ export function mountDevices(ctx: FeatureContext, shown: () => boolean): void {
   const opened = ui.h('div');
   opened.hidden = true;
   opened.append(adding.el, paired.el);
-  root.append(access, opened);
+  root.append(access.row, opened);
 
   let state: LinkStateView | null = null;
   /** 显示着的配对码,以及生成它时已经配对过的设备。 */
@@ -100,7 +99,7 @@ export function mountDevices(ctx: FeatureContext, shown: () => boolean): void {
     const app = [hub.app.name, hub.app.version].filter(Boolean).join(' ');
     info.append(
       ui.h('div', 'stlabel', nameOf(hub)),
-      ui.h('div', 'stnote', [app, S.devicePaired(new Date(hub.pairedAt).toLocaleDateString(doc.documentElement.lang || undefined))].filter(Boolean).join(' · ')),
+      ui.h('div', 'stnote', joined(app, S.devicePaired(new Date(hub.pairedAt).toLocaleDateString(doc.documentElement.lang || undefined)))),
     );
     const names = worldNames(hub);
     if (names) info.append(ui.h('div', 'stnote', S.deviceWorlds(names)));

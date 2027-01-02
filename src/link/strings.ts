@@ -1,7 +1,7 @@
 import { pick, type Language } from '../core/language.ts';
 
 const zh = {
-  /** 工具回执,交给模型。 */
+  /** 工具回执,交给模型:措辞和标点不随界面文字的规则改。 */
   notConnected: (label: string) => `「${label}」没有连接，这次调用没有执行。`,
   lostDuringCall: (label: string) => `调用期间「${label}」的连接断了，这次调用有没有执行不确定。`,
   notRunning: (label: string) => `「${label}」没有启动，这次调用没有执行。`,
@@ -10,14 +10,15 @@ const zh = {
   lampOffline: (place: string) => `${place}没有连接`,
   lampAsleep: (place: string) => `装在${place}上，没有在运行`,
   lampStarting: '正在启动',
-  lampStartFailed: (detail: string) => `启动失败:${detail}`,
+  lampStartFailed: (detail: string) => `启动失败：${detail}`,
   thisMachine: '本机',
+  device: (name: string) => `“${name}”`,
   otherDevice: '其他设备',
   offlinePanel: (place: string) => `${place}没有连接，这里的操作要等它连上。`,
   // 握手的拒绝理由
   badHello: '第一帧不是合格的 hello',
   badDeclaration: (field: string) => `World 的声明里 ${field} 不合规矩`,
-  versionMismatch: (theirs: string, ours: string) => `对方的 Cortico Link 是 ${theirs},这里是 ${ours},要两边一样才能连。把旧的那一边升级。`,
+  versionMismatch: (theirs: string, ours: string) => `对方的 Cortico Link 是 ${theirs}，这里是 ${ours}，要两边一样才能连。把旧的那一边升级。`,
   badToken: '这台设备没有配对，或者配对已经被移除',
   worldTaken: (id: string) => `World ${id} 已经在 Core 本机或另一台设备上`,
   replaced: '同一个 World 有了新的连接',
@@ -27,14 +28,14 @@ const zh = {
   // Hub
   notPaired: '还没有配对过 Core',
   missingTarget: '没有写要装哪个包',
-  badAddress: (input: string) => `「${input}」不是一个地址,写成 192.168.1.5:17790 或 https://… 这样`,
-  unreachable: (address: string, detail: string) => `连不上 ${address}:${detail}`,
-  notACore: (address: string) => `${address} 回的不是 Cortico 的配对结果;地址里的端口要用「其他设备」页上写的那个`,
+  badAddress: (input: string) => `“${input}”不是一个地址，写成 192.168.1.5:17790 或 https://… 这样`,
+  unreachable: (address: string, detail: string) => `连不上 ${address}：${detail}`,
+  notACore: (address: string) => `${address} 回的不是 Cortico 的配对结果；地址里的端口要用“其他设备”页上写的那个`,
   coreCannotRun: (name: string, platform: string, linked: boolean) => (linked
-    ? `${name} 已经装在 Core 那台机器上，新版本不能在那台的系统(${platform})上运行。先卸载，再装到这台机器上。`
-    : `${name} 不支持 Cortico Link，只能装到 Core 那台机器上，但它不能在那台的系统(${platform})上运行。`),
-  installedOnCore: (core: string) => `装在 Core 那台机器上(${core})。`,
-  hubCannotRun: (name: string, platform: string) => `${name} 不能在这台机器的系统(${platform})上运行。`,
+    ? `${name} 已经装在 Core 那台机器上，新版本不能在那台的系统（${platform}）上运行。先卸载，再装到这台机器上。`
+    : `${name} 不支持 Cortico Link，只能装到 Core 那台机器上，但它不能在那台的系统（${platform}）上运行。`),
+  installedOnCore: (core: string) => `装在 Core 那台机器上（${core}）。`,
+  hubCannotRun: (name: string, platform: string) => `${name} 不能在这台机器的系统（${platform}）上运行。`,
 };
 
 const en: typeof zh = {
@@ -48,6 +49,7 @@ const en: typeof zh = {
   lampStarting: 'Starting',
   lampStartFailed: (detail) => `Failed to start: ${detail}`,
   thisMachine: 'this machine',
+  device: (name) => `"${name}"`,
   otherDevice: 'another device',
   offlinePanel: (place) => `${place} is not connected; actions here need it online.`,
   badHello: 'The first frame is not a valid hello',

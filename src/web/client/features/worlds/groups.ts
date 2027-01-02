@@ -58,6 +58,19 @@ export function arrangeLayout(saved: WorldLayout | undefined, keys: readonly str
   return { entries, layout };
 }
 
+/** Every item key the layout holds, at the top level and in the groups. */
+export function layoutKeys(layout: WorldLayout): string[] {
+  return [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(token => groupOf(token) === undefined);
+}
+
+/** A copy of the layout with only the items in `keys`; every group stays. */
+export function layoutOf(layout: WorldLayout, keys: ReadonlySet<string>): WorldLayout {
+  return {
+    top: layout.top.filter(token => groupOf(token) !== undefined || keys.has(token)),
+    groups: Object.fromEntries(Object.entries(layout.groups).map(([id, group]) => [id, { ...group, items: group.items.filter(key => keys.has(key)) }])),
+  };
+}
+
 /** Takes an item out of the layout, so it is placed as a new one when it comes back. */
 export function forgetItem(layout: WorldLayout, key: string): void {
   layout.top = layout.top.filter(token => token !== key);

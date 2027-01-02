@@ -7,6 +7,7 @@ import { usageCounters } from '../protocol/open-responses/context-helpers.ts';
  * 消息通过保存的引用在读取时序列化；重启清空统计。
  */
 import type { LLMUsage, UsageRecord, UsageSources } from './types.ts';
+import type { Language } from './language.ts';
 import { nowIso } from './util.ts';
 
 export interface SessionStats {
@@ -14,6 +15,8 @@ export interface SessionStats {
   /** session声明id(Persona定义的不透明字符串) */
   role: string;
   label: string;
+  /** 各界面语言的显示名，来自 SessionDecl.labels。 */
+  labels?: Partial<Record<Language, string>>;
   startedAt: string;
   /** null=进行中 */
   endedAt: string | null;
@@ -87,7 +90,7 @@ export class SessionTracker {
   open(
     role: string,
     label: string,
-    opts?: { id?: string; messagesRef?: () => readonly ContextRecord[] },
+    opts?: { id?: string; labels?: SessionStats['labels']; messagesRef?: () => readonly ContextRecord[] },
   ): SessionHandle {
     const id = opts?.id ?? `${role}-${++this.seq}`;
     const entry: Entry = {
@@ -95,6 +98,7 @@ export class SessionTracker {
         id,
         role,
         label,
+        ...(opts?.labels ? { labels: opts.labels } : {}),
         startedAt: nowIso(this.timezone),
         endedAt: null,
         calls: 0,

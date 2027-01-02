@@ -286,7 +286,7 @@ describe('控制台消息附图', () => {
   it('不支持的格式、超过张数上限:整条拒收,不落库不投递,给发送者一句理由', async () => {
     const host = new FakeHost();
     const { mod, sock } = await connect(host);
-    sock.feed(JSON.stringify({ type: 'msg', text: 'x', images: [{ mime: 'image/svg+xml', base64: 'PHN2Zz4=' }] }));
+    sock.feed(JSON.stringify({ type: 'msg', id: 7, text: 'x', images: [{ mime: 'image/svg+xml', base64: 'PHN2Zz4=' }] }));
     sock.feed(JSON.stringify({
       type: 'msg', text: 'y',
       images: Array.from({ length: 9 }, () => ({ mime: 'image/png', base64: PNG.toString('base64') })),
@@ -294,10 +294,12 @@ describe('控制台消息附图', () => {
     expect(host.pushed.filter((p) => p.e.type === 'console.message')).toHaveLength(0);
     const refusals = sock.frames().filter((f) => f.type === 'sys' && String(f.text).startsWith('图片未发送'));
     expect(refusals.map((f) => f.text)).toEqual([
-      '图片未发送: 不支持的图片格式: image/svg+xml',
-      '图片未发送: 一条消息最多 8 张图',
+      '图片未发送：不支持的图片格式：image/svg+xml',
+      '图片未发送：一条消息最多 8 张图',
     ]);
     expect(refusals.every((f) => f.kind === 'rejected')).toBe(true);
+    // 哪一条被拒,靠客户端自己的编号认
+    expect(refusals.map((f) => (f as { id?: unknown }).id)).toEqual([7, undefined]);
     await mod.stop();
   });
 
@@ -522,7 +524,7 @@ describe('界面语言', () => {
     const mod = new ConsoleWorld({ timezone: 'Asia/Shanghai' });
     expect(mod.webUi().label).toBe('控制台对话');
     expect(mod.webUi('en').label).toBe('Console chat');
-    expect(mod.webUi('en').promptDocs?.[0]?.title).toBe('Console · Environment prompt');
+    expect(mod.webUi('en').promptDocs?.[0]?.title).toBe('Console: Environment prompt');
     expect(mod.webUi('en').config?.[0]?.schema.title).not.toMatch(/[一-鿿]/);
     // WebUI provider 的显示名跟实例走;定义里的中文名只在实例没报时兜底。
     expect(ioPageContribution('console', '控制台对话', undefined, mod, 'en').label).toBe('Console chat');

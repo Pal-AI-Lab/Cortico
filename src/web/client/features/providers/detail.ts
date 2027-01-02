@@ -1,3 +1,6 @@
+import { joined, noted } from '../../core/punctuation.ts';
+import { errText } from '../../ui/errors.ts';
+import { connectionTest } from '../../ui/connection-test.ts';
 import { actionProblem } from '../../ui/problem.ts';
 import type { FeatureContext } from '../feature.ts';
 import { get, post } from '../../core/api.ts';
@@ -21,7 +24,8 @@ interface Options {
   restartNotice?: HTMLElement;
   /** Every edit; `dirty` is false when the form again equals the saved connection. */
   changed(editing: Editing, invalid: boolean, dirty: boolean): void;
-  onSaved(name: string, select?: boolean): Promise<void>; cancelled(): Promise<void>;
+  /** What was `sent` is saved; `select` opens it. */
+  onSaved(saved: Detail, sent: Editing, select: boolean): Promise<void>; cancelled(): Promise<void>;
 }
 type Check = () => { el: HTMLElement; message: string } | null;
 type Spec = NonNullable<Detail['entry']['spec']>;
@@ -29,7 +33,7 @@ type Property = NonNullable<ConfigGroup['schema']['properties']>[string];
 type Schema = ReadonlyMap<string, Property>;
 const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
-const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue, moveSecret: editing.moveSecret });
+export const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue, moveSecret: editing.moveSecret });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
 let modelLists = 0;
 
@@ -53,6 +57,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   if (persisted) (persisted.entry.spec ??= { model: '', thinking: false });
   const dirty = () => !persisted || snapshot(editing) !== snapshot(persisted);
   const problem = actionProblem(ui, root.ownerDocument, lifecycle.signal);
+  const tested = connectionTest(ui, root.ownerDocument, lifecycle.signal);
   const form = ui.h('div');
   root.append(form);
   /** Each field's check: null when valid, else the control the error popover points at and its message. */
@@ -102,19 +107,26 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A saved connection shows the discard button only while the form differs from what is saved. */
   let cancel: HTMLButtonElement | null = null;
   let saveButton: HTMLButtonElement | null = null;
+  /** What a test depends on: the prices, which the module may fill in later, are no part of it. */
+  const testable = () => snapshot({ ...editing, entry: { ...editing.entry, pricing: undefined } });
+  /** The form as the last test's result speaks of it. */
+  let shown = testable();
   const change = () => {
+    const now = testable();
+    if (now !== shown) { shown = now; tested.clear(); }
     if (cancel) cancel.hidden = !!saved && !dirty();
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
   };
   const run = (work: () => Promise<unknown>, source?: HTMLElement) => {
-    void work().catch(error => { if (!lifecycle.disposed) problem(source, String(error)); });
+    void work().catch(error => { if (!lifecycle.disposed) problem(source, errText(error)); });
   };
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
   const prefix = `providers.${identity}.`;
-  /** The probe and the model list run on what the form holds, key included, before anything is saved. */
+  /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
   const keyBody = () => ({ ...(editing.secretValue ? { secretValue: editing.secretValue } : {}), ...(editing.moveSecret ? { moveSecret: true } : {}) });
-  const draftBody = () => ({ entry: editing.entry, ...keyBody() });
+  const copied = () => (!saved && editing.copyFrom && !editing.secretValue ? { copyFrom: { name: editing.copyFrom.name, revision: editing.copyFrom.revision } } : {});
+  const draftBody = () => ({ entry: editing.entry, ...keyBody(), ...copied() });
   const disposePanels = () => { for (const handle of panelHandles.splice(0)) handle.dispose(); };
   /** Marks a control by its message; the popover opens when the person leaves the control. */
   function checked(key: string, el: HTMLElement, validate: () => string | null) {
@@ -200,7 +212,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         // the shared dropdown opens a field's suggestions on a click
         modelInput.focus(); modelInput.click();
       } catch (error) {
-        if (!lifecycle.disposed) problem(fetch, String(error));
+        if (!lifecycle.disposed) problem(fetch, errText(error));
       } finally { fetch.disabled = false; }
     })() });
     const modelRow = modelInput.closest('.connection-field')!;
@@ -327,9 +339,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A field drawn as the settings page draws its declaration; a nullable number left blank leaves the key out. */
   function configOption(body: HTMLElement, path: string, at: ReturnType<typeof entryPath>, property: Property) {
     const label = property.title ?? path, unit = property['x-suffix'];
-    const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal);
+    const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal, undefined, problem);
     control.node.setAttribute('aria-label', label);
-    body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
+    body.append(ui.field(noted(label, unit), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));
   }
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */
@@ -337,15 +349,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
     const failed = errors.get('baseUrl')?.() ?? errors.get('key')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
-    button.disabled = true;
-    try {
+    await tested.run(button, async () => {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
-      if (lifecycle.disposed) return;
-      if (result.ok) ui.toast(`${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
-      else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
-    } catch (error) {
-      if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${String(error)}`);
-    } finally { button.disabled = false; }
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : result.hint ?? result.error ?? '', detail: joined(`HTTP ${result.status ?? '—'}`, result.model) };
+    });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */
   const stepKey = (el: HTMLElement) => el.dataset.step;
@@ -396,8 +403,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
     // why the saved connection is not usable, in the server's words
-    const reason = ui.h('span', 'grow connection-reason', saved?.readiness.reason);
-    actions.append(reason, cancel);
+    const reason = ui.h('span', 'connection-reason inline-status', saved?.readiness.reason);
+    actions.append(reason, tested.status, ui.h('span', 'grow'), cancel);
     if (selectedModule) { const probe = ui.button(S.test, { onClick: () => run(() => test(probe), probe) }); actions.append(probe); }
     saveButton = ui.button(S.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
     actions.append(saveButton);
@@ -440,6 +447,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           change(); return S.unsaved;
         },
         saveConnection: () => save(saveButton ?? host),
+        notice: problem,
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
           const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, ...draftBody(), panel: context.panelId, method, args }, opts);
@@ -465,19 +473,22 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       first.el.focus(); problem(first.el, first.message); return false;
     }
     saving = true;
-    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...keyBody() }, opts);
+    // Goes on when the editor is left meanwhile, so what the server saved does not stay a draft here.
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...keyBody() });
     try {
-      let result: Detail;
+      let result: Detail, sent = structuredClone(editing);
       try { result = await send(); } catch (error) {
+        if (lifecycle.disposed) throw error;
         // refused because the saved connection moved on since this edit began
         const current = saved ? await get<Detail>(connectionPath(saved.name), opts).catch(() => null) : null;
-        if (!current || current.revision === editing.revision) throw error;
+        if (!current || lifecycle.disposed || current.revision === editing.revision) throw error;
         if (!(editing.base && sameEntry(editing.base, current.entry)) && !await ui.confirm({ title: S.changedElsewhere, body: S.overwrite })) return false;
         editing.revision = current.revision; editing.base = current.entry; change();
+        sent = structuredClone(editing);
         result = await send();
       }
-      await options.onSaved(result.name, select); return true;
-    } catch (error) { if (!lifecycle.disposed) problem(source, String(error)); return false; }
+      await options.onSaved(result, sent, select && !lifecycle.disposed); return true;
+    } catch (error) { if (!lifecycle.disposed) problem(source, errText(error)); return false; }
     finally { saving = false; }
   }
   const dispose = () => { clearTimeout(pricesTimer); clearTimeout(defaultsTimer); lifecycle.dispose(); disposePanels(); panelHost?.unmount(); };

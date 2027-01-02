@@ -10,7 +10,9 @@ import type { ChatMessage } from '../core/fixture-types.ts';
 import type { CognitionContext, CognitionResult, ToolDef } from '../../src/core/types.ts';
 import { makeFakeHarnessApi, makeTool } from '../core/helpers.ts';
 import { readGroupValues } from '../../src/core/config-schema.ts';
-import definition, { CORTIV_COGNITION_CONFIG_GROUP } from '../../bots/cortiv/index.ts';
+import definition, { cognitionConfigGroup } from '../../bots/cortiv/index.ts';
+
+const CORTIV_COGNITION_CONFIG_GROUP = cognitionConfigGroup('zh');
 
 
 /** 主 session 的出线态快照:前缀 + 一轮已配平的对话 */

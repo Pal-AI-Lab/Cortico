@@ -77,7 +77,7 @@ class FakeEl {
   open = false;
   innerHTML = '';
   clientWidth = 0;
-  style: Record<string, string> = {};
+  style: Any = { setProperty(): void {} };
   children: FakeEl[] = [];
   parent: FakeEl | null = null;
   attrs = new Map<string, string>();
@@ -439,7 +439,7 @@ describe('configField 的取值归一', () => {
   it('x-options 当前值为空串时补一项「(当前)」占位', async () => {
     const f = await mkField({ type: 'string', 'x-options': 'playback-secondary' }, '');
     expect(f.node.findAllTag('option').map((o: Any) => o.value)).toEqual(['']);
-    expect(f.node.findAllTag('option').map((o: Any) => o.textContent)).toEqual(['(当前)']);
+    expect(f.node.findAllTag('option').map((o: Any) => o.textContent)).toEqual(['（当前）']);
   });
 
   it('x-options 整张表来自声明方（含它自己的固定项），已选值即使不在表里也保留', async () => {
@@ -787,17 +787,18 @@ describe('配置页', () => {
     expect(b.root.textContent).toContain('服务端说不行');
   });
 
-  it('保存失败 → 一行红字（改一下会再试一次）', async () => {
+  it('保存失败 → 说明原因，状态行写着未保存（改一下会再试一次）', async () => {
     vi.useFakeTimers();
     stubFetch({ '/api/config': configPayload });
-    const { ctx, root } = await mkCtx({ config: true });
+    const { ctx, root, doc } = await mkCtx({ config: true });
     mountConfig(ctx);
     await flush();
     stubFailing(400, '这一组不认识那个键');
     root.findAll('setrow')[0].findTag('input')!.dispatchEvent({ type: 'change' });
     await vi.advanceTimersByTimeAsync(500);
     await flush();
-    expect(root.find('msgline')!.textContent).toContain('这一组不认识那个键');
+    expect(doc.body.find('toast')!.textContent).toContain('这一组不认识那个键');
+    expect(root.find('msgline')!.textContent).toContain('未保存');
     expect(root.find('msgline')!.classList.contains('bad')).toBe(true);
   });
 
@@ -831,13 +832,13 @@ describe('存储页', () => {
     mountStorage(ctx, { filter: (p) => p.owner === 'world:sample' });
     await flush();
     expect(root.findAll('strow').map((r: Any) => r.find('stlabel')!.textContent)).toEqual(['World 落盘', 'World 内存']);
-    expect(root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘', '只在内存']);
-    expect(root.findButton('⚠ 一键清空服务端全部存储')).toBeNull();
+    expect(root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘上', '只在内存里（重启后清空）']);
+    expect(root.findButton('清空全部数据')).toBeNull();
 
     const disk = await mkCtx({ storage: true });
     mountStorage(disk.ctx, { filter: (p) => p.key === 'events' });
     await flush();
-    expect(disk.root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘']);
+    expect(disk.root.findAll('sheet').map((l: Any) => l.findTag('h3')!.textContent)).toEqual(['保存在磁盘上']);
 
     const none = await mkCtx({ storage: true });
     mountStorage(none.ctx, { filter: () => false });
@@ -868,7 +869,7 @@ describe('存储页', () => {
 
     root.findAll('strow')[0].findButton('清除')!.dispatchEvent({ type: 'click' });
     const modal = doc.body.find('modal')!;
-    expect(modal.textContent).toContain('⚠ 危险操作：事件库');
+    expect(modal.textContent).toContain('危险操作：事件库');
     expect(modal.textContent).toContain('经历不可恢复');
     expect(modal.findButton('仍要继续')).not.toBeNull();
     answerConfirm(doc, false);
@@ -876,7 +877,7 @@ describe('存储页', () => {
     expect(calls.length).toBe(0);
   });
 
-  it('清除：答"是"→ key 走 URL 编码，回执落在消息行，并重取清单', async () => {
+  it('清除：答"是"→ key 走 URL 编码，说明清掉了多少，并重取清单', async () => {
     stubFetch({ '/api/storage': { parts } });
     const { ctx, root, doc } = await mkCtx({ storage: true });
     mountStorage(ctx);
@@ -889,30 +890,30 @@ describe('存储页', () => {
     await flush();
 
     expect(calls[0].url).toBe('/api/storage/clear?owner=core&key=events');
-    expect(root.find('msgline')!.textContent).toContain('已删 128 条');
+    expect(doc.body.find('toast')!.textContent).toContain('已删 128 条');
     expect(calls.some((c) => c.url === '/api/storage')).toBe(true); // 清完重取
   });
 
-  it('一键清空：逐项结果里有失败就报出是哪几项', async () => {
-    stubFetch({ '/api/storage': { parts } });
+  it('清空全部：确认框给 World 的项带上名字，逐项结果里有失败就报出是哪几项', async () => {
+    stubFetch({ '/api/storage': { parts }, '/api/worlds': { worlds: [{ id: 'sample', label: '示例' }] } });
     const { ctx, root, doc } = await mkCtx({ storage: true });
     mountStorage(ctx);
     await flush();
     stubFetch({
       '/api/storage/clear-all': {
         ok: false,
-        results: [{ owner: 'core', key: 'events', ok: true }, { owner: 'world:a', key: 'cache', ok: false }],
+        results: [{ owner: 'core', key: 'events', ok: true }, { owner: 'world:sample', key: 'mod-mem', ok: false }, { owner: 'world:a', key: 'gone', ok: false }],
       },
       '/api/storage': { parts },
     });
 
-    root.findButton('⚠ 一键清空服务端全部存储')!.dispatchEvent({ type: 'click' });
+    root.findButton('清空全部数据')!.dispatchEvent({ type: 'click' });
     const modal = doc.body.find('modal')!;
-    expect(modal.textContent).toContain('一键清空全部存储');
+    expect(modal.textContent).toContain('- 事件库\n- 缓存\n- World 落盘，示例\n- World 内存，示例');
     answerConfirm(doc, true);
     await flush();
-    const msg = root.find('msgline')!;
-    expect(msg.textContent).toContain('部分失败: world:a cache');
+    const msg = doc.body.find('toast')!;
+    expect(msg.textContent).toContain('部分失败：World 内存、world:a gone');
     expect(msg.classList.contains('bad')).toBe(true);
   });
 
@@ -921,7 +922,7 @@ describe('存储页', () => {
     const a = await mkCtx({ storage: true });
     mountStorage(a.ctx);
     await flush();
-    expect(a.root.textContent).toContain('(服务端未挂载存储清单)');
+    expect(a.root.textContent).toContain('（服务端未挂载存储清单）');
 
     stubFetch({}, ['/api/storage']);
     const b = await mkCtx({ storage: true });

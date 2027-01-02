@@ -1,6 +1,7 @@
 /** 表单控件与标签；事件监听绑定 UI 实例的 signal。 */
 
 import type {
+  WebUiIconName,
   WebUiCheckbox,
   WebUiCheckboxOptions,
   WebUiFieldOptions,
@@ -11,6 +12,7 @@ import type {
   WebUiTextareaOptions,
 } from '../../shared/client-panel.ts';
 import { h } from './dom.ts';
+import { labelled } from './sheet.ts';
 
 /** `field` + 调用方追加的 class（如 `mono` / `grow`） */
 function fieldClass(extra?: string): string {
@@ -158,12 +160,12 @@ export function field(doc: Document, label: string, control: HTMLElement): HTMLL
 export function segmented(
   doc: Document,
   signal: AbortSignal,
-  items: readonly (string | { value: string; label?: string })[],
+  items: readonly (string | { value: string; label?: string; icon?: WebUiIconName })[],
   opts?: WebUiSegmentedOptions,
 ): WebUiSegmented {
   const o = opts ?? {};
   const el = h(doc, 'div', o.size === 'sm' ? 'segwrap sm' : 'segwrap');
-  const keys: { value: string; btn: HTMLButtonElement }[] = [];
+  const keys: { value: string; btn: HTMLButtonElement; icon: boolean }[] = [];
   let current = o.value ?? '';
   const place = (): void => {
     const active = keys.find((k) => k.value === current)?.btn;
@@ -183,7 +185,7 @@ export function segmented(
     }
   };
   const paint = (): void => {
-    for (const k of keys) k.btn.className = k.value === current ? 'seg active' : 'seg';
+    for (const k of keys) k.btn.className = `seg${k.value === current ? ' active' : ''}${k.icon ? ' has-icon' : ''}`;
     place();
   };
   // 挂到页面、换行或改字号后按钮的位置会变；滑块跟着重新落位。没有 ResizeObserver 的环境（jsdom）
@@ -196,10 +198,11 @@ export function segmented(
   }
 
   for (const raw of items) {
-    const item = typeof raw === 'string' ? { value: raw, label: raw } : raw;
-    const btn = h(doc, 'button', 'seg', item.label ?? item.value);
+    const item: { value: string; label?: string; icon?: WebUiIconName } = typeof raw === 'string' ? { value: raw } : raw;
+    const btn = h(doc, 'button', 'seg');
+    labelled(btn, item.label ?? item.value, item.icon);
     btn.type = 'button';
-    keys.push({ value: item.value, btn });
+    keys.push({ value: item.value, btn, icon: !!item.icon });
     btn.addEventListener(
       'click',
       () => {

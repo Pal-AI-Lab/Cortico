@@ -50,7 +50,7 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 | `core` | 运行诊断 | run、session、事件、运行日志,以及 Core 自己的数据与配置 |
 | `usage` | 用量与成本 | 按 session、按天的 token 与费用 |
 | `providers` | 模型供应商 | 端点表(见 [providers.md](providers.md)) |
-| `world` | World 总览 | World 激活、停用、重启和状态 |
+| `world` | World | World 激活、停用、重启和状态 |
 | `extensions` | 扩展 | 安装、删除、npm 搜索与官方索引（标签、徽标、评分与评论、能力摘要、自描述与更新日志）、更新检查与安装历史版本（见 [extensions.md](extensions.md)） |
 | `prompts` | 系统提示词 | 前缀各段的模板;完整前缀按已保存文件渲染 |
 | `settings` / `appearance` | 设置 | 语言、外观、其他设备;入口是左栏底部那颗齿轮,不占左栏的行 |
@@ -66,6 +66,10 @@ WebUI 不终结 TLS。经公网使用时放在终结 HTTPS 的反向代理后面
 `[blob …]` 行照常显示。字节经 `GET /api/blob?handle=<句柄>` 取,按 `Core.resolveBlob` 解析:`log:` 回应可长期缓存,
 `mem:` 回应 `no-store`,认不出或已不在回 404。回应带 `X-Content-Type-Options: nosniff` 与
 `Content-Security-Policy: sandbox`。
+
+「我的 World」里，内置 World 和扩展提供的 World 都可以对 agent 隐藏或停用。
+隐藏后 World 继续运行，事件只归档，重载前缀后当前对话不再带上它的工具和环境提示词。
+停用会停止运行并保存到部署配置。内置 World 不能单独删除。
 
 「我的 World」的分组、顺序与折叠状态属于部署，存在 `<部署>/world-layout.json`,尚未记录的 World 排在前面;
 在这一页卸载的扩展从记录里删掉，再装上时和新装的一样排在前面;记录里没装上的扩展(比如从另一份部署导入的)保留，
@@ -86,10 +90,10 @@ World 留在原位照常运行，名称旁换成重启进程的入口;「待生�
 可以从这里拿掉(`POST /api/link/worlds/:id/remove`),那边还装着它的话，下次连上时重新出现。扩展市场里同名的包标出所在设备，
 不给安装、更新与换版本的按钮。
 
-左栏三组:Core(框架自己的页)、Persona & Memory(Persona 页、Memory 页、系统提示词)、World(总览与各实例)。
+左栏三组:Core(框架自己的页)、Persona & Memory(Persona 页、Memory 页、系统提示词)、World(World 页与各实例)。
 左栏顶上是框架字标,底部是这一台 bot 的头像与展示名(`displayName`),展示名下面写运行中或已暂停。
 根 URL 不带 hash 时跳转到 `live`；未知路由不显示页面内容，侧栏仍可导航。
-存储项按归属分页:Core 的在运行诊断的「数据」子页,一键清空也在那里;World、Persona 与 Memory 页
+存储项按归属分页:Core 的在运行诊断的“数据清理”子页,“清空全部数据”也在那里;World、Persona 与 Memory 页
 各有「数据」页签,列本页声明的项。配置组同理:Core 的在运行诊断的「配置」子页,其余在声明方自己的页。
 工具表是装配好的整份,只挂在 Persona 页的「工具表」页签上。
 World 页与 Persona 页的 manifest 带 `undeclared`:运行中出现、不在定义自描述里的工具名与事件 type。
@@ -106,7 +110,9 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `WebUiPageContribution` 包含:`lamps`(模块报告的状态灯,最多显示 7 个)、
 `badges`、`panels`、`links`、`config`(按 schema 渲染的配置组)、
 `promptDocs`(可编辑的提示词文档,如环境提示词)、`storage`(存储清单)、`invoke`(面板的
-数据接口)、`stream`(面板的推送通道)。World 通过 `World.webUi()` 声明,Persona 通过
+数据接口)、`stream`(面板的推送通道)。bot 的 `webUi.promptDocs` 也可以是按请求语言返回声明的函数,各语言的 key 与路径须相同。
+一份数据要同时给不同语言的浏览器看(状态筹码、session 的显示名)时,在 `labels` 里放各语言的说法,用 `perLanguage()` 生成;
+用量按角色分组的名称取自 session 的 `labels`。World 通过 `World.webUi()` 声明,Persona 通过
 `Persona.webUi()` 声明。面板方法只接受 POST;`getMethods` 点名的方法才接受 GET(轮询读、
 `<audio src>` 这类只能带 URL 的场合)。存储项由装配层按来源盖上归属 `owner`(`core` / `persona` /
 `memory` / `world:<id>`),`/api/storage` 原样回它;不同归属可以有同名 key,manifest 的 `storageParts` 与清除接口都按归属和 key 一起认。
@@ -137,10 +143,10 @@ bot 的展示名。面板、配置组与提示词文档由贡献方声明;
 `invokeBinary` 调用本面板的数据接口,`stream` 订阅推送。通过 `interval` / `timeout` / `frame` / `own`
 登记的资源在卸载时释放;`memo` 按页面和面板隔离本地状态,`guardLeave` 检查是否允许离开,
 `pickPath` 打开本机路径选择器(World 装在别的设备上时弹在那台设备上),`setConfig` 写配置组,`mountSlot` 挂本页声明到某插槽的面板,
-端点编辑页里的面板还有 `saveConnection`(像操作员按「保存」那样保存正在编辑的端点),
+`notice` 把操作结果弹在发起它的控件旁,失败留到操作员关掉,端点编辑页里的面板还有 `saveConnection`(像操作员按「保存」那样保存正在编辑的端点),
 `colorMode` 给出界面当前的明暗与切换通知,`ui` 提供界面组件(`sheet`、`table`、
-`log`、`toast`、`confirm`、`drawer`、`dialog`、`lightbox`、`promptInput`…)。`colorMode` 与 `ui.dialog` 是可选成员,
-Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
+`log`、`toast`、`confirm`、`drawer`、`dialog`、`lightbox`、`promptInput`…)。图标用 `ui.icon(名字)`,按钮、分段选项的 `icon` 也填这个名字,名字见 `WebUiIconName`。
+`notice`、`colorMode` 与 `ui.dialog` 是可选成员;它们和 `ui.icon`、各处的 `icon` 选项 Cortico 0.3.0 以前的宿主没有。面板不碰 `document.body`,不直连
 `/api/`,不用裸定时器。
 
 ## HTTP API 的公开范围
@@ -237,4 +243,4 @@ Persona 的文本使用作者选择的语言。
 `pnpm dev:webui` 用假数据起一个 webUi(端口 8848,`CORTICO_DEV_MINIMAL=1` 只挂控制台 World),
 不连任何真实平台。改了 `src/web/client/`、`src/web/shared/` 或任何 `webui/client.ts` 都要
 `pnpm build:web`;bot 运行期间禁止覆盖其正在使用的 WebUI 产物。内部结构见
-[src/web/README.md](../src/web/README.md)。
+[src/web/README.md](../src/web/README.md)。改样式和界面文字前先读 [webui-style.md](webui-style.md)。

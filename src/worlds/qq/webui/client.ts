@@ -79,7 +79,7 @@ export interface AutoloadOptions<T> {
   /** 取数期间铺的空态措辞 */
   loading: string;
   /** 取数失败时空态的前半句,后面接错误原文 */
-  failed: string;
+  failed: (err: string) => string;
   load(): Promise<T>;
   /**
    * 画出来。`reload` 重跑一遍取数与渲染——面板改完自己的状态之后调它,
@@ -105,7 +105,7 @@ export function autoload<T>(ctx: WebUiPanelContext, opts: AutoloadOptions<T>): v
       },
       (err: unknown) => {
         if (gen !== generation || ctx.signal.aborted) return;
-        root.replaceChildren(ui.placeholder(`${opts.failed}: ${errText(err)}`));
+        root.replaceChildren(ui.placeholder(opts.failed(errText(err))));
       },
     );
   };
@@ -124,3 +124,8 @@ const bundle: WebUiClientBundle = {
 };
 
 export default bundle;
+
+/** Says beside `anchor` what went wrong; a host from before `notice` shows a toast. */
+export function failed(ctx: WebUiPanelContext, anchor: Element, text: string): void {
+  if (ctx.notice) ctx.notice(anchor, text); else ctx.ui.toast(text, 'bad');
+}

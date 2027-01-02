@@ -53,7 +53,7 @@ export const skinPanel: WebUiPanel = {
     /** 一个角色一个隐藏的 file input:点的是卡里那颗钮 */
     const pickers = new Map<MinecraftSkinRole['role'], HTMLInputElement>();
     for (const role of ['bot', 'player'] as const) {
-      const input = ui.h('input', 'mc-hidden');
+      const input = ui.h('input', 'hidden');
       input.type = 'file';
       input.accept = 'image/png';
       input.addEventListener('change', () => {
@@ -139,7 +139,7 @@ export const skinPanel: WebUiPanel = {
         const laid = role.installed.camera && (shared || role.installed.player);
         const line = ui.h('div', 'mc-worldmeta');
         line.append(
-          ui.h('span', null, `${role.skin.width}×${role.skin.height} · ${ui.fmt.bytes(role.skin.bytes)}`),
+          ui.h('span', null, `${role.skin.width}×${role.skin.height}, ${ui.fmt.bytes(role.skin.bytes)}`),
           ui.h('span', null, K.chosenAt(ui.fmt.clock(role.skin.at))),
           laid ? ui.pill(K.installed, 'on') : ui.pill(K.notInstalled, 'off'),
         );

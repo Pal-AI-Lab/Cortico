@@ -432,11 +432,11 @@ export class Cormini implements Persona {
           ...(sources[section.name] ? { sourceKey: sources[section.name] } : {}),
         }];
       }
-      if (moduleSections.length === 0) return [{ title: 'ENVIRONMENT(无)', text: section.text }];
+      if (moduleSections.length === 0) return [{ title: 'ENVIRONMENT', text: section.text }];
       const joined = moduleSections.map((s) => s.text).join('\n');
       const lead = section.text.slice(0, section.text.length - joined.length);
       return moduleSections.map((s, i) => ({
-        title: `ENVIRONMENT · ${s.id}`,
+        title: `ENVIRONMENT ${s.id}`,
         text: (i === 0 ? lead : '\n') + s.text,
         ...(s.sourceKey ? { sourceKey: s.sourceKey } : {}),
       }));
@@ -712,7 +712,7 @@ export class Cormini implements Persona {
    */
   private handoffFellShort(core: CoreApi, soft: number, openingTokens: number): void {
     const { maxTokens, softRatio } = this.context();
-    const remedy = '调大上下文阶段预算可以抬高软阈值;精简常驻的提示词与记忆文件、停用不需要的 World 可以减小交接后的上下文';
+    const remedy = '调大“上下文预算”可以抬高软阈值;精简常驻的提示词与记忆文件、停用不需要的 World 可以减小交接后的上下文';
     if (this.compactListingAt !== soft) {
       this.compactListingAt = soft;
       core.log.warn(`交接后第一次请求的输入仍越过软阈值,前缀工作区清单改为只列顶层,再交接一次。${remedy}`, { openingTokens, maxTokens, softRatio });

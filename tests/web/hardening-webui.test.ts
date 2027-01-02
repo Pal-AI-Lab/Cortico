@@ -160,6 +160,7 @@ class FakeDoc {
   defaultView: Any = undefined;
   constructor() { this.body = new FakeEl('body', this); }
   createElement(tag: string): FakeEl { return new FakeEl(tag, this); }
+  createElementNS(_namespace: string, tag: string): FakeEl { return new FakeEl(tag, this); }
   addEventListener(type: string, fn: Listener, opts?: ListenOptions): void {
     this.listeners.add(type, fn, opts);
   }
@@ -617,7 +618,7 @@ describe('扩展失败隔离', () => {
     const stage = solo(() => ({ default: { panels: {} } }), [{ id: 'one', title: '第一格' }]);
     await stage.host.load();
     await stage.host.show('world:a', 'one');
-    expect(stage.slotText()).toContain('(无)');
+    expect(stage.slotText()).toContain('（无）');
   });
 
   it('mount 不是函数时报告无效的面板实现', async () => {
@@ -649,7 +650,7 @@ describe('扩展失败隔离', () => {
       await stage.host.show('world:a', 'one');
       const txt = stage.slotText();
       expect([String(impl), txt.includes('mount')]).toEqual([String(impl), true]);
-      expect([String(impl), txt.includes('没有面板「one」')]).toEqual([String(impl), false]);
+      expect([String(impl), txt.includes('没有面板“one”')]).toEqual([String(impl), false]);
     }
   });
 
@@ -1562,7 +1563,7 @@ describe('provider 归属页的配置', () => {
     await stage.host.show('world:a', 'nope');
     await flush();
 
-    expect(stage.slotText()).toContain('没有面板「nope」');
+    expect(stage.slotText()).toContain('没有面板“nope”');
     expect(stage.slotText()).toContain('~config');
   });
 
@@ -1612,7 +1613,7 @@ describe('配置页与 capabilities', () => {
     await host.load();
     await host.show('world:a', '~config');
     await flush();
-    expect(root.textContent).toContain('没有面板「~config」');
+    expect(root.textContent).toContain('没有面板“~config”');
     expect(root.textContent).not.toContain('~config / ');
   });
 });
@@ -1663,7 +1664,7 @@ describe('数据页签', () => {
     await stage.host.show('world:b', '~storage');
     await flush();
     expect(stage.chrome()!.textContent).not.toContain('数据');
-    expect(stage.slotText()).toContain('没有面板「~storage」');
+    expect(stage.slotText()).toContain('没有面板“~storage”');
   });
 });
 
@@ -1746,6 +1747,56 @@ describe('工具表页签', () => {
     expect(cards[0].className).toContain('hidden');
     expect(cards[1].className).not.toContain('hidden');
     expect(byClass(slot, 'schema-group')[0].className).toContain('hidden');
+
+    // 几个词不分先后,每个都要命中;分隔符与大小写不计
+    const shown = (query: string) => {
+      search.value = query;
+      search.dispatchEvent({ type: 'input' });
+      return cards.map((card) => !card.className.split(' ').includes('hidden'));
+    };
+    expect(shown('文件 READ')).toEqual([false, true]);
+    expect(shown('wake-schedule at')).toEqual([true, false]);
+    expect(shown('read 唤醒')).toEqual([false, false]);
+    expect(shown('')).toEqual([true, true]);
+  });
+
+  it('分栏标题写出估算 token,只算筛选后留下的工具', async () => {
+    const more = [...TOOL_SCHEMAS.tools, { name: 'write_file', description: '写文件'.repeat(40), owner: { kind: 'persona' } }];
+    vi.stubGlobal('fetch', async (url: unknown) => ({
+      ok: true, status: 200, text: async () => JSON.stringify(String(url).startsWith('/api/tool-schemas') ? { tools: more } : {}),
+    }));
+    const stage = makeStage([personaPage], {});
+    await stage.host.load();
+    await stage.host.show('persona:a', '~tools');
+    await flush();
+    const slot = stage.slot() as FakeEl;
+    const tokens = () => Number(/估算 (\d+) token/.exec(byClass(slot, 'toolgroup-count')[1].textContent)![1]);
+    const all = tokens();
+    const search = walk(slot, (n) => n.tagName === 'input' && n.type === 'search')[0];
+    const only = (query: string) => { search.value = query; search.dispatchEvent({ type: 'input' }); return tokens(); };
+    const read = only('read');
+    expect(read).toBeGreaterThan(0);
+    expect(read + only('write')).toBe(all);
+  });
+
+  it('读不到工具表时说明原因并能重试', async () => {
+    let up = false;
+    vi.stubGlobal('fetch', async (url: unknown) => {
+      if (!String(url).startsWith('/api/tool-schemas')) return { ok: true, status: 200, text: async () => '{}' };
+      return up ? { ok: true, status: 200, text: async () => JSON.stringify(TOOL_SCHEMAS) } : { ok: false, status: 500, text: async () => '{"error":"down"}' };
+    });
+    const stage = makeStage([personaPage], {});
+    await stage.host.load();
+    await stage.host.show('persona:a', '~tools');
+    await flush();
+    const slot = stage.slot() as FakeEl;
+    expect(slot.textContent).toContain('工具表接口不可用');
+    expect(slot.textContent).not.toContain('工具表为空');
+    up = true;
+    walk(slot, (n) => n.tagName === 'button' && n.textContent === '重试')[0].dispatchEvent({ type: 'click' });
+    await flush();
+    expect(slot.textContent).not.toContain('工具表接口不可用');
+    expect(byClass(slot, 'tool-schema-card').length).toBe(2);
   });
 
   it('部署没挂 /api/tool-schemas:页签不出现,直接进 ~tools 是一张"没有这个面板"的卡', async () => {
@@ -1777,7 +1828,7 @@ describe('工具表页签', () => {
     await host.load();
     await host.show('persona:a', '~tools');
     await flush();
-    expect(root.textContent).toContain('没有面板「~tools」');
+    expect(root.textContent).toContain('没有面板“~tools”');
     expect(root.textContent).not.toContain('~tools / ');
   });
 });
@@ -1822,9 +1873,9 @@ describe('工具 schema · 纯函数', () => {
       { name: 'noop' },
     ]);
     expect(groups.map(([k]: Any) => k)).toEqual([
-      '原生动作 · core',
-      '记忆 / 文件工具 · Persona',
-      'World 工具 · 某 World',
+      '原生动作：core',
+      '记忆 / 文件工具：Persona',
+      'World 工具：某 World',
     ]);
     expect(groups[0][1].map((t: Any) => t.name)).toEqual(['schedule_wake', 'fork']);
     expect(groups[1][1].map((t: Any) => t.name)).toEqual(['read_file', 'noop']);

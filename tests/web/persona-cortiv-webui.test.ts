@@ -98,7 +98,7 @@ describe('工作区 invoke', () => {
   });
 
   it('路径逃逸与绝对路径都拒绝', async () => {
-    await expect(invoke('workspace', 'read', ['../secret.md'])).rejects.toThrow('工作区');
+    await expect(invoke('workspace', 'read', ['../secret.md'])).rejects.toThrow('不能使用这个路径');
     await expect(invoke('workspace', 'write', ['C:\\\\abs.md', 'x', null])).rejects.toThrow();
   });
 

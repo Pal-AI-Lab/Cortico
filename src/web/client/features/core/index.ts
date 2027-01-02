@@ -6,13 +6,14 @@
 
 import type { Disposable } from '../../../shared/client-panel.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
+import { actionProblem, readFeedback } from '../../ui/problem.ts';
 import { pageTabs } from '../../ui/page-tabs.ts';
 import { pageIntro } from '../../ui/page.ts';
 import { get } from '../../core/api.ts';
 import { browserSocketEnv, openFrameworkSocket, type SocketEnv } from '../../core/websocket.ts';
 import {
-  arr,
   str,
+  sessionsOf,
   type SessionStat,
   type StatusSnapshot,
 } from '../live/protocol.ts';
@@ -91,11 +92,12 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
   const tabBar = tabs.el;
   const net = ui.msgline('');
+  const problem = actionProblem(ui, ctx.root.ownerDocument, ctx.signal);
   const exportButton = ui.button('', {
     size: 'sm',
     onClick: () => {
       void exportDiagnostics({ ui, doc: ctx.root.ownerDocument, signal: ctx.signal }).catch((err: unknown) => {
-        ui.toast(LIVE_S.exportFailed, 'bad');
+        problem(exportButton, LIVE_S.exportFailed);
         ctx.onError(err);
       });
     },
@@ -103,6 +105,9 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   exportButton.className = 'pagetabs-action';
   exportButton.append(icon(ctx.root.ownerDocument, 'download'), ui.h('span', null, LIVE_S.exportDiagnostics));
   tabBar.append(net, ui.h('span', 'grow'), exportButton);
+  exportButton.setAttribute('aria-label', LIVE_S.exportDiagnostics);
+  // the hint stands in for the label once that is gone
+  tabs.giveWay(2, '.pagetabs-action > .icon, .pagetabs-action > span', step => { exportButton.title = step ? LIVE_S.exportDiagnostics : ''; });
   const scroll = ui.h('div', 'scroll');
   const measure = ui.h('div', 'measure');
   scroll.appendChild(measure);
@@ -110,7 +115,7 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   ctx.root.appendChild(view);
 
   const setNet = (online: boolean): void => {
-    net.className = online ? 'msgline' : 'msgline bad';
+    net.className = online ? 'msgline inline-status' : 'msgline inline-status bad';
     net.textContent = online ? '' : S.netOffline;
   };
 
@@ -125,13 +130,11 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     ui,
     lifecycle: ctx.lifecycle,
     signal: ctx.signal,
-    onNet: setNet,
     onError: (err) => ctx.onError(err),
   });
   const runlog = createRunlogView({
     ui,
     signal: ctx.signal,
-    onNet: setNet,
     onError: (err) => ctx.onError(err),
   });
   // Core 自己的存储项与配置组:按 owner 取,World / Persona / Memory 的各在自己页上。
@@ -146,7 +149,9 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
 
   const runPane = ui.h('div', 'core-run');
-  runPane.append(run.el, ...(hasSessions ? [sessions.el] : []), events.el);
+  const readingStatus = readFeedback(view.ownerDocument, { signal: ctx.signal, retry: () => refreshStatus() });
+  const readingSessions = readFeedback(view.ownerDocument, { signal: ctx.signal, retry: () => refreshSessions() });
+  runPane.append(readingStatus.el, run.el, ...(hasSessions ? [readingSessions.el, sessions.el] : []), events.el);
 
   const panes: Record<string, HTMLElement> = {
     run: runPane,
@@ -208,26 +213,24 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     try {
       const st = await get<StatusSnapshot>('/api/status', { signal: ctx.signal });
       state.status = st;
-      setNet(true);
+      readingStatus.ok();
       if (current === 'run') run.render(st, state.sessions);
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
-      setNet(false);
-      ctx.onError(err);
+      if (readingStatus.failed(err)) ctx.onError(err);
     }
   }
 
   async function refreshSessions(): Promise<void> {
     try {
       const d = await get<{ sessions?: SessionStat[] }>('/api/sessions', { signal: ctx.signal });
-      state.sessions = d?.sessions ?? [];
+      readingSessions.ok();
+      state.sessions = sessionsOf(d?.sessions);
       if (current === 'run') {
         sessions.render(state.sessions);
         run.render(state.status, state.sessions);
       }
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
-      ctx.onError(err);
+      if (readingSessions.failed(err)) ctx.onError(err);
     }
   }
 
@@ -242,7 +245,7 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
       onFrame: (f) => {
         switch (f.t) {
           case 'hello':
-            state.sessions = arr<SessionStat>(f.sessions);
+            state.sessions = sessionsOf(f.sessions);
             state.status = (f.status as StatusSnapshot | null) ?? null;
             if (current === 'run') {
               run.render(state.status, state.sessions);
@@ -254,7 +257,7 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
             if (current === 'run') run.render(state.status, state.sessions);
             break;
           case 'sessions':
-            state.sessions = arr<SessionStat>(f.sessions);
+            state.sessions = sessionsOf(f.sessions);
             if (current === 'run') {
               run.render(state.status, state.sessions);
               sessions.render(state.sessions);

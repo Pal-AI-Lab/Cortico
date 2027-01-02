@@ -25,11 +25,10 @@ export function pageBadges(doc: Document, overlayHost: HTMLElement, signal: Abor
   pop.hidden = true;
   more.setAttribute('aria-describedby', pop.id);
   overlayHost.append(pop);
-  const popover = overflowPopover({ trigger: more, pop, parts: [more, pop], content: () => row, signal });
+  const popover = overflowPopover({ trigger: more, pop, parts: [more, pop], signal });
   more.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown') { event.preventDefault(); popover.show(); pop.focus({ preventScroll: true }); }
   }, { signal });
-  doc.addEventListener('scroll', () => { if (!pop.hidden) popover.show(); }, { capture: true, signal });
 
   const layout = (): void => {
     if (!row.isConnected) return;

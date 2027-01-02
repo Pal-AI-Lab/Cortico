@@ -17,8 +17,8 @@ export const S: Partial<typeof en> = {
   finishing: 'Wird heruntergefahren…',
   shutdownTitle: 'Herunterfahren',
   shutdownBody: 'Der Prozess wird beendet und die WebUI getrennt.',
-  confirmShutdownTitle: '⚠ Herunterfahren',
-  confirmShutdownAgainTitle: '⚠⚠ Herunterfahren bestätigen?',
+  confirmShutdownTitle: 'Herunterfahren',
+  confirmShutdownAgainTitle: 'Herunterfahren bestätigen?',
   confirmShutdownAgainBody: 'Lauf stoppen und Prozess beenden?',
   finishingToast: 'Wird heruntergefahren…',
   stepIncomplete: 'unvollständig',
@@ -28,10 +28,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Schritte zum Herunterfahren ausgeführt; Zustand nicht geprüft',
   resultDefault: 'Schritte zum Herunterfahren ausgeführt.',
   noReceipt: (msg: string) =>
-    `Kein Ergebnis des Herunterfahrens erhalten (${msg}); der Prozess ist möglicherweise beendet. Siehe die shutdown-Einträge in data/runs/<run>/log.jsonl des aktuellen Laufs.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
-  renameTitle: 'Zum Umbenennen klicken',
-  renameSaved: 'Anzeigename gespeichert',
+    `Kein Ergebnis des Herunterfahrens erhalten (${msg}). Der Prozess ist möglicherweise beendet. Siehe die shutdown-Einträge in data/runs/<run>/log.jsonl des aktuellen Laufs.`,
+  docTitle: (name: string) => `WebUI: ${name}`,
+  renameTitle: 'Umbenennen',
   renameFailed: (msg: string) => `Anzeigename nicht gespeichert: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} veröffentlicht (aktuell ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: 'Vorschau des Avatar-Zuschnitts',
   zoomAria: 'Avatar-Zoom',
   zoom: 'Zoom',
-  note: 'Ziehe das Bild, um es zu verschieben; zoome mit dem Mausrad oder dem Schieberegler. Speichern schreibt avatar.png ins Stammverzeichnis des Bots.',
+  note: "Ziehen zum Verschieben; Mausrad oder Regler zum Zoomen.",
   cancel: 'Abbrechen',
   save: 'Avatar speichern',
   cropTitle: 'Avatar zuschneiden',
   noCanvas: 'Der Browser konnte keine Bild-Canvas erstellen',
-  saved: 'Avatar gespeichert',
   // ../main.ts
   featureLoadFailed: (label: string) => `„${label}“ konnte nicht geladen werden`,
 };

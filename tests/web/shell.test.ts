@@ -59,6 +59,7 @@ class FakeEl {
   readonly ownerDocument: FakeDoc;
   readonly nodeType = 1;
   className = '';
+  style: Any = { setProperty(): void {} };
   id = '';
   href = '';
   title = '';
@@ -275,7 +276,7 @@ describe('框架页那一段', () => {
     expect(groups.map((g) => labels(g))).toEqual([['控制台', '用量'], ['配置']]);
   });
 
-  it('控制台是一级入口,World 总览是实例树入口;系统提示词归 Persona & Memory 组,hidden 的页不占行', async () => {
+  it('控制台是一级入口,World 页是实例树入口;系统提示词归 Persona & Memory 组,hidden 的页不占行', async () => {
     stubStatus({});
     const { nav, navigated } = await mkShell({
       features: [
@@ -283,7 +284,7 @@ describe('框架页那一段', () => {
         feature('core', '运行诊断', undefined, 'Core'),
         feature('usage', '用量', undefined, 'Core'),
         feature('providers', '语言模型', undefined, 'Core'),
-        feature('world', 'World 总览', ['worlds'], undefined, 'world-root'),
+        feature('world', 'World 页', ['worlds'], undefined, 'world-root'),
         feature('extensions', '扩展', undefined, 'Core'),
         feature('prompts', '系统提示词', undefined, undefined, 'persona'),
         feature('appearance', '外观', undefined, undefined, 'hidden'),
@@ -417,7 +418,7 @@ describe('provider 那一段', () => {
     expect(module.textContent).toBe('样例 World');
     const dots = module.findAll('navdot');
     expect(dots.map((d) => d.className)).toEqual(['navdot on', 'navdot']);
-    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 正常 · 在线 3 人');
+    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 正常：在线 3 人');
     expect(dots[1].getAttribute('aria-label')).toBe('乙链路 未启用');
   });
 
@@ -444,7 +445,7 @@ describe('provider 那一段', () => {
     const dots = before[1].findAll('navdot');
     expect(dots).toEqual(dotsBefore); // 数目没变，连点本身都是原来那几个
     expect(dots.map((d) => d.className)).toEqual(['navdot bad', 'navdot on']);
-    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 故障 · 连不上');
+    expect(dots[0].getAttribute('aria-label')).toBe('甲链路 故障：连不上');
   });
 
   it('灯的条数变了就重排那一排（World 多接了一条链路）', async () => {
@@ -501,17 +502,17 @@ describe('provider 那一段', () => {
     expect(items[2].find('navicon')).toBe(null);
   });
 
-  it('Persona排在 World 树之前， World 总览与实例保持同一共同区域', async () => {
+  it('Persona排在 World 树之前， World 页与实例保持同一共同区域', async () => {
     stubStatus({});
     const { nav } = await mkShell({
-      features: [feature('world', 'World 总览', ['worlds'], undefined, 'world-root')],
+      features: [feature('world', 'World 页', ['worlds'], undefined, 'world-root')],
       capabilities: { worlds: true },
       pages: providers,
     });
-    expect(labels(nav)).toEqual(['样例人格', 'World 总览', '样例 World']);
+    expect(labels(nav)).toEqual(['样例人格', 'World 页', '样例 World']);
     const tree = nav.find('navgroup-world-tree')!;
     expect(tree.find('stacklabel')!.textContent).toBe('World');
-    expect(labels(tree)).toEqual(['World 总览', '样例 World']);
+    expect(labels(tree)).toEqual(['World 页', '样例 World']);
     expect(tree.find('navmodule-list')!.find('navicon')).toBe(null);
   });
 });
@@ -528,12 +529,28 @@ describe('底部运行控制', () => {
     });
     const { el } = await mkShell({ capabilities: { run: true } });
     await flush();
-    const run = el.findAll('rail-action')[0];
+    const run = el.find('rail-run')!;
     expect(run.getAttribute('aria-label')).toBe('暂停运行');
     click(run);
     await flush();
     expect(seen).toEqual(['/api/framework/release', '/api/status', '/api/run/pause']);
     expect(run.getAttribute('aria-label')).toBe('继续运行');
+  });
+
+  it('改名没有存下来时,名字换回原来的', async () => {
+    vi.stubGlobal('fetch', (url: unknown) => String(url) === '/api/config'
+      ? Promise.resolve({ ok: false, status: 500, text: () => Promise.resolve('{"error":"disk full"}') })
+      : Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"displayName":"Before"}') }));
+    const { el } = await mkShell();
+    await flush();
+    const name = el.find('rail-name')!;
+    click(name);
+    const field = el.find('rail-rename') as Any;
+    field.value = 'After';
+    field.dispatchEvent({ type: 'keydown', key: 'Enter' });
+    expect(name.textContent).toBe('After');
+    await flush(20);
+    expect(name.textContent).toBe('Before');
   });
 
   it('名字下面用字写出运行状态，随暂停键切换;没有运行控制时不写', async () => {
@@ -617,8 +634,8 @@ describe('底部运行控制', () => {
 
     expect(seen.find((c) => c.url === '/api/run/shutdown')?.method).toBe('POST');
     const body = doc.body.textContent;
-    expect(body).toContain('World 收尾(托管的外部进程与存档都在这一步) · 4.2s');
-    expect(body).toContain('✗ 托管 LLM server 停机 · 3.0s');
+    expect(body).toContain('World 收尾(托管的外部进程与存档都在这一步)（4.2s）');
+    expect(doc.body.find('is-bad')!.textContent).toContain('托管 LLM server 停机（3.0s）');
     expect(body).toContain('超时(3秒)');
   });
 
@@ -646,7 +663,7 @@ describe('底部运行控制', () => {
     await proceed(doc);
 
     const body = doc.body.textContent;
-    expect(body).toContain('本地已关机,外部状态未确认');
+    expect(body).toContain('本地已关机，外部状态未确认');
     expect(body).not.toContain('有步骤没走完');
     expect(body).toContain('[P0]');
   });
@@ -686,6 +703,19 @@ describe('当前项高亮', () => {
     expect(active(nav)).toEqual(['乙页']);
     shell.setRoute(route('alpha'));
     expect(active(nav)).toEqual(['甲页']);
+  });
+
+  it('当前项每次换页滚进视野一次；导航重排不再拉回来', async () => {
+    const { shell, nav } = await mk();
+    const shown: string[] = [];
+    (FakeEl.prototype as Any).scrollIntoView = function (this: FakeEl) { shown.push(this.find('lbl')!.textContent); };
+    try {
+      shell.setRoute(route('beta'));
+      shell.setPages([...providers]);
+      shell.setRoute(route('alpha'));
+    } finally { delete (FakeEl.prototype as Any).scrollIntoView; }
+    expect(active(nav)).toEqual(['甲页']);
+    expect(shown).toEqual(['乙页', '甲页']);
   });
 
   it('provider 路由亮到对应那一项，而不是全都不亮', async () => {
@@ -731,8 +761,8 @@ describe('bot 实例名', () => {
     await flush();
     expect(el.find('rail-name')!.textContent).toBe('示例');
     // 悬停说的是这一下能做什么;全名在改名框里。
-    expect(el.find('rail-name')!.title).toBe('点击改名');
-    expect(doc.title).toBe('WebUI · 示例');
+    expect(el.find('rail-name')!.title).toBe('重新命名');
+    expect(doc.title).toBe('WebUI：示例');
   });
 
   it('左上角是框架字标,不随 bot 改', async () => {
@@ -796,7 +826,7 @@ describe('框架更新提示', () => {
     const { el } = await mkShell();
     await flush();
     const hint = el.find('brand')!.children.find((part) => part.tagName === 'a')!;
-    expect(hint.textContent).toBe('Cortico 1.3.0 已发布(当前 1.2.3)');
+    expect(hint.textContent).toBe('Cortico 1.3.0 已发布（当前 1.2.3）');
     expect(hint.href).toBe('https://github.com/Pal-AI-Lab/Cortico/releases/tag/v1.3.0');
   });
 
@@ -895,7 +925,7 @@ describe('就地改名', () => {
 
     expect(el.find('rail-rename')).toBe(null);
     expect(el.find('rail-name')!.textContent).toBe('新名字');
-    expect(doc.title).toBe('WebUI · 新名字');
+    expect(doc.title).toBe('WebUI：新名字');
     expect(posts.at(-1)).toMatchObject({
       url: '/api/config',
       body: { group: 'core', values: { displayName: '新名字' } },

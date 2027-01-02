@@ -47,7 +47,7 @@ Open `http://127.0.0.1:7788/` and talk to it in the console view.
   request after that handoff is still above, pressure warnings and handoff requests stop at that
   threshold until the count falls back under it or the threshold changes. The first
   step is logged as a warning and the second as an error; both log lines name what the operator
-  can do: a larger context stage budget raises the soft threshold, and a shorter standing prompt,
+  can do: a larger context budget raises the soft threshold, and a shorter standing prompt,
   fewer standing memory files and fewer Worlds make the context after a handoff smaller. The Core's forced handoff at the model's input limit
   is not affected.
   In the prefix listing, a subtree whose paths total more than `(1 - softRatio) × maxTokens`

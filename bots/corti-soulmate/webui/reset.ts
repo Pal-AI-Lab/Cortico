@@ -4,14 +4,16 @@ import type {
   WebUiPanelContext,
   WebUiPanel,
 } from 'cortico/web/shared/client-panel.ts';
-import { autoload, errText, gitLine, setMsg } from '../../cormini/webui/shared.ts';
+import { autoload, errText, gitLine, mark, setMsg } from '../../cormini/webui/shared.ts';
 import type { ResetResult, ResetState } from './client.ts';
+import { opsText } from './strings.ts';
 
 export const resetPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
+    const T = opsText(ctx.language);
     autoload<ResetState>(ctx, {
-      loading: '读取重置范围…',
-      failed: '统一重置不可用',
+      loading: T.resetLoading,
+      failed: T.resetUnavailable,
       load: () => ctx.invoke<ResetState>('state'),
       render: (st, reload) => [runCard(ctx, st, reload), scopeCard(ctx, st)],
     });
@@ -20,39 +22,40 @@ export const resetPanel: WebUiPanel = {
 
 function runCard(ctx: WebUiPanelContext, st: ResetState, reload: () => void): HTMLElement {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const card = ui.sheet({
-    title: '统一重置',
-    en: 'rollback + clear all',
-    desc: '将工作区回滚到选定存档点，再按清单清除存储。',
+    title: T.resetTitle,
+    en: 'rollback, clear all',
+    desc: T.resetDesc,
   });
 
   const bar = ui.rowbar();
-  bar.append(ui.pill(gitLine(st.status), st.status.repo ? 'on' : 'off'), ui.h('span', 'grow'));
+  bar.append(ui.pill(gitLine(st.status, ctx.language), st.status.repo ? 'on' : 'off'), ui.h('span', 'grow'));
   card.body.appendChild(bar);
 
   if (!st.ready) {
-    card.body.appendChild(ui.placeholder(st.reason ?? '重置暂不可用'));
+    card.body.appendChild(ui.placeholder(st.reason ?? T.resetNotReady));
     return card.el;
   }
   if (!st.checkpoints.length) {
-    card.body.appendChild(ui.placeholder('没有可用存档点，请先在「存档点」面板创建。'));
+    card.body.appendChild(ui.placeholder(T.resetNoCheckpoint));
     return card.el;
   }
 
   const pick = ui.select({
     options: st.checkpoints.map((c) => ({
       value: c.name,
-      label: `${c.name} · ${c.hash}${c.message ? ` · ${c.message}` : ''}`,
+      label: T.checkpointOption(c.name, c.hash, c.message),
     })),
   });
   const msg = ui.msgline('');
-  const run = ui.button('回滚并清空', {
+  const run = ui.button(T.resetRun, {
     variant: 'danger',
     onClick: () => { void execute(ctx, pick.value, msg, run, reload); },
   });
   const line = ui.actions();
   line.append(msg, ui.h('span', 'grow'), run);
-  card.body.append(ui.field('回滚到', pick), line);
+  card.body.append(ui.field(T.rollbackTo, pick), line);
   return card.el;
 }
 
@@ -64,36 +67,38 @@ async function execute(
   reload: () => void,
 ): Promise<void> {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const first = await ui.confirm({
-    title: `回滚到存档点「${checkpoint}」并清空全部存储?`,
-    body: '工作区恢复到该存档点，然后清除清单中的全部存储。已提交的工作区版本可查询；清除的数据不可恢复。',
+    title: T.resetConfirmTitle(checkpoint),
+    body: T.resetConfirmBody,
     danger: true,
   });
   if (!first) return;
   const second = await ui.confirm({
-    title: '再确认',
-    body: `确认回滚到「${checkpoint}」并清除清单中的全部存储？`,
+    title: T.confirmAgain,
+    body: T.rollbackAgainBody(checkpoint),
     danger: true,
   });
   if (!second) return;
 
-  const busy = ui.busy('正在重置', '正在回滚工作区并清除存储。');
+  const busy = ui.busy(T.resetting, T.resettingBody);
   btn.disabled = true;
   try {
     const out = await ctx.invoke<ResetResult>('run', [checkpoint]);
     const bad = out.results.filter((r) => !r.ok);
-    setMsg(
-      msg,
-      `${out.ok ? '✓ ' : '部分失败: '}${out.persona};清理 ${out.results.length} 项`
-      + (bad.length ? `(${bad.map((r) => r.key).join('、')} 失败)` : ''),
-      bad.length > 0,
-    );
+    setMsg(msg, T.resetDone(out.persona, out.results.length, bad.map((r) => r.key)), bad.length > 0, mark(ctx, !bad.length));
     if (bad.length) {
-      ui.drawer('逐项结果', out.results.map((r) => `${r.ok ? '✓' : '✗'} ${r.key}: ${r.result}`).join('\n'));
+      const list = ui.h('ul', 'ct-results');
+      for (const r of out.results) {
+        const item = ui.h('li', r.ok ? 'is-ok' : 'is-bad');
+        item.append(ui.icon(r.ok ? 'check' : 'alert'), ui.h('span', null, T.itemResult(r.key, r.result)));
+        list.appendChild(item);
+      }
+      ui.drawer(T.resetResults, list);
     }
     reload();
   } catch (err) {
-    setMsg(msg, `重置失败: ${errText(err)}`, true);
+    setMsg(msg, T.resetFailed(errText(err)), true);
   } finally {
     busy.dispose();
     btn.disabled = false;
@@ -102,24 +107,25 @@ async function execute(
 
 function scopeCard(ctx: WebUiPanelContext, st: ResetState): HTMLElement {
   const { ui } = ctx;
+  const T = opsText(ctx.language);
   const card = ui.sheet({
-    title: '清除范围',
+    title: T.scopeTitle,
     en: 'storage parts',
-    desc: '工作区回滚后按清单逐项清除。session 最后清除，并用回滚后的工作区重建前缀。',
+    desc: T.scopeDesc,
   });
   if (!st.parts.length) {
-    card.body.appendChild(ui.placeholder('拿不到存储清单'));
+    card.body.appendChild(ui.placeholder(T.scopeEmpty));
     return card.el;
   }
-  const table = ui.table({ head: ['项', '位置', '清掉之后'] });
+  const table = ui.table({ head: [T.colItem, T.colPlace, T.colAfter] });
   for (const p of st.parts) {
     const name = ui.h('span', null, p.label);
-    const cell = ui.h('div', 'ct-cellops');
+    const cell = ui.h('div', 'chips');
     cell.append(name);
-    if (p.danger) cell.appendChild(ui.pill('不可恢复', 'off'));
+    if (p.danger) cell.appendChild(ui.pill(T.irreversible, 'off'));
     table.addRow([
       { el: cell },
-      { text: p.location ?? (p.kind === 'memory' ? '(内存)' : '—'), cls: 'mono' },
+      { text: p.location ?? (p.kind === 'memory' ? T.inMemory : '—'), cls: 'mono' },
       { text: p.note ?? '—', cls: 'txt' },
     ]);
   }

@@ -1,15 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'コンソール · PIN',
-  configDescription:
-    'PIN はコンソールからの指示を裏付ける認証情報です。World はコンソールの各メッセージに [console|PIN:……] マーカーを自動で付け、'
-    + '同じ数字をボットのシステムプレフィックスにも入れて照合させます。一致すれば指示に従い、コンソールを名乗っても一致しないものは通常の外部入力として扱います。'
-    + 'オペレーターが PIN を手で入力する必要はなく、他の場所で PIN に触れるべきでもありません。',
-  pinTitle: 'コンソール PIN（6 桁の数字）',
-  pinDescription:
-    '空欄 = 無効：メッセージにマーカーは付かず、プレフィックスにも照合用の PIN はありません。6 桁の数字でない値はすべて未設定として扱います'
-    + '（WebUI のバッジには「形式が不正」と表示されます）。',
+  configTitle: 'コンソール：PIN',
+  configDescription: 'メッセージがコンソールからのものだと確認するためのもので、送信時に自動で付きます。PIN が違うメッセージは通常のメッセージとして扱います。',
+  pinTitle: 'PIN',
+  pinDescription: '6 桁の数字。空欄なら使いません。',
   lampLabel: '会話チャネル',
   lampOnline: (n: number) => `${n} 人がオンライン`,
   lampNobody: 'オンラインの人はいません',
@@ -20,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: '形式が不正',
   pinUnset: '未設定',
   moduleLabel: 'コンソールでの会話',
-  promptDocTitle: 'コンソール · 環境プロンプト',
+  promptDocTitle: 'コンソール：環境プロンプト',
   promptDocDescription: 'コンソールでの会話環境についての常設の事実。',
   pinVarDescription: 'このセッションのコンソール PIN（worlds.console.pin）。未設定または形式が不正な場合は、テンプレートの既定の文面に展開されます。',
   greeting: '接続しました。{type:"hello", name:"あなたの名前"} を送信して名乗ってください。',

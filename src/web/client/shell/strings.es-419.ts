@@ -17,8 +17,8 @@ export const S: Partial<typeof en> = {
   finishing: 'Apagando…',
   shutdownTitle: 'Apagar',
   shutdownBody: 'El proceso se cerrará y la WebUI se desconectará.',
-  confirmShutdownTitle: '⚠ Apagar',
-  confirmShutdownAgainTitle: '⚠⚠ ¿Confirmar apagado?',
+  confirmShutdownTitle: 'Apagar',
+  confirmShutdownAgainTitle: '¿Confirmar apagado?',
   confirmShutdownAgainBody: '¿Detener la ejecución y salir del proceso?',
   finishingToast: 'Apagando…',
   stepIncomplete: 'incompleto',
@@ -28,10 +28,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Pasos de apagado ejecutados; estado sin verificar',
   resultDefault: 'Pasos de apagado ejecutados.',
   noReceipt: (msg: string) =>
-    `No se recibió el resultado del apagado (${msg}); es posible que el proceso haya terminado. Consulta los registros de shutdown en data/runs/<run>/log.jsonl de la ejecución actual.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
-  renameTitle: 'Haz clic para cambiar el nombre',
-  renameSaved: 'Nombre visible guardado',
+    `No se recibió el resultado del apagado (${msg}). Es posible que el proceso haya terminado. Consulta los registros de shutdown en data/runs/<run>/log.jsonl de la ejecución actual.`,
+  docTitle: (name: string) => `WebUI: ${name}`,
+  renameTitle: 'Cambiar nombre',
   renameFailed: (msg: string) => `No se guardó el nombre visible: ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Se publicó Cortico ${latest} (en ejecución: ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: 'Vista previa del recorte del avatar',
   zoomAria: 'Zoom del avatar',
   zoom: 'Zoom',
-  note: 'Arrastra la imagen para reubicarla; usa la rueda del mouse o el control deslizante para hacer zoom. Al guardar se escribe avatar.png en el directorio raíz del bot.',
+  note: "Arrastra para mover; usa la rueda o el control para ampliar.",
   cancel: 'Cancelar',
   save: 'Guardar avatar',
   cropTitle: 'Recortar avatar',
   noCanvas: 'El navegador no pudo crear un lienzo de imagen',
-  saved: 'Avatar guardado',
   // ../main.ts
   featureLoadFailed: (label: string) => `No se pudo cargar “${label}”`,
 };

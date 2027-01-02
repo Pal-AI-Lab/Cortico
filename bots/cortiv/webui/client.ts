@@ -8,15 +8,19 @@ import '../../cormini/webui/style.css';
 import { historyPanel } from '../../cormini/webui/history.ts';
 import { createWorkspacePanel } from '../../cormini/webui/workspace.ts';
 import { memoryPanel } from './memory.ts';
+import { memoryText } from './strings.ts';
 
 const bundle: WebUiClientBundle = {
   panels: {
     workspace: createWorkspacePanel({
-      templates: [
-        { value: 'blank', label: '空白' },
-        { value: 'note', label: '笔记', body: (title) => `# ${title}\n\n` },
-        { value: 'viewer', label: '人物档案', body: (title) => `${title}\n\n` },
-      ],
+      templates: (language) => {
+        const T = memoryText(language);
+        return [
+          { value: 'blank', label: T.templateBlank },
+          { value: 'note', label: T.templateNote, body: (title) => `# ${title}\n\n` },
+          { value: 'viewer', label: T.templateViewer, body: (title) => `${title}\n\n` },
+        ];
+      },
       defaultDir: 'viewers',
     }),
     memory: memoryPanel,

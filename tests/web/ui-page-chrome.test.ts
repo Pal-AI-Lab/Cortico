@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const { pageBadges } = (await import('../../src/web/client/ui/page-badges.ts')) as Any;
 const { placeOverflowPopover } = (await import('../../src/web/client/ui/overflow-popover.ts')) as Any;
-const { watchPageScrollInset } = (await import('../../src/web/client/ui/page.ts')) as Any;
 const { pageTabs } = (await import('../../src/web/client/ui/page-tabs.ts')) as Any;
 const { WebUiPageHost } = (await import('../../src/web/client/webui-pages/host.ts')) as Any;
 const { S: WORLD } = (await import('../../src/web/client/features/worlds/strings.ts')) as Any;
@@ -98,7 +97,7 @@ it('moves the tab indicator between wrapped rows only after navigation is accept
   secondRow = 10; resize();
   expect(parseFloat(tabs.el.style.getPropertyValue('--tab-y'))).toBe(firstY);
   tabs.setValue('a');
-  expect(tabs.el.dataset.line).toBe('ready');
+  expect(tabs.el.dataset.line).toBe('');
 });
 
 
@@ -111,11 +110,13 @@ it.each([
   const content = document.createElement('div');
   const anchor = document.createElement('button');
   const pop = document.createElement('div');
-  (content as Any).getBoundingClientRect = () => ({ left: bounds[0], right: bounds[1] });
+  // 10px each side stay free for the page's scrollbar
+  content.className = 'featureslot'; content.append(anchor);
+  (content as Any).getBoundingClientRect = () => ({ left: bounds[0] - 10, width: bounds[1] - bounds[0] + 20 });
   (anchor as Any).getBoundingClientRect = () => ({ left: trigger[0], right: trigger[1], top: 80, bottom: 100 });
   Object.defineProperty(pop, 'offsetWidth', { get: () => parseFloat(pop.style.maxWidth) });
-  (pop as Any).getBoundingClientRect = () => ({ width: parseFloat(pop.style.maxWidth) });
-  placeOverflowPopover(pop, anchor, content);
+  (pop as Any).getBoundingClientRect = () => ({ width: parseFloat(pop.style.maxWidth), height: 40 });
+  placeOverflowPopover(pop, anchor);
   expect([parseFloat(pop.style.left), parseFloat(pop.style.maxWidth)]).toEqual(expected);
   expect(parseFloat(pop.style.left) + pop.offsetWidth).toBeLessThanOrEqual(bounds[1]);
   expect(parseFloat(pop.style.left)).toBeGreaterThanOrEqual(bounds[0]);
@@ -128,12 +129,67 @@ it.each([{ top: 100, bottom: 122, above: false }, { top: 680, bottom: 702, above
   (anchor as Any).getBoundingClientRect = () => ({left: 850, right: 880, top, bottom});
   Object.defineProperty(pop, 'scrollHeight', {get: () => 1200});
   (pop as Any).getBoundingClientRect = () => ({width: 360, height: parseFloat(pop.style.maxHeight)});
-  placeOverflowPopover(pop, anchor, content);
+  placeOverflowPopover(pop, anchor);
   const y = parseFloat(pop.style.top), height = parseFloat(pop.style.maxHeight);
   expect(y).toBeGreaterThanOrEqual(8);
   expect(y + height).toBeLessThanOrEqual(innerHeight - 8);
   if (above) expect(y + height).toBeLessThan(top);
   else expect(y).toBeGreaterThan(bottom);
+});
+
+
+it('spaces the tabs so that the longest label still has room beside it once it grows', () => {
+  const tabs = pageTabs(document, life.signal, ['a', 'b'].map((value) => ({ value, label: value })), { value: 'a' });
+  document.body.append(tabs.el);
+  const buttons = [...tabs.el.children] as Any[];
+  Object.defineProperty(tabs.el, 'clientWidth', { get: () => 600 });
+  // 100px plain; current, the first is 110px and the second 160px
+  buttons.forEach((button, index) => {
+    const label = button.firstElementChild;
+    Object.defineProperty(label, 'offsetWidth', { get: () => 100 });
+    Object.defineProperty(button, 'offsetWidth', { get: () => 108 });
+    label.getBoundingClientRect = () => ({ width: tabs.el.dataset.size === 'current' ? [110, 160][index] : 100 });
+  });
+  resize();
+  expect(buttons.map((button) => button.style.getPropertyValue('--grow'))).toEqual(['10px', '60px']);
+  const gap = tabs.el.style.getPropertyValue('--tab-gap');
+  expect(parseFloat(gap)).toBeGreaterThan(60 / 2);
+  tabs.setValue('b');
+  expect(tabs.el.style.getPropertyValue('--tab-gap')).toBe(gap);
+});
+
+it('changes the size of the two labels of a switch in place, and of no other', () => {
+  const tabs = pageTabs(document, life.signal, ['a', 'b', 'c'].map((value) => ({ value, label: value })), { value: 'a' });
+  document.body.append(tabs.el);
+  const zooms: Any[] = [];
+  const played = () => ({ cancel() {}, playState: 'finished' });
+  (tabs.el as Any).animate = played;
+  for (const button of [...tabs.el.children] as Any[]) {
+    const label = button.firstElementChild;
+    Object.defineProperty(label, 'offsetWidth', { get: () => 50 });
+    label.getBoundingClientRect = () => ({ left: 0, top: 0, height: 20, width: button.classList.contains('active') ? 100 : 50 });
+    button.animate = (frames: Any) => { zooms.push([label.textContent, frames[0].transform]); return played(); };
+  }
+  resize();
+  tabs.setValue('c');
+  expect(zooms).toEqual([['a', 'scale(2)'], ['c', 'scale(0.5)']]);
+});
+
+it('narrows the gap between tabs that do not fit before they wrap, down to a limit', () => {
+  const tabs = pageTabs(document, life.signal, ['a', 'b', 'c'].map((value) => ({ value, label: value })), { value: 'a' });
+  document.body.append(tabs.el);
+  let room = 400;
+  Object.defineProperty(tabs.el, 'clientWidth', { get: () => room });
+  for (const tab of tabs.el.children) {
+    Object.defineProperty(tab, 'offsetWidth', { get: () => 100 });
+    (tab as Any).getBoundingClientRect = () => ({ width: 100 });
+  }
+  const gap = (width: number) => { room = width; resize(); return parseFloat(tabs.el.style.getPropertyValue('--tab-gap')); };
+  const [full, tight, least, wrapped] = [gap(400), gap(340), gap(320), gap(200)];
+  expect(tight).toBe(20);
+  expect(full).toBeGreaterThan(tight);
+  expect(least).toBeLessThan(tight);
+  expect(wrapped).toBe(least);
 });
 
 
@@ -143,51 +199,8 @@ it('accounts for popup width after the height limit adds a scrollbar', () => {
   (anchor as Any).getBoundingClientRect = () => ({left: 860, right: 900, top: 80, bottom: 100});
   Object.defineProperty(pop, 'scrollHeight', {get: () => 1200});
   (pop as Any).getBoundingClientRect = () => ({width: pop.style.maxHeight ? 220 : 200, height: 200});
-  placeOverflowPopover(pop, anchor, content);
+  placeOverflowPopover(pop, anchor);
   expect(parseFloat(pop.style.left) + pop.getBoundingClientRect().width).toBe(900);
-});
-
-it('updates the scroll inset when sticky headings resize or are replaced, and releases it on disposal', async () => {
-  const slot = document.createElement('div');
-  document.body.append(slot);
-  watchPageScrollInset(slot, life.signal);
-  const heading = (height: Any, sticky: Any = true) => {
-    const el = document.createElement('header');
-    el.className = 'featureintro';
-    el.style.position = sticky ? 'sticky' : 'static';
-    el.style.top = '0px';
-    vi.spyOn(el as Any, 'getBoundingClientRect').mockImplementation(() => ({ height: Number(el.dataset.height), bottom: Number(el.dataset.height) + Number(el.dataset.top ?? 0) }));
-    el.dataset.height = String(height);
-    return el;
-  };
-  const head = heading(80);
-  slot.append(head);
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('80px');
-  head.dataset.height = '110'; resize();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('110px');
-  slot.replaceChildren(heading(90, false));
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('0px');
-  slot.replaceChildren(heading(100));
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('100px');
-  const toolbar = heading(50);
-  toolbar.className = 'prompt-toolbar';
-  toolbar.dataset.top = '100';
-  slot.replaceChildren(heading(80, false), toolbar);
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('150px');
-  toolbar.dataset.top = '0';
-  slot.dispatchEvent(new Event('scroll'));
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('50px');
-  slot.replaceChildren();
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('0px');
-  life.abort();
-  slot.append(heading(120));
-  await Promise.resolve();
-  expect(slot.style.getPropertyValue('--page-scroll-inset')).toBe('');
 });
 
 it('replaces the badges in place: an open overflow popup stays open with focus on its trigger, and closes once nothing overflows', () => {
@@ -320,4 +333,25 @@ it('saving a value in the configuration tab and restarting the World each refetc
   await vi.waitFor(() => $('.modal .primary').click());
   await vi.waitFor(() => expect(root.textContent).toContain('启动 2 次'));
   host.unmount();
+});
+
+it('sends one reload of the prefix however often its button is pressed, and frees the button when that fails', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let sent = 0;
+  let answer: (r: Response) => void = () => {};
+  vi.stubGlobal('fetch', () => { sent++; return new Promise<Response>((resolve) => { answer = resolve; }); });
+  const host = pageHost(root, () => ({ id: 'world:demo', kind: 'world', label: 'Demo', availability: 'active', prefixDrifted: true, panels: [{ id: 'one', title: 'One' }], client: { js: '/assets/demo.js' } }));
+  await host.refresh();
+  await host.show('world:demo');
+  const button: Any = root.querySelector('.pagetitle-link');
+  const agree = async () => { button.click(); await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull()); (document.querySelector('.confirm-card .primary') as Any).click(); await new Promise((resolve) => setTimeout(resolve)); };
+  await agree();
+  expect([sent, button.disabled]).toEqual([1, true]);
+  button.click();
+  expect(document.querySelector('.confirm-card')).toBeNull();
+  answer(new Response(JSON.stringify({ error: '没有会话' }), { status: 500 }));
+  await vi.waitFor(() => expect(button.disabled).toBe(false));
+  expect(document.querySelector('.toast')!.textContent).toContain('没有会话');
+  vi.unstubAllGlobals();
 });

@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: 'Serve un numero di risultati',
   repoRequired: 'Serve un repository',
   bodyRequired: 'Serve un corpo della richiesta',
-  serverUnreachable: "llama-server non è raggiungibile; controlla l'URL dell'endpoint e lo stato del server.",
+  serverUnreachable: "llama-server non è raggiungibile; controlla l'URL dell'endpoint e lo stato del server",
   externalServer: "Sull'endpoint è già in esecuzione un server (avviato esternamente); nessuna presa in carico",
   starting: 'Avvio di llama-server',
   spawnFailed: (message: string) => `Avvio del processo non riuscito: ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `Processo terminato code=${code}; coda di stderr: ${tail}`,
   badBaseUrl: (baseUrl: string) => `Impossibile ricavare host/port da baseUrl: ${baseUrl}`,
   missingBinary: (exe: string) => `Nessun ${exe} nella directory del runtime`,
-  healthTimeout: "Il controllo /health è scaduto; controlla l'URL dell'endpoint e lo stato del server.",
+  healthTimeout: "Il controllo /health è scaduto; controlla l'URL dell'endpoint e lo stato del server",
   downloadFailed: (file: string, message: string) => `Download di ${file} non riuscito: ${message}`,
   extractFailed: (file: string, message: string) => `Estrazione di ${file} non riuscita: ${message}`,
   installBusy: "È in corso l'installazione di un altro runtime",
   description: 'Connetti o gestisci modelli llama.cpp locali.',
-  saveBeforeRuntime: 'Salva la configurazione prima delle operazioni sul runtime.',
-  saveBeforeModels: 'Salva la configurazione prima delle operazioni sui modelli.',
+  saveBeforeRuntime: 'Salva la configurazione prima delle operazioni sul runtime',
+  saveBeforeModels: 'Salva la configurazione prima delle operazioni sui modelli',
 };
 export const panel: Partial<typeof panelEn> = {
   runtimeTitle: 'Ambiente di runtime',
@@ -133,5 +133,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: 'caricamento non riuscito',
     unknown: 'online',
   } as Record<string, string>,
-  serverDown: "llama-server non è raggiungibile; controlla l'URL dell'endpoint e lo stato del server.",
+  serverDown: "llama-server non è raggiungibile; controlla l'URL dell'endpoint e lo stato del server",
 };

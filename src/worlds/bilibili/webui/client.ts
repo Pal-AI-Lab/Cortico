@@ -214,7 +214,8 @@ const loginPanel: WebUiPanel = {
     const info = ui.h('div');
     const startButton = ui.button(T.start, { variant: 'primary', onClick: () => void begin() });
     const cancelButton = ui.button(T.cancel, { onClick: () => void cancel() });
-    const pageLink = ui.h('a', 'btn', T.openPage);
+    const pageLink = ui.h('a', 'btn has-icon');
+    pageLink.append(ui.h('span', null, T.openPage), ui.icon('external'));
     pageLink.target = '_blank';
     pageLink.rel = 'noopener noreferrer';
     const bar = ui.actions();

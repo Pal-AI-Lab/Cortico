@@ -10,6 +10,8 @@ import type { MinecraftConfigSection } from 'cortico/worlds/minecraft/config.ts'
 import { CORTIV_TOOL_DECLS, CortiV } from './persona/persona.ts';
 import { CORMINI_TOOL_SUMMARIES, type ContextStagePolicy } from '../cormini/persona/persona.ts';
 import { contextStageConfigGroup } from '../cormini/persona/config.ts';
+import type { Language } from 'cortico/core/language.ts';
+import { cortivText } from './persona/strings.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 
 const HERE = resolve(import.meta.dirname);
@@ -30,28 +32,26 @@ const DECLARES: readonly WorldDeclaration[] = ['console', 'vtuber', 'bilibili', 
 export const CORTIV_CONTEXT_CONFIG_GROUP: ConfigGroup = contextStageConfigGroup('cortiv', 'zh');
 
 /** 关闭后台构思时，World 的 cognition 句柄不可用。 */
-export const CORTIV_COGNITION_CONFIG_GROUP: ConfigGroup = {
-  id: 'cortiv-cognition',
-  owner: 'persona',
-  schema: {
-    type: 'object',
-    title: '后台构思(代想)',
-    description:
-      '允许 World 请求后台构思并接收结果。同一时刻处理一项，前台继续运行；费用与用量记入「代想」session。',
-    properties: {
-      'cognition.enabled': {
-        type: 'boolean',
-        title: '允许 World 请托后台思考',
-        'x-hot': true,
-        description:
-          '开:World 可以请她想事情(如 Minecraft 的蓝图设计),用的是主档模型、'
-          + '最多 8 轮工具循环、整体 15 分钟封顶。'
-          + '关:这个能力对 World 直接消失(不是报错),World 各自走自己的兜底路子。'
-          + '改完立刻生效,不用重启。',
+export function cognitionConfigGroup(language: Language): ConfigGroup {
+  const t = cortivText(language);
+  return {
+    id: 'cortiv-cognition',
+    owner: 'persona',
+    schema: {
+      type: 'object',
+      title: t.cognitionTitle,
+      description: t.cognitionDesc,
+      properties: {
+        'cognition.enabled': {
+          type: 'boolean',
+          title: t.cognitionEnabled,
+          'x-hot': true,
+          description: t.cognitionEnabledDesc,
+        },
       },
     },
-  },
-};
+  };
+}
 
 export interface CortiVConfig extends CoreConfig {
   /** 阶段长度三项归Persona,摘思维链与首轮对话两项归 core;同住 context 段。 */
@@ -109,7 +109,7 @@ function build(loaded: LoadedConfig<CortiVConfig>, worlds: World[]): BotParts<Co
       persona.stopRhythm();
     },
     webUi: {
-      configGroups: (language) => [contextStageConfigGroup('cortiv', language), CORTIV_COGNITION_CONFIG_GROUP],
+      configGroups: (language) => [contextStageConfigGroup('cortiv', language), cognitionConfigGroup(language)],
       // 阶段预算与软预警线(控制台页上下文圈的分母与黄线);计数与物理上限由 core 报
       status: () => ({ context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio } }),
     },

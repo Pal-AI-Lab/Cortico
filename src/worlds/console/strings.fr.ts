@@ -1,16 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Console · PIN',
-  configDescription:
-    "Le PIN est l'identifiant derrière les instructions de la console : le World appose sur chaque message de la console un "
-    + 'marqueur [console|PIN:……], et les mêmes chiffres vont dans le préfixe système du bot pour comparaison. Une correspondance est suivie ; '
-    + 'tout ce qui se dit console sans correspondance est une entrée externe ordinaire. '
-    + 'Les opérateurs ne saisissent jamais le PIN à la main et ne devraient pas le mentionner ailleurs.',
-  pinTitle: 'PIN de la console (six chiffres)',
-  pinDescription:
-    "Vide = désactivé : les messages ne portent aucun marqueur et le préfixe n'a aucun PIN à comparer. "
-    + "Toute valeur qui n'est pas composée de six chiffres compte comme non définie (le badge de la WebUI indique « Format incorrect »).",
+  configTitle: 'Console : PIN',
+  configDescription: "Confirme qu'un message vient de la console. Il est joint automatiquement. Un message avec un mauvais PIN est traité comme un message ordinaire.",
+  pinTitle: 'PIN',
+  pinDescription: 'Six chiffres. Laissez vide pour ne pas en utiliser.',
   lampLabel: 'Canal de discussion',
   lampOnline: (n) => `${n} en ligne`,
   lampNobody: 'Personne en ligne',
@@ -21,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Format incorrect',
   pinUnset: 'Non défini',
   moduleLabel: 'Discussion de la console',
-  promptDocTitle: "Console · Prompt d'environnement",
+  promptDocTitle: "Console : Prompt d'environnement",
   promptDocDescription: "Faits permanents sur l'environnement de discussion de la console.",
   pinVarDescription: "PIN de la console de cette session (worlds.console.pin) ; remplacé par le texte par défaut du modèle s'il n'est pas défini ou mal formé.",
   greeting: 'Connecté. Envoyez {type:"hello", name:"votre nom"} pour vous présenter.',

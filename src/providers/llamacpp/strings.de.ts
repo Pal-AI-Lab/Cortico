@@ -27,7 +27,7 @@ export const text: Partial<typeof en> = {
   limitRequired: 'Eine Ergebnisanzahl ist erforderlich',
   repoRequired: 'Ein Repository ist erforderlich',
   bodyRequired: 'Ein Anfrage-Body ist erforderlich',
-  serverUnreachable: 'llama-server ist nicht erreichbar; prüfe Endpunkt-URL und Serverstatus.',
+  serverUnreachable: 'llama-server ist nicht erreichbar; prüfe Endpunkt-URL und Serverstatus',
   externalServer: 'Am Endpunkt läuft bereits ein Server (extern gestartet); keine Übernahme',
   starting: 'llama-server startet',
   spawnFailed: (message: string) => `Prozessstart fehlgeschlagen: ${message}`,
@@ -37,13 +37,13 @@ export const text: Partial<typeof en> = {
   exited: (code: number | null, tail: string) => `Prozess beendet code=${code}; stderr-Ende: ${tail}`,
   badBaseUrl: (baseUrl: string) => `host/port lässt sich nicht aus baseUrl ableiten: ${baseUrl}`,
   missingBinary: (exe: string) => `Kein ${exe} im Laufzeitverzeichnis`,
-  healthTimeout: 'Zeitüberschreitung bei der /health-Prüfung; prüfe Endpunkt-URL und Serverstatus.',
+  healthTimeout: 'Zeitüberschreitung bei der /health-Prüfung; prüfe Endpunkt-URL und Serverstatus',
   downloadFailed: (file: string, message: string) => `Download von ${file} fehlgeschlagen: ${message}`,
   extractFailed: (file: string, message: string) => `Entpacken von ${file} fehlgeschlagen: ${message}`,
   installBusy: 'Eine andere Laufzeitumgebung wird gerade installiert',
   description: 'Mit lokalen llama.cpp-Modellen verbinden oder sie verwalten.',
-  saveBeforeRuntime: 'Speichere die Konfiguration vor Aktionen an der Laufzeitumgebung.',
-  saveBeforeModels: 'Speichere die Konfiguration vor Aktionen an Modellen.',
+  saveBeforeRuntime: 'Speichere die Konfiguration vor Aktionen an der Laufzeitumgebung',
+  saveBeforeModels: 'Speichere die Konfiguration vor Aktionen an Modellen',
 };
 export const panel: Partial<typeof panelEn> = {
   runtimeTitle: 'Laufzeitumgebung',
@@ -133,5 +133,5 @@ export const panel: Partial<typeof panelEn> = {
     failed: 'Laden fehlgeschlagen',
     unknown: 'online',
   } as Record<string, string>,
-  serverDown: 'llama-server ist nicht erreichbar; prüfe Endpunkt-URL und Serverstatus.',
+  serverDown: 'llama-server ist nicht erreichbar; prüfe Endpunkt-URL und Serverstatus',
 };

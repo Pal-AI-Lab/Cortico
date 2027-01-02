@@ -12,6 +12,7 @@ import type { WorldPanelDecl } from 'cortico/core/types.ts';
 import { decodeText } from 'cortico/core/util.ts';
 import type { GitWorkspaceMemory } from './memory.ts';
 import { AUTHOR_OPERATOR } from './workspaceGit.ts';
+import { inPanelLanguage } from './refusal.ts';
 import { panelText } from './strings.ts';
 
 export function workspacePanelDecl(language: Language = 'zh'): WorldPanelDecl {
@@ -197,7 +198,7 @@ export function workspaceInvoke(
   const ws = memory;
   const git = ws.git;
   const t = panelText(language);
-  return async (panel: string, method: string, args: unknown[]): Promise<unknown> => {
+  return (panel: string, method: string, args: unknown[]): Promise<unknown> => inPanelLanguage(language, () => {
     if (panel === 'workspace') {
       switch (method) {
         case 'tree':
@@ -241,5 +242,5 @@ export function workspaceInvoke(
       }
     }
     throw new Error(t.unknownPanel(panel));
-  };
+  });
 }

@@ -108,10 +108,15 @@ class FakeEl {
     this.children.push(node);
     return node;
   }
-  append(...nodes: FakeEl[]): void {
-    for (const n of nodes) this.appendChild(n);
+  append(...nodes: (FakeEl | string)[]): void {
+    for (const n of nodes) {
+      if (typeof n !== 'string') { this.appendChild(n); continue; }
+      const text = new FakeEl('#text', this.ownerDocument);
+      text.textContent = n;
+      this.appendChild(text);
+    }
   }
-  replaceChildren(...nodes: FakeEl[]): void {
+  replaceChildren(...nodes: (FakeEl | string)[]): void {
     for (const c of this.children.slice()) c.parent = null;
     this.children = [];
     this.append(...nodes);
@@ -212,6 +217,7 @@ class FakeDoc {
   constructor() {
     this.body = new FakeEl('body', this);
   }
+  getSelection(): null { return null; }
   createElement(tag: string): FakeEl {
     return new FakeEl(tag, this);
   }
@@ -508,7 +514,7 @@ describe('core 子页签', () => {
     core.createCoreFeature({ env }).mount(ctx);
     await flush();
     expect(root.findAll('strow').map((r) => r.find('stlabel')!.textContent)).toEqual(['事件库']);
-    expect(root.textContent).toContain('⚠ 一键清空服务端全部存储');
+    expect(root.textContent).toContain('清空全部数据');
 
     const config = mkCtx(ALL_CAPS, '#/core/config');
     core.createCoreFeature({ env }).mount(config.ctx);
@@ -631,6 +637,31 @@ describe('事件流', () => {
     expect(eventsBody(root).children.map((r) => r.children[0].textContent)).toEqual(['#1003', '#1002', '#1001', '#1000']);
   });
 
+  it('换了过滤条件后:旧条件的失败不算数;新条件读不到时不留旧的行,下一次追新重读', async () => {
+    const row = { cursor: 1, ts: '2026-08-12T10:00:00.000Z', source: 'a', type: 'msg', text: '一' };
+    let refuse = false;
+    stubFetch((url) => {
+      if (!url.startsWith('/api/events')) return defaultReply(url);
+      if (refuse) throw new Error('offline');
+      return { latest: 1, events: [row] };
+    });
+    const { env, sockets } = fakeEnv();
+    const { ctx, root } = mkCtx(ALL_CAPS, '#/core/events');
+    core.createCoreFeature({ env }).mount(ctx);
+    await flush();
+    sockets[0].up();
+    refuse = true;
+    const sources = root.find('core-filter-source') as FakeEl;
+    sources.value = 'a';
+    sources.dispatchEvent({ type: 'change' });
+    await flush();
+    expect(eventsBody(root).textContent).not.toContain('一');
+    refuse = false;
+    sockets[0].emit({ t: 'event' });
+    await flush();
+    expect(eventsBody(root).textContent).toContain('一');
+  });
+
   it('没有调试通道才退回轮询,离开「运行」即停', async () => {
     stubFetch(defaultReply);
     const { env } = fakeEnv();
@@ -694,7 +725,7 @@ describe('运行日志', () => {
 
     const [runSel, levelSel] = root.findAllTag('select');
     expect(runSel.children.map((o) => o.value)).toEqual(['r-b', 'r-a']);
-    expect(runSel.children[0].textContent).toBe('r-b · 2026-08-12T10:00:00.000+08:00');
+    expect(runSel.children[0].textContent).toBe('r-b (2026-08-12T10:00:00.000+08:00)');
     expect(runSel.value).toBe('r-b');
 
     levelSel.value = 'error';

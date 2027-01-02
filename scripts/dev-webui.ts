@@ -14,6 +14,8 @@ import { functionCall, functionResult, message } from '../src/protocol/open-resp
  *   CORTICO_PORT=9000 npx tsx scripts/dev-webui.ts
  *   CORTICO_DEV_MINIMAL=1 npx tsx scripts/dev-webui.ts   → 只挂框架级那一套(见下方 MINIMAL)
  *   CORTICO_DEV_PASSWORD=xxx npx tsx scripts/dev-webui.ts → 带访问密码起,用来看登录页
+ *   CORTICO_DEV_DREAMING=1 npx tsx scripts/dev-webui.ts → 带「做梦中」状态起
+ *   CORTICO_DEV_ONBOARDING=1 npx tsx scripts/dev-webui.ts → 带开场引导起
  * 设置的「其他设备」里生成的配对码能用:对同一地址 POST /api/link/pair,新设备就进列表。
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -32,7 +34,7 @@ import { QQWorld } from '../src/worlds/qq/world.ts';
 import { qqConfigGroup } from '../src/worlds/qq/config.ts';
 import { ConsoleWorld } from '../src/worlds/console/world.ts';
 import { WebSearchWorld } from '../src/worlds/websearch/world.ts';
-import { LocalizedError, type Language } from '../src/core/language.ts';
+import { LocalizedError, perLanguage, type Language } from '../src/core/language.ts';
 import { webSearchConfigGroup, WEBSEARCH_DEFAULTS } from '../src/worlds/websearch/config.ts';
 import { minecraftClientConfigGroup, minecraftConfigGroup, MINECRAFT_DEFAULTS, minecraftPlayerConfigGroup, minecraftRhythmConfigGroup, type MinecraftConfigSection } from '../src/worlds/minecraft/config.ts';
 import { minecraftPanelDecls } from '../src/worlds/minecraft/world.ts';
@@ -49,9 +51,12 @@ import { PREVIOUS_CONTRACT_VERSIONS } from '../src/extensions/previous-contract.
 import { COMMENTS_PAGE_SIZE } from '../src/extensions/market.ts';
 import { pageIdFor } from '../src/web/shared/webui-protocol.ts';
 import { deriveWebUiPageSources, ioPageContribution } from '../src/bot.ts';
+import { botText } from '../src/strings.ts';
 import { WorldAssembly } from '../src/world.ts';
 import { WebUiFixtureWorld } from '../src/worlds/webui-fixture/world.ts';
 import { CORE_CONFIG_GROUP } from '../src/core/config.ts';
+import { cortiWebUiPages } from '../bots/corti-soulmate/webui-page.ts';
+import { soulmateText } from '../bots/corti-soulmate/persona/strings.ts';
 import { PERSONA_CONFIG_GROUP } from '../bots/corti-soulmate/persona/config.ts';
 import { readGroupValues, setByPath, type ConfigGroup } from '../src/core/config-schema.ts';
 import { WorkspaceGit, AUTHOR_SELF, AUTHOR_OPERATOR } from '../bots/cormini/persona/workspaceGit.ts';
@@ -59,7 +64,7 @@ import { aggregateUsage } from '../src/core/cost.ts';
 import { createUsageRates } from '../src/core/usage-rates.ts';
 import { priceUsage, unknownMeters } from '../src/core/generation.ts';
 import { snapshotPrice } from '../src/providers/pricebook.ts';
-import { nullLogger, readTextFile } from '../src/core/util.ts';
+import { nowIso, nullLogger, readTextFile } from '../src/core/util.ts';
 import type {
   World, WorldWebUiDecl, ToolSchema, ToolTag, UsageRecord,
 } from '../src/core/types.ts';
@@ -258,6 +263,12 @@ const session = [
   functionResult('c-shot', withBlobLines('截到了', [shotImage]), { blobs: [shotImage] }),
   ...responseTimelineFixture().session.slice(1),
 ];
+/** 间隔时长不等的时间,最后一条是一分钟前,跨到前几天。 */
+let sampleAt = Date.now() - 60_000;
+for (let i = session.length - 1; i >= 0; i--) {
+  session[i]!.context.ts ??= nowIso(cfg.timezone, new Date(sampleAt));
+  sampleAt -= i % 9 === 0 ? 11 * 3_600_000 : i % 4 === 0 ? 8 * 60_000 : 20_000;
+}
 
 
 const worldLabels: Record<string, string> = {
@@ -289,27 +300,34 @@ const toolSchemas: Array<ToolSchema & { owner: ToolOwner; tags: readonly ToolTag
 
 const sessionsList: SessionStats[] = [
   { id: 'main', role: 'main', label: '主意识', startedAt: '2026-07-19T09:00:00+08:00', endedAt: null, calls: 42, promptTokens: 358000, completionTokens: 12400, cacheHitTokens: 322000, cacheMissTokens: 36000, reasoningTokens: 5200, cacheHitRate: 322000 / 358000, messageCount: 96 } as SessionStats,
-  { id: 'dream-1', role: 'dream', label: '梦', startedAt: '2026-07-19T04:00:00+08:00', endedAt: '2026-07-19T04:06:00+08:00', calls: 8, promptTokens: 61000, completionTokens: 3400, cacheHitTokens: 40000, cacheMissTokens: 21000, reasoningTokens: 1200, cacheHitRate: 40000 / 61000, messageCount: 18 } as SessionStats,
+  { id: 'dream-1', role: 'dream', label: '梦', labels: perLanguage((l) => soulmateText(l).dreamSession), startedAt: '2026-07-19T04:00:00+08:00', endedAt: '2026-07-19T04:06:00+08:00', calls: 8, promptTokens: 61000, completionTokens: 3400, cacheHitTokens: 40000, cacheMissTokens: 21000, reasoningTokens: 1200, cacheHitRate: 40000 / 61000, messageCount: 18 } as SessionStats,
 ];
 
-const storage: OwnedStoragePart[] = [
-  { key: 'events', owner: 'core', label: '事件库(本次运行)', kind: 'disk', location: 'data/runs/r-dev/events.jsonl', danger: true, note: '清除本次运行的事件记录,保留此前记录;游标不回退', stat: () => `${store.latestCursor()}条 / 12.4KB`, clear: () => '(dev)不清除' },
-  { key: 'session', owner: 'core', label: '主session(当前对话上下文)', kind: 'disk', location: 'data/session-main.jsonl', danger: true, order: 10, note: '清除对话上下文并重新开场,保留 Memory 和事件库', stat: () => `${session.length}条 / ~90k tok`, clear: () => '(dev)不清除' },
-  { key: 'runlog', owner: 'core', label: '运行日志', kind: 'disk', location: 'data/runs/r-dev/log.jsonl', note: '运行日志不进入模型上下文', stat: () => '8.1KB', clear: () => '(dev)不清除' },
-  { key: 'state', owner: 'core', label: 'Core 状态', kind: 'disk', location: 'data/core-state.json', note: '清除 Persona 状态、交接时间和模型连续失败记录,保留投递游标与 World 可见性', stat: () => 'Persona 状态1项 / 上次交接刚刚', clear: () => '(dev)不清除' },
-  { key: 'wakes', owner: 'core', label: '定时唤醒', kind: 'disk', location: 'data/timers.json', note: '取消全部定时器,不产生通知', stat: () => '1个待触发', clear: () => '(dev)不清除' },
-  { key: 'tracker', owner: 'core', label: 'session统计(usage/缓存)', kind: 'memory', note: '清零统计,保留正在运行的 session 条目', stat: () => `${sessionsList.length}个session`, clear: () => '(dev)不清除' },
-  { key: 'pending', owner: 'core', label: '待投递事件', kind: 'memory', order: 9, note: '丢弃待投递的事件,保留事件库记录。延迟生成正文的队列项保留;已丢弃项不会在重启后补投', stat: () => '7条待投递', clear: () => '(dev)不清除' },
-
-  { key: 'minecraft-log', label: 'World 日志(本次运行)', kind: 'disk', owner: 'world:minecraft', location: 'data/runs/r-dev/log.jsonl', note: '清除本次运行的 World 日志,保留此前运行的日志', stat: () => '1594条 / 612.0KB', clear: () => '(dev)不清除' },
-];
+const storage = (language: Language): OwnedStoragePart[] => {
+  const t = botText(language), s = t.storage;
+  const clear = (): string => '(dev)不清除';
+  const sized = (stat: string, size: string): string => `${stat}${t.joint}${size}`;
+  return [
+    { key: 'events', owner: 'core', ...s.events, kind: 'disk', location: 'data/runs/r-dev/events.jsonl', danger: true, stat: () => sized(s.events.stat(store.latestCursor()), '12.4 KB'), clear },
+    { key: 'session', owner: 'core', ...s.session, kind: 'disk', location: 'data/session-main.jsonl', danger: true, order: 10, stat: () => sized(s.session.stat(session.length, 90), '35.7 KB'), clear },
+    { key: 'runlog', owner: 'core', ...s.runlog, kind: 'disk', location: 'data/runs/r-dev/log.jsonl', stat: () => '8.1 KB', clear },
+    { key: 'usage', owner: 'core', ...s.usage, kind: 'disk', location: 'data/usage.jsonl', stat: () => sized(s.usage.stat(14), '29.1 KB'), clear },
+    { key: 'toolcalls', owner: 'core', ...s.toolcalls, kind: 'disk', location: 'data/runs/r-dev/toolcalls.jsonl', stat: () => s.toolcalls.stat(0), clear },
+    { key: 'state', owner: 'core', ...s.state, kind: 'disk', location: 'data/core-state.json', stat: () => s.state.stat(1, '2026-07-19 08:30'), clear },
+    { key: 'wakes', owner: 'core', ...s.wakes, kind: 'disk', location: 'data/timers.json', stat: () => s.wakes.stat(1), clear },
+    { key: 'media', owner: 'core', ...s.media, kind: 'disk', location: 'data/media/', danger: true, stat: () => sized(s.media.stat(3), '412.0 KB'), clear },
+    { key: 'tracker', owner: 'core', ...s.tracker, kind: 'memory', stat: () => s.tracker.stat(sessionsList.length), clear },
+    { key: 'pending', owner: 'core', ...s.pending, kind: 'memory', order: 9, stat: () => s.pending.stat(7), clear },
+    { key: 'minecraft-log', label: 'World 日志（本次运行）', kind: 'disk', owner: 'world:minecraft', location: 'data/runs/r-dev/log.jsonl', note: '以前运行的日志会保留。', stat: () => '1594 条，612.0 KB', clear },
+  ];
+};
 
 let watched = {
   groups: [{ id: 424242, enabled: true }, { id: 998877, enabled: true }, { id: 112233, enabled: false }],
   privates: [{ id: 10086, enabled: true }],
 };
 let paused = false;
-let devDreaming = false;
+let devDreaming = process.env.CORTICO_DEV_DREAMING === '1';
 /** CORTICO_DEV_ONBOARDING=1 起一个带开场引导的 WebUI(真机上这个标记由自建部署写下)。 */
 let onboardingPending = process.env.CORTICO_DEV_ONBOARDING === '1';
 
@@ -1056,7 +1074,7 @@ const devMinecraftBadges: WorldWebUiDecl['badges'] = [
 ];
 const devBilibiliBadges: WorldWebUiDecl['badges'] = [
   { label: '接入', value: '已接入', tone: 'on' },
-  { label: '直播间', value: '7734200 · 直播中', tone: 'on' },
+  { label: '直播间', value: '7734200，直播中', tone: 'on' },
   { label: '身份', value: '可认人', tone: 'on' },
   { label: 'Overlay', value: '1 个订阅', tone: 'on' },
 ];
@@ -1077,7 +1095,7 @@ const devFakeWorlds: World[] = MINIMAL ? [] : [
   devFakeWorld(
     'bilibili', (language) => [...bilibiliPanelDecls(language)], [
       { label: '接入', state: 'online' },
-      { label: '直播间', state: 'online', hint: '7734200 · 直播中' },
+      { label: '直播间', state: 'online', hint: '7734200，直播中' },
       { label: '身份', state: 'online', hint: '可认人' },
       { label: 'Overlay', state: 'online', hint: DEV_BILIBILI_OVERLAY_URL ?? undefined },
     ], devBilibiliBadges,
@@ -1204,6 +1222,20 @@ const devPersonaPageSources = deriveWebUiPageSources(
   { assembly: WorldAssembly.ofInstances([]), persona },
   // bot id 就是这个人格的目录名:面板产物按它查(`assetKeyForPage`),换个名字就找不到产物。
   { id: 'corti-soulmate', label: devCfg.displayName, memoryName: 'GitMem' },
+  // 产线上由 bots/corti-soulmate/index.ts 给出,这里的操作都不改动任何东西。
+  (language) => cortiWebUiPages({
+    name: 'corti-soulmate', label: devCfg.displayName, language,
+    checkpoints: {
+      list: () => [{ name: 'checkpoint0', message: '出厂状态 (dev)', hash: '1a2b3c4', date: '2026-07-01T08:00:00+08:00' }, { name: 'before-trip', message: '', hash: '5d6e7f8', date: '2026-07-18T21:30:00+08:00' }],
+      create: (name) => soulmateText(language).created(name),
+      remove: (name) => soulmateText(language).deleted(name),
+    },
+    status: () => persona.git.status(),
+    storage: () => storage(language),
+    reset: { run: async (name, parts) => ({ ok: false, persona: soulmateText(language).rolledBack(name), results: parts.map((p, i) => ({ key: p.key, ok: i !== 1, result: i !== 1 ? '(dev)' : 'EBUSY (dev)' })) }) },
+    dream: { trigger: () => ({ ok: true, message: soulmateText(language).dreamStarted }) },
+    dreamState: () => ({ dreaming: devDreaming }),
+  }),
 );
 
 /** 扩展页 npm 源输入框写下的值;只存在内存里。 */
@@ -1246,7 +1278,7 @@ const devLinked: Array<{ world: World; package: { name: string; version: string 
   return {
     ...rest, connected,
     world: devFakeWorld(id, () => [], [
-      { label: '连接', state: connected ? 'online' : 'offline', hint: connected ? `在${device}上运行，经 Cortico Link 连接` : `${device}没有连接` },
+      { label: '连接', state: connected ? 'online' : 'offline', hint: connected ? `在“${device}”上运行，经 Cortico Link 连接` : `“${device}”没有连接` },
     ], [], [], `(dev) ${label}的环境提示词假数据。`, () => []),
   };
 });
@@ -1258,8 +1290,8 @@ const devTakeOff = (keep: (entry: (typeof devLinked)[number]) => boolean): void 
 };
 const devLinkIcon = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2f7d62"/><rect x="21" y="12" width="22" height="40" rx="4" fill="#fff"/></svg>');
 
-/** 启动后装上并加载的 World(dev):扩展页记为已加载,World 总览列为未激活。 */
-const devAddedWorlds: Array<{ id: string; label: string }> = [];
+/** 启动后装上并加载的 World(dev):扩展页记为已加载,“我的 World”列为未激活。 */
+const devAddedWorlds: Array<{ id: string; label: string }> = [{ id: 'almanac', label: '黄历' }];
 
 /**
  * 扩展搜索的假命中表。条数超过一页,下载量、发布时间、许可证、发布者各不相同:
@@ -1466,7 +1498,7 @@ const app = new WebApp({
   getStatus: () => ({
     modelConnection: devHub.current(devCfg.language ?? 'zh'),
     loop: { estTokens: 90200, messageCount: session.length, roundsLastBatch: 3, batchesHandled: 37, paused, truncating: false, softNoticeSent: false, lastUsage: { promptTokens: 358000, cacheHitTokens: 322000, cacheMissTokens: 36000, completionTokens: 420, reasoningTokens: 180 } },
-    chips: devDreaming ? [{ label: '梦中', tone: 'accent' }] : [],
+    chips: devDreaming ? [{ label: '梦中', labels: perLanguage((l) => soulmateText(l).dreaming), tone: 'accent' }] : [],
     consoleOnline: consoleWorld.onlineCount(),
     latestEventCursor: store.latestCursor(),
     onboardingPending,
@@ -1476,7 +1508,7 @@ const app = new WebApp({
     startedAt: '2026-07-19T09:00:00+08:00',
   }),
   sessions: { list: () => sessionsList, messages: (id) => (id === 'main' ? session : sessionsList.some((s) => s.id === id) ? session.slice(0, 4) : null), onChange: () => {} },
-  storage: () => storage,
+  storage,
   usage: {
     aggregate: async (opts) => {
       const { rates, sources } = await devRates.resolve();

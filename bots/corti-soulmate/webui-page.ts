@@ -1,4 +1,5 @@
 /** bot 的服务端 WebUI 入口，提供存档点、统一重置和强制入梦。统一重置先回滚 Persona 工作区，再按清单顺序清除框架存储。 */
+import type { Language } from 'cortico/core/language.ts';
 import type { StoragePart } from 'cortico/core/types.ts';
 import type {
   WebUiCheckpointEntry, WebUiMediumStatus,
@@ -9,6 +10,9 @@ import {
   type WebUiPanelDecl,
   type WebUiPageContribution,
 } from 'cortico/web/shared/webui-protocol.ts';
+import { inPanelLanguage } from '../cormini/persona/refusal.ts';
+import { panelText } from '../cormini/persona/strings.ts';
+import { soulmateText, type SoulmateText } from './persona/strings.ts';
 
 // ---------------------------------------------------------------------------
 // 面板声明
@@ -32,23 +36,14 @@ export interface CortiDreamDeps {
   trigger(): { ok: boolean; message: string };
 }
 
-export const CORTI_OPS_PANELS: WebUiPanelDecl[] = [
-  {
-    id: 'checkpoints',
-    title: '存档点',
-    description: 'persona/ 的 git tag。新建会先把当前改动提交进去;checkpoint0 是出厂基线。',
-  },
-  {
-    id: 'reset',
-    title: '统一重置',
-    description: '回滚 persona 到某个存档点,并按序清空全部 core 存储。不可撤销的运维动作。',
-  },
-  {
-    id: 'dream',
-    title: '强制入梦',
-    description: '手动触发一次交接,交接完成后梦在后台整理工作区。已在进行中不会重复触发。',
-  },
-];
+export function cortiOpsPanels(language: Language): WebUiPanelDecl[] {
+  const t = soulmateText(language);
+  return [
+    { id: 'checkpoints', title: t.checkpoints, description: t.checkpointsDesc },
+    { id: 'reset', title: t.reset, description: t.resetDesc },
+    { id: 'dream', title: t.dream, description: t.dreamDesc },
+  ];
+}
 
 // ---------------------------------------------------------------------------
 // 返回形状(浏览器那一半 import 不到本文件,两边靠这些注释对齐)
@@ -102,12 +97,12 @@ export interface OpsDreamState {
 /** 重置要求权威存储清单中包含 session 和 events；核查键名，不依赖条目总数。 */
 const REQUIRED_PART_KEYS = ['session', 'events'];
 
-function readiness(parts: StoragePart[]): { ready: boolean; reason: string | null } {
+function readiness(parts: StoragePart[], t: SoulmateText): { ready: boolean; reason: string | null } {
   const missing = REQUIRED_PART_KEYS.filter((k) => !parts.some((p) => p.key === k));
   if (missing.length === 0) return { ready: true, reason: null };
   return {
     ready: false,
-    reason: `存储清单不完整（缺 ${missing.join(' / ')}），无法执行统一重置。`,
+    reason: t.incomplete(missing.join(', ')),
   };
 }
 
@@ -119,6 +114,8 @@ export interface CortiOpsDeps {
   /** 这一页的名字(冒号后那截),必须等于 bot id:装配层才会把它与 Persona 自报的那半合成一页,asset key 才对得上按目录出的产物。 */
   name: string;
   label: string;
+  /** 标题、说明与报错的语言。 */
+  language: Language;
   checkpoints: WebAppCheckpointDeps;
   /** 介质状态(HEAD / 脏 / 存档点),存档点与重置两个面板都要显示 */
   status(): WebUiMediumStatus;
@@ -134,10 +131,10 @@ export interface CortiOpsDeps {
 
 async function runReset(deps: CortiOpsDeps, args: unknown[]): Promise<OpsResetResult> {
   const checkpoint = typeof args[0] === 'string' ? args[0].trim() : '';
-  if (!checkpoint) throw new Error('缺少 checkpoint 名');
+  if (!checkpoint) throw new Error(soulmateText(deps.language).missingName);
   const parts = deps.storage();
-  const gate = readiness(parts);
-  if (!gate.ready) throw new Error(gate.reason ?? '存储清单不完整');
+  const gate = readiness(parts, soulmateText(deps.language));
+  if (!gate.ready) throw new Error(gate.reason ?? '');
   return deps.reset.run(checkpoint, parts);
 }
 
@@ -151,8 +148,8 @@ export function cortiWebUiPages(deps: CortiOpsDeps): WebUiPageContribution[] {
     id: pageIdFor('persona', deps.name),
     kind: 'persona',
     label: deps.label,
-    panels: CORTI_OPS_PANELS,
-    invoke: async (panel: string, method: string, args: unknown[]): Promise<unknown> => {
+    panels: cortiOpsPanels(deps.language),
+    invoke: (panel: string, method: string, args: unknown[]): Promise<unknown> => inPanelLanguage<unknown>(deps.language, () => {
       if (panel === 'checkpoints') {
         const state = (): OpsCheckpointsState => ({
           status: deps.status(),
@@ -163,13 +160,13 @@ export function cortiWebUiPages(deps: CortiOpsDeps): WebUiPageContribution[] {
             return state();
           case 'create': {
             const name = typeof args[0] === 'string' ? args[0].trim() : '';
-            if (!name) throw new Error('缺少 checkpoint 名');
+            if (!name) throw new Error(soulmateText(deps.language).missingName);
             const note = typeof args[1] === 'string' ? args[1] : '';
             return { ok: true, result: deps.checkpoints.create(name, note), state: state() };
           }
           case 'remove': {
             const name = typeof args[0] === 'string' ? args[0].trim() : '';
-            if (!name) throw new Error('缺少 checkpoint 名');
+            if (!name) throw new Error(soulmateText(deps.language).missingName);
             return { ok: true, result: deps.checkpoints.remove(name), state: state() };
           }
           // 存档点列表上的「回滚到此」与「统一重置」面板是同一次事务,
@@ -177,13 +174,13 @@ export function cortiWebUiPages(deps: CortiOpsDeps): WebUiPageContribution[] {
           case 'rollback':
             return runReset(deps, args);
           default:
-            throw new Error(`未知面板方法: ${panel}.${method}`);
+            throw new Error(panelText(deps.language).unknownMethod(panel, method));
         }
       }
       if (panel === 'reset') {
         if (method === 'state') {
           const parts = deps.storage();
-          const gate = readiness(parts);
+          const gate = readiness(parts, soulmateText(deps.language));
           const out: OpsResetState = {
             status: deps.status(),
             checkpoints: deps.checkpoints.list(),
@@ -201,7 +198,7 @@ export function cortiWebUiPages(deps: CortiOpsDeps): WebUiPageContribution[] {
           return out;
         }
         if (method === 'run') return runReset(deps, args);
-        throw new Error(`未知面板方法: ${panel}.${method}`);
+        throw new Error(panelText(deps.language).unknownMethod(panel, method));
       }
       if (panel === 'dream') {
         if (method === 'state') return deps.dreamState();
@@ -209,9 +206,9 @@ export function cortiWebUiPages(deps: CortiOpsDeps): WebUiPageContribution[] {
           const out = deps.dream.trigger();
           return { ...out, state: deps.dreamState() };
         }
-        throw new Error(`未知面板方法: ${panel}.${method}`);
+        throw new Error(panelText(deps.language).unknownMethod(panel, method));
       }
-      throw new Error(`未知面板: ${panel}`);
-    },
+      throw new Error(panelText(deps.language).unknownPanel(panel));
+    }),
   }];
 }

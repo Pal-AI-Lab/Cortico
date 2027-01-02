@@ -1,16 +1,10 @@
 import type { en } from './strings.ts';
 
 export const text: Partial<typeof en> = {
-  configTitle: 'Consola · PIN',
-  configDescription:
-    'El PIN es la credencial detrás de las instrucciones de la consola: el World marca cada mensaje de la consola con '
-    + '[console|PIN:……], y los mismos dígitos van en el prefijo del sistema del bot para compararlos. Lo que coincide se obedece; '
-    + 'cualquier cosa que diga ser la consola sin coincidir es una entrada externa común. '
-    + 'Los operadores nunca escriben el PIN a mano y no deberían mencionarlo en otro lugar.',
-  pinTitle: 'PIN de la consola (seis dígitos)',
-  pinDescription:
-    'Vacío = desactivado: los mensajes no llevan marca y el prefijo no tiene un PIN con qué comparar. '
-    + 'Cualquier valor que no sea de seis dígitos cuenta como sin configurar (la insignia de la WebUI dice “Mal formado”).',
+  configTitle: 'Consola: PIN',
+  configDescription: 'Confirma que un mensaje viene de la consola. Se adjunta automáticamente. Un mensaje con un PIN incorrecto se trata como uno normal.',
+  pinTitle: 'PIN',
+  pinDescription: 'Seis dígitos. Déjalo vacío para no usar PIN.',
   lampLabel: 'Canal de chat',
   lampOnline: (n: number) => `${n} en línea`,
   lampNobody: 'Nadie en línea',
@@ -21,7 +15,7 @@ export const text: Partial<typeof en> = {
   pinMalformed: 'Mal formado',
   pinUnset: 'Sin configurar',
   moduleLabel: 'Chat de la consola',
-  promptDocTitle: 'Consola · Prompt del entorno',
+  promptDocTitle: 'Consola: Prompt del entorno',
   promptDocDescription: 'Hechos permanentes sobre el entorno de chat de la consola.',
   pinVarDescription: 'El PIN de la consola de esta sesión (worlds.console.pin); si no está configurado o está mal formado, se expande al texto predeterminado de la plantilla.',
   greeting: 'Conectado. Envía {type:"hello", name:"tu nombre"} para presentarte.',

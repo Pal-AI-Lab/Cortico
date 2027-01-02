@@ -8,11 +8,13 @@
 import type { WebUiBadge } from '../../shared/webui-protocol.ts';
 import type {
   WebUiChipTone,
+  WebUiIconName,
   WebUiMemo,
   WebUiSheet,
   WebUiSheetOptions,
 } from '../../shared/client-panel.ts';
 import { h } from './dom.ts';
+import { icon } from './icons.ts';
 
 function heading(doc: Document, title: string, en?: string): HTMLHeadingElement {
   const head = h(doc, 'h3', null, title);
@@ -92,15 +94,38 @@ export function button(
   opts?: {
     variant?: 'plain' | 'primary' | 'danger';
     size?: 'sm' | 'md';
+    icon?: WebUiIconName;
     onClick?: (ev: MouseEvent) => void;
   },
 ): HTMLButtonElement {
   let cls = 'btn';
   if (opts?.size === 'sm') cls += ' sm';
   if (opts?.variant === 'primary' || opts?.variant === 'danger') cls += ' ' + opts.variant;
-  const el = h(doc, 'button', cls, label);
+  const el = h(doc, 'button', cls, opts?.icon ? null : label);
   el.type = 'button';
+  if (opts?.icon) labelled(el, label, opts.icon);
   if (opts?.onClick) el.addEventListener('click', opts.onClick, { signal });
+  return el;
+}
+
+/** 把 `el` 的内容换成 `text`，前面带一个公用图标；不给图标就只有文字。 */
+export function labelled(el: HTMLElement, text: string, name?: WebUiIconName | null): void {
+  if (!name) { el.textContent = text; if (/\bhas-icon\b/.test(el.className)) el.classList.remove('has-icon'); return; }
+  el.classList.add('has-icon');
+  el.replaceChildren(icon(el.ownerDocument, name), ...(text ? [h(el.ownerDocument, 'span', null, text)] : []));
+}
+
+/** 一段说明，下面逐项列出做成与没做成的步骤。 */
+export function stepReport(doc: Document, lead: string, steps: readonly { ok: boolean; text: string }[]): HTMLDivElement {
+  const el = h(doc, 'div', 'step-report');
+  el.appendChild(h(doc, 'p', null, lead));
+  const list = h(doc, 'ul');
+  for (const step of steps) {
+    const item = h(doc, 'li', step.ok ? 'is-ok' : 'is-bad');
+    labelled(item, step.text, step.ok ? 'check' : 'alert');
+    list.appendChild(item);
+  }
+  if (steps.length) el.appendChild(list);
   return el;
 }
 

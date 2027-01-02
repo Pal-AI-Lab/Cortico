@@ -4,17 +4,21 @@
  * 外壳不探测整站可达性，单个接口失败不代表整站状态。DOM 复用 WebUi 与现存样式，窄屏折叠交给 CSS。
  */
 
+import { noted } from '../core/punctuation.ts';
 import { get, post, setConfig } from '../core/api.ts';
+import { errText } from '../ui/errors.ts';
+import { actionProblem } from '../ui/problem.ts';
 import { buildHash, type Route, type Router } from '../core/router.ts';
 import { featureAvailable, type FrameworkFeature } from '../features/feature.ts';
 import { PROVIDER_ROUTE } from '../webui-pages/host.ts';
 import { icon, wordmark, type WebUiIconName } from '../ui/icons.ts';
+import { stepReport } from '../ui/sheet.ts';
 import { lampRow, paintLamps } from '../ui/lamp.ts';
 import type { WebUi } from '../../shared/client-panel.ts';
 import type { WebUiLamp, WebUiPageManifest } from '../../shared/webui-protocol.ts';
 import { createAvatarControl } from './avatar.ts';
 import { S } from './strings.ts';
-import { prefersStill, steadiest } from '../core/motion.ts';
+import { motionLevel, motionTiming, slideFrom, steadiest } from '../core/motion.ts';
 import { inNavOrder, navHidden, NAV_HIDDEN_EVENT } from '../core/world-nav.ts';
 import { notice } from '../ui/index.ts';
 
@@ -90,6 +94,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
   /** 外壳自己的账本。`dispose()` 与传进来的 signal 都收敛到这里。 */
   const life = new AbortController();
   const signal = life.signal;
+  const problem = actionProblem(ui, doc, signal);
   if (deps.signal) {
     if (deps.signal.aborted) life.abort();
     else deps.signal.addEventListener('abort', () => life.abort(), { once: true, signal });
@@ -144,8 +149,9 @@ export function createShell(deps: ShellDeps): WebUiShell {
   // 暂停键的 aria-label 已说明运行状态，读屏跳过这行。
   const runState = ui.h('span', 'rail-runstate');
   runState.setAttribute('aria-hidden', 'true');
+  runState.addEventListener('click', () => runButton.click(), { signal });
   const ident = ui.h('div', 'rail-ident');
-  ident.append(botName, runState);
+  ident.append(botName);
   const who = ui.h('div', 'rail-who');
   who.append(avatar.el, ident);
   const footActions = ui.h('div', 'rail-actions');
@@ -159,7 +165,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
   settingsButton.setAttribute('aria-label', S.settingsAria);
   settingsButton.title = S.settingsTitle;
   settingsButton.appendChild(icon(doc, 'settings'));
-  footActions.append(runButton, settingsButton, shutdownButton);
+  footActions.append(settingsButton, shutdownButton, runButton, runState);
   foot.append(who, footActions);
 
   let paused = false;
@@ -217,22 +223,23 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const localComplete = out?.localComplete ?? steps.every((step) => step.ok);
       const externalUnverified = (out?.externalChecks ?? [])
         .some((check) => check.status !== 'verified-ended');
-      const lines = steps.map((s) =>
-        `${s.ok ? '✓' : '✗'} ${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
       void notice(ui, {
         title: !localComplete
           ? S.resultLocalIncomplete
           : externalUnverified
             ? S.resultExternalUnverified
             : out?.ok === false ? S.resultUnverified : S.doneShutdown,
-        body: [out?.result ?? S.resultDefault, '', ...lines].join('\n'),
+        body: stepReport(doc, out?.result ?? S.resultDefault, steps.map((s) => ({
+          ok: s.ok,
+          text: noted(s.label, `${(s.elapsedMs / 1000).toFixed(1)}s`) + (s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`),
+        }))),
       });
     } catch (err) {
       if ((err as { name?: string } | null)?.name === 'AbortError') return;
       // 连接在收尾途中断了是**预期之一**:进程退出得比回执快时就会这样。
       // 所以不说"失败",只说不知道 —— 逐步明细在 runlog 的 shutdown 条目里。
       onError(err);
-      ui.toast(S.noReceipt(String((err as Error)?.message ?? err)), 'bad');
+      problem(shutdownButton, S.noReceipt(errText(err)));
     } finally {
       hold.dispose();
       shuttingDown = false;
@@ -255,7 +262,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
     }).catch((err: unknown) => {
       if ((err as { name?: string } | null)?.name === 'AbortError') return;
       onError(err);
-      ui.toast(err instanceof Error ? err.message : String(err), 'bad');
+      problem(runButton, errText(err));
     }).finally(() => {
       runPending = false;
       renderRun();
@@ -352,12 +359,12 @@ export function createShell(deps: ShellDeps): WebUiShell {
   const renderNav = (): void => {
     const before = new Set(entries.flatMap(entry => entry.pageId ? [entry.pageId] : []));
     const was = new Map<string, number>();
-    if (!prefersStill(doc.defaultView)) for (const { el, pageId } of entries) {
+    if (motionLevel(doc.defaultView) !== 'low') for (const { el, pageId } of entries) {
       if (!pageId || !el.animate) continue;
       const rect = el.getBoundingClientRect();
       if (rect.height) was.set(pageId, rect.top);
     }
-    const scroll = nav.scrollTop;
+    const { scrollTop, scrollLeft } = nav;
     navLife?.abort();
     if (signal.aborted) return;
     navLife = new AbortController();
@@ -451,7 +458,8 @@ export function createShell(deps: ShellDeps): WebUiShell {
     }
 
     applyRoute();
-    nav.scrollTop = scroll;
+    nav.scrollTop = scrollTop; nav.scrollLeft = scrollLeft;
+    showCurrent();
     const arriving = entries.some(entry => entry.pageId && !before.has(entry.pageId));
     if (!arriving && was.size) slide(was);
   };
@@ -469,9 +477,19 @@ export function createShell(deps: ShellDeps): WebUiShell {
       if (Math.abs(dy) <= .5) continue;
       const mover = !kept.has(rank);
       if (mover) el.classList.add('nav-reorder');
-      const motion = el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.32, .72, 0, 1)' });
-      if (mover) void motion.finished.finally(() => el.classList.remove('nav-reorder')).catch(() => {});
+      const [motion] = slideFrom([[el, 0, dy]], { axis: 'y', ...motionTiming(el) });
+      if (mover) void motion?.finished.finally(() => el.classList.remove('nav-reorder')).catch(() => {});
     }
+  };
+
+  /** The route whose item was last brought into view; its item can appear later than the route does. */
+  let shownFor: Route | null = null;
+  /** Brings the current page's item into view once per route: a narrow window's navigation is one row that scrolls. */
+  const showCurrent = (): void => {
+    const current = route && route !== shownFor ? entries.find((entry) => matches(entry, route)) : undefined;
+    if (!current) return;
+    shownFor = route;
+    current.el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   const applyRoute = (): void => {
@@ -519,14 +537,14 @@ export function createShell(deps: ShellDeps): WebUiShell {
       const next = field.value.trim();
       field.replaceWith(botName);
       if (!save || !next || next === shownName) return;
+      const previous = shownName;
       setBrand(next);
-      void setConfig('core', { displayName: next }).then(
-        () => ui.toast(S.renameSaved),
-        (err) => {
-          ui.toast(S.renameFailed(String((err as Error)?.message ?? err)), 'bad');
-          onError(err);
-        },
-      );
+      botName.disabled = true;
+      void setConfig('core', { displayName: next }).catch((err) => {
+        if (shownName === next) setBrand(previous);
+        problem(botName, S.renameFailed(errText(err)));
+        onError(err);
+      }).finally(() => { botName.disabled = false; });
     };
     field.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') finish(true);
@@ -563,6 +581,7 @@ export function createShell(deps: ShellDeps): WebUiShell {
     setRoute(next: Route): void {
       route = next;
       applyRoute();
+      showCurrent();
     },
     setBrand,
     setCapabilities(next: Record<string, boolean>): void {

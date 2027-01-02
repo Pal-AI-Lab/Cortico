@@ -145,13 +145,32 @@ describe('widget edge cases', () => {
     const life = new AbortController(); lives.push(life);
     const section = gallery(document, [{ src: 'https://example.com/1.png', alt: '' }, { src: 'https://example.com/2.png', alt: '' }], life.signal);
     document.body.append(section);
-    expect($('h4', section)).not.toBeNull();
     const [one, two] = $$('.extension-gallery-shot img', section);
     one.dispatchEvent(new Event('error'));
     expect($$('.extension-gallery-shot', section)).toHaveLength(1);
     expect(section.isConnected).toBe(true);
     two.dispatchEvent(new Event('error'));
     expect(section.isConnected).toBe(false);
+  });
+
+  it('names a confirm box by its title, keeps Tab inside it and gives focus back', async () => {
+    const { createWebUi } = (await import('../../src/web/client/ui/index.ts')) as Any;
+    const life = new AbortController(); lives.push(life);
+    const ui = createWebUi({ memo: { get: () => undefined, set: () => {} }, overlayHost: document.body, signal: life.signal, doc: document });
+    const opener = document.createElement('button');
+    document.body.append(opener); opener.focus();
+    const answer = ui.confirm({ title: '确定？' });
+    const modal = $('.modal');
+    expect(modal.getAttribute('aria-label')).toBe('确定？');
+    const buttons = $$('button', modal), last = buttons.at(-1);
+    const tab = (el: Any, shiftKey: boolean) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }));
+    last.focus(); tab(last, false);
+    expect(document.activeElement).toBe(buttons[0]);
+    tab(buttons[0], true);
+    expect(document.activeElement).toBe(last);
+    modal.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(await answer).toBe(false);
+    expect(document.activeElement).toBe(opener);
   });
 
   it('keeps an open select list in step with options the page replaces', async () => {

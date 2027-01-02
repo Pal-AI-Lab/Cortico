@@ -1,0 +1,26 @@
+import type { en } from './strings.ts';
+
+export const it: Partial<typeof en> = {
+  templateBlank: 'Vuoto',
+  templateNote: 'Nota',
+  templateViewer: 'Scheda persona',
+  loading: 'Lettura del riepilogo della memoria…',
+  failed: (err) => `Riepilogo della memoria non disponibile: ${err}`,
+  workspaceTitle: 'Area di lavoro',
+  workspaceDesc: 'File di memoria scritti dal bot stesso. Le schede delle persone sono in viewers/, una cartella per provenienza; la costituzione contiene i principi a lungo termine.',
+  files: 'File',
+  filesUnit: '',
+  archives: 'Schede persona',
+  archivesUnit: '',
+  constitution: 'Costituzione',
+  charsUnit: 'caratteri',
+  empty: 'workspace/ è vuota.',
+  viewersDesc: 'La prima riga è un riassunto di una frase, richiamato da solo alla prima comparsa nella session. In Area di lavoro si può modificare qualsiasi scheda.',
+  noArchives: 'Non ci sono ancora schede persona.',
+  colArchive: 'Scheda',
+  colSummary: 'Riassunto della prima riga',
+  emptySummary: '(vuoto)',
+  truncated: (n) => `Sono elencate solo le prime ${n}; tutte si trovano nell’area di lavoro.`,
+  noteTitle: 'Convenzioni di memoria',
+  noteDesc: 'Il passaggio del prefisso che spiega come funziona la memoria. Non è un elenco di persone.',
+};

@@ -17,8 +17,8 @@ export const S: Partial<typeof en> = {
   finishing: 'Arrêt en cours…',
   shutdownTitle: 'Arrêter',
   shutdownBody: 'Le processus va se terminer et la WebUI sera déconnectée.',
-  confirmShutdownTitle: '⚠ Arrêter',
-  confirmShutdownAgainTitle: "⚠⚠ Confirmer l'arrêt ?",
+  confirmShutdownTitle: 'Arrêter',
+  confirmShutdownAgainTitle: "Confirmer l'arrêt ?",
   confirmShutdownAgainBody: "Arrêter l'exécution et quitter le processus ?",
   finishingToast: 'Arrêt en cours…',
   stepIncomplete: 'incomplet',
@@ -28,10 +28,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: "Étapes d'arrêt exécutées ; état non vérifié",
   resultDefault: "Étapes d'arrêt exécutées.",
   noReceipt: (msg: string) =>
-    `Aucun résultat d'arrêt reçu (${msg}) ; le processus s'est peut-être terminé. Consultez les entrées shutdown dans data/runs/<run>/log.jsonl de l'exécution en cours.`,
-  docTitle: (name: string) => `WebUI · ${name}`,
-  renameTitle: 'Cliquer pour renommer',
-  renameSaved: 'Nom affiché enregistré',
+    `Aucun résultat d'arrêt reçu (${msg}). Le processus s'est peut-être terminé. Consultez les entrées shutdown dans data/runs/<run>/log.jsonl de l'exécution en cours.`,
+  docTitle: (name: string) => `WebUI : ${name}`,
+  renameTitle: 'Renommer',
   renameFailed: (msg: string) => `Nom affiché non enregistré : ${msg}`,
   releaseUpdate: (latest: string, current: string) => `Cortico ${latest} est disponible (version actuelle ${current})`,
   // avatar.ts
@@ -41,12 +40,11 @@ export const S: Partial<typeof en> = {
   cropPreview: "Aperçu du recadrage de l'avatar",
   zoomAria: "Zoom de l'avatar",
   zoom: 'Zoom',
-  note: "Faites glisser l'image pour la repositionner ; utilisez la molette ou le curseur pour zoomer. L'enregistrement écrit avatar.png dans le répertoire racine du bot.",
+  note: "Déplacez l’image ; zoomez avec la molette ou le curseur.",
   cancel: 'Annuler',
   save: "Enregistrer l'avatar",
   cropTitle: "Recadrer l'avatar",
   noCanvas: "Le navigateur n'a pas pu créer de canevas d'image",
-  saved: 'Avatar enregistré',
   // ../main.ts
   featureLoadFailed: (label: string) => `Échec du chargement de « ${label} »`,
 };

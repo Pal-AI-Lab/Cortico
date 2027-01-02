@@ -6,6 +6,8 @@
  * x-scale：显示值 = 存储值 / scale，提交时乘回 scale。
  * x-suffix：显示单位；x-hot=false：修改后需重启。
  * x-options：从 /api/config/options/:kind 获取当前选项，配置仍存字符串。
+ * x-labels：选项值的显示名；x-multiple：从几个值里选多个，存成逗号分隔的字符串。
+ * x-suggestions：候选值，也可以填别的；x-section：组内小标题。
  * x-path：选择本机路径；x-download：该路径对应的浏览器下载链接。
  * x-warning：打开或修改后会降低安全性的项，标题用警示色。
  */
@@ -36,6 +38,14 @@ export interface ConfigProperty {
   'x-warning'?: boolean;
   /** 动态下拉的选项源 id;WebUI 打开下拉前现探 */
   'x-options'?: string;
+  /** `enum`、`x-multiple` 或 `x-suggestions` 各个值的显示名;没写到的值原样显示 */
+  'x-labels'?: Record<string, string>;
+  /** 从 `values` 里选多个,最多 `max` 个。类型是 string,值以逗号连接;不同时写 `enum` */
+  'x-multiple'?: { values: string[]; max?: number };
+  /** 候选值:能选,也能填列表以外的。类型是 string,不校验取值;不同时写 `enum` */
+  'x-suggestions'?: string[];
+  /** 组内小标题:从这一项起归到它下面,相邻的同名项写一次标题。没有小标题的项排在组的最前面 */
+  'x-section'?: string;
   /** 字符串路径的本机选择器。推荐目录只作部署提示与对话框起始位置。 */
   'x-path'?: {
     kind: 'file' | 'directory';
@@ -123,6 +133,11 @@ export function readGroupValues(cfg: CoreConfig, group: ConfigGroup, read?: (pat
   return out;
 }
 
+/** `x-multiple` 的字符串里的各个值:去掉空白、空项和重复。 */
+export function pickedValues(value: string): string[] {
+  return [...new Set(value.split(',').map((part) => part.trim()).filter(Boolean))];
+}
+
 type ValidationText = ReturnType<typeof validationText>;
 
 const numberIn = (
@@ -172,6 +187,14 @@ export function coerceGroupValues(
     }
     if (prop.type === 'string') {
       const s = String(raw ?? '');
+      const multiple = prop['x-multiple'];
+      if (multiple) {
+        const picked = pickedValues(s);
+        if (picked.some((value) => !multiple.values.includes(value))) return { error: text.notInEnum(label, multiple.values.join(' / ')) };
+        if (multiple.max != null && picked.length > multiple.max) return { error: text.tooMany(label, multiple.max) };
+        out[path] = picked.join(',');
+        continue;
+      }
       if (prop.enum && !prop.enum.includes(s)) {
         return { error: text.notInEnum(label, prop.enum.join(' / ')) };
       }

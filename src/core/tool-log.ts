@@ -70,10 +70,9 @@ export class ToolCallLog {
     return entry;
   }
 
-  /** WebUI 存储清单的规模描述 */
-  stat(): string {
-    const size = this.bytes();
-    return `${this.seq}条 / ${size === null ? '(无文件)' : `${(size / 1024).toFixed(1)}KB`}`;
+  /** 本次运行写过的条数 */
+  count(): number {
+    return this.seq;
   }
 
   clear(): void {
@@ -85,7 +84,8 @@ export class ToolCallLog {
     }
   }
 
-  private bytes(): number | null {
+  /** 日志文件的字节数,没有文件时为 null */
+  bytes(): number | null {
     if (!this.file || !existsSync(this.file)) return null;
     try {
       return statSync(this.file).size;

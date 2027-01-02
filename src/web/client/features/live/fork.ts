@@ -7,6 +7,7 @@ import type { ContextRecord } from '../../../../protocol/open-responses/context.
 import type { WebUi, Disposable } from '../../../shared/client-panel.ts';
 import { get } from '../../core/api.ts';
 import type { Lifecycle } from '../../core/lifecycle.ts';
+import { noted } from '../../core/punctuation.ts';
 import type { SessionStat } from './protocol.ts';
 import { S } from './strings.ts';
 import type { TimelineView } from './timeline.ts';
@@ -79,10 +80,10 @@ export function createForkView(deps: ForkDeps): ForkView {
     const bar = ui.h('div', 'forkbanner');
     const st = deps.sessions().find((x) => x.id === id);
     const ended = !!st && st.endedAt != null;
-    const info = ui.h('span');
-    info.appendChild(ui.h('span', null, S.forkViewing));
+    const info = ui.h('span', 'forkinfo');
+    info.append(ui.icon('eye'), ui.h('span', null, S.forkViewing));
     info.appendChild(ui.h('b', null, label));
-    info.appendChild(ui.h('span', 'meta2', ` (${id})`));
+    info.appendChild(ui.h('span', 'meta2', noted('', id)));
     info.appendChild(
       ui.h(
         'span',

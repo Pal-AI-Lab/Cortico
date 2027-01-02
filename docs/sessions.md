@@ -12,7 +12,7 @@ Persona 声明,Core 只把 `role` 当分类标签。
 
 | 字段 | 含义 |
 |---|---|
-| `id`、`label` | 不透明 id 与展示名 |
+| `id`、`label`、`labels` | 不透明 id、展示名,以及可选的各界面语言的展示名 |
 | `rounds()` | 软 / 硬轮数上限与 Persona 提供的 `softHint`、`hardHint`(追加时机见 `src/core/README.md`「主循环」),函数以便热改 |
 | `persistent` | 是否落盘;临时 fork 不落 |
 | `receivesEvents` | 是否接收事件投递 |

@@ -7,6 +7,7 @@ import type {
   WebUiPanel,
 } from 'cortico/web/shared/client-panel.ts';
 import { autoload, dimLine } from '../../cormini/webui/shared.ts';
+import { memoryText } from './strings.ts';
 
 export interface ViewerArchive {
   source: string;
@@ -29,9 +30,10 @@ export interface MemoryState {
 
 export const memoryPanel: WebUiPanel = {
   mount(ctx: WebUiPanelContext) {
+    const T = memoryText(ctx.language);
     autoload<MemoryState>(ctx, {
-      loading: '读取记忆概览…',
-      failed: 'Memory 视图不可用',
+      loading: T.loading,
+      failed: T.failed,
       load: () => ctx.invoke<MemoryState>('state'),
       render: (st) => [overviewCard(ctx, st), viewersCard(ctx, st), noteCard(ctx, st)],
     });
@@ -40,63 +42,66 @@ export const memoryPanel: WebUiPanel = {
 
 function overviewCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const { ui } = ctx;
+  const T = memoryText(ctx.language);
   const card = ui.sheet({
-    title: '工作区',
+    title: T.workspaceTitle,
     en: 'workspace/',
-    desc: '她自己写的记忆文件。人物档案在 viewers/ 下按来源分目录;宪法是长期原则。',
+    desc: T.workspaceDesc,
   });
   card.body.appendChild(ui.statgrid([
-    { k: '文件', v: st.workspaceFiles, unit: '个', accent: true },
-    { k: '人物档案', v: st.viewers.total, unit: '份' },
-    { k: '宪法', v: st.constitutionChars, unit: '字' },
+    { k: T.files, v: st.workspaceFiles, unit: T.filesUnit, accent: true },
+    { k: T.archives, v: st.viewers.total, unit: T.archivesUnit },
+    { k: T.constitution, v: st.constitutionChars, unit: T.charsUnit },
   ]));
   if (st.topLevel.length) {
-    const box = ui.h('div', 'ct-chips');
+    const box = ui.h('div', 'chips ct-chips');
     for (const name of st.topLevel) box.appendChild(ui.chip(name));
     card.body.appendChild(box);
   } else {
-    card.body.appendChild(ui.placeholder('workspace/ 是空的'));
+    card.body.appendChild(ui.placeholder(T.empty));
   }
   return card.el;
 }
 
 function viewersCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const { ui } = ctx;
+  const T = memoryText(ctx.language);
   const card = ui.sheet({
-    title: '人物档案',
-    en: 'viewers/<来源>/<ID>.md',
-    desc: '首行是一句话摘要,本 session 首次出现时会自动唤起。点开「工作区」可以改任何一份。',
+    title: T.archives,
+    en: 'viewers/<source>/<ID>.md',
+    desc: T.viewersDesc,
   });
   if (st.viewers.bySource.length) {
     card.body.appendChild(ui.statgrid(
-      st.viewers.bySource.map((s) => ({ k: s.source, v: s.count, unit: '份' })),
+      st.viewers.bySource.map((s) => ({ k: s.source, v: s.count, unit: T.archivesUnit })),
     ));
   }
   if (!st.viewers.archives.length) {
-    card.body.appendChild(ui.placeholder('还没有人物档案'));
+    card.body.appendChild(ui.placeholder(T.noArchives));
     return card.el;
   }
-  const table = ui.table({ head: ['档案', '首行摘要'] });
+  const table = ui.table({ head: [T.colArchive, T.colSummary] });
   for (const a of st.viewers.archives) {
     table.addRow([
       { text: a.path, cls: 'mono' },
-      { text: a.summary || '(空)', cls: 'txt' },
+      { text: a.summary || T.emptySummary, cls: 'txt' },
     ]);
   }
   card.body.appendChild(table.el);
   if (st.viewers.truncated) {
-    card.body.appendChild(dimLine(ctx, `只列出前 ${st.viewers.archives.length} 份;全量在工作区树里。`));
+    card.body.appendChild(dimLine(ctx, T.truncated(st.viewers.archives.length)));
   }
   return card.el;
 }
 
 function noteCard(ctx: WebUiPanelContext, st: MemoryState): HTMLElement {
   const { ui } = ctx;
+  const T = memoryText(ctx.language);
   const card = ui.sheet({
-    title: '记忆约定',
+    title: T.noteTitle,
     en: 'prefix note',
-    desc: '前缀里那一段机制说明,不是花名册。',
+    desc: T.noteDesc,
   });
-  card.body.appendChild(ui.h('pre', 'ct-note', st.note));
+  card.body.appendChild(ui.h('pre', 'mono ct-note', st.note));
   return card.el;
 }
