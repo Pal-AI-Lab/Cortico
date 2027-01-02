@@ -579,8 +579,8 @@ export async function deriveWorldInfo(
   }));
 }
 
-/** 内建条目的作者:框架维护者。 */
-const BUILTIN_AUTHOR = 'phantivia';
+/** 内建条目的作者,与 package.json 的 author 相同。 */
+const BUILTIN_AUTHOR = 'Pal AI Lab';
 
 /**
  * 随框架提供的 World 与 provider 在扩展页的条目:装配里不来自扩展的 World 定义与预建实例,
