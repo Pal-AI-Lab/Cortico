@@ -70,10 +70,10 @@
     gap: 2px;
     box-sizing: border-box;
     min-height: 24px;
-    padding: 4px 8px 4px 10px;
+    padding: 4px 10px;
     border: 0;
+    border-right: 4px solid var(--section-line, var(--section-color));
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-    box-shadow: inset -4px 0 0 var(--section-line, var(--section-color));
     text-align: left;
     cursor: pointer;
     background: var(--sheet-3);
@@ -158,7 +158,7 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
   .prefix-stage > .prefix-grip, .prefix-dividers { display:none; }
   .prefix-stage > .prefix-flags { position:absolute; inset:0 0 auto; z-index:2; height:0; pointer-events:none; }
   .prefix-label > * { pointer-events:auto; }
-  .prefix-stage > .prefix-flags .prefix-flag { right:0; border-radius:0; box-shadow:none; flex-direction:row; align-items:center; gap:8px; min-height:40px; transform:none; }
+  .prefix-stage > .prefix-flags .prefix-flag { right:0; border-right:0; border-radius:0; flex-direction:row; align-items:center; gap:8px; min-height:40px; transform:none; }
   .prefix-stage > .prefix-flags .prefix-flag:active { transform:none; }
   .prefix-flags .prefix-flag-title { flex:1 1 auto; min-width:0; font-size:13px; }
   .prefix-flags .prefix-varcell { left:0; right:0; padding:8px 10px; }
