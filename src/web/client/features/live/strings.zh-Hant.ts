@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footSchemaPost: '每次呼叫都會一起傳送，不算在訊息裡。',
   footHardPre: '越過 ',
   footHardPost: '（模型輸入上限：上下文視窗減去輸出預留）由 core 強制交接。',
-  footSoftPre: 'Persona 軟閾值：',
-  footSoftPost: (max: string) => `，階段預算 ${max}。`,
+  footSoftPre: '提前提醒的位置：',
+  footSoftPost: (max: string) => `，上下文預算 ${max}。`,
 
   // onboarding.ts
   obWho: 'Cortico',

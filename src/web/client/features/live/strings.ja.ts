@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footSchemaPost: 'は毎回の呼び出しで一緒に送られ、メッセージには含めません。',
   footHardPre: '入力が ',
   footHardPost: ' （モデルの入力上限：コンテキストウィンドウから出力の予約分を引いた値）を超えると、Core が強制的に引き継ぎを行います。',
-  footSoftPre: 'Persona のソフトしきい値：',
-  footSoftPost: (max: string) => `。段階予算 ${max}。`,
+  footSoftPre: '早めに知らせる位置：',
+  footSoftPost: (max: string) => `、コンテキスト予算 ${max}。`,
 
   // onboarding.ts
   obWho: 'Cortico',

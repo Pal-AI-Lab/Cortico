@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: '첫 턴: 사용자 입력',
   firstTurnUserDesc: '첫 턴에서 사용자가 하는 말입니다. 이것이나 응답이 비어 있으면 첫 턴을 넣지 않습니다.',
   firstTurnThinking: '첫 턴: 추론',
-  firstTurnThinkingDesc: '합성한 첫 대화에서 어시스턴트의 답변 앞에 들어가는 생각입니다. 비워 두면 넣지 않습니다. openai-responses-compat 프로토콜을 쓰는 모델 공급자에는 전송되지 않습니다.',
+  firstTurnThinkingDesc: '첫 턴에서 어시스턴트의 답변 앞에 들어가는 생각입니다. 비워 두면 넣지 않습니다. openai-responses-compat 프로토콜을 쓰는 모델 공급자에는 전송되지 않습니다.',
   firstTurnReply: '첫 턴: 응답',
   firstTurnReplyDesc: '첫 턴에서 bot이 하는 응답입니다.',
 };
@@ -53,12 +53,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: '컨텍스트와 인계',
-  maxTokens: '컨텍스트 단계 예산',
-  maxTokensDesc: '컨텍스트가 이 예산의 소프트 임계값 비율을 넘으면 먼저 알립니다. 다음 배치가 끝날 때도 넘으면 인계합니다. 모델 자체의 한도에 도달하면 바로 인계합니다.',
-  keepRatio: '인계 보존 비율',
-  keepRatioDesc: '인계 노트의 토큰 예산 = 단계 예산 × 이 비율. 노트는 최근 내용을 남기고, 그 이전 부분은 개수만 남깁니다.',
-  softRatio: '소프트 임계값 비율',
-  softRatioDesc: '컨텍스트 경고 임계값 = 단계 예산 × 이 비율.',
-  firstTurn: '합성 첫 턴',
-  firstTurnDesc: '매 요청의 시작에 첫 턴을 붙입니다. 세션에는 기록하지 않습니다. 내용이 비어 있으면 붙이지 않습니다.',
+  maxTokens: '컨텍스트 예산',
+  maxTokensDesc: '대화가 이 분량에 가까워지면 먼저 알립니다. 다음 메시지 묶음을 처리한 뒤에도 너무 많으면 인계합니다. 모델 자체의 한도에 도달하면 바로 인계합니다.',
+  keepRatio: '인계 노트 길이',
+  keepRatioDesc: '인계 노트가 컨텍스트 예산에서 차지할 수 있는 최대 비율입니다. 최근 내용을 먼저 남기고, 그 이전은 개수만 남깁니다.',
+  softRatio: '미리 알리는 위치',
+  softRatioDesc: '컨텍스트 예산을 얼마나 썼을 때 알릴지 정합니다.',
+  firstTurn: '고정된 첫 턴',
+  firstTurnDesc: '매 요청의 시작에 이 대화를 붙입니다. 세션에는 기록하지 않습니다. 내용이 비어 있으면 붙이지 않습니다.',
 };

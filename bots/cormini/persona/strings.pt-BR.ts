@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Primeiro turno: entrada do usuário',
   firstTurnUserDesc: 'O que o usuário diz no primeiro turno. Se isto ou a resposta estiver vazio, o primeiro turno é omitido.',
   firstTurnThinking: 'Primeiro turno: raciocínio',
-  firstTurnThinkingDesc: 'O raciocínio que vem antes da resposta do assistente no primeiro turno sintetizado; deixe vazio para não incluir. Provedores de modelos com o protocolo openai-responses-compat não o recebem.',
+  firstTurnThinkingDesc: 'O raciocínio que vem antes da resposta do assistente no primeiro turno; deixe vazio para não incluir. Provedores de modelos com o protocolo openai-responses-compat não o recebem.',
   firstTurnReply: 'Primeiro turno: resposta',
   firstTurnReplyDesc: 'O que o bot responde no primeiro turno.',
 };
@@ -52,12 +52,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contexto e passagem',
-  maxTokens: 'Orçamento da etapa de contexto',
-  maxTokensDesc: 'Quando o contexto passa da proporção do limiar suave deste orçamento, primeiro vem um aviso. Se ainda passar ao fim do próximo lote, ocorre a passagem. No limite do próprio modelo, a passagem ocorre de imediato.',
-  keepRatio: 'Proporção mantida na passagem',
-  keepRatioDesc: 'Orçamento de tokens da nota de passagem = orçamento da etapa × esta proporção. A nota mantém o conteúdo mais recente; partes anteriores ficam só como contagens.',
-  softRatio: 'Proporção do limiar suave',
-  softRatioDesc: 'Limiar de aviso do contexto = orçamento da etapa × esta proporção.',
-  firstTurn: 'Primeiro turno sintético',
-  firstTurnDesc: 'Cada requisição começa com o primeiro turno, que não é gravado na sessão. Se estiver vazio, nada é enviado.',
+  maxTokens: 'Orçamento de contexto',
+  maxTokensDesc: 'Quando a conversa se aproxima dessa quantidade, primeiro vem um aviso. Se ainda for demais depois do próximo lote de mensagens, ocorre a transferência. No limite do próprio modelo, a transferência ocorre de imediato.',
+  keepRatio: 'Tamanho da nota de transferência',
+  keepRatioDesc: 'Parte máxima do orçamento de contexto que a nota de transferência pode ocupar. O conteúdo mais recente tem prioridade; do anterior fica só a contagem.',
+  softRatio: 'Momento do aviso',
+  softRatioDesc: 'Quanto do orçamento de contexto está em uso quando o aviso chega.',
+  firstTurn: 'Primeiro turno fixo',
+  firstTurnDesc: 'Cada solicitação começa com esta troca, que não é gravada na sessão. Se estiver vazia, nada é enviado.',
 };

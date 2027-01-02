@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Premier tour : saisie utilisateur',
   firstTurnUserDesc: 'Ce que dit l’utilisateur au premier tour. Si ce texte ou la réponse est vide, le premier tour est omis.',
   firstTurnThinking: 'Premier tour : raisonnement',
-  firstTurnThinkingDesc: "La réflexion placée avant la réponse de l'assistant dans le premier échange synthétique ; laissez vide pour ne rien ajouter. Les fournisseurs de modèles au protocole openai-responses-compat ne la reçoivent pas.",
+  firstTurnThinkingDesc: "La réflexion placée avant la réponse de l'assistant dans le premier tour ; laissez vide pour ne rien ajouter. Les fournisseurs de modèles au protocole openai-responses-compat ne la reçoivent pas.",
   firstTurnReply: 'Premier tour : réponse',
   firstTurnReplyDesc: 'Ce que répond le bot au premier tour.',
 };
@@ -52,12 +52,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contexte et passation',
-  maxTokens: 'Budget de l’étape de contexte',
-  maxTokensDesc: 'Un avertissement vient d’abord quand le contexte dépasse le ratio du seuil souple de ce budget. S’il le dépasse encore à la fin du lot suivant, la passation a lieu. À la limite propre au modèle, la passation a lieu aussitôt.',
-  keepRatio: 'Ratio conservé à la passation',
-  keepRatioDesc: 'Budget en tokens de la note de passation = budget de l’étape × ce ratio. La note garde le contenu le plus récent ; les parties plus anciennes ne sont conservées que sous forme de décomptes.',
-  softRatio: 'Ratio du seuil souple',
-  softRatioDesc: 'Seuil d’avertissement du contexte = budget de l’étape × ce ratio.',
-  firstTurn: 'Premier tour synthétique',
-  firstTurnDesc: 'Chaque requête commence par le premier tour, qui n’est pas écrit dans la session. Rien n’est envoyé s’il est vide.',
+  maxTokens: 'Budget de contexte',
+  maxTokensDesc: 'Un rappel vient d’abord quand la conversation approche de cette quantité. Si elle reste trop longue après le lot de messages suivant, la passation a lieu. À la limite propre au modèle, la passation a lieu aussitôt.',
+  keepRatio: 'Longueur de la note de passation',
+  keepRatioDesc: 'Part maximale du budget de contexte que peut occuper la note de passation. Le contenu le plus récent est gardé en priorité ; le reste est seulement compté.',
+  softRatio: 'Moment du rappel',
+  softRatioDesc: 'Part du budget de contexte utilisée au moment du rappel.',
+  firstTurn: 'Premier tour fixe',
+  firstTurnDesc: 'Chaque requête commence par cet échange, qui n’est pas écrit dans la session. Rien n’est envoyé s’il est vide.',
 };

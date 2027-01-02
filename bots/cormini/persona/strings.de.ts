@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Erste Runde: Nutzereingabe',
   firstTurnUserDesc: 'Was der Nutzer in der ersten Runde sagt. Ist dies oder die Antwort leer, entfällt die erste Runde.',
   firstTurnThinking: 'Erste Runde: Denkprozess',
-  firstTurnThinkingDesc: 'Die Überlegung vor der Antwort des Assistenten in der synthetischen ersten Runde; leer lassen, um keine einzufügen. Modellanbieter mit dem Protokoll openai-responses-compat erhalten sie nicht.',
+  firstTurnThinkingDesc: 'Die Überlegung vor der Antwort des Assistenten in der ersten Runde; leer lassen, um keine einzufügen. Modellanbieter mit dem Protokoll openai-responses-compat erhalten sie nicht.',
   firstTurnReply: 'Erste Runde: Antwort',
   firstTurnReplyDesc: 'Was der Bot in der ersten Runde antwortet.',
 };
@@ -52,12 +52,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Kontext und Übergabe',
-  maxTokens: 'Budget der Kontextphase',
-  maxTokensDesc: 'Überschreitet der Kontext den Anteil der weichen Schwelle an diesem Budget, folgt zuerst ein Hinweis. Liegt er am Ende des nächsten Stapels noch darüber, folgt die Übergabe. An der Grenze des Modells selbst erfolgt die Übergabe sofort.',
-  keepRatio: 'Anteil für die Übergabe',
-  keepRatioDesc: 'Token-Budget der Übergabenotiz = Phasenbudget × dieser Anteil. Die Notiz behält die neuesten Inhalte; ältere Teile bleiben nur als Anzahl erhalten.',
-  softRatio: 'Anteil der weichen Schwelle',
-  softRatioDesc: 'Warnschwelle des Kontexts = Phasenbudget × dieser Anteil.',
-  firstTurn: 'Synthetische erste Runde',
-  firstTurnDesc: 'Jede Anfrage beginnt mit der ersten Runde, die nicht in die Sitzung geschrieben wird. Ist sie leer, wird nichts gesendet.',
+  maxTokens: 'Kontextbudget',
+  maxTokensDesc: 'Nähert sich das Gespräch dieser Menge, kommt zuerst ein Hinweis. Ist es nach dem nächsten Stapel Nachrichten noch zu viel, folgt die Übergabe. An der Grenze des Modells selbst erfolgt die Übergabe sofort.',
+  keepRatio: 'Länge der Übergabenotiz',
+  keepRatioDesc: 'Höchstanteil der Übergabenotiz am Kontextbudget. Die neuesten Inhalte haben Vorrang, von älteren bleibt nur die Anzahl.',
+  softRatio: 'Zeitpunkt des Hinweises',
+  softRatioDesc: 'Wie viel des Kontextbudgets belegt ist, wenn der Hinweis kommt.',
+  firstTurn: 'Feste erste Runde',
+  firstTurnDesc: 'Jede Anfrage beginnt mit dieser Runde, die nicht in die Session geschrieben wird. Ist sie leer, wird nichts gesendet.',
 };

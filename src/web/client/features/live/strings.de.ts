@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footSchemaPost: ' gehen bei jedem Aufruf mit und zählen nicht zu den Nachrichten.',
   footHardPre: 'Jenseits von ',
   footHardPost: ' (Eingabelimit des Modells: Kontextfenster minus reservierte Ausgabe) erzwingt der Core eine Übergabe.',
-  footSoftPre: 'Weiche Schwelle der Persona: ',
-  footSoftPost: (max: string) => `, Phasenbudget ${max}.`,
+  footSoftPre: 'Hinweis bei: ',
+  footSoftPost: (max: string) => `, Kontextbudget ${max}.`,
 
   // onboarding.ts
   obWho: 'Cortico',

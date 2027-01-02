@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footSchemaPost: ' vão em cada chamada e não contam como mensagens.',
   footHardPre: 'Acima de ',
   footHardPost: ' (o limite de entrada do modelo: janela de contexto menos a saída reservada), o core força uma transferência.',
-  footSoftPre: 'Limite flexível da Persona: ',
-  footSoftPost: (max: string) => `, orçamento da etapa ${max}.`,
+  footSoftPre: 'Aviso em: ',
+  footSoftPost: (max: string) => `, orçamento de contexto ${max}.`,
 
   // onboarding.ts
   obWho: 'Cortico',

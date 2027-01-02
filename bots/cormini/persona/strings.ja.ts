@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: '最初のターン：ユーザー入力',
   firstTurnUserDesc: '最初のターンでユーザーが話す内容。これか返答が空の場合、最初のターンは付けません。',
   firstTurnThinking: '最初のターン：思考',
-  firstTurnThinkingDesc: '合成した最初のやり取りで、アシスタントの返答の前に置く思考です。空欄なら付けません。openai-responses-compat プロトコルのモデルプロバイダーには送られません。',
+  firstTurnThinkingDesc: '最初のターンで、アシスタントの返答の前に置く思考です。空欄なら付けません。openai-responses-compat プロトコルのモデルプロバイダーには送られません。',
   firstTurnReply: '最初のターン：返答',
   firstTurnReplyDesc: '最初のターンでの bot の返答。',
 };
@@ -53,12 +53,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'コンテキストと引き継ぎ',
-  maxTokens: 'コンテキスト段階予算',
-  maxTokensDesc: 'コンテキストがこの予算のソフトしきい値比率を超えると、まず通知します。次のバッチの終了時にまだ超えていれば引き継ぎます。モデル自体の上限に達したときは、すぐに引き継ぎます。',
-  keepRatio: '引き継ぎ保持比率',
-  keepRatioDesc: '引き継ぎノートのトークン予算 = 段階予算 × この比率。ノートは最近の内容を残し、それより前の部分は件数だけを残します。',
-  softRatio: 'ソフトしきい値比率',
-  softRatioDesc: 'コンテキスト警告しきい値 = 段階予算 × この比率。',
-  firstTurn: '合成の最初のターン',
-  firstTurnDesc: '毎回のリクエストの冒頭に最初のターンを付けます。セッションには書き込みません。内容が空なら付けません。',
+  maxTokens: 'コンテキスト予算',
+  maxTokensDesc: '会話がこの量に近づくと、まず知らせます。次のメッセージをまとめて処理した後もまだ多ければ引き継ぎます。モデル自体の上限に達したときは、すぐに引き継ぎます。',
+  keepRatio: '引き継ぎノートの長さ',
+  keepRatioDesc: '引き継ぎノートがコンテキスト予算に占める最大の割合です。最近の内容を優先して残し、それより前は件数だけを残します。',
+  softRatio: '早めに知らせる位置',
+  softRatioDesc: 'コンテキスト予算をどこまで使ったら知らせるかを決めます。',
+  firstTurn: '固定の最初のターン',
+  firstTurnDesc: '毎回のリクエストの冒頭にこのやり取りを付けます。セッションには書き込みません。内容が空なら付けません。',
 };

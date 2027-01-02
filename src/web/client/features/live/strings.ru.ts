@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footSchemaPost: ' отправляются с каждым вызовом и не входят в сообщения.',
   footHardPre: 'При превышении ',
   footHardPost: ' (предел входа модели: окно контекста минус резерв на вывод) core принудительно выполняет передачу контекста.',
-  footSoftPre: 'Мягкий порог Persona: ',
-  footSoftPost: (max: string) => `, бюджет этапа ${max}.`,
+  footSoftPre: 'Напоминание при: ',
+  footSoftPost: (max: string) => `, бюджет контекста ${max}.`,
 
   // onboarding.ts
   obWho: 'Cortico',

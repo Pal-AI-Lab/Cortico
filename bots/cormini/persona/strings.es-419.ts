@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Primer turno: entrada del usuario',
   firstTurnUserDesc: 'Lo que dice el usuario en el primer turno. Si esto o la respuesta está vacío, se omite el primer turno.',
   firstTurnThinking: 'Primer turno: razonamiento',
-  firstTurnThinkingDesc: 'El razonamiento que va antes de la respuesta del asistente en el primer turno sintetizado; déjalo vacío para no incluirlo. Los proveedores de modelos con el protocolo openai-responses-compat no lo reciben.',
+  firstTurnThinkingDesc: 'El razonamiento que va antes de la respuesta del asistente en el primer turno; déjalo vacío para no incluirlo. Los proveedores de modelos con el protocolo openai-responses-compat no lo reciben.',
   firstTurnReply: 'Primer turno: respuesta',
   firstTurnReplyDesc: 'Lo que responde el bot en el primer turno.',
 };
@@ -52,12 +52,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contexto y traspaso',
-  maxTokens: 'Presupuesto de la etapa de contexto',
-  maxTokensDesc: 'Cuando el contexto supera la proporción del umbral suave de este presupuesto, primero se avisa. Si al terminar el siguiente lote aún la supera, se hace el traspaso. Al llegar al límite del propio modelo, el traspaso se hace de inmediato.',
-  keepRatio: 'Proporción conservada en el traspaso',
-  keepRatioDesc: 'Presupuesto de tokens de la nota de traspaso = presupuesto de la etapa × esta proporción. La nota conserva el contenido más reciente; las partes anteriores solo quedan como recuentos.',
-  softRatio: 'Proporción del umbral suave',
-  softRatioDesc: 'Umbral de aviso del contexto = presupuesto de la etapa × esta proporción.',
-  firstTurn: 'Primer turno sintético',
-  firstTurnDesc: 'Cada solicitud empieza con el primer turno, que no se escribe en la sesión. Si está vacío, no se envía.',
+  maxTokens: 'Presupuesto de contexto',
+  maxTokensDesc: 'Cuando la conversación se acerca a esta cantidad, primero llega un aviso. Si sigue siendo demasiado tras el siguiente lote de mensajes, se hace el traspaso. Al llegar al límite del propio modelo, el traspaso se hace de inmediato.',
+  keepRatio: 'Longitud de la nota de traspaso',
+  keepRatioDesc: 'Parte máxima del presupuesto de contexto que puede ocupar la nota de traspaso. Se conserva primero lo más reciente; de lo anterior solo queda el recuento.',
+  softRatio: 'Momento del aviso',
+  softRatioDesc: 'Cuánto del presupuesto de contexto está en uso cuando llega el aviso.',
+  firstTurn: 'Primer turno fijo',
+  firstTurnDesc: 'Cada solicitud empieza con este intercambio, que no se escribe en la sesión. Si está vacío, no se envía.',
 };

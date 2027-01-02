@@ -134,8 +134,8 @@ const zh = {
   footSchemaPost: '每次调用都会一起发送，不算在消息里。',
   footHardPre: '越过 ',
   footHardPost: '（模型输入上限：上下文窗口减去输出预留）由 core 强制交接。',
-  footSoftPre: 'Persona 软阈值：',
-  footSoftPost: (max: string) => `，阶段预算 ${max}。`,
+  footSoftPre: '提前提醒的位置：',
+  footSoftPost: (max: string) => `，上下文预算 ${max}。`,
 
   // onboarding.ts
   obWho: 'Cortico',
@@ -277,8 +277,8 @@ export const en: typeof zh = {
   footSchemaPost: ' go with every call and are not counted as messages.',
   footHardPre: 'Beyond ',
   footHardPost: ' (the model input limit: context window minus reserved output) the core forces a handoff.',
-  footSoftPre: 'Persona soft threshold: ',
-  footSoftPost: (max: string) => `, stage budget ${max}.`,
+  footSoftPre: 'Reminder at: ',
+  footSoftPost: (max: string) => `, context budget ${max}.`,
 
   // onboarding.ts
   obWho: 'Cortico',

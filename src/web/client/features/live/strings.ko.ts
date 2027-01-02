@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footSchemaPost: '은 호출할 때마다 함께 전송되며 메시지에 포함되지 않습니다.',
   footHardPre: '입력이 ',
   footHardPost: '(모델 입력 한도: 컨텍스트 창에서 출력 예약분을 뺀 값)을 넘으면 Core가 인계를 강제합니다.',
-  footSoftPre: 'Persona 소프트 임계값: ',
-  footSoftPost: (max: string) => `, 단계 예산 ${max}.`,
+  footSoftPre: '미리 알리는 위치: ',
+  footSoftPost: (max: string) => `, 컨텍스트 예산 ${max}.`,
 
   // onboarding.ts
   obWho: 'Cortico',

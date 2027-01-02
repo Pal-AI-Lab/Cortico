@@ -11,7 +11,7 @@ export const webUiText: Partial<typeof webUiEn> = {
   firstTurnUser: 'Primo turno: input utente',
   firstTurnUserDesc: 'Ciò che dice l’utente nel primo turno. Se questo testo o la risposta è vuoto, il primo turno viene omesso.',
   firstTurnThinking: 'Primo turno: ragionamento',
-  firstTurnThinkingDesc: "Il ragionamento posto prima della risposta dell'assistente nel primo turno sintetico; lascia vuoto per non inserirlo. I provider di modelli con il protocollo openai-responses-compat non lo ricevono.",
+  firstTurnThinkingDesc: "Il ragionamento posto prima della risposta dell'assistente nel primo turno; lascia vuoto per non inserirlo. I provider di modelli con il protocollo openai-responses-compat non lo ricevono.",
   firstTurnReply: 'Primo turno: risposta',
   firstTurnReplyDesc: 'Ciò che risponde il bot nel primo turno.',
 };
@@ -52,12 +52,12 @@ export const panelText: Partial<typeof panelEn> = {
 
 export const configText: Partial<typeof configEn> = {
   title: 'Contesto e passaggio di consegne',
-  maxTokens: 'Budget della fase di contesto',
-  maxTokensDesc: 'Quando il contesto supera il rapporto della soglia morbida di questo budget, prima arriva un avviso. Se alla fine del lotto successivo lo supera ancora, avviene il passaggio di consegne. Al limite del modello stesso il passaggio di consegne avviene subito.',
-  keepRatio: 'Rapporto conservato nel passaggio',
-  keepRatioDesc: 'Budget di token della nota di passaggio = budget della fase × questo rapporto. La nota conserva i contenuti più recenti; le parti precedenti restano solo come conteggi.',
-  softRatio: 'Rapporto della soglia morbida',
-  softRatioDesc: 'Soglia di avviso del contesto = budget della fase × questo rapporto.',
-  firstTurn: 'Primo turno sintetico',
-  firstTurnDesc: 'Ogni richiesta inizia con il primo turno, che non viene scritto nella sessione. Se è vuoto non viene inviato.',
+  maxTokens: 'Budget di contesto',
+  maxTokensDesc: 'Quando la conversazione si avvicina a questa quantità, prima arriva un avviso. Se è ancora troppo dopo il lotto di messaggi successivo, avviene il passaggio di consegne. Al limite del modello stesso il passaggio di consegne avviene subito.',
+  keepRatio: 'Lunghezza della nota di passaggio',
+  keepRatioDesc: 'Quota massima del budget di contesto che la nota di passaggio può occupare. I contenuti più recenti hanno la precedenza; di quelli precedenti resta solo il conteggio.',
+  softRatio: 'Momento dell’avviso',
+  softRatioDesc: 'Quanto del budget di contesto è in uso quando arriva l’avviso.',
+  firstTurn: 'Primo turno fisso',
+  firstTurnDesc: 'Ogni richiesta inizia con questo scambio, che non viene scritto nella sessione. Se è vuoto non viene inviato.',
 };
