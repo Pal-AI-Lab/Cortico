@@ -25,7 +25,6 @@ export const S: Partial<typeof en> = {
   loadingDiff: 'Загрузка diff…',
   copyDiff: 'Копировать diff',
   diffFailed: (error: string) => `Не удалось получить diff: ${error}`,
-  fullTextHint: 'Чтобы увидеть версию целиком, откройте файл в разделе «Рабочая область» и нажмите «История».',
   templateBlank: 'Пустой',
   templateNote: 'Заметка',
   untitled: 'Новый файл',

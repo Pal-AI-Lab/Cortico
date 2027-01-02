@@ -8,7 +8,7 @@ import type {
   WebUiSheet,
 } from 'cortico/web/shared/client-panel.ts';
 import {
-  autoload, colorDiff, dimLine, errText, gitLine, stamp,
+  autoload, colorDiff, errText, gitLine, stamp,
   type Commit, type MediumStatus,
 } from './shared.ts';
 import { workspaceText } from './strings.ts';
@@ -140,7 +140,7 @@ function commitsSection(ctx: WebUiPanelContext, T: Text, st: HistoryState): HTML
     }
   }
   render();
-  return [title, top, list, pager, dimLine(ctx, T.fullTextHint)];
+  return [title, top, list, pager];
 }
 
 /** 一条提交和它下面展开 diff 的位置。 */

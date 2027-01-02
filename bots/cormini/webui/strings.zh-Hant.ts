@@ -19,7 +19,6 @@ export const S: Partial<typeof en> = {
   loadingDiff: '載入 diff…',
   copyDiff: '複製 diff',
   diffFailed: (error: string) => `diff 失敗：${error}`,
-  fullTextHint: '想看某個版本的全文，到「工作區」開啟那份檔案再按「歷史」。',
   templateBlank: '空白',
   templateNote: '筆記',
   untitled: '新檔案',

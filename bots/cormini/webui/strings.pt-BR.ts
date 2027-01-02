@@ -19,7 +19,6 @@ export const S: Partial<typeof en> = {
   loadingDiff: 'Carregando diff…',
   copyDiff: 'Copiar diff',
   diffFailed: (error: string) => `Falha no diff: ${error}`,
-  fullTextHint: 'Para ver uma versão completa, abra o arquivo em “Espaço de trabalho” e clique em “Histórico”.',
   templateBlank: 'Em branco',
   templateNote: 'Nota',
   untitled: 'Novo arquivo',

@@ -19,7 +19,6 @@ export const S: Partial<typeof en> = {
   loadingDiff: 'diff 불러오는 중…',
   copyDiff: 'diff 복사',
   diffFailed: (error: string) => `diff 실패: ${error}`,
-  fullTextHint: '어떤 버전의 전체 내용을 보려면 "작업 공간"에서 그 파일을 열고 "기록"을 누르세요.',
   templateBlank: '빈 파일',
   templateNote: '노트',
   untitled: '새 파일',

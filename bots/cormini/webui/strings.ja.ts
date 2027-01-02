@@ -19,7 +19,6 @@ export const S: Partial<typeof en> = {
   loadingDiff: 'diff を読み込み中…',
   copyDiff: 'diff をコピー',
   diffFailed: (error: string) => `diff の取得に失敗しました：${error}`,
-  fullTextHint: 'あるバージョンの全文を見るには、「ワークスペース」でそのファイルを開いて「履歴」を押してください。',
   templateBlank: '空白',
   templateNote: 'メモ',
   untitled: '新しいファイル',

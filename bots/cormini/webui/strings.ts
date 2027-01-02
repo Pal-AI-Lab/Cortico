@@ -31,7 +31,6 @@ const zh = {
   loadingDiff: '加载 diff…',
   copyDiff: '复制 diff',
   diffFailed: (error: string) => `diff 失败：${error}`,
-  fullTextHint: '想看某个版本的全文，去“工作区”打开那份档案再按“历史”。',
   // workspace.ts
   templateBlank: '空白',
   templateNote: '笔记',
@@ -129,7 +128,6 @@ export const en: typeof zh = {
   loadingDiff: 'Loading diff…',
   copyDiff: 'Copy diff',
   diffFailed: (error: string) => `Diff failed: ${error}`,
-  fullTextHint: 'To see a version in full, open the file in “Workspace” and press “History”.',
   templateBlank: 'Blank',
   templateNote: 'Note',
   untitled: 'New file',
