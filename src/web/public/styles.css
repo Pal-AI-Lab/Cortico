@@ -1444,6 +1444,18 @@
 .config-restart-note { flex: none; font-size: 12px; color: var(--warn); }
 :where(.configrow) .configline { display: flex; flex-wrap: wrap; align-items: center; justify-content: inherit; gap: 8px 12px; min-width: 0; }
 .configrow .configline > .ttag { flex: none; }
+.configsection { margin: 20px 0 4px; font: 600 14px/1.5 var(--sans); color: var(--ink); }
+.configsection:first-child { margin-top: 0; }
+/* 几个里选多个:一个值一个按钮,选中的着色 */
+.multipick { display: flex; flex-wrap: wrap; gap: 8px; }
+.multipick-item { padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-full); background: transparent; color: var(--ink-soft); font: 13px/1.5 var(--sans); cursor: pointer; transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast); }
+.multipick-item:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.multipick-item[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.multipick-item:disabled { opacity: .45; cursor: default; }
+@media (forced-colors: active) { .multipick-item[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; } }
+.configrow.is-wide { grid-template-columns: minmax(0, 1fr); }
+.configrow.is-wide .setcontrol { justify-content: flex-start; }
+.configrow.is-wide .tfield { width: auto; }
 .coreview > .scroll { margin-inline: calc(-1 * var(--bar-room)); scrollbar-gutter: stable both-edges; }
 /* 页内第一节贴着面板槽的上内边距（与其他页面页头下 24px 一致），节可以包在一两层容器里 */
 .panelslot > .sheet:first-child, .panelslot > :first-child > .sheet:first-child, .panelslot > :first-child > :first-child > .sheet:first-child,

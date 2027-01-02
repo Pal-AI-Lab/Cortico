@@ -50,6 +50,7 @@ export const validationText: Partial<typeof validationEn> = {
   below: (label: string, min: number) => `${label} non può essere minore di ${min}`,
   above: (label: string, max: number) => `${label} non può essere maggiore di ${max}`,
   notInEnum: (label: string, options: string) => `${label} deve essere uno tra ${options}`,
+  tooMany: (label: string, max: number) => `${label}: scegline al massimo ${max}`,
   needsPair: (label: string) => `${label} richiede due numeri`,
   first: (label: string) => `${label} (primo valore)`,
   second: (label: string) => `${label} (secondo valore)`,

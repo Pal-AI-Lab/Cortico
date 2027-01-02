@@ -51,6 +51,7 @@ export const validationText: Partial<typeof validationEn> = {
   below: (label: string, min: number) => `${label} 不能小於 ${min}`,
   above: (label: string, max: number) => `${label} 不能大於 ${max}`,
   notInEnum: (label: string, options: string) => `${label} 只能是 ${options}`,
+  tooMany: (label: string, max: number) => `${label} 最多選 ${max} 個`,
   needsPair: (label: string) => `${label} 需要兩個數`,
   first: (label: string) => `${label} 第一項`,
   second: (label: string) => `${label} 第二項`,
