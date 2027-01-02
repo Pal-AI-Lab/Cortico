@@ -57,7 +57,7 @@ export const es419: Partial<typeof en> = {
   softCap: 'Recordatorio para cerrar',
   softCapDesc: 'Tras esta cantidad de solicitudes al modelo, se le recuerda que termine lo que está haciendo y se detenga.',
   hardCap: 'Máximo de solicitudes',
-  hardCapDesc: 'Al llegar a esta cantidad, se detiene y sigue la próxima vez que despierte. No puede ser menor que la del recordatorio.',
+  hardCapDesc: 'Al llegar a esta cantidad, se detiene y sigue la próxima vez que despierte.',
   residentCap: 'Memos residentes',
   residentCapDesc: 'Capacidad del área residente de MEMORY 2. El prefijo contiene el texto completo de este grado.',
   activeCap: 'Memos en active',

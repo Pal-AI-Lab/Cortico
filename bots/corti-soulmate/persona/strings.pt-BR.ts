@@ -57,7 +57,7 @@ export const ptBR: Partial<typeof en> = {
   softCap: 'Lembrete para encerrar',
   softCapDesc: 'Depois dessa quantidade de solicitações ao modelo, vem um lembrete para terminar o que está fazendo e parar.',
   hardCap: 'Máximo de solicitações',
-  hardCapDesc: 'Ao chegar nessa quantidade, para e continua na próxima vez que despertar. Não pode ser menor que a do lembrete.',
+  hardCapDesc: 'Ao chegar nessa quantidade, para e continua na próxima vez que despertar.',
   residentCap: 'Memos residentes',
   residentCapDesc: 'Capacidade da área residente de MEMORY 2. O prefixo contém o texto completo deste grau.',
   activeCap: 'Memos em active',

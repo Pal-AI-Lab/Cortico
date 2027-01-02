@@ -57,7 +57,7 @@ export const ko: Partial<typeof en> = {
   softCap: '마무리 알림',
   softCapDesc: '모델 요청이 이 횟수에 도달하면 하던 일을 마치고 끝내라고 알립니다.',
   hardCap: '최대 요청 횟수',
-  hardCapDesc: '이 횟수에 도달하면 끝내고, 다음에 깨어날 때 이어서 합니다. 마무리 알림 횟수보다 작을 수 없습니다.',
+  hardCapDesc: '이 횟수에 도달하면 끝내고, 다음에 깨어날 때 이어서 합니다.',
   residentCap: '상주 메모 수',
   residentCapDesc: 'MEMORY 2 상주 영역의 용량입니다. 이 단계의 전문이 프리픽스에 들어갑니다.',
   activeCap: 'active 메모 수',

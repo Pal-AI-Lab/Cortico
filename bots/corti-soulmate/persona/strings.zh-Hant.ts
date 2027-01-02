@@ -57,7 +57,7 @@ export const zhHant: Partial<typeof en> = {
   softCap: '提醒收尾',
   softCapDesc: '請求模型達到這個次數時，提醒它做完手上的事就結束。',
   hardCap: '最多請求次數',
-  hardCapDesc: '達到這個次數就結束，等下次醒來再繼續。不能小於提醒收尾的次數。',
+  hardCapDesc: '達到這個次數就結束，等下次醒來再繼續。',
   residentCap: 'memo 常駐條數',
   residentCapDesc: 'MEMORY 2 常駐區容量。前綴包含這一層的全文。',
   activeCap: 'memo active 條數',

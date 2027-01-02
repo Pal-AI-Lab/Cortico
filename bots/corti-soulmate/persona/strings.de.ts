@@ -57,7 +57,7 @@ export const de: Partial<typeof en> = {
   softCap: 'Ans Abschließen erinnern',
   softCapDesc: 'Nach so vielen Modellanfragen kommt die Erinnerung, das Laufende abzuschließen und aufzuhören.',
   hardCap: 'Höchstzahl der Anfragen',
-  hardCapDesc: 'Bei dieser Zahl ist Schluss, beim nächsten Aufwachen geht es weiter. Darf nicht unter der Zahl für die Erinnerung liegen.',
+  hardCapDesc: 'Bei dieser Zahl ist Schluss, beim nächsten Aufwachen geht es weiter.',
   residentCap: 'Ständige Memos',
   residentCapDesc: 'Größe des ständigen Bereichs von MEMORY 2. Das Präfix enthält den vollen Text dieser Stufe.',
   activeCap: 'Memos in active',

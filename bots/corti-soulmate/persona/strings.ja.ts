@@ -57,7 +57,7 @@ export const ja: Partial<typeof en> = {
   softCap: '切り上げを促す',
   softCapDesc: 'モデルへのリクエストがこの回数に達すると、今の作業を片付けて終えるよう促します。',
   hardCap: 'リクエストの上限',
-  hardCapDesc: 'この回数に達すると終わり、次に目を覚ましたときに続けます。切り上げを促す回数より小さくできません。',
+  hardCapDesc: 'この回数に達すると終わり、次に目を覚ましたときに続けます。',
   residentCap: '常駐メモの数',
   residentCapDesc: 'MEMORY 2 の常駐領域の容量です。この段階の全文がプレフィックスに入ります。',
   activeCap: 'active メモの数',

@@ -57,7 +57,7 @@ export const fr: Partial<typeof en> = {
   softCap: 'Rappel de conclusion',
   softCapDesc: 'Après ce nombre de requêtes au modèle, un rappel demande de finir ce qui est en cours et de s’arrêter.',
   hardCap: 'Nombre maximal de requêtes',
-  hardCapDesc: 'Le bot s’arrête à ce nombre et reprend au prochain réveil. Ne peut pas être inférieur au nombre du rappel.',
+  hardCapDesc: 'Le bot s’arrête à ce nombre et reprend au prochain réveil.',
   residentCap: 'Mémos permanents',
   residentCapDesc: 'Capacité de la zone permanente de MEMORY 2. Le préfixe contient le texte complet de ce degré.',
   activeCap: 'Mémos dans active',

@@ -57,7 +57,7 @@ export const it: Partial<typeof en> = {
   softCap: 'Promemoria di chiusura',
   softCapDesc: 'Dopo questo numero di richieste al modello, arriva un invito a finire ciò che sta facendo e fermarsi.',
   hardCap: 'Massimo di richieste',
-  hardCapDesc: 'Raggiunto questo numero, si ferma e riprende al prossimo risveglio. Non può essere inferiore a quello del promemoria.',
+  hardCapDesc: 'Raggiunto questo numero, si ferma e riprende al prossimo risveglio.',
   residentCap: 'Memo residenti',
   residentCapDesc: 'Capacità dell’area residente di MEMORY 2. Il prefisso contiene il testo completo di questo grado.',
   activeCap: 'Memo in active',
