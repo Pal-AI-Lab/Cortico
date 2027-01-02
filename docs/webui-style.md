@@ -269,6 +269,7 @@ WebUI 的页面和扩展面板共用的设计规则，从上到下越来越具�
 | 下拉框 | `ui.select`，展开的列表自动换成公用的 | `ui/fields.ts`、`ui/dropdown.ts` |
 | 设置行和开关 | 有配置 schema 的自动画好；自己排时用 `settingRow`、`switchRow` | `src/web/shared/setting-row.ts` |
 | 选日期范围 | `dateRange` | `ui/date-range.ts` |
+| 选某一天的某个时间 | `dayTime` | `ui/day-time.ts` |
 | 选颜色 | `colourPicker`，颜色换算用 `colour.ts` | `ui/colour-picker.ts`、`ui/colour.ts` |
 | 搜索 | `foldText`、`searchTerms` | `features/extensions/search.ts` |
 
